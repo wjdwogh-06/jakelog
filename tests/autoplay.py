@@ -1,0 +1,66 @@
+# 브라우저 테스트 (Playwright). 먼저 python3 build.py 로 index.html 을 만든 뒤 실행.
+# 크롬 경로가 다르면 환경변수 CHROME 으로 지정. 스크린샷은 tests/out/ 에 저장됨.
+import os, pathlib
+_ROOT = pathlib.Path(__file__).resolve().parent.parent
+GAME = (_ROOT / 'index.html').as_uri()
+OUT = str(_ROOT / 'tests' / 'out') + '/'
+os.makedirs(OUT, exist_ok=True)
+CHROME = dict(executable_path=os.environ['CHROME']) if os.environ.get('CHROME') else ({'executable_path': '/usr/bin/google-chrome'} if os.path.exists('/usr/bin/google-chrome') else {})
+import asyncio
+from playwright.async_api import async_playwright
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(**CHROME, args=['--no-sandbox','--autoplay-policy=no-user-gesture-required'])
+        pg = await b.new_page(viewport={'width':390,'height':844}, device_scale_factor=2)
+        errs=[]
+        pg.on('pageerror', lambda e: errs.append('PAGEERR '+str(e)+' '+str(getattr(e,'stack',''))))
+        pg.on('console', lambda m: errs.append('CONSOLE '+m.text) if m.type=='error' and 'TUNNEL' not in m.text else None)
+        await pg.goto(GAME); await pg.wait_for_timeout(700)
+        await pg.screenshot(path=OUT+'v_title.png')
+        await pg.click('#bNew'); await pg.wait_for_timeout(400)
+        await pg.screenshot(path=OUT+'v_start.png')
+        await pg.click('#bGo'); await pg.wait_for_timeout(2600)
+        await pg.screenshot(path=OUT+'v_battle.png')
+        # one attack, capture mid-animation
+        await pg.evaluate("document.querySelector('#moves .mv[data-i=\"1\"]').click()")
+        await pg.wait_for_timeout(1500)
+        await pg.screenshot(path=OUT+'v_attack.png')
+        shots=set()
+        for step in range(900):
+            st = await pg.evaluate("""() => {
+              const on = id => document.getElementById(id).classList.contains('on');
+              if (on('sEnd')) return 'end';
+              if (document.getElementById('evo').classList.contains('on')) { const b=document.getElementById('evoOk'); return b.style.display!=='none'?'evodone':'evo'; }
+              if (document.getElementById('ov').classList.contains('on')) {
+                 const sh=document.getElementById('sheet');
+                 if (sh.querySelector('[data-r]')) return 'reward';
+                 if (sh.querySelector('[data-b]')) { const b=[...sh.querySelectorAll('[data-b]')].find(x=>!x.disabled); if(b){b.click(); return 'throw';} document.getElementById('pClose').click(); return 'close'; }
+                 const pm = [...sh.querySelectorAll('.pm[data-i]')].filter(x=>!x.classList.contains('dead') && !x.classList.contains('act'));
+                 if (pm.length) { pm[0].click(); return 'pick'; }
+                 const pm2 = sh.querySelector('.pm[data-i]'); if (pm2) { pm2.click(); return 'pick2'; }
+                 const rel=document.getElementById('pRelease'); if(rel){rel.click(); return 'rel';}
+                 const cl=document.getElementById('pBack')||document.getElementById('pClose'); if(cl){cl.click(); return 'close';}
+                 return 'sheet?';
+              }
+              const mv=[...document.querySelectorAll('#moves .mv[data-i]')].filter(b=>!b.disabled);
+              if(!mv.length) return 'wait';
+              const r=parseFloat(document.querySelector('#eCard .bar i').style.width)/100;
+              if(!document.getElementById('bBag').disabled && r<0.45 && Math.random()<0.6){document.getElementById('bBag').click();return 'bag';}
+              let best=mv[0],bv=-1; for(const b of mv){const t=b.textContent; let v=+((t.match(/위력 (\\d+)/)||[0,0])[1]); if(t.includes('유리'))v*=1.5; if(t.includes('불리'))v*=.7; if(v>bv){bv=v;best=b}} best.click(); return 'move';
+            }""")
+            if st=='reward':
+                if 'reward' not in shots: await pg.wait_for_timeout(500); await pg.screenshot(path=OUT+'v_reward.png'); shots.add('reward')
+                await pg.evaluate("document.querySelector('#sheet [data-r]').click()")
+            elif st=='evodone':
+                if 'evo' not in shots: await pg.screenshot(path=OUT+'v_evo.png'); shots.add('evo')
+                await pg.click('#evoOk')
+            elif st=='bag' and 'bag' not in shots:
+                await pg.wait_for_timeout(300); await pg.screenshot(path=OUT+'v_bag.png'); shots.add('bag')
+            elif st=='end': break
+            if step==1: await pg.evaluate("document.getElementById('bSpeed').click();document.getElementById('bSpeed').click()")
+            await pg.wait_for_timeout(110)
+        await pg.screenshot(path=OUT+'v_end.png')
+        print(st, await pg.evaluate("document.getElementById('hWave').textContent"), shots)
+        print('\n'.join(errs) or 'no errors')
+        await b.close()
+asyncio.run(main())

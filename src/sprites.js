@@ -1,0 +1,138 @@
+// ===== 스프라이트: 컴퓨터 라인은 직접 찍은 도트, 나머지는 임시 자동 생성 =====
+const SP = 32, OUTLINE = '#26232e';
+const spriteCache = {};
+
+function gridFromArt(key, recolor) {
+  const pal = PC_ART.pal;
+  return PC_ART.sprites[key].map(rows => rows.map(r => [...r].map(ch => ch === '.' ? null : (recolor && recolor[ch]) || pal[ch])));
+}
+function outlineGrid(g) {
+  const o = g.map(r => r.slice());
+  for (let y = 0; y < SP; y++) for (let x = 0; x < SP; x++) {
+    if (g[y][x]) continue;
+    if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => g[y + dy] && g[y + dy][x + dx] && g[y + dy][x + dx] !== OUTLINE)) o[y][x] = OUTLINE;
+  }
+  return o;
+}
+function genGrid(form, frame) {
+  const line = form.line;
+  const rng = mulberry32(9001 + line * 131);
+  const shapes = ['round', 'box', 'drop', 'tall', 'wide'];
+  const shape = shapes[Math.floor(rng() * shapes.length)];
+  const belly = rng() < 0.6, eyeStyle = Math.floor(rng() * 4), wob = [];
+  for (let i = 0; i < SP; i++) wob.push((rng() - 0.5) * 0.07);
+  const L = LINES[line] || { kind: '1' };
+  const sizes = { '3': [8, 10.5, 13], '2': [9, 12.5], '1': [12], 'L': [14] }[L.kind];
+  const rx0 = sizes[form.stage] || 12;
+  let rx = rx0, ry = rx0;
+  if (shape === 'tall') { rx *= 0.8; ry *= 1.12; }
+  if (shape === 'wide') { rx *= 1.12; ry *= 0.82; }
+  ry = Math.min(ry, 13.5);
+  const cy = 28.5 - ry, cx = 16;
+  const [t1, t2] = form.types;
+  const pal = TYPES[t1].pal, acc = TYPES[t2 || t1].pal;
+  const g = Array.from({ length: SP }, () => Array(SP).fill(null));
+  const inside = (x, y) => {
+    const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry;
+    let f;
+    if (shape === 'box') f = Math.pow(dx ** 4 + dy ** 4, 0.25);
+    else if (shape === 'drop') f = Math.sqrt(dx * dx * (1 - 0.6 * dy) + dy * dy);
+    else f = Math.sqrt(dx * dx + dy * dy);
+    return f < 1 + wob[y];
+  };
+  for (let y = 0; y < SP; y++) for (let x = 0; x < 16; x++) {
+    if (!inside(x, y)) continue;
+    const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry;
+    let c = pal[1];
+    if (dx + dy < -0.85) c = pal[0];
+    if (dy > 0.62 || dx < -0.82) c = pal[2];
+    if (belly && dx * dx / 0.3 + (dy - 0.38) ** 2 / 0.22 < 1) c = '#fff1dc';
+    g[y][x] = c; g[y][31 - x] = c;
+  }
+  // 위쪽 끝 찾기
+  let top = 0; while (top < SP && !g[top][16]) top++;
+  const put = (x, y, c) => { if (x >= 0 && x < SP && y >= 0 && y < SP) g[y][x] = c; };
+  const sym = (x, y, c) => { put(x, y, c); put(31 - x, y, c); };
+  const st = form.stage;
+  // 타입별 머리 장식
+  const feat = t2 && rng() < 0.5 ? t2 : t1;
+  const fp = TYPES[feat].pal;
+  if (feat === 'fire') {
+    const n = 1 + st;
+    for (let i = 0; i < n; i++) {
+      const fx = 16 + (i - (n - 1) / 2) * 4, h = 3 + st + (i === Math.floor(n / 2) ? 1 : 0);
+      for (let k = 0; k < h; k++) { put(Math.round(fx), top - k, k > h - 2 ? '#ffe45c' : fp[1]); if (k < h - 1) put(Math.round(fx) - 1, top - k + 1, fp[0]); }
+    }
+  } else if (feat === 'water') {
+    for (let k = 0; k < 3 + st; k++) { put(16, top - k, fp[k < 2 ? 1 : 0]); if (k < 2 + st) put(15, top - k, fp[1]); }
+    put(15, top - 1, '#ffffff');
+  } else if (feat === 'leaf') {
+    for (let k = 0; k < 2 + st; k++) put(16, top - k, '#3c7a2c');
+    const ly = top - 1 - st;
+    for (let k = 1; k <= 2 + st; k++) { put(16 - k, ly - (k > 1 ? 1 : 0), fp[k > 1 ? 0 : 1]); put(16 + k, ly - (k > 2 ? 1 : 0), fp[1]); }
+  } else if (feat === 'elec') {
+    sym(12, top, '#5d5c6a'); sym(11, top - 1, '#5d5c6a'); sym(10, top - 2 - st, fp[0]); sym(10, top - 2, '#ffe45c');
+    if (st > 0) { put(16, top - 1, fp[1]); put(17, top - 2, fp[1]); put(16, top - 3, fp[0]); }
+  } else if (feat === 'sweet') {
+    for (let x = 16 - Math.round(rx * 0.6); x <= 16 + Math.round(rx * 0.6); x++) { let y = top; while (y < SP && !g[y][x]) y++; put(x, y, '#fffaf0'); if ((x * 7) % 3 === 0) put(x, y + 1, '#fffaf0'); }
+    put(16, top - 1, '#e0344c'); put(17, top - 1, '#e0344c'); put(16, top - 2, '#e0344c'); put(17, top - 2, '#ff8a9a'); put(17, top - 3, '#3c7a2c');
+  } else if (feat === 'shadow') {
+    for (let k = 0; k < 2 + st; k++) { sym(11 - Math.floor(k / 2), top + 1 - k, k === 1 + st ? fp[0] : fp[2]); }
+  }
+  // 전설 왕관
+  if (L.kind === 'L') { for (let x = 12; x <= 19; x++) put(x, top - 1, '#f2c230'); [12, 15, 16, 19].forEach(x => put(x, top - 2, '#f2c230')); put(15, top - 1, '#e0344c'); }
+  // 팔
+  if (st > 0 || L.kind !== '3') {
+    const ay = Math.round(cy + ry * 0.25);
+    let ax = 0; while (ax < 16 && !g[ay][ax]) ax++;
+    sym(ax - 1, ay, pal[2]); sym(ax - 2, ay + 1, pal[2]);
+  }
+  // 발
+  const fx = Math.round(rx * 0.45);
+  for (const x of [16 - fx - 1, 16 - fx, 15 + fx, 16 + fx]) { put(x, 29, pal[2]); put(x, 30, OUTLINE === 0 ? null : '#3a3944'); }
+  // 눈
+  const ey = Math.round(cy - ry * 0.12), ex = Math.max(2, Math.round(rx * 0.38));
+  const eL = 16 - ex - 1, eR = 15 + ex;
+  if (frame === 1) { for (const x of [eL - 1, eL, eR, eR + 1]) put(x, ey + 1, '#1a1622'); }
+  else {
+    for (const x0 of [eL - 1, eR]) { put(x0, ey, '#ffffff'); put(x0 + 1, ey, '#ffffff'); put(x0, ey + 1, '#ffffff'); put(x0 + 1, ey + 1, '#ffffff'); }
+    put(eL, ey + 1, '#1a1622'); put(eR, ey + 1, '#1a1622');
+  }
+  if (eyeStyle === 1) { put(eL - 1, ey - 2, '#1a1622'); put(eL, ey - 1, '#1a1622'); put(eR + 1, ey - 2, '#1a1622'); put(eR, ey - 1, '#1a1622'); }
+  if (eyeStyle === 2) { put(eL - 1, ey - 1, '#1a1622'); put(eR + 1, ey - 1, '#1a1622'); }
+  // 입
+  const my = ey + 3;
+  if (eyeStyle === 3) { put(15, my, '#1a1622'); put(16, my, '#1a1622'); put(15, my + 1, '#c0414f'); put(16, my + 1, '#c0414f'); }
+  else if (eyeStyle === 1) { put(14, my + 1, '#1a1622'); put(15, my, '#1a1622'); put(16, my, '#1a1622'); put(17, my + 1, '#1a1622'); }
+  else { put(14, my, '#1a1622'); put(15, my + 1, '#1a1622'); put(16, my + 1, '#1a1622'); put(17, my, '#1a1622'); }
+  return outlineGrid(g);
+}
+const BOSS_RECOLOR = { c: '#3b3a4e', C: '#2a2938', D: '#22212e', w: '#55546c', s: '#1d4fd8', S: '#2f6cf0', g: '#bcd4ff', e: '#ffffff', b: '#1d4fd8', B: '#16379a' };
+function gridsFor(formId) {
+  const f = FORMS[formId];
+  if (formId === 'boss') return gridFromArt('pc3', BOSS_RECOLOR);
+  if (f.art && PC_ART.sprites[f.art]) return gridFromArt(f.art);
+  return [genGrid(f, 0), genGrid(f, 1)];
+}
+function toCanvas(grid, mode) {
+  const c = document.createElement('canvas'); c.width = c.height = SP;
+  const x = c.getContext('2d');
+  for (let y = 0; y < SP; y++) for (let i = 0; i < SP; i++) {
+    const col = grid[y][i]; if (!col) continue;
+    x.fillStyle = mode === 'white' ? '#ffffff' : mode === 'black' ? '#1a1622' : col;
+    x.fillRect(i, y, 1, 1);
+  }
+  return c;
+}
+function sprite(formId) {
+  if (!spriteCache[formId]) {
+    const gs = gridsFor(formId);
+    spriteCache[formId] = { frames: gs.map(g => toCanvas(g)), white: toCanvas(gs[0], 'white'), url: null, blackUrl: null };
+  }
+  return spriteCache[formId];
+}
+function spriteURL(formId, black) {
+  const s = sprite(formId);
+  if (black) return s.blackUrl || (s.blackUrl = toCanvas(gridsFor(formId)[0], 'black').toDataURL());
+  return s.url || (s.url = s.frames[0].toDataURL());
+}
