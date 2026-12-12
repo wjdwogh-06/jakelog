@@ -61,9 +61,10 @@ function layout(W, H) {
 
 // ---------- 타이틀 ----------
 // 캐릭터 목록을 새로 짠 뒤(로스터 2) 예전 번호의 해금·도감 기록은 정리
-if (meta.rosterV !== 2) { meta.unlocked = START_UNLOCKED.slice(); meta.seen = []; meta.caught = []; meta.artGift = 0; meta.rosterV = 2; saveMeta(); }
+if (meta.rosterV !== 2) { meta.unlocked = START_UNLOCKED.slice(); meta.seen = []; meta.caught = []; meta.artGot = []; meta.rosterV = 2; saveMeta(); }
 // 직접 그린 캐릭터는 처음 한 번 선물로 해금
-if (!meta.artGift) { for (const id of ART_LINES) if (!meta.unlocked.includes(id)) meta.unlocked.push(id); meta.artGift = 1; saveMeta(); }
+meta.artGot = meta.artGot || [];
+for (const id of ART_LINES) if (!meta.artGot.includes(id)) { meta.artGot.push(id); if (!meta.unlocked.includes(id)) meta.unlocked.push(id); saveMeta(); }
 function renderTitle() {
   $('metaLine').innerHTML = `<div><b>${meta.best}<small style="font-size:12px">/200</small></b><span>일반 최고 · 무한 ${meta.bestEndless || 0}</span></div><div><b>${meta.unlocked.length}<small style="font-size:12px">/${LINES.length}</small></b><span>보유 스타터</span></div><div><b>${pullsLeft()}</b><span>뽑기 가능 횟수</span></div>`;
   $('tixBadge').textContent = pullsLeft() ? pullsLeft() : '';
@@ -182,7 +183,7 @@ function drawMon(c, formId, side, t, L) {
   const bossNow = side === 1 && run && E.enemyMon(run) && E.enemyMon(run).boss;
   const big = bossNow ? (formId === 'boss' ? 3 : 2.5) : p.s;
   const K = stageDim.K;
-  const per = s.size > SP ? ART_SCALE[side] * (bossNow ? 1.2 : 1) : big;     // 그림 한 칸이 화면 몇 칸인지
+  const per = s.size > SP ? ART_SCALE[side] * (96 / s.size) * (bossNow ? 1.2 : 1) : big;     // 그림 한 칸이 화면 몇 칸인지 (96칸 기준, 더 큰 그림은 같은 크기로 맞춤)
   const ap = Math.max(1, Math.round(K * per * scl));                            // 그림 한 칸 = 실제 픽셀 ap개
   const wd = s.size * ap, w = wd / K;
   const art = FORMS[formId].art || FORMS[formId].img || formId === 'boss';
