@@ -136,13 +136,32 @@ function hslToHex(h, s, l) {
   return '#' + [r, g, b].map(v => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('');
 }
 const SHINY_SHIFT = [150, 200, 120, 240, 170, 210];   // 캐릭터마다 색상환을 돌리는 정도 (라인 번호로 고름)
-function shinyGrid(g, line) {
+// 이로치(색이 다른 모습): 캐릭터마다 색상환을 돌려요. 눈·흰색·검은 테두리·회색은 그대로.
+// 사람 살색(얼굴·손)은 그대로 둬서 얼굴이 초록·파랑이 되지 않게 해요:
+//  A = 살색(밝은 살구색), B = 살색 옆 아주 밝은 크림색(이·하이라이트).
+//  A가 그림의 작은 부분(25% 미만)일 때만 지키고, B는 사람 캐릭터에서 조금(10% 미만) 쓸 때만 지켜요.
+//  털이 주황·갈색인 동물이나 온몸이 크림색인 토끼는 그대로 색이 바뀌어요.
+const shinyRGB = h => [1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16) / 255);
+function shinyClass(c) {
+  const [h, , l] = hexToHsl(c), v = shinyRGB(c), ch = Math.max(...v) - Math.min(...v);
+  if (h >= 14 && h <= 32 && l >= 0.7 && l <= 0.87 && ch >= 0.25 && ch <= 0.52) return 'A';
+  if (h >= 22 && h <= 46 && l >= 0.86 && ch <= 0.3) return 'B';
+  return '';
+}
+function shinyKeep(g) {
+  let a = 0, b = 0, all = 0;
+  for (const r of g) for (const c of r) if (c) { all++; const k = shinyClass(c); if (k === 'A') a++; else if (k === 'B') b++; }
+  const keepA = a > 0 && a / all < 0.25;
+  return { A: keepA, B: keepA && b / all < 0.1 };
+}
+function shinyGrid(g, line, keep = { A: false, B: false }) {
   const deg = SHINY_SHIFT[Math.abs(line) % SHINY_SHIFT.length], memo = {};
   return g.map(r => r.map(c => {
     if (!c) return c;
     if (memo[c]) return memo[c];
-    const [h, s, l] = hexToHsl(c);
-    return (memo[c] = s < 0.15 || l < 0.16 || l > 0.94 ? c : hslToHex((h + deg) % 360, Math.min(1, s * 1.05), l));
+    const [h, s, l] = hexToHsl(c), k = shinyClass(c);
+    if (s < 0.15 || l < 0.16 || l > 0.94 || (k && keep[k])) return (memo[c] = c);
+    return (memo[c] = hslToHex((h + deg) % 360, Math.min(1, s * 1.08), l));
   }));
 }
 function toCanvas(grid, mode) {
@@ -160,7 +179,7 @@ function sprite(formId, shiny) {
   const key = formId + (shiny ? '*' : '');
   if (!spriteCache[key]) {
     let gs = gridsFor(formId);
-    if (shiny) gs = gs.map(g => shinyGrid(g, FORMS[formId].line));
+    if (shiny) { const keep = shinyKeep(gs[0]); gs = gs.map(g => shinyGrid(g, FORMS[formId].line, keep)); }
     spriteCache[key] = { frames: gs.map(g => toCanvas(g)), white: toCanvas(gs[0], 'white'), url: null, blackUrl: null, size: gs[0].length };
   }
   return spriteCache[key];

@@ -66,6 +66,8 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .meta b{display:block;font:24px/1.1 var(--F);color:var(--ink)}
 .meta span{font-size:12px;color:#6b5d44}
 .tBtns{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.tTip{font:11px/1.4 var(--f);color:#cfc6e8;text-align:center;min-height:16px;margin:-2px 0 2px;animation:tipIn .4s steps(3) both}
+@keyframes tipIn{from{opacity:0}to{opacity:1}}
 /* 강화석 · 이로치 해방 */
 .stRow{display:flex;align-items:center;gap:5px;margin-top:5px;font:12px var(--f)}
 .stRow img{width:16px;height:16px}
@@ -126,6 +128,7 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 </style>
 <section class="screen on" id="sTitle">
   <div class="tStage pd nt" id="tStage"><canvas id="titleCv"></canvas></div>
+  <div class="tTip nt" id="tTip"></div>
   <div class="meta pf nt" id="metaLine"></div>
   <button class="pb go cont nt" id="bCont" hidden></button>
   <div class="tMain"><button class="pb go nt" id="bNew">새 모험 시작</button><button class="pb gold nt" id="bGacha"><img class="ico" alt="" id="icTicket">뽑기<span class="badge" id="tixBadge"></span></button></div>

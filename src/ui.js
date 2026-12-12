@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.18';
+const GAME_VER = 'v0.19';
 const CFG_KEY = 'dotrogue_cfg';
 const cfg = Object.assign({ speed: 1, text: 'normal', fx: true, vib: true, dice: 'full' }, (() => { try { return JSON.parse(localStorage.getItem(CFG_KEY)) || {}; } catch (e) { return {}; } })());
 const saveCfg = () => { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {} };
@@ -22,6 +22,7 @@ try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.unlocked)
 const saveMeta = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(meta)); } catch (e) {} };
 if (!meta.tickets) meta.tickets = { t1: 0, t5: 0, t10: 0 };
 if (!meta.stones) meta.stones = {}; if (!meta.shinyOpen) meta.shinyOpen = []; if (!meta.shinyOn) meta.shinyOn = [];   // 강화석 · 이로치 해방
+if (!meta.events) meta.events = [];   // 처음 만난 특별 층 (돼지마차·상자)
 if (!meta.gift) { meta.tickets.t1 += 3; meta.gift = true; saveMeta(); }
 const pullsLeft = () => meta.tickets.t1 + meta.tickets.t5 * 5 + meta.tickets.t10 * 10;
 const addUniq = (arr, v) => { if (!arr.includes(v)) arr.push(v); };
@@ -77,7 +78,15 @@ if (meta.rosterV !== 2) { meta.unlocked = START_UNLOCKED.slice(); meta.seen = []
 // 직접 그린 캐릭터는 처음 한 번 선물로 해금
 meta.artGot = meta.artGot || [];
 for (const id of ART_LINES) if (!meta.artGot.includes(id)) { meta.artGot.push(id); if (!meta.unlocked.includes(id)) meta.unlocked.push(id); saveMeta(); }
+// 타이틀 아래 한 줄 팁 (드문 일들 귀띔)
+const TIPS = ['아주 드물게 돼지마차 상점이 길가에 멈춰 서요 (0.1%)', '보물상자 층에서는 돈이 쏟아져요. 황금 상자는 대박!', '21층부터는 야생 무리가 몰려올 때가 있어요. 7마리를 본 사람은 거의 없대요',
+  '잡을 때마다 그 캐릭터의 강화석이 쌓여요. 999개면 이로치 해방!', '색이 다른 개체를 잡으면 강화석이 5배!', '기술 노트로 동료에게 새 기술을 가르칠 수 있어요',
+  '잿빛 마을의 시계탑 아래에는… 지하 미궁으로 가는 길이 있대요', '10의 배수 층 보스를 이기면 레전더리 보상 1칸 확정', '정보 버튼을 누르면 상대가 쓴 기술과 걸린 효과를 볼 수 있어요'];
+let tipI = Math.floor(Math.random() * TIPS.length);
+function showTip() { const el = $('tTip'); if (!el) return; el.textContent = '팁 · ' + TIPS[tipI++ % TIPS.length]; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
+setInterval(() => { if ($('sTitle').classList.contains('on')) showTip(); }, 6000);
 function renderTitle() {
+  showTip();
   $('metaLine').innerHTML = `<div><b>${meta.best}<small style="font-size:12px">/200</small></b><span>일반 최고 · 무한 ${meta.bestEndless || 0}</span></div><div><b>${meta.unlocked.length}<small style="font-size:12px">/${LINES.length}</small></b><span>보유 스타터</span></div><div><b>${pullsLeft()}</b><span>뽑기 가능 횟수</span></div>`;
   $('tixBadge').textContent = pullsLeft() ? pullsLeft() : '';
   const sv = savedRun();
@@ -625,9 +634,11 @@ async function playEvents(evs) {
         const first = !meta.caught.includes(ev.formId), n = E.stoneYield(ev.formId, ev.shiny, run.wave, first);
         addUniq(meta.caught, ev.formId);
         if (n > 0 && ev.line >= 0) {
-          meta.stones[ev.line] = (meta.stones[ev.line] || 0) + n;
-          SFX.play('coin'); floatText(1, '+' + n, '#7ce0ff');
-          await say(`${stoneName(ev.line)} +${n}${first ? ' (처음 잡은 보너스!)' : ''} · 모두 ${meta.stones[ev.line]}개`); await wait(350);
+          const was = meta.stones[ev.line] || 0;
+          meta.stones[ev.line] = was + n;
+          SFX.play('stone'); floatText(1, '+' + n, '#7ce0ff');
+          await say(`${stoneName(ev.line)} +${n}${ev.shiny ? ' (색이 다른 개체라 ×' + E.BAL.stones.shiny + '!)' : ''}${first ? ' (처음 잡은 보너스!)' : ''} · 모두 ${meta.stones[ev.line]}개`); await wait(350);
+          if (was < SHINY_COST && meta.stones[ev.line] >= SHINY_COST && !meta.shinyOpen.includes(ev.line)) { SFX.play('sparkle'); await say(`★ ${LINES[ev.line].forms[0].name} 이로치 해방 가능! (타이틀 → 강화석)`); await wait(400); }
         }
         saveMeta();
         if (!ev.cont) end = end || 'caught';   // 무리면 다음 상대가 이어서 나와요
@@ -708,6 +719,8 @@ async function specialFloor(evs, newBiome) {
   for (const ev of evs) {
     if (ev.t === 'biome') await biomeBanner(ev, newBiome);
     else if (ev.t === 'special') {
+      const key = ev.kind === 'shop' ? 'wagon' : 'chest' + ev.grade, firstTime = !meta.events.includes(key);
+      if (firstTime) { meta.events.push(key); saveMeta(); const b = $('banner'); b.innerHTML = `${ev.kind === 'shop' ? '돼지마차 상점' : E.CHEST_NAMES[ev.grade]}<small>처음 발견! · ${ev.kind === 'shop' ? '1000층에 한 번 꼴' : ['드물게', '아주 드물게', '아주아주 드물게'][ev.grade]} 만나요</small>`; b.style.display = 'block'; setTimeout(() => b.style.display = 'none', 1800); }
       if (ev.kind === 'shop') { SFX.play('bell'); await say(ev.text); await wait(900); SFX.play('oink'); }
       else { SFX.play('sparkle'); await say(ev.text); }
       await wait(450);
@@ -851,7 +864,7 @@ function mapSvg(cur, path) {
       + (B.rare ? `<text x="${x + NW / 2 - 2}" y="${y - NH / 2 - 2}" text-anchor="end" font-size="10" fill="#f2c230">★희귀</text>` : '')
       + (i === 0 ? `<text x="${x - NW / 2}" y="${y + NH / 2 + 12}" font-size="10" fill="#4fd6c0">START</text>` : '') + '</g>';
   });
-  return `<svg viewBox="0 0 300 235" font-family="Galmuri11, sans-serif" role="img" aria-label="지역 지도"><style>.curNode{animation:blink .8s steps(1) infinite}</style>${edges}${nodes}${labels}</svg>`;
+  return `<svg viewBox="0 0 300 295" font-family="Galmuri11, sans-serif" role="img" aria-label="지역 지도"><style>.curNode{animation:blink .8s steps(1) infinite}</style>${edges}${nodes}${labels}</svg>`;
 }
 function openMap() {
   const inRun = run && $('sBattle').classList.contains('on');
@@ -925,6 +938,7 @@ async function nextWave() {
   SFX.bgm(bgmFor());
   anim(1, 'appear', 500);
   if (run.kind === 'boss' || run.kind === 'final') { scene.warn = { t0: now(), dur: 1500 }; SFX.play('boss'); }
+  else if (run.group) { SFX.play('horde'); shake(2, 500); flash('#3a2030', 180); }
   else SFX.play('appear');
   if (E.enemyMon(run).shiny) { await wait(450); shinyFx(1); await say(`반짝! 색이 다른 ${josa(E.formOf(E.enemyMon(run)).name, '이', '가')} 나타났다!`); await wait(500); }
   for (const ev of evs) {
@@ -1030,7 +1044,7 @@ function showRewards(regen = true) {
   const SHOP = [['potion', '상처약'], ['gpotion', '좋은 상처약'], ['revive', '기상 알람'], ['salve', '만능 연고'], ['firstaid', '구급 상자'], ['cube1', '일반볼']];
   const hurt = run.party.some(m => m.hp > 0 && m.hp < E.maxHp(m)), dead = run.party.some(m => m.hp <= 0);
   openSheet(`<div class="rwHead"><b>웨이브 ${w} 클리어!</b><span class="row"><img class="ico" alt="" src="${iconURL('coin')}"><b style="font-size:15px">${run.money}</b></span></div>
-    <p style="margin:-4px 0 8px;color:#6b5d44">보상 ${rewards.length}개 중 1개를 골라요 · ${E.tierOdds(run).map((v, i) => `${TIER_NAMES[i]} ${+v.toFixed(1)}%`).join(' · ')}${run.wave % 10 === 0 ? ' · <b style="color:#b07a00">보스 보상: 레전더리 1칸 확정</b>' : ''}</p>
+    <p style="margin:-4px 0 8px;color:#6b5d44">보상 ${rewards.length}개 중 1개를 골라요 · ${E.tierOdds(run).map((v, i) => `${TIER_NAMES[i]} ${+v.toFixed(1)}%`).join(' · ')}${run.wave % 10 === 0 ? ' · <b style="color:#b07a00">보스 보상: 레전더리 1칸 확정</b>' : run.kind === 'chest' && run.chest && run.chest.grade ? ` · <b style="color:#b07a00">${run.chest.grade === 2 ? '황금 상자: 레전더리 1칸 확정' : '은 상자: 첫 칸 에픽 이상'}</b>` : ''}</p>
     <div class="rw">${rewards.map((id, i) => { const it = ITEMS[id], col = TIER_COLORS[it.tier]; return `<button class="pb rwi nt ${it.tier === 2 ? 'leg' : ''}" data-r="${i}" style="box-shadow:inset 0 var(--p) 0 var(--wh),inset 0 calc(-2*var(--p)) 0 ${col}"><span class="ic" style="background:${mix(col, '#ffffff', 0.55)}"><img class="pix" alt="" src="${iconURL(id)}"></span><span><b>${esc(it.name)}</b><span class="tier" style="background:${col}">${TIER_NAMES[it.tier]}</span>${it.move ? noteTag(it.move) : ''}<small>${esc(it.desc)}${it.party ? ` (지금 ${run.perks[id] || 0}/${it.party})` : ''}${it.move ? noteWho(it.move) : ''}</small></span></button>`; }).join('')}</div>
     <div class="shop">
       <button class="pb nt" id="rReroll" ${run.money < rc ? 'disabled' : ''}>${free ? `<img class="pix" alt="" src="${iconURL('freeroll')}">무료 리롤 ×${free}` : `리롤 ${rc}원`}</button>
@@ -1291,7 +1305,11 @@ $('bHow').onclick = () => {
     <p>④ 매 웨이브 뒤 보상 3개 중 1개를 골라요. 리롤할수록 비싸져요. 지닌 도구는 겹쳐서 강해져요. 보상 화면의 상점에서는 돈으로 상처약·부활 같은 회복 도구를 살 수 있어요.</p>
     <p>⑤ 야생 몬스터는 볼로 잡으면 이번 판 동안 동료가 돼요. 일반볼 1배, 에픽볼 2배, 레전더리볼은 99% 확률이에요. 스타터는 뽑기로만 늘어나요.</p>
     <p>⑤-2 보상은 일반 91.7% · 에픽 8% · 레전더리 0.3% 등급으로 나와요(네잎클로버로 레전더리 확률 상승). 뽑기 1회권은 일반, 5회권은 에픽, 10회권은 레전더리 보상이에요. 리롤은 할 때마다 비싸져요.</p>
-    <p>⑥ 지역은 8곳. 10웨이브마다 열린 길 중 하나로 이동해요. 길마다 열릴 확률이 다르고, ★희귀 지역에서만 나오는 캐릭터가 있어요. 희귀 보상 '지도'가 있으면 갈 곳을 직접 골라요. 웨이브 숫자를 누르면 지도를 볼 수 있어요.</p>
+    <p>⑥ 지역은 10곳. 10웨이브마다 열린 길 중 하나로 이동해요. 길마다 열릴 확률이 다르고, ★희귀 지역에서만 나오는 캐릭터가 있어요. 희귀 보상 '지도'가 있으면 갈 곳을 직접 골라요. 웨이브 숫자를 누르면 지도를 볼 수 있어요.</p>
+    <p>⑥-2 21층부터 가끔(야생 층의 5%) 야생 무리가 나와요. 보통 2마리, 아주 드물게 7마리까지! 앞의 하나를 잡거나 쓰러뜨리면 다음이 나오고, 이기면 돈을 더 받아요(4마리 이상이면 보상 칸 +1).</p>
+    <p>⑥-3 아주 드물게 싸우지 않는 층이 나와요. 돼지마차 상점(0.1%): 모든 물건을 돈으로 팔지만 아주 비싸요(물건마다 한 번에 9개까지). 보물상자(0.5%): 나무·은·황금 상자에서 돈이 쏟아지고, 은·황금 상자는 그 층 보상도 좋아져요.</p>
+    <p>⑥-4 보상에 '기술 노트'가 나와요. 일반·고급 기술은 일반 보상, 희귀는 에픽, 영웅·전설은 레전더리 보상이에요. 파티가 지금 배울 수 있는 기술만 나오고, 기술이 4개면 잊을 기술을 골라요.</p>
+    <p>⑥-5 야생에서 잡을 때마다 그 캐릭터의 강화석이 쌓여요(판이 끝나도 남아요). 타이틀의 '강화석'에서 확인하고, 999개로 이로치(색이 다른 모습)를 해방하면 시작할 때 켜고 끌 수 있어요. 고유 패시브 해방은 곧 열려요.</p>
     <p>⑦ 전투 첫 턴의 교체는 공짜. 상성을 보고 선두를 바꾸세요.</p>
     <p>⑧ 대사창을 누르면 글이 바로 넘어가요. 속도 버튼으로 1~3배속. 설정에서 글자 속도·주사위 연출·진동도 바꿀 수 있어요.</p>
     <p>⑨ 판은 층을 시작할 때마다 자동 저장돼요. 앱을 닫아도 타이틀의 '이어하기'로 계속할 수 있어요.</p></div>
@@ -1300,4 +1318,4 @@ $('bHow').onclick = () => {
 };
 renderTitle();
 fitAll();
-window.__dot = { get run() { return run; }, E, SFX, scene, openInfo, fx: { fxCast, fxHit, fxStatus, fxBuff, fxHeal, fxFaint, dmgNum, anim, hitStop, shake, fxAdd, now, fxCastStatus, fxDebuff, fxVol, fxGuard, fxField, fxTime } };
+window.__dot = { get run() { return run; }, E, SFX, scene, openInfo, FORMS, LINES, fx: { fxCast, fxHit, fxStatus, fxBuff, fxHeal, fxFaint, dmgNum, anim, hitStop, shake, fxAdd, now, fxCastStatus, fxDebuff, fxVol, fxGuard, fxField, fxTime } };

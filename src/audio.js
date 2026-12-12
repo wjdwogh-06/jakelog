@@ -91,6 +91,7 @@ const SFX = (() => {
     oink: () => { tone(330, 0.09, { type: 'square', vol: 0.07, to: 200 }); tone(300, 0.12, { type: 'square', vol: 0.07, to: 160, delay: 0.13 }); noise(0.05, { freq: 900, vol: 0.05, delay: 0.13 }); },
     sparkle: () => arp([96, 100, 103, 108, 103, 108], 0.035, { type: 'triangle', vol: 0.05 }),
     chest: () => { tone(150, 0.16, { type: 'sawtooth', vol: 0.06, to: 260 }); noise(0.1, { freq: 1200, vol: 0.12, delay: 0.14 }); arp([72, 76, 79, 84, 88], 0.06, { type: 'triangle', vol: 0.13, delay: 0.2 }); },
+    horde: () => { for (let k = 0; k < 4; k++) { noise(0.09, { freq: 320, vol: 0.2, delay: k * 0.11 }); tone(98 + k * 12, 0.1, { type: 'square', vol: 0.06, delay: k * 0.11 }); } tone(196, 0.3, { type: 'sawtooth', vol: 0.05, delay: 0.45, to: 260 }); },
     stone: () => { arp([84, 91, 96], 0.05, { type: 'triangle', vol: 0.1 }); tone(1975, 0.3, { type: 'sine', vol: 0.04, delay: 0.15 }); },
     unlock: () => { arp([60, 64, 67, 72, 76, 79, 84], 0.07, { type: 'square', vol: 0.07 }); arp([84, 88, 91, 96], 0.09, { type: 'triangle', vol: 0.1, delay: 0.5 }); noise(0.4, { freq: 6000, hp: true, vol: 0.05, delay: 0.5 }); },
     guard: () => { tone(880, 0.16, { type: 'triangle', vol: 0.09, to: 1320 }); tone(1320, 0.12, { vol: 0.04, delay: 0.06 }); },
