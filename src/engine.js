@@ -3,7 +3,7 @@ const ENGINE_DATA = (typeof module !== 'undefined') ? require('./data.js') : nul
 const D = ENGINE_DATA || { ATK_TYPES, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, MOVES, MOVE_GRADES, GRADE_ORDER, EFFECTS, FIELDS, WARP, LINES, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_ODDS, NOTE_TIER };
 
 const BAL = {
-  maxWave: 200, startLevel: 5, budget: 10, party: 6, levelCap: 999,
+  maxWave: 200, startLevel: 5, budget: 10, party: 7, levelCap: 999,   // party: 파티 최대 마릿수
   wildLevel: w => Math.max(2, Math.round(1 + w * 1.05 + w * w * 0.0006)),
   trained: 1.1, enemyScale: w => 1 + Math.min(w, 200) * 0.0022 + Math.max(0, w - 200) * 0.004,
   bossHp: w => Math.min(2.6, 1.3 + w / 60), finalHp: 2.6, endlessBossHp: w => 2.6 + (w - 200) / 100,

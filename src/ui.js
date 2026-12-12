@@ -128,7 +128,7 @@ function renderStart() {
     return `<button class="cell ${sel ? 'sel' : ''} ${un ? '' : 'lock'} ${infoLine === L.id ? 'ins' : ''}" data-l="${L.id}"><span class="cs" style="${lineGrade(L) ? `background:${TIER_COLORS[lineGrade(L)]};color:#fff` : ''}">${L.cost}</span>${un && shinyOn(L.id) ? '<b class="shyc">★</b>' : ''}<img class="pix" alt="" src="${spriteURL(L.forms[0].id, !un, un && shinyOn(L.id))}"><div class="nm">${un ? esc(L.forms[0].name) : '???'}</div></button>`;
   }).join('');
   renderInfo();
-  $('slots').innerHTML = Array.from({ length: 6 }, (_, i) => picks[i] != null ? `<div class="f"><img class="pix" alt="" src="${spriteURL(LINES[picks[i]].forms[0].id, false, shinyOn(picks[i]))}"></div>` : '<div></div>').join('');
+  $('slots').innerHTML = Array.from({ length: E.BAL.party }, (_, i) => picks[i] != null ? `<div class="f"><img class="pix" alt="" src="${spriteURL(LINES[picks[i]].forms[0].id, false, shinyOn(picks[i]))}"></div>` : '<div></div>').join('');
   $('bGo').disabled = !picks.length;
 }
 function renderInfo() {
@@ -211,8 +211,8 @@ $('startGrid').addEventListener('click', e => {
     if (picks.includes(id)) { picks = picks.filter(x => x !== id); SFX.play('back'); }
     else {
       const used = picks.reduce((a, x) => a + LINES[x].cost, 0);
-      if (picks.length >= 6) toast('파티는 최대 6마리!', true);
-      else if (used + LINES[id].cost > 10) toast('코스트가 부족해요', true);
+      if (picks.length >= E.BAL.party) toast(`파티는 최대 ${E.BAL.party}마리!`, true);
+      else if (used + LINES[id].cost > E.BAL.budget) toast('코스트가 부족해요', true);
       else { picks.push(id); SFX.play('select'); }
     }
   }
@@ -1303,7 +1303,7 @@ $('bHow').onclick = () => {
     <p>③-3 화상·독·마비·잠듦·부패·동상 같은 상태이상과 출혈·과열·냉기·균열 같은 쌓이는 효과, 장판(비·꽃밭 등)이 있어요. '정보' 버튼이나 캐릭터 카드를 누르면 기술 설명과 지금 걸린 효과를 볼 수 있어요. 상태이상은 만능 연고·구급 상자로 고쳐요.</p>
     <p>③-4 층을 시작할 때마다 16면 주사위를 굴려요. 판마다 좋은 면 8 · 나쁜 면 4 · 필드 4개가 정해지고, 나온 효과는 그 층 동안 이어져요. 화면의 주사위 칩을 누르면 16면을 모두 볼 수 있어요.</p>
     <p>④ 매 웨이브 뒤 보상 3개 중 1개를 골라요. 리롤할수록 비싸져요. 지닌 도구는 겹쳐서 강해져요. 보상 화면의 상점에서는 돈으로 상처약·부활 같은 회복 도구를 살 수 있어요.</p>
-    <p>⑤ 야생 몬스터는 볼로 잡으면 이번 판 동안 동료가 돼요. 일반볼 1배, 에픽볼 2배, 레전더리볼은 99% 확률이에요. 스타터는 뽑기로만 늘어나요.</p>
+    <p>⑤ 야생 몬스터는 볼로 잡으면 이번 판 동안 동료가 돼요(파티는 최대 7마리). 일반볼 1배, 에픽볼 2배, 레전더리볼은 99% 확률이에요. 스타터는 뽑기로만 늘어나요.</p>
     <p>⑤-2 보상은 일반 91.7% · 에픽 8% · 레전더리 0.3% 등급으로 나와요(네잎클로버로 레전더리 확률 상승). 뽑기 1회권은 일반, 5회권은 에픽, 10회권은 레전더리 보상이에요. 리롤은 할 때마다 비싸져요.</p>
     <p>⑥ 지역은 10곳. 10웨이브마다 열린 길 중 하나로 이동해요. 길마다 열릴 확률이 다르고, ★희귀 지역에서만 나오는 캐릭터가 있어요. 희귀 보상 '지도'가 있으면 갈 곳을 직접 골라요. 웨이브 숫자를 누르면 지도를 볼 수 있어요.</p>
     <p>⑥-2 21층부터 가끔(야생 층의 5%) 야생 무리가 나와요. 보통 2마리, 아주 드물게 7마리까지! 앞의 하나를 잡거나 쓰러뜨리면 다음이 나오고, 이기면 돈을 더 받아요(4마리 이상이면 보상 칸 +1).</p>

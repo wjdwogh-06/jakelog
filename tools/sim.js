@@ -37,7 +37,7 @@ function playRun(seed, starters, opts = {}) {
       else {
         const e = E.enemyMon(run);
         const ratio = e.hp / E.maxHp(e);
-        if (opts.catch && run.kind === 'wild' && run.party.length < 6 && ratio < 0.5 && run.bag.cube > 0) action = { kind: 'ball', ball: 'cube' };
+        if (opts.catch && run.kind === 'wild' && run.party.length < E.BAL.party && ratio < 0.5 && run.bag.cube > 0) action = { kind: 'ball', ball: 'cube' };
         else action = { kind: 'move', i: bestMoveIdx(run) };
       }
       const ev = E.act(run, action);

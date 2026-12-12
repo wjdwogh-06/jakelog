@@ -24,7 +24,7 @@ function playWave(run, trace) {
     const e = E.enemyMon(run);
     let a;
     if (run.needSwitch) a = { kind: 'switch', i: run.party.findIndex((m, i) => m.hp > 0 && i !== run.active) };
-    else if (run.kind === 'wild' && run.party.length < 6 && e.hp < E.maxHp(e) * 0.5 && run.bag.cube > 0) a = { kind: 'ball', ball: 'cube' };
+    else if (run.kind === 'wild' && run.party.length < E.BAL.party && e.hp < E.maxHp(e) * 0.5 && run.bag.cube > 0) a = { kind: 'ball', ball: 'cube' };
     else a = { kind: 'move', i: bestMove(run) };
     const ev = E.act(run, a);
     while (E.nextCatch(run)) E.addCaught(run);
