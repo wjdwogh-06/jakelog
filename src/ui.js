@@ -305,6 +305,7 @@ function renderHud() {
   $('hWave').textContent = run.wave; $('hMax').textContent = run.mode === 'classic' ? '/200' : '/∞'; $('hBiome').textContent = E.curBiome(run).name;
   $('hMoney').textContent = run.money; $('hCube').textContent = run.bag.cube + run.bag.gcube + run.bag.mcube;
   const st = Math.floor((run.wave - 1) / 10) * 10 + 1;
+  if (typeof renderDiceChip === 'function') renderDiceChip();
   $('pips').innerHTML = Array.from({ length: 10 }, (_, i) => { const w = st + i; return `<i class="${w < run.wave ? 'd' : w === run.wave ? 'c' : w % 10 === 0 ? 'b' : w % 10 === 5 ? 't' : ''}"></i>`; }).join('');
 }
 $('icCoin').src = iconURL('coin'); $('icCube').src = iconURL('cube'); $('icTicket').src = iconURL('ticket10');
@@ -315,12 +316,12 @@ function renderMoves() {
     if (!id) return `<div class="mv nt" style="border:var(--p) dashed var(--nav3);display:grid;place-items:center;color:var(--nav3);font-size:11px">빈 기술칸</div>`;
     const mv = MOVES[id];
     let ef = '';
-    if (!mv.buff) { const m = typeMult(mv.type, E.formOf(e).types); ef = m > 1 ? '<span class="ef" style="background:#2c8a4e">유리</span>' : m < 1 ? '<span class="ef" style="background:#8a7f9a">불리</span>' : ''; }
+    if (!mv.buff) { const m = E.effMult(run, mv.type, E.formOf(e).types); ef = m > 1 ? '<span class="ef" style="background:#2c8a4e">유리</span>' : m < 1 ? '<span class="ef" style="background:#8a7f9a">불리</span>' : ''; }
     return `<button class="pb mv nt" data-i="${i}"><span class="ti" style="background:${TYPES[mv.type].color}"><img alt="" src="${typeIconURL(mv.type)}"></span><span class="t">${esc(mv.name)}<small>${mv.buff ? (mv.buff === 'atk' ? '공격 1단계 업' : '방어 1단계 업') : `위력 ${mv.pow} · 명중 ${mv.acc}`}</small></span>${ef}</button>`;
   });
   $('moves').innerHTML = slots.join('');
   const wild = run.kind === 'wild';
-  $('bBag').disabled = !wild; $('bRun').disabled = !wild;
+  $('bBag').disabled = !wild || run.fx === 'noball'; $('bRun').disabled = !wild;
 }
 function setEnabled(on) {
   document.querySelectorAll('#moves .pb, .acts .pb').forEach(b => { if (b.id !== 'bSpeed') b.disabled = !on; });
@@ -552,7 +553,11 @@ async function nextWave() {
   for (const ev of evs) {
     if (ev.t === 'biome') { const b = $('banner'); b.innerHTML = `${ev.rare ? '★ ' : ''}${esc(ev.name)}${ev.rare ? ' ★' : ''}<small>${newBiome ? '새 지역 발견! · ' : ''}${ev.rare ? '희귀 지역 · ' : ''}파티 전원 회복!</small>`; b.style.display = 'block'; SFX.play('heal'); await wait(1500); b.style.display = 'none'; renderCard(0); }
     else if (ev.t === 'msg') { await say(ev.text); await wait(450); }
+    else if (ev.t === 'dice') { $('bDice').style.display = 'none'; await say('주사위를 굴린다!'); await rollDice(ev.face, ev.fx); await say(`주사위 ${ev.face} · [${DICE_FX[ev.fx].name}] ${DICE_FX[ev.fx].desc}`); await wait(350); }
+    else if (ev.t === 'heal') { renderCard(0); SFX.play('heal'); await say(ev.text); await wait(350); }
+    else if (ev.t === 'status') { renderCard(ev.side); if (ev.st) SFX.play('status'); await say(ev.text); await wait(350); }
   }
+  renderMoves();
   prompt_();
   setEnabled(true);
 }
@@ -630,7 +635,7 @@ function afterCatch() {
 let rewards = [];
 function showRewards(regen = true) {
   if (regen) { rewards = E.genRewards(run); if (rewards.some(id => ITEMS[id].tier >= 2)) setTimeout(() => SFX.play('level'), 200); }
-  const w = run.wave, free = run.perks.freeroll || 0, rc = free ? 0 : E.shopPrice(run, 'reroll'), pp = E.shopPrice(run, 'potion'), cp = E.shopPrice(run, 'cube1');
+  const w = run.wave, free = (run.perks.freeroll || 0) + (run.fxFree || 0), rc = free ? 0 : E.shopPrice(run, 'reroll'), pp = E.shopPrice(run, 'potion'), cp = E.shopPrice(run, 'cube1');
   openSheet(`<div class="rwHead"><b>웨이브 ${w} 클리어!</b><span class="row"><img class="ico" alt="" src="${iconURL('coin')}"><b style="font-size:15px">${run.money}</b></span></div>
     <p style="margin:-4px 0 8px;color:#6b5d44">보상 ${rewards.length}개 중 1개를 골라요 · ${E.tierOdds(run).map((v, i) => `${TIER_NAMES[i]} ${+v.toFixed(1)}%`).join(' · ')}${run.wave % 10 === 0 ? ' · <b style="color:#b07a00">보스 보상: 레전더리 1칸 확정</b>' : ''}</p>
     <div class="rw">${rewards.map((id, i) => { const it = ITEMS[id], col = TIER_COLORS[it.tier]; return `<button class="pb rwi nt ${it.tier === 2 ? 'leg' : ''}" data-r="${i}" style="box-shadow:inset 0 var(--p) 0 var(--wh),inset 0 calc(-2*var(--p)) 0 ${col}"><span class="ic" style="background:${mix(col, '#ffffff', 0.55)}"><img class="pix" alt="" src="${iconURL(id)}"></span><span><b>${esc(it.name)}</b><span class="tier" style="background:${col}">${TIER_NAMES[it.tier]}</span><small>${esc(it.desc)}${it.party ? ` (지금 ${run.perks[id] || 0}/${it.party})` : ''}</small></span></button>`; }).join('')}</div>
@@ -642,7 +647,7 @@ function showRewards(regen = true) {
     </div>
     <button class="pb dk nt" id="rSkip" style="width:100%;margin-top:6px">보상 없이 다음 웨이브</button>`, true);
   $('sheet').querySelectorAll('[data-r]').forEach(b => b.onclick = () => { SFX.play('select'); takeReward(rewards[+b.dataset.r]); });
-  $('rReroll').onclick = () => { if (free) run.perks.freeroll--; else { run.money -= rc; run.rerolls++; } renderHud(); SFX.play('reroll'); showRewards(true); };
+  $('rReroll').onclick = () => { if (run.fxFree) run.fxFree--; else if (free) run.perks.freeroll--; else { run.money -= rc; run.rerolls++; } renderHud(); SFX.play('reroll'); showRewards(true); };
   $('rPotion').onclick = () => pickTarget('potion', false, pp);
   $('rCube').onclick = () => { run.money -= cp; run.bag.cube++; renderHud(); SFX.play('coin'); toast('일반볼 +1'); showRewards(false); };
   $('rParty').onclick = () => {

@@ -160,6 +160,27 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .pcard{right:6px;bottom:6px;width:min(56%,240px)}
 .boss{font:10px/1 var(--f);background:var(--red);color:#fff;padding:2px 4px;border:2px solid var(--ink)}
 .banner{position:absolute;left:0;right:0;top:40%;text-align:center;font:18px/1.4 var(--F);color:var(--wh);background:var(--ink);border-block:var(--p) solid var(--gold);padding:8px 0;display:none;text-shadow:2px 2px 0 #000}
+.dchip{position:absolute;right:6px;top:6px;z-index:3;display:none;align-items:center;gap:4px;max-width:38%;padding:3px 7px 3px 4px;background:var(--nav);color:var(--wh);border:var(--p) solid var(--ink);box-shadow:inset 0 calc(-1*var(--p)) 0 var(--k,#888);font:12px/1 var(--f)}
+.dchip img{width:18px;height:18px}
+.dchip b{font:15px/1 var(--F);color:var(--gold)}
+.dchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dlay{position:absolute;inset:0;z-index:6;display:none;cursor:pointer}
+.dlay.on{display:block}
+.dlay canvas{position:absolute;left:0;top:0}
+.dcard{position:absolute;left:50%;bottom:7%;width:min(92%,330px);transform:translateX(-50%) scale(.6);opacity:0;display:flex;align-items:center;gap:8px;padding:7px 9px;background:var(--cr);color:var(--ink);border:var(--p) solid var(--ink);box-shadow:inset 0 var(--p) 0 var(--wh),inset 0 calc(-1*var(--p)) 0 var(--cr2);transition:transform .18s steps(4),opacity .12s steps(3)}
+.dcard.on{transform:translateX(-50%) scale(1);opacity:1}
+.dcard .dnum{flex:none;width:38px;height:38px;display:grid;place-items:center;color:#fff;font:20px/1 var(--F);border:var(--p) solid var(--ink);text-shadow:2px 2px 0 var(--ink)}
+.dcard .dtx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.dcard .dtx b{font:16px/1.2 var(--F)}
+.dcard .dtx small{font:12px/1.3 var(--f);color:#4a3f5c}
+.dcard .dkind{flex:none;font:11px/1 var(--f);color:#fff;padding:3px 5px;border:2px solid var(--ink)}
+.dlist{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.dface{display:flex;gap:6px;align-items:flex-start;padding:5px;background:#fff6e0;border:2px solid var(--cr3);font-size:12px;line-height:1.25}
+.dface.on{border-color:var(--ink);background:#fff0b8;box-shadow:0 0 0 2px var(--gold)}
+.dface .dn{flex:none;width:22px;height:22px;display:grid;place-items:center;color:#fff;font:12px/1 var(--F);border:2px solid var(--ink)}
+.dface b{display:block;font:13px/1.2 var(--F)}
+.dface small{display:block;color:#6b5d44;font-size:11px}
+@media (max-width:360px){.dlist{grid-template-columns:1fr}}
 .banner small{display:block;font:12px var(--f);color:var(--teal)}
 .dlg{position:relative;min-height:64px;padding:9px 12px 10px;font:15px/1.45 var(--F);background:var(--nav);color:var(--wh);border:var(--p) solid var(--ink);box-shadow:inset 0 0 0 var(--p) var(--cr2),inset 0 0 0 calc(2*var(--p)) var(--nav)}
 .dlg .arw{position:absolute;right:12px;bottom:8px;color:var(--gold);animation:blink .7s steps(1) infinite;display:none}
@@ -187,6 +208,8 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
     <div class="card ecard pf nt" id="eCard"></div>
     <div class="card pcard pf nt" id="pCard"></div>
     <div class="banner" id="banner"></div>
+    <button class="dchip nt" id="bDice" aria-label="이번 층 주사위 효과"><img class="pix" alt="" id="dChipI"><b id="dChipN">-</b><span id="dChipT"></span></button>
+    <div class="dlay" id="dLay"><canvas id="dCv"></canvas><div class="dcard nt" id="dCard"></div></div>
   </div>
   <div class="dlg nt" id="dlg"><span id="logText">…</span><span class="arw">▼</span></div>
   <div class="moves" id="moves"></div>
@@ -530,10 +553,45 @@ const TIER_COLORS = ['#8a8f99', '#9b59d6', '#e8a91c'];
 const GACHA_ODDS = [75, 22, 3];
 const lineGrade = L => L.cost >= 8 ? 2 : L.cost >= 3 ? 1 : 0;
 
+// ===== 16면 주사위 (층을 시작할 때 굴려서 그 층 동안 효과 적용) =====
+// kind: good 좋음 / bad 나쁨 / field 양쪽 모두에 적용
+const DICE_FX = {
+  crit:   { name: '행운의 일격',   kind: 'good', desc: '내 급소 확률 +25%' },
+  rage:   { name: '분노',          kind: 'good', desc: '내가 주는 피해 +30%' },
+  wall:   { name: '철벽',          kind: 'good', desc: '내가 받는 피해 -30%' },
+  swift:  { name: '질풍',          kind: 'good', desc: '내 동료가 항상 먼저 행동' },
+  vamp:   { name: '흡혈의 밤',     kind: 'good', desc: '입힌 피해의 25%만큼 체력 회복' },
+  combo:  { name: '연속 공격',     kind: 'good', desc: '공격한 뒤 30% 확률로 한 번 더' },
+  spring: { name: '회복의 샘',     kind: 'good', desc: '턴이 끝날 때마다 체력 6% 회복' },
+  fresh:  { name: '상쾌한 출발',   kind: 'good', desc: '시작할 때 파티 전원 체력 30% 회복 + 상태이상 회복' },
+  immune: { name: '면역',          kind: 'good', desc: '이번 층 내 동료는 상태이상에 걸리지 않음' },
+  weak:   { name: '적 약화',       kind: 'good', desc: '적 레벨 -3' },
+  gold:   { name: '황금비',        kind: 'good', desc: '이번 층 승리 돈 ×2' },
+  xp:     { name: '경험치 폭풍',   kind: 'good', desc: '이번 층 경험치 ×2' },
+  catch:  { name: '포획의 날',     kind: 'good', desc: '볼 포획 확률 ×2' },
+  bonus:  { name: '보너스 보상',   kind: 'good', desc: '이번 층 보상 칸 +1' },
+  lucky:  { name: '행운 상자',     kind: 'good', desc: '이번 층 보상의 에픽·레전더리 확률 ×3' },
+  reroll: { name: '공짜 리롤',     kind: 'good', desc: '이번 층 보상 리롤 1번 공짜' },
+  strong: { name: '거센 적',       kind: 'bad', desc: '적 레벨 +3' },
+  slow:   { name: '둔한 발',       kind: 'bad', desc: '적이 항상 먼저 행동' },
+  dark:   { name: '깜깜한 밤',     kind: 'bad', desc: '내 기술 명중률 -20' },
+  poor:   { name: '빈털터리',      kind: 'bad', desc: '이번 층 승리 돈 0원' },
+  noball: { name: '볼 금지',       kind: 'bad', desc: '이번 층은 볼을 던질 수 없음' },
+  regen:  { name: '적 재생',       kind: 'bad', desc: '적이 턴마다 체력 6% 회복' },
+  cursed: { name: '저주받은 출발', kind: 'bad', desc: '선두 동료가 독에 걸린 채 시작' },
+  stingy: { name: '초라한 보상',   kind: 'bad', desc: '이번 층 보상 칸 -1' },
+  glass:  { name: '유리 대포',     kind: 'field', desc: '양쪽 모두 주는 피해 +50%' },
+  reverse:{ name: '거꾸로 상성',   kind: 'field', desc: '양쪽 모두 유리·불리 상성이 뒤바뀜' },
+};
+for (const t of ['fire', 'water', 'leaf', 'elec', 'sweet', 'shadow'])
+  DICE_FX['f_' + t] = { name: `${TYPES[t].name} 축제`, kind: 'field', type: t, desc: `양쪽 모두 ${TYPES[t].name} 기술 위력 ×1.5` };
+const DICE_MIX = { good: 8, bad: 4, field: 4 };   // 판마다 주사위 16면 구성 (32종 중에서 뽑음)
+const DICE_KIND = { good: { name: '좋음', color: '#2c8a4e' }, bad: { name: '나쁨', color: '#c0392b' }, field: { name: '필드', color: '#1f8a99' } };
+
 
 // ===== 도트로그 엔진 (화면과 분리된 게임 규칙) =====
 const ENGINE_DATA = (typeof module !== 'undefined') ? require('./data.js') : null;
-const D = ENGINE_DATA || { STATUS, STATUS_BY_TYPE, TYPES, STRONG, typeMult, MOVES, LINES, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_ODDS };
+const D = ENGINE_DATA || { DICE_FX, DICE_MIX, DICE_KIND, STATUS, STATUS_BY_TYPE, TYPES, STRONG, typeMult, MOVES, LINES, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_ODDS };
 
 const BAL = {
   maxWave: 200, startLevel: 5, budget: 10, party: 6, levelCap: 999,
@@ -643,7 +701,30 @@ function newRun(lineIds, seed, mode = 'classic') {
   const rng = mulberry32(seed || (Date.now() & 0xffffffff));
   const party = lineIds.map(id => { const m = newMon(D.LINES[id].forms[0].id, BAL.startLevel); m.trained = true; m.hp = maxHp(m); return m; });
   return { rng, seed, mode, wave: 0, party, active: 0, money: 100, bag: { cube: 5, gcube: 0, mcube: 0, map: 0 }, perks: {}, biome: 0, path: [0], nextBiome: null,
-    rerolls: 0, enemy: [], ei: 0, kind: 'wild', stages: [{}, {}], log: [], over: false, won: false, caughtLines: [] };
+    rerolls: 0, enemy: [], ei: 0, kind: 'wild', stages: [{}, {}], log: [], over: false, won: false, caughtLines: [],
+    die: buildDie(rng), face: 0, fx: null, fxFree: 0 };
+}
+// ---------- 16면 주사위 ----------
+// 판마다 32종 효과 중 좋음 8·나쁨 4·필드 4를 뽑아 1~16번 면에 배치
+function buildDie(rng) {
+  const out = [];
+  for (const kind of ['good', 'bad', 'field']) {
+    const pool = Object.keys(D.DICE_FX).filter(k => D.DICE_FX[k].kind === kind);
+    for (let i = 0; i < D.DICE_MIX[kind]; i++) out.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+  }
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+  return out;
+}
+const fx = (run, id) => run.fx === id;
+function rollDie(run) {
+  const i = Math.floor(run.rng() * run.die.length);
+  run.face = i + 1; run.fx = run.die[i];
+  return run.face;
+}
+// 주사위 효과까지 반영한 상성 배율
+function effMult(run, type, types) {
+  if (!fx(run, 'reverse')) return D.typeMult(type, types);
+  return types.reduce((a, t) => { const m = D.typeMult(type, [t]); return a * (m > 1 ? 0.7 : m < 1 ? 1.5 : 1); }, 1);
 }
 const curBiome = run => D.BIOMES[run.biome];
 // 다음 지역 후보: 각 길이 확률로 열린다 (항상 열린 길은 1)
@@ -685,6 +766,8 @@ function startWave(run) {
     ev.push({ t: 'biome', id: run.biome, name: D.BIOMES[run.biome].name, rare: !!D.BIOMES[run.biome].rare });
   }
   const biome = curBiome(run);
+  rollDie(run);
+  run.fxFree = fx(run, 'reroll') ? 1 : 0;
   run.kind = waveKind(w, run.mode);
   run.battleOver = false;
   run.stages = [{}, {}];
@@ -692,7 +775,7 @@ function startWave(run) {
   run.berryUsed = {}; run.bandUsed = {}; run.transUsed = {}; run.turn = 0;
   run.needSwitch = false;
   if (playerMon(run).hp <= 0) run.active = Math.max(0, run.party.findIndex(m => m.hp > 0));
-  const L = BAL.wildLevel(w);
+  const L = Math.max(2, BAL.wildLevel(w) + (fx(run, 'weak') ? -3 : fx(run, 'strong') ? 3 : 0));
   if (run.kind === 'wild') {
     const lineId = chooseLine(rng, biome, w).id;
     const lv = L + Math.floor(rng() * 3) - 1;
@@ -720,6 +803,12 @@ function startWave(run) {
     ev.push({ t: 'msg', text: run.mode === 'classic' ? `최종보스 ${D.FORMS.boss.name}가 화면을 뒤덮는다!` : `${w}층의 대형 보스 ${D.FORMS.boss.name}가 나타났다!` });
   }
   for (const m of run.enemy) { m.scale = BAL.enemyScale(w); }
+  ev.push({ t: 'dice', face: run.face, fx: run.fx });
+  if (fx(run, 'fresh')) {
+    for (const m of run.party) if (m.hp > 0) { m.hp = Math.min(maxHp(m), m.hp + Math.ceil(maxHp(m) * 0.3)); m.status = null; m.sleep = 0; }
+    const a = playerMon(run); ev.push({ t: 'heal', side: 0, hp: a.hp, max: maxHp(a), text: '상쾌한 바람! 파티 전원이 기운을 차렸다.' });
+  }
+  if (fx(run, 'cursed') && !playerMon(run).status) inflict(run, playerMon(run), 0, 'psn', ev);
   return ev;
 }
 
@@ -732,10 +821,15 @@ function calcDamage(run, att, def, move, as, ds) {
   const A = stat(att, 'atk', run.stages[as]), Df = stat(def, 'def', run.stages[ds]);
   const base = ((2 * att.level / 5 + 2) * move.pow * A / Df) / 50 + 2;
   const stab = formOf(att).types.includes(move.type) ? 1.5 : 1;
-  const eff = D.typeMult(move.type, formOf(def).types);
-  const crit = rng() < 1 / 16 + 0.08 * (att.held.glasses || 0);
+  const eff = effMult(run, move.type, formOf(def).types);
+  const crit = rng() < 1 / 16 + 0.08 * (att.held.glasses || 0) + (as === 0 && fx(run, 'crit') ? 0.25 : 0);
   const ts = att.held['ts_' + move.type] ? 1.5 : 1;
-  const dmg = Math.max(1, Math.floor(base * stab * eff * ts * (crit ? 1.5 : 1) * (0.85 + rng() * 0.15)));
+  let dice = 1;
+  if (as === 0 && fx(run, 'rage')) dice *= 1.3;
+  if (ds === 0 && fx(run, 'wall')) dice *= 0.7;
+  if (fx(run, 'glass')) dice *= 1.5;
+  if (run.fx && D.DICE_FX[run.fx].type === move.type) dice *= 1.5;
+  const dmg = Math.max(1, Math.floor(base * stab * eff * ts * dice * (crit ? 1.5 : 1) * (0.85 + rng() * 0.15)));
   return { dmg, eff, crit };
 }
 
@@ -750,7 +844,7 @@ function useMove(run, side, moveId, ev) {
   }
   if (att.status === 'par' && run.rng() < 0.25) { ev.push({ t: 'msg', text: `${who}은(는) 몸이 저려서 움직일 수 없다!` }); return; }
   ev.push({ t: 'use', side, text: `${who}의 ${move.name}!`, move: moveId });
-  if (run.rng() * 100 >= move.acc) { ev.push({ t: 'miss', side: 1 - side }); ev.push({ t: 'msg', text: '하지만 빗나갔다!' }); return; }
+  if (run.rng() * 100 >= move.acc - (side === 0 && fx(run, 'dark') ? 20 : 0)) { ev.push({ t: 'miss', side: 1 - side }); ev.push({ t: 'msg', text: '하지만 빗나갔다!' }); return; }
   if (move.buff) {
     const st = run.stages[side];
     if ((st[move.buff] || 0) >= 3) { ev.push({ t: 'msg', text: '더 이상 오르지 않는다!' }); return; }
@@ -791,6 +885,10 @@ function useMove(run, side, moveId, ev) {
     const h = Math.min(maxHp(att) - att.hp, Math.max(1, Math.floor(dmg * 0.1 * att.held.fang)));
     if (h > 0) { att.hp += h; ev.push({ t: 'heal', side, hp: att.hp, max: maxHp(att), text: `${formOf(att).name}은(는) 체력을 흡수했다!` }); }
   }
+  if (side === 0 && fx(run, 'vamp') && dmg > 0 && att.hp > 0 && att.hp < maxHp(att)) {
+    const h = Math.min(maxHp(att) - att.hp, Math.max(1, Math.floor(dmg * 0.25)));
+    att.hp += h; ev.push({ t: 'heal', side, hp: att.hp, max: maxHp(att), text: `흡혈의 밤! ${formOf(att).name}은(는) 체력을 빨아들였다.` });
+  }
   if (def.hp > 0 && def.held.berry && def.hp <= maxHp(def) / 2 && !run.berryUsed[key]) {
     run.berryUsed[key] = true;
     def.hp = Math.min(maxHp(def), def.hp + Math.floor(maxHp(def) * 0.25 * def.held.berry));
@@ -799,6 +897,7 @@ function useMove(run, side, moveId, ev) {
 }
 
 function inflict(run, m, side, st, ev) {
+  if (side === 0 && fx(run, 'immune')) return;
   m.status = st; m.sleep = st === 'slp' ? 1 + Math.floor(run.rng() * 3) : 0;
   const nm = (side === 1 && run.kind === 'wild' ? '야생 ' : '') + formOf(m).name;
   const txt = { psn: `${nm}은(는) 독에 걸렸다!`, brn: `${nm}은(는) 화상을 입었다!`, par: `${nm}은(는) 마비되었다!`, slp: `${nm}은(는) 잠들어 버렸다!` }[st];
@@ -815,6 +914,12 @@ function endOfTurn(run, ev) {
     ev.push({ t: 'msg', text: `${formOf(m).name}은(는) ${m.status === 'psn' ? '독' : '화상'} 때문에 아파한다!` });
     ev.push({ t: 'hit', side, dmg: d, eff: 1, crit: false, hp: m.hp, max: maxHp(m), dot: m.status });
   }
+  for (const [side, on, txt] of [[0, fx(run, 'spring'), '회복의 샘'], [1, fx(run, 'regen'), '적 재생']]) {
+    const m = side === 0 ? playerMon(run) : enemyMon(run);
+    if (!on || !m || m.hp <= 0 || m.hp >= maxHp(m)) continue;
+    m.hp = Math.min(maxHp(m), m.hp + Math.max(1, Math.floor(maxHp(m) * 0.06)));
+    ev.push({ t: 'heal', side, hp: m.hp, max: maxHp(m), text: `${txt}! ${formOf(m).name}의 체력이 조금 회복됐다.` });
+  }
   if (enemyMon(run).hp <= 0) onEnemyFaint(run, ev);
   if (playerMon(run).hp <= 0 && !run.over) onPlayerFaint(run, ev);
 }
@@ -827,7 +932,7 @@ function enemyChoice(run) {
   let best = atks[0], bv = -1;
   for (const id of atks) {
     const mv = D.MOVES[id];
-    const v = mv.pow * mv.acc * D.typeMult(mv.type, formOf(p).types) * (formOf(e).types.includes(mv.type) ? 1.5 : 1);
+    const v = mv.pow * mv.acc * effMult(run, mv.type, formOf(p).types) * (formOf(e).types.includes(mv.type) ? 1.5 : 1);
     if (v > bv) { bv = v; best = id; }
   }
   return best;
@@ -861,7 +966,7 @@ function onEnemyFaint(run, ev) {
   const base = expValue(e) * (e.level + 4) / 5 * mult;
   for (const m of run.party) {
     if (m.hp <= 0) continue;
-    let x = base * (m === playerMon(run) ? 1 : BAL.benchShare) * (1 + 0.1 * (run.perks.expboost || 0));
+    let x = base * (m === playerMon(run) ? 1 : BAL.benchShare) * (1 + 0.1 * (run.perks.expboost || 0)) * (fx(run, 'xp') ? 2 : 1);
     if (m.level < e.level) x *= Math.min(2.5, 1 + 0.12 * (e.level - m.level));
     if (m.level > e.level + 4) x = 0;
     else if (m.level > e.level + 2) x *= 0.25;
@@ -879,7 +984,7 @@ function onEnemyFaint(run, ev) {
 function winBattle(run, ev) {
   const coins = run.party.reduce((a, m) => a + (m.held.coin || 0), 0);
   const mult = { wild: 1, trainer: 2.5, boss: 3, final: 5 }[run.kind];
-  const money = Math.floor(BAL.money(run.wave) * mult * (1 + 0.25 * Math.min(3, coins)));
+  const money = fx(run, 'poor') ? 0 : Math.floor(BAL.money(run.wave) * mult * (1 + 0.25 * Math.min(3, coins)) * (fx(run, 'gold') ? 2 : 1));
   run.money += money;
   ev.push({ t: 'win', money, text: `승리! ${money}원을 얻었다.` });
   battleEndPerks(run, ev);
@@ -942,6 +1047,7 @@ function act(run, action) {
     ev.push({ t: 'fled' }); run.battleOver = true;
     return ev;
   }
+  if (action.kind === 'ball' && fx(run, 'noball')) { ev.push({ t: 'msg', text: '주사위 효과 [볼 금지]! 이번 층은 볼을 던질 수 없다.' }); return ev; }
   if (action.kind === 'ball') {
     const b = action.ball;
     run.turn++;
@@ -950,7 +1056,7 @@ function act(run, action) {
     const f = formOf(e), L = D.LINES[f.line];
     let base = L.kind === 'L' ? BAL.catchLegend : L.kind === '1' ? BAL.catchSingle : BAL.catchBase[f.stage];
     const stB = e.status === 'slp' || e.status === 'par' ? 1.5 : e.status ? 1.2 : 1;
-    const chance = b === 'mcube' ? 0.99 : Math.min(1, base * (1 - 0.75 * e.hp / maxHp(e)) * (b === 'gcube' ? 2 : 1) * stB + 0.03);
+    const chance = b === 'mcube' ? 0.99 : Math.min(1, base * (1 - 0.75 * e.hp / maxHp(e)) * (b === 'gcube' ? 2 : 1) * stB * (fx(run, 'catch') ? 2 : 1) + 0.03);
     const ok = run.rng() < chance;
     const shakes = ok ? 3 : Math.min(2, Math.floor(run.rng() * 3 * chance + chance * 2));
     ev.push({ t: 'shake', n: shakes, ok });
@@ -973,11 +1079,15 @@ function act(run, action) {
   const eMove = enemyChoice(run);
   const ps = stat(p, 'spd', run.stages[0]), es = stat(e, 'spd', run.stages[1]);
   const sneak = p.held.sneaker || 0;
-  const playerFirst = (sneak && run.rng() < 0.2 * sneak) || ps > es || (ps === es && run.rng() < 0.5);
+  const playerFirst = fx(run, 'swift') ? true : fx(run, 'slow') ? false : (sneak && run.rng() < 0.2 * sneak) || ps > es || (ps === es && run.rng() < 0.5);
   const order = playerFirst ? [0, 1] : [1, 0];
   for (const side of order) {
     if (playerMon(run).hp <= 0 || enemyMon(run).hp <= 0) break;
     useMove(run, side, side === 0 ? myMove : eMove, ev);
+    if (side === 0 && fx(run, 'combo') && !D.MOVES[myMove].buff && enemyMon(run).hp > 0 && playerMon(run).hp > 0 && run.rng() < 0.3) {
+      ev.push({ t: 'msg', text: '주사위 효과 [연속 공격]! 한 번 더!' });
+      useMove(run, 0, myMove, ev);
+    }
     let stop = false;
     if (enemyMon(run).hp <= 0) { onEnemyFaint(run, ev); stop = true; }
     if (playerMon(run).hp <= 0 && !run.over) { onPlayerFaint(run, ev); stop = true; }
@@ -995,14 +1105,15 @@ function addCaught(run, replaceIdx) {
 
 // ---------- 보상 ----------
 function tierOdds(run) {
-  const o = (D.TIER_ODDS || [91.7, 8, 0.3]), leg = o[2] + 0.2 * ((run.perks && run.perks.clover) || 0);
-  return [100 - o[1] - leg, o[1], leg];
+  const o = (D.TIER_ODDS || [91.7, 8, 0.3]), lk = fx(run, 'lucky') ? 3 : 1;
+  const leg = (o[2] + 0.2 * ((run.perks && run.perks.clover) || 0)) * lk, ep = o[1] * lk;
+  return [100 - ep - leg, ep, leg];
 }
 function rollTier(run) {
   const r = run.rng() * 100, o = tierOdds(run);
   return r < o[2] ? 2 : r < o[2] + o[1] ? 1 : 0;
 }
-function rewardCount(run) { return 3 + Math.min(3, run.perks.basket || 0); }
+function rewardCount(run) { return Math.max(2, 3 + Math.min(3, run.perks.basket || 0) + (fx(run, 'bonus') ? 1 : 0) - (fx(run, 'stingy') ? 1 : 0)); }
 function itemAvailable(run, id) {
   const it = D.ITEMS[id];
   if (it.noPool) return false;
@@ -1082,7 +1193,7 @@ function applyItem(run, id, idx) {
 }
 
 const ENGINE = { BAL, mulberry32, newMon, maxHp, stat, formOf, learnset, nextForm, newRun, startWave, act, addCaught,
-  genRewards, applyItem, shopPrice, rewardCount, tierOdds, curBiome, biomeOptions, pickBiome, isTransition, waveKind, alive, enemyMon, playerMon, checkEvolutions, typeMult: D.typeMult };
+  genRewards, applyItem, shopPrice, rewardCount, tierOdds, effMult, rollDie, buildDie, curBiome, biomeOptions, pickBiome, isTransition, waveKind, alive, enemyMon, playerMon, checkEvolutions, typeMult: D.typeMult };
 
 const PC_ART = {"pal": {"k": "#26232e", "c": "#e9dcb5", "C": "#c4b285", "D": "#9c8a60", "w": "#fff7de", "s": "#2c5953", "S": "#3f7a70", "g": "#8fd6c4", "e": "#0f2624", "b": "#9a6431", "B": "#68411d", "r": "#e0544c", "G": "#62d68f", "t": "#5fe0cc", "L": "#3a3944", "l": "#5d5c6a", "y": "#ffe45c", "Y": "#fff6b0", "a": "#8d8e9c", "m": "#b3b8c4", "M": "#6f7484"}, "sprites": {"pc1": [["................................", "................................", "................................", "................................", "................................", "................................", "................................", "....y......................y....", ".....y....................y.....", "...y........................y...", "......kkkkkkkkkkkkkkkkkkkk......", ".....kbbkwwwwwwwwwwwwwCkbbk.....", "....kbbBkckkkkkkkkkkkkCkBbbk....", "...kbBbBkckggsssssssskCkBbBbk...", "...kbbbBkckgesssssseskCkBbbbk...", "...kbbbBkckssessssesskCkBbbbk...", "...kbbbBkckseesssseeskCkBbbbk...", "....kbbbkcksssssssssskCkbbbk....", "....kbbkkcksssssssssskCkkbbk....", ".....kk.kckSSSeeeeSSSkCk.kk.....", "........kckSSSSSSSSSSkCk........", "........kckkkkkkkkkkkkCk........", ".......kkccccccccwwwwwCk........", "......kLkcttcrccckkkkkCk........", "....kkLkkCCCCCCCCCCCCCCk........", "kkkkLLk.kkkkkkkkkkkkkkkk........", "ammLkk....kLlk....kLlk..........", "kmmk......kLLk....kLLk..........", "ammk......kLLk....kLLk..........", "kkk......kLLLLk..kLLLLk.........", "..........kkkk....kkkk..........", "................................"], ["................................", "................................", "................................", "................................", "................................", "................................", "...Y.......................Y....", "....Y.......................Y...", "................................", ".....y....................Y.....", "......kkkkkkkkkkkkkkkkkkkk......", ".....kbbkwwwwwwwwwwwwwCkbbk.....", "....kbbBkckkkkkkkkkkkkCkBbbk....", "...kbBbBkckggsssssssskCkBbBbk...", "...kbbbBkckgssssssssskCkBbbbk...", "...kbbbBkcksesssssseskCkBbbbk...", "...kbbbBkckssessssesskCkBbbbk...", "....kbbbkckseesssseeskCkbbbk....", "....kbbkkcksssssssssskCkkbbk....", ".....kk.kckSSSeeeeSSSkCk.kk.....", "........kckSSSSSSSSSSkCk........", "........kckkkkkkkkkkkkCk........", ".......kkccccccccwwwwwCk........", "......kLkcttcrccckkkkkCk........", "....kkLkkCCCCCCCCCCCCCCk........", "kkkkLLk.kkkkkkkkkkkkkkkk........", "ammLkk....kLlk....kLlk..........", "kmmk......kLLk....kLLk..........", "ammk......kLLk....kLLk..........", "kkk......kLLLLk..kLLLLk.........", "..........kkkk....kkkk..........", "................................"]], "pc2": [[".......kmmk..........kmmk.......", ".......kmmk..........kmmk.......", "........kkak........kakk........", "..........kakkkkkkkkak..........", "...........kaMmmmmMak...........", "............kMMMMMMk............", "......kkkkkkkkkkkkkkkkkkkk......", ".....kkwwwwwwwwwwwwwwwwwCk......", "....kDkckkkkkkkkkkkkkkkcCk......", "...kDDkckgggsssssssssskcCk......", "..kDDDkckgsssssssssssskcCk......", "..kDttkckssssssssssssskcCk......", "..kDDtkcksssesssssessskcCk......", "..kDDtkcksssesssssessskcCkk.....", "..kDDtkckssssssssssssskcCkLk....", "..kDtLkckssssseeessssskcCkLk....", "..kDLDkckSSSSSSSSSSSSSkcCkkLk...", "..kDLDkckSSSSSSSSSSSSSkcCkkLk...", "..kLttkckkkkkkkkkkkkkkkcCkkLk...", "..kLDDkccccccccccwwwwwwcCkkLk...", "..kLDDkccttcrcccckkkkkkcCkkLk...", "..kLDDkCCCCCCCCCCCCCCCCCCkkLk...", "..kLkkkkkkkkkkkkkkkkkkkkkkkLk...", "..kLk....kLlk......kLlk...kLk...", "..kLk....kLLk......kLLk..kLLLk..", ".kmmmk...kLLk......kLLk..kLLLk..", "ykmmmk...kLLk......kLLk...kkk...", ".kakak...kLLk......kLLk.........", ".yk.ky...kLLk......kLLk.........", "........kLLLLk....kLLLLk........", ".........kkkk......kkkk.........", "................................"], ["........kk............kk........", ".......kmmk..........kmmk.......", ".......kmmak........kammk.......", "........kkkakkkkkkkkakkk........", "...........kaMmmmmMak...........", "............kMMMMMMk............", "......kkkkkkkkkkkkkkkkkkkk......", ".....kkwwwwwwwwwwwwwwwwwCk......", "....kDkckkkkkkkkkkkkkkkcCk......", "...kDDkckgggsssssssssskcCk......", "..kDDDkckgsssssssssssskcCk......", "..kDttkckssssssssssssskcCk......", "..kDDtkckssssssssssssskcCk......", "..kDDtkcksseeessseeesskcCkk.....", "..kDDtkckssssssssssssskcCkLk....", "..kDtLkckssssseeessssskcCkLk....", "..kDLDkckSSSSSSSSSSSSSkcCkkLk...", "..kDLDkckSSSSSSSSSSSSSkcCkkLk...", "..kLttkckkkkkkkkkkkkkkkcCkkLk...", "..kLDDkccccccccccwwwwwwcCkkLk...", "..kLDDkccttcrcccckkkkkkcCkkLk...", "..kLDDkCCCCCCCCCCCCCCCCCCkkLk...", "..kLkkkkkkkkkkkkkkkkkkkkkkkLk...", "..kLk....kLlk......kLlk...kLk...", "..kLk....kLLk......kLLk..kLLLk..", ".ymmmk...kLLk......kLLk..kLLLk..", ".kmmmk...kLLk......kLLk...kkk...", ".kakaky..kLLk......kLLk.........", "..k.k....kLLk......kLLk.........", "y....y..kLLLLk....kLLLLk........", ".........kkkk......kkkk.........", "................................"]], "pc3": [["......kmmY...Y...Y...Ykmmk......", "......kmmk.y...y...y..kmmk......", ".......kkak..........kakk.......", "........kak..........kak........", "........kkkkkkkkkkkkkkkk........", "........kwwwwwkkkkkkkkwk........", "........kcccccktststskck........", "........kcGcrcksssssskck........", "........kccccckkkkkkkkck........", "........kkkkkkkkkkkkkkkk........", "......kkkkkkkkkkkkkkkkkkkk......", "kkkkkkkwwwwwwwwwwwwwwwwwCkkkkkkk", "kwwwwkkcckkkkkkkkkkkkkkcCkkwwwwk", "kkkkkkkcckggsssssssssskcCkkkkkkk", "kkgskkkcckgsessssssesskcCkkkgskk", "kksskkkccksseesssseesskcCkkksskk", "kkkkkkkccksssssssssssskcCkkkkkkk", "ktcGckkccksssseeeesssskcCkktcGck", "kkkkkMkcckSSSSSSSSSSSSkcCkMkkkkk", "....kMkcckkkkkkkkkkkkkkcCkMk....", "...kMkkcttccccccccccccccCkkMk...", "..kmmkkkkkkkkkkkkkkkkkkkkkkmmk..", "..kmmk..kckckckccwwwwwck..kmmk..", "..kmmk..kckckckcckkkkkck..kmmk..", ".kmmmmk.kCkCkCkCCCCCCCCk.kmmmmk.", ".kmmmmkkLkkkkkkkkkkkkkkk.kmmmmk.", "..kkkkkLk.kMMk....kMMk....kkkk..", "...kkkLk..kmMk....kMmk..........", "..kmmLk...kMMk....kMMk..........", "..kmmk...kkMMk....kMMkk.........", "...kk...kMMMMMk..kMMMMMk........", ".........kkkkk....kkkkk........."], ["......kmmk..y...y...y.kmmk......", "......kmmkY...Y...Y...Ymmk......", ".......kkak..........kakk.......", "........kak..........kak........", "........kkkkkkkkkkkkkkkk........", "........kwwwwwkkkkkkkkwk........", "........kcccccktssstskck........", "........kcGcGcksstssskck........", "........kccccckkkkkkkkck........", "........kkkkkkkkkkkkkkkk........", "......kkkkkkkkkkkkkkkkkkkk......", "kkkkkkkwwwwwwwwwwwwwwwwwCkkkkkkk", "kwwwwkkcckkkkkkkkkkkkkkcCkkwwwwk", "kkkkkkkcckggsssssssssskcCkkkkkkk", "kkgskkkcckgsessssssesskcCkkkgskk", "kksskkkccksseesssseesskcCkkksskk", "kkkkkkkccksssssssssssskcCkkkkkkk", "ktcrckkccksssseeeesssskcCkktcrck", "kkkkkMkcckSSSSSSSSSSSSkcCkMkkkkk", "....kMkcckkkkkkkkkkkkkkcCkMk....", "...kMkkcttccccccccccccccCkkMk...", "..kmmkkkkkkkkkkkkkkkkkkkkkkmmk..", "..kmmk..kckckckccwwwwwck..kmmk..", "..kmmk..kckckckcckkkkkck..kmmk..", ".kmmmmk.kCkCkCkCCCCCCCCk.kmmmmk.", ".kmmmmkkLkkkkkkkkkkkkkkk.kmmmmk.", "..kkkkkLk.kMMk....kMMk....kkkk..", "...kkkLk..kmMk....kMmk..........", "..kmmLk...kMMk....kMMk..........", "..kmmk...kkMMk....kMMkk.........", "...kk...kMMMMMk..kMMMMMk........", ".........kkkkk....kkkkk........."]]}};
 // ===== 도트 아이콘 · 비트맵 글꼴 =====
@@ -1326,6 +1437,12 @@ const SFX = (() => {
     evolve: () => { arp([60, 64, 67, 72, 76, 79, 84], 0.07, { vol: 0.08 }); arp([84], 0.5, { vol: 0.08, delay: 0.5 }); arp([48, 55, 60], 0.18, { type: 'triangle', vol: 0.18 }); },
     victory: () => { arp([67, 72, 76, 79, null, 76, 79, null, 84], 0.12, { vol: 0.09 }); arp([48, null, 52, null, 55, null, 60], 0.15, { type: 'triangle', vol: 0.18 }); },
     status: () => { tone(500, 0.08, { type: 'triangle', vol: 0.14, to: 300 }); tone(380, 0.12, { type: 'triangle', vol: 0.12, to: 200, delay: 0.08 }); },
+    diceRoll: () => { for (let i = 0; i < 6; i++) noise(0.025, { freq: 2600 + Math.random() * 1600, vol: 0.07, hp: true, delay: i * 0.045 }); },
+    diceTick: () => tone(1900 + Math.random() * 500, 0.014, { vol: 0.035 }),
+    diceHit: () => { tone(150, 0.09, { type: 'triangle', vol: 0.22, to: 60 }); noise(0.06, { freq: 1300, vol: 0.16 }); },
+    diceGood: () => { arp([72, 76, 79, 84, 88], 0.055, { vol: 0.09 }); tone(2093, 0.12, { type: 'triangle', vol: 0.05, delay: 0.28 }); },
+    diceBad: () => arp([67, 63, 60, 55], 0.085, { type: 'triangle', vol: 0.14 }),
+    diceField: () => arp([67, 74, 79, 74, 79, 86], 0.05, { type: 'triangle', vol: 0.11 }),
     reroll: () => arp([84, 79, 88, 83, 91], 0.03, { vol: 0.05 }),
   };
 
@@ -2244,6 +2361,7 @@ function renderHud() {
   $('hWave').textContent = run.wave; $('hMax').textContent = run.mode === 'classic' ? '/200' : '/∞'; $('hBiome').textContent = E.curBiome(run).name;
   $('hMoney').textContent = run.money; $('hCube').textContent = run.bag.cube + run.bag.gcube + run.bag.mcube;
   const st = Math.floor((run.wave - 1) / 10) * 10 + 1;
+  if (typeof renderDiceChip === 'function') renderDiceChip();
   $('pips').innerHTML = Array.from({ length: 10 }, (_, i) => { const w = st + i; return `<i class="${w < run.wave ? 'd' : w === run.wave ? 'c' : w % 10 === 0 ? 'b' : w % 10 === 5 ? 't' : ''}"></i>`; }).join('');
 }
 $('icCoin').src = iconURL('coin'); $('icCube').src = iconURL('cube'); $('icTicket').src = iconURL('ticket10');
@@ -2254,12 +2372,12 @@ function renderMoves() {
     if (!id) return `<div class="mv nt" style="border:var(--p) dashed var(--nav3);display:grid;place-items:center;color:var(--nav3);font-size:11px">빈 기술칸</div>`;
     const mv = MOVES[id];
     let ef = '';
-    if (!mv.buff) { const m = typeMult(mv.type, E.formOf(e).types); ef = m > 1 ? '<span class="ef" style="background:#2c8a4e">유리</span>' : m < 1 ? '<span class="ef" style="background:#8a7f9a">불리</span>' : ''; }
+    if (!mv.buff) { const m = E.effMult(run, mv.type, E.formOf(e).types); ef = m > 1 ? '<span class="ef" style="background:#2c8a4e">유리</span>' : m < 1 ? '<span class="ef" style="background:#8a7f9a">불리</span>' : ''; }
     return `<button class="pb mv nt" data-i="${i}"><span class="ti" style="background:${TYPES[mv.type].color}"><img alt="" src="${typeIconURL(mv.type)}"></span><span class="t">${esc(mv.name)}<small>${mv.buff ? (mv.buff === 'atk' ? '공격 1단계 업' : '방어 1단계 업') : `위력 ${mv.pow} · 명중 ${mv.acc}`}</small></span>${ef}</button>`;
   });
   $('moves').innerHTML = slots.join('');
   const wild = run.kind === 'wild';
-  $('bBag').disabled = !wild; $('bRun').disabled = !wild;
+  $('bBag').disabled = !wild || run.fx === 'noball'; $('bRun').disabled = !wild;
 }
 function setEnabled(on) {
   document.querySelectorAll('#moves .pb, .acts .pb').forEach(b => { if (b.id !== 'bSpeed') b.disabled = !on; });
@@ -2491,7 +2609,11 @@ async function nextWave() {
   for (const ev of evs) {
     if (ev.t === 'biome') { const b = $('banner'); b.innerHTML = `${ev.rare ? '★ ' : ''}${esc(ev.name)}${ev.rare ? ' ★' : ''}<small>${newBiome ? '새 지역 발견! · ' : ''}${ev.rare ? '희귀 지역 · ' : ''}파티 전원 회복!</small>`; b.style.display = 'block'; SFX.play('heal'); await wait(1500); b.style.display = 'none'; renderCard(0); }
     else if (ev.t === 'msg') { await say(ev.text); await wait(450); }
+    else if (ev.t === 'dice') { $('bDice').style.display = 'none'; await say('주사위를 굴린다!'); await rollDice(ev.face, ev.fx); await say(`주사위 ${ev.face} · [${DICE_FX[ev.fx].name}] ${DICE_FX[ev.fx].desc}`); await wait(350); }
+    else if (ev.t === 'heal') { renderCard(0); SFX.play('heal'); await say(ev.text); await wait(350); }
+    else if (ev.t === 'status') { renderCard(ev.side); if (ev.st) SFX.play('status'); await say(ev.text); await wait(350); }
   }
+  renderMoves();
   prompt_();
   setEnabled(true);
 }
@@ -2569,7 +2691,7 @@ function afterCatch() {
 let rewards = [];
 function showRewards(regen = true) {
   if (regen) { rewards = E.genRewards(run); if (rewards.some(id => ITEMS[id].tier >= 2)) setTimeout(() => SFX.play('level'), 200); }
-  const w = run.wave, free = run.perks.freeroll || 0, rc = free ? 0 : E.shopPrice(run, 'reroll'), pp = E.shopPrice(run, 'potion'), cp = E.shopPrice(run, 'cube1');
+  const w = run.wave, free = (run.perks.freeroll || 0) + (run.fxFree || 0), rc = free ? 0 : E.shopPrice(run, 'reroll'), pp = E.shopPrice(run, 'potion'), cp = E.shopPrice(run, 'cube1');
   openSheet(`<div class="rwHead"><b>웨이브 ${w} 클리어!</b><span class="row"><img class="ico" alt="" src="${iconURL('coin')}"><b style="font-size:15px">${run.money}</b></span></div>
     <p style="margin:-4px 0 8px;color:#6b5d44">보상 ${rewards.length}개 중 1개를 골라요 · ${E.tierOdds(run).map((v, i) => `${TIER_NAMES[i]} ${+v.toFixed(1)}%`).join(' · ')}${run.wave % 10 === 0 ? ' · <b style="color:#b07a00">보스 보상: 레전더리 1칸 확정</b>' : ''}</p>
     <div class="rw">${rewards.map((id, i) => { const it = ITEMS[id], col = TIER_COLORS[it.tier]; return `<button class="pb rwi nt ${it.tier === 2 ? 'leg' : ''}" data-r="${i}" style="box-shadow:inset 0 var(--p) 0 var(--wh),inset 0 calc(-2*var(--p)) 0 ${col}"><span class="ic" style="background:${mix(col, '#ffffff', 0.55)}"><img class="pix" alt="" src="${iconURL(id)}"></span><span><b>${esc(it.name)}</b><span class="tier" style="background:${col}">${TIER_NAMES[it.tier]}</span><small>${esc(it.desc)}${it.party ? ` (지금 ${run.perks[id] || 0}/${it.party})` : ''}</small></span></button>`; }).join('')}</div>
@@ -2581,7 +2703,7 @@ function showRewards(regen = true) {
     </div>
     <button class="pb dk nt" id="rSkip" style="width:100%;margin-top:6px">보상 없이 다음 웨이브</button>`, true);
   $('sheet').querySelectorAll('[data-r]').forEach(b => b.onclick = () => { SFX.play('select'); takeReward(rewards[+b.dataset.r]); });
-  $('rReroll').onclick = () => { if (free) run.perks.freeroll--; else { run.money -= rc; run.rerolls++; } renderHud(); SFX.play('reroll'); showRewards(true); };
+  $('rReroll').onclick = () => { if (run.fxFree) run.fxFree--; else if (free) run.perks.freeroll--; else { run.money -= rc; run.rerolls++; } renderHud(); SFX.play('reroll'); showRewards(true); };
   $('rPotion').onclick = () => pickTarget('potion', false, pp);
   $('rCube').onclick = () => { run.money -= cp; run.bag.cube++; renderHud(); SFX.play('coin'); toast('일반볼 +1'); showRewards(false); };
   $('rParty').onclick = () => {
@@ -2761,6 +2883,228 @@ $('bHow').onclick = () => {
 renderTitle();
 fitAll();
 window.__dot = { get run() { return run; }, E, SFX, scene };
+
+// ===== 16면 주사위 =====
+// 8각 쌍뿔(위 8면 + 아래 8면) 모양을 3D로 돌려서, 한 픽셀씩 직접 칠한다 (안티앨리어싱 없음 → 도트 느낌 유지)
+const DIE = (() => {
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  const mmul = (A, B) => { const C = new Array(9); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) C[i * 3 + j] = A[i * 3] * B[j] + A[i * 3 + 1] * B[3 + j] + A[i * 3 + 2] * B[6 + j]; return C; };
+  const mvec = (M, v) => [M[0] * v[0] + M[1] * v[1] + M[2] * v[2], M[3] * v[0] + M[4] * v[1] + M[5] * v[2], M[6] * v[0] + M[7] * v[1] + M[8] * v[2]];
+  const rot = (u, a) => { const [x, y, z] = norm(u), c = Math.cos(a), s = Math.sin(a), t = 1 - c; return [t * x * x + c, t * x * y - s * z, t * x * z + s * y, t * x * y + s * z, t * y * y + c, t * y * z - s * x, t * x * z - s * y, t * y * z + s * x, t * z * z + c]; };
+
+  // 모양: 허리 8각형 + 위·아래 꼭짓점. 마주 보는 면의 합은 17 (진짜 주사위처럼)
+  const ring = [], H = 1.2;
+  for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; ring.push([Math.cos(a), 0, Math.sin(a)]); }
+  const TOPN = [1, 9, 3, 11, 5, 13, 7, 15];
+  const faces = [];
+  const add = (apex, a, b, num) => {
+    let v = [apex, a, b], n = norm(cross(sub(a, apex), sub(b, apex)));
+    const c = [(apex[0] + a[0] + b[0]) / 3, (apex[1] + a[1] + b[1]) / 3, (apex[2] + a[2] + b[2]) / 3];
+    if (dot(n, c) < 0) { v = [apex, b, a]; n = n.map(x => -x); }
+    faces.push({ v, n, c, apex, num });
+  };
+  for (let k = 0; k < 8; k++) add([0, H, 0], ring[k], ring[(k + 1) % 8], TOPN[k]);
+  for (let k = 0; k < 8; k++) add([0, -H, 0], ring[k], ring[(k + 1) % 8], 17 - TOPN[(k + 4) % 8]);
+
+  // 결과 면이 정면을 보고, 꼭짓점이 위를 향하게 서는 자세 (+살짝 기울여 입체감)
+  const TILT = mmul(rot([0, 1, 0], -0.05), rot([1, 0, 0], -0.4));
+  function restPose(num) {
+    const f = faces.find(x => x.num === num) || faces[0];
+    const z = f.n, u = norm(sub(f.apex, f.c));
+    const y = norm(sub(u, z.map(v => v * dot(u, z)))), x = cross(y, z);
+    return mmul(TILT, [x[0], x[1], x[2], y[0], y[1], y[2], z[0], z[1], z[2]]);
+  }
+
+  // 색 (상아색 주사위)
+  const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  const RAMP = ['#fffbf0', '#f7ebcf', '#e8d3a8', '#cbad7c', '#9c7c52'].map(hex);
+  const EDGE = hex('#a88a5e'), OUT = hex('#1b1726'), INK = hex('#3b2030'), INK2 = hex('#9a7a58');
+  const L = norm([-0.35, 0.5, 0.8]);
+
+  const cache = {};
+  function surface(DS) {
+    if (!cache[DS]) { const c = document.createElement('canvas'); c.width = c.height = DS; const x = c.getContext('2d'); cache[DS] = { c, x, img: x.createImageData(DS, DS) }; }
+    return cache[DS];
+  }
+  // R: 회전, S: 반지름(픽셀), opts.hi: 강조할 면 번호, opts.hiCol: 그 면 숫자 색
+  function render(R, S, DS, opts = {}) {
+    const sf = surface(DS), d = sf.img.data;
+    d.fill(0);
+    const set = (x, y, c) => { if (x < 0 || y < 0 || x >= DS || y >= DS) return; const i = (y * DS + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; };
+    const P = v => { const p = mvec(R, v); return [DS / 2 + p[0] * S, DS / 2 - p[1] * S, p[2]]; };
+    const vis = [];
+    for (const f of faces) {
+      const nw = mvec(R, f.n);
+      if (nw[2] <= 0.02) continue;
+      vis.push({ f, nw, z: mvec(R, f.c)[2], p: f.v.map(P) });
+    }
+    vis.sort((a, b) => a.z - b.z);
+    for (const o of vis) {
+      const lum = dot(o.nw, L);
+      const tone = lum > 0.9 ? 0 : lum > 0.72 ? 1 : lum > 0.5 ? 2 : lum > 0.25 ? 3 : 4;
+      o.col = RAMP[tone];
+      const [[ax, ay], [bx, by], [cx, cy]] = o.p;
+      const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+      if (Math.abs(area) < 1e-6) continue;
+      const x0 = Math.max(0, Math.floor(Math.min(ax, bx, cx))), x1 = Math.min(DS - 1, Math.ceil(Math.max(ax, bx, cx)));
+      const y0 = Math.max(0, Math.floor(Math.min(ay, by, cy))), y1 = Math.min(DS - 1, Math.ceil(Math.max(ay, by, cy)));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const X = x + 0.5, Y = y + 0.5;
+        const w0 = ((bx - X) * (cy - Y) - (by - Y) * (cx - X)) / area, w1 = ((cx - X) * (ay - Y) - (cy - Y) * (ax - X)) / area;
+        if (w0 >= -1e-3 && w1 >= -1e-3 && 1 - w0 - w1 >= -1e-3) set(x, y, o.col);
+      }
+    }
+    // 모서리 선
+    const line = (x0, y0, x1, y1, c) => {
+      x0 = Math.round(x0 - 0.5); y0 = Math.round(y0 - 0.5); x1 = Math.round(x1 - 0.5); y1 = Math.round(y1 - 0.5);
+      const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+      let e = dx + dy;
+      for (;;) { set(x0, y0, c); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
+    };
+    for (const o of vis) if (o.nw[2] > 0.12) for (let k = 0; k < 3; k++) { const a = o.p[k], b = o.p[(k + 1) % 3]; line(a[0], a[1], b[0], b[1], EDGE); }
+    // 숫자 (정면에 가까운 면만)
+    for (const o of vis) {
+      if (o.nw[2] < 0.5) continue;
+      const s = String(o.f.num), w = s.length * 4 - 1;
+      const cp = P(o.f.c), ap = P(o.f.apex);
+      const ox = Math.round(cp[0] - w / 2 + (cp[0] - ap[0]) * 0.08), oy = Math.round(cp[1] - 2.5 + (cp[1] - ap[1]) * 0.12);
+      const col = opts.hi === o.f.num && opts.hiCol ? hex(opts.hiCol) : o.nw[2] > 0.78 ? INK : INK2;
+      [...s].forEach((ch, i) => FONT35[ch].forEach((r, gy) => [...r].forEach((px, gx) => { if (px === '#') set(ox + i * 4 + gx, oy + gy, col); })));
+    }
+    // 바깥 테두리
+    const a = new Uint8Array(DS * DS);
+    for (let i = 0; i < DS * DS; i++) a[i] = d[i * 4 + 3];
+    for (let y = 0; y < DS; y++) for (let x = 0; x < DS; x++) {
+      if (a[y * DS + x]) continue;
+      if ((x > 0 && a[y * DS + x - 1]) || (x < DS - 1 && a[y * DS + x + 1]) || (y > 0 && a[(y - 1) * DS + x]) || (y < DS - 1 && a[(y + 1) * DS + x])) set(x, y, OUT);
+    }
+    sf.x.putImageData(sf.img, 0, 0);
+    return sf.c;
+  }
+  const randAxis = () => norm([Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1]);
+  return { faces, restPose, render, rot, mmul, randAxis };
+})();
+
+// 작은 아이콘(HUD 칩용)
+function dieIconURL(num) {
+  const c = DIE.render(DIE.restPose(num || 16), 6.2, 18);
+  return c.toDataURL();
+}
+
+// ---------- 굴리는 연출 ----------
+const DICE_T = { fall: 380, b1: 720, b2: 900, rest: 1150, hold: 1700 };
+function diceKindCol(fxId) { return DICE_KIND[DICE_FX[fxId].kind].color; }
+function renderDiceChip() {
+  const el = $('bDice');
+  if (!run || !run.fx || run.diceShown !== run.wave) { el.style.display = 'none'; return; }
+  const f = DICE_FX[run.fx];
+  el.style.display = 'flex';
+  el.style.setProperty('--k', diceKindCol(run.fx));
+  $('dChipI').src = dieIconURL(run.face);
+  $('dChipN').textContent = run.face;
+  $('dChipT').textContent = f.name;
+}
+function rollDice(face, fxId) {
+  return new Promise(resolve => {
+    const lay = $('dLay'), cv = $('dCv'), card = $('dCard');
+    const { W, H, s } = stageDim;
+    cv.width = W; cv.height = H; cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px';
+    const g = cv.getContext('2d');
+    const DS = Math.max(40, Math.min(64, Math.round(Math.min(W, H) * 0.34) & ~1)), S0 = DS * 0.33;
+    const f = DICE_FX[fxId], kc = diceKindCol(fxId);
+    const final = DIE.restPose(face), axis = DIE.randAxis(), spins = (5 + Math.random() * 2) * Math.PI;
+    const groundY = Math.round(H * 0.6), sp = () => speed;
+    const parts = [];
+    let t0 = now(), skip = false, revealed = false, done = false, lastTick = 0, flyT = 0;
+    card.className = 'dcard nt'; card.innerHTML = '';
+    lay.classList.add('on');
+    SFX.play('diceRoll');
+    const dust = (x, y, n, col) => { for (let i = 0; i < n; i++) parts.push({ x, y, vx: (Math.random() - 0.5) * 2.4, vy: -Math.random() * 1.2, life: 1, col, sz: Math.random() < 0.4 ? 2 : 1 }); };
+    const hits = [DICE_T.fall, DICE_T.b1, DICE_T.b2];
+    let hitIdx = 0;
+    const reveal = () => {
+      revealed = true;
+      SFX.play(f.kind === 'good' ? 'diceGood' : f.kind === 'bad' ? 'diceBad' : 'diceField');
+      for (let i = 0; i < 26; i++) { const a = Math.random() * Math.PI * 2, v = 0.8 + Math.random() * 1.8; parts.push({ x: W / 2, y: groundY - S0, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.6, life: 1.4, col: i % 3 ? kc : '#ffffff', sz: i % 4 ? 1 : 2, spark: true }); }
+      card.innerHTML = `<div class="dnum" style="background:${kc}">${face}</div><div class="dtx"><b>${esc(f.name)}</b><small>${esc(f.desc)}</small></div><span class="dkind" style="background:${kc}">${DICE_KIND[f.kind].name}</span>`;
+      card.classList.add('on');
+    };
+    const finish = () => { if (done) return; done = true; run.diceShown = run.wave; lay.classList.remove('on'); card.classList.remove('on'); g.clearRect(0, 0, W, H); renderDiceChip(); resolve(); };
+    lay.onclick = () => { if (!revealed) skip = true; else if (!flyT) flyT = now(); };
+    const frame = () => {
+      if (done) return;
+      let t = (now() - t0) * sp();
+      if (skip && t < DICE_T.rest) { t0 = now() - DICE_T.rest / sp(); t = DICE_T.rest; hitIdx = 3; }
+      g.clearRect(0, 0, W, H);
+      // 배경 살짝 어둡게
+      const dim = Math.min(1, t / 250) * (flyT ? Math.max(0, 1 - (now() - flyT) * sp() / 300) : 1);
+      g.fillStyle = `rgba(14,11,22,${0.45 * dim})`; g.fillRect(0, 0, W, H);
+      // 위치: 떨어짐 → 두 번 튕김 → 멈춤
+      let x, y;
+      const X0 = W * 0.22, X1 = W * 0.5;
+      if (t < DICE_T.fall) { const k = t / DICE_T.fall; x = X0 + (X1 - X0) * 0.55 * k; y = -DS + (groundY + DS) * k * k; }
+      else if (t < DICE_T.b1) { const k = (t - DICE_T.fall) / (DICE_T.b1 - DICE_T.fall); x = X0 + (X1 - X0) * (0.55 + 0.35 * k); y = groundY - H * 0.2 * 4 * k * (1 - k); }
+      else if (t < DICE_T.b2) { const k = (t - DICE_T.b1) / (DICE_T.b2 - DICE_T.b1); x = X0 + (X1 - X0) * (0.9 + 0.1 * k); y = groundY - H * 0.07 * 4 * k * (1 - k); }
+      else { x = X1; y = groundY; }
+      while (hitIdx < hits.length && t >= hits[hitIdx]) { SFX.play('diceHit'); dust(x, groundY + S0 * 0.9, 8 - hitIdx * 2, '#d9cfb8'); hitIdx++; }
+      // 회전: 점점 느려지다가 결과 면에서 정확히 멈춤
+      const k = Math.min(1, t / DICE_T.rest), ease = 1 - Math.pow(1 - k, 3);
+      const R = DIE.mmul(final, DIE.rot(axis, spins * (1 - ease)));
+      if (!revealed && now() - lastTick > (60 + ease * 140) / sp() && k < 0.98) { lastTick = now(); SFX.play('diceTick'); }
+      if (t >= DICE_T.rest && !revealed) reveal();
+      // 크기: 멈출 때 살짝 튀어오름, 끝나면 작아지며 오른쪽 위 칩으로 날아감
+      let S = S0, fx_ = 0, fy_ = 0;
+      if (revealed) { const r = (t - DICE_T.rest) / 260; if (r < 1) S = S0 * (1 + 0.18 * Math.sin(r * Math.PI)); }
+      if (flyT) {
+        const q = Math.min(1, (now() - flyT) * sp() / 320), e = q * q;
+        S = S0 * (1 - 0.8 * e); fx_ = (W - 18 - x) * e; fy_ = (14 - y) * e;
+        if (q >= 1) return finish();
+      } else if (revealed && t > DICE_T.rest + DICE_T.hold) flyT = now();
+      // 그림자
+      const hgt = Math.max(0, groundY - y), sw = Math.max(4, Math.round(S0 * (1.1 - hgt / H)));
+      if (!flyT) { g.fillStyle = 'rgba(0,0,0,0.35)'; for (let dy = -1; dy <= 1; dy++) { const hw = Math.round(sw * Math.sqrt(1 - (dy / 2) ** 2)); g.fillRect(Math.round(x - hw), Math.round(groundY + S0 * 1.05 + dy), hw * 2, 1); } }
+      // 결과 빛 고리
+      if (revealed && !flyT) {
+        const r = (t - DICE_T.rest) / 500;
+        if (r < 1) { g.fillStyle = kc; const rad = S0 * (1.1 + r * 1.3); for (let a = 0; a < 48; a++) { if ((a + Math.floor(r * 10)) % 3 === 0) continue; const an = a / 48 * Math.PI * 2; g.fillRect(Math.round(x + Math.cos(an) * rad), Math.round(y + Math.sin(an) * rad * 0.9), 2, 2); } }
+      }
+      // 주사위
+      const img = DIE.render(R, S, DS, revealed ? { hi: face, hiCol: kc } : {});
+      g.drawImage(img, Math.round(x + fx_ - DS / 2), Math.round(y + fy_ - DS / 2));
+      // 먼지·반짝이
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const p = parts[i]; p.x += p.vx * sp(); p.y += p.vy * sp(); p.vy += 0.06 * sp(); p.life -= 0.03 * sp();
+        if (p.life <= 0) { parts.splice(i, 1); continue; }
+        g.globalAlpha = Math.min(1, p.life); g.fillStyle = p.col;
+        if (p.spark && p.sz === 2) { g.fillRect(Math.round(p.x) - 1, Math.round(p.y), 3, 1); g.fillRect(Math.round(p.x), Math.round(p.y) - 1, 1, 3); }
+        else g.fillRect(Math.round(p.x), Math.round(p.y), p.sz, p.sz);
+        g.globalAlpha = 1;
+      }
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+}
+
+// ---------- 이번 판 주사위 16면 보기 ----------
+function openDiceSheet() {
+  if (!run) return;
+  const rows = run.die.map((id, i) => {
+    const f = DICE_FX[id], kc = DICE_KIND[f.kind].color, on = run.face === i + 1;
+    return `<div class="dface ${on ? 'on' : ''}"><span class="dn" style="background:${kc}">${i + 1}</span><span><b>${esc(f.name)}</b><small>${esc(f.desc)}</small></span></div>`;
+  }).join('');
+  const cnt = k => run.die.filter(id => DICE_FX[id].kind === k).length;
+  openSheet(`<h3><img class="pix" alt="" src="${dieIconURL(run.face || 16)}" style="width:28px;height:28px;vertical-align:middle"> 이번 판 주사위</h3>
+    <p style="margin:-4px 0 8px;color:#6b5d44;font-size:12px">층을 시작할 때마다 굴려요. 면마다 확률 1/16 · 좋음 ${cnt('good')} · 나쁨 ${cnt('bad')} · 필드 ${cnt('field')}</p>
+    <div class="dlist">${rows}</div><button class="pb dk nt" id="dClose" style="width:100%;margin-top:8px">닫기</button>`);
+  $('dClose').onclick = closeSheet;
+}
+$('bDice').onclick = () => { SFX.play('select'); openDiceSheet(); };
+
+window.__dot.DIE = DIE; window.__dot.rollDice = rollDice;
 
 }
 </script>

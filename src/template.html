@@ -160,6 +160,27 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .pcard{right:6px;bottom:6px;width:min(56%,240px)}
 .boss{font:10px/1 var(--f);background:var(--red);color:#fff;padding:2px 4px;border:2px solid var(--ink)}
 .banner{position:absolute;left:0;right:0;top:40%;text-align:center;font:18px/1.4 var(--F);color:var(--wh);background:var(--ink);border-block:var(--p) solid var(--gold);padding:8px 0;display:none;text-shadow:2px 2px 0 #000}
+.dchip{position:absolute;right:6px;top:6px;z-index:3;display:none;align-items:center;gap:4px;max-width:38%;padding:3px 7px 3px 4px;background:var(--nav);color:var(--wh);border:var(--p) solid var(--ink);box-shadow:inset 0 calc(-1*var(--p)) 0 var(--k,#888);font:12px/1 var(--f)}
+.dchip img{width:18px;height:18px}
+.dchip b{font:15px/1 var(--F);color:var(--gold)}
+.dchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dlay{position:absolute;inset:0;z-index:6;display:none;cursor:pointer}
+.dlay.on{display:block}
+.dlay canvas{position:absolute;left:0;top:0}
+.dcard{position:absolute;left:50%;bottom:7%;width:min(92%,330px);transform:translateX(-50%) scale(.6);opacity:0;display:flex;align-items:center;gap:8px;padding:7px 9px;background:var(--cr);color:var(--ink);border:var(--p) solid var(--ink);box-shadow:inset 0 var(--p) 0 var(--wh),inset 0 calc(-1*var(--p)) 0 var(--cr2);transition:transform .18s steps(4),opacity .12s steps(3)}
+.dcard.on{transform:translateX(-50%) scale(1);opacity:1}
+.dcard .dnum{flex:none;width:38px;height:38px;display:grid;place-items:center;color:#fff;font:20px/1 var(--F);border:var(--p) solid var(--ink);text-shadow:2px 2px 0 var(--ink)}
+.dcard .dtx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.dcard .dtx b{font:16px/1.2 var(--F)}
+.dcard .dtx small{font:12px/1.3 var(--f);color:#4a3f5c}
+.dcard .dkind{flex:none;font:11px/1 var(--f);color:#fff;padding:3px 5px;border:2px solid var(--ink)}
+.dlist{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.dface{display:flex;gap:6px;align-items:flex-start;padding:5px;background:#fff6e0;border:2px solid var(--cr3);font-size:12px;line-height:1.25}
+.dface.on{border-color:var(--ink);background:#fff0b8;box-shadow:0 0 0 2px var(--gold)}
+.dface .dn{flex:none;width:22px;height:22px;display:grid;place-items:center;color:#fff;font:12px/1 var(--F);border:2px solid var(--ink)}
+.dface b{display:block;font:13px/1.2 var(--F)}
+.dface small{display:block;color:#6b5d44;font-size:11px}
+@media (max-width:360px){.dlist{grid-template-columns:1fr}}
 .banner small{display:block;font:12px var(--f);color:var(--teal)}
 .dlg{position:relative;min-height:64px;padding:9px 12px 10px;font:15px/1.45 var(--F);background:var(--nav);color:var(--wh);border:var(--p) solid var(--ink);box-shadow:inset 0 0 0 var(--p) var(--cr2),inset 0 0 0 calc(2*var(--p)) var(--nav)}
 .dlg .arw{position:absolute;right:12px;bottom:8px;color:var(--gold);animation:blink .7s steps(1) infinite;display:none}
@@ -187,6 +208,8 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
     <div class="card ecard pf nt" id="eCard"></div>
     <div class="card pcard pf nt" id="pCard"></div>
     <div class="banner" id="banner"></div>
+    <button class="dchip nt" id="bDice" aria-label="이번 층 주사위 효과"><img class="pix" alt="" id="dChipI"><b id="dChipN">-</b><span id="dChipT"></span></button>
+    <div class="dlay" id="dLay"><canvas id="dCv"></canvas><div class="dcard nt" id="dCard"></div></div>
   </div>
   <div class="dlg nt" id="dlg"><span id="logText">…</span><span class="arw">▼</span></div>
   <div class="moves" id="moves"></div>
@@ -306,6 +329,7 @@ const PC_ART = /*PCART*/;
 /*SPRITES*/
 /*SCENES*/
 /*UI*/
+/*DICE*/
 }
 </script>
 </body>

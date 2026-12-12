@@ -86,6 +86,12 @@ const SFX = (() => {
     evolve: () => { arp([60, 64, 67, 72, 76, 79, 84], 0.07, { vol: 0.08 }); arp([84], 0.5, { vol: 0.08, delay: 0.5 }); arp([48, 55, 60], 0.18, { type: 'triangle', vol: 0.18 }); },
     victory: () => { arp([67, 72, 76, 79, null, 76, 79, null, 84], 0.12, { vol: 0.09 }); arp([48, null, 52, null, 55, null, 60], 0.15, { type: 'triangle', vol: 0.18 }); },
     status: () => { tone(500, 0.08, { type: 'triangle', vol: 0.14, to: 300 }); tone(380, 0.12, { type: 'triangle', vol: 0.12, to: 200, delay: 0.08 }); },
+    diceRoll: () => { for (let i = 0; i < 6; i++) noise(0.025, { freq: 2600 + Math.random() * 1600, vol: 0.07, hp: true, delay: i * 0.045 }); },
+    diceTick: () => tone(1900 + Math.random() * 500, 0.014, { vol: 0.035 }),
+    diceHit: () => { tone(150, 0.09, { type: 'triangle', vol: 0.22, to: 60 }); noise(0.06, { freq: 1300, vol: 0.16 }); },
+    diceGood: () => { arp([72, 76, 79, 84, 88], 0.055, { vol: 0.09 }); tone(2093, 0.12, { type: 'triangle', vol: 0.05, delay: 0.28 }); },
+    diceBad: () => arp([67, 63, 60, 55], 0.085, { type: 'triangle', vol: 0.14 }),
+    diceField: () => arp([67, 74, 79, 74, 79, 86], 0.05, { type: 'triangle', vol: 0.11 }),
     reroll: () => arp([84, 79, 88, 83, 91], 0.03, { vol: 0.05 }),
   };
 

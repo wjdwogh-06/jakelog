@@ -230,4 +230,39 @@ const TIER_COLORS = ['#8a8f99', '#9b59d6', '#e8a91c'];
 const GACHA_ODDS = [75, 22, 3];
 const lineGrade = L => L.cost >= 8 ? 2 : L.cost >= 3 ? 1 : 0;
 
-if (typeof module !== 'undefined') module.exports = { STATUS, STATUS_BY_TYPE, TYPES, STRONG, typeMult, MOVES, LINES, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, lineGrade };
+// ===== 16면 주사위 (층을 시작할 때 굴려서 그 층 동안 효과 적용) =====
+// kind: good 좋음 / bad 나쁨 / field 양쪽 모두에 적용
+const DICE_FX = {
+  crit:   { name: '행운의 일격',   kind: 'good', desc: '내 급소 확률 +25%' },
+  rage:   { name: '분노',          kind: 'good', desc: '내가 주는 피해 +30%' },
+  wall:   { name: '철벽',          kind: 'good', desc: '내가 받는 피해 -30%' },
+  swift:  { name: '질풍',          kind: 'good', desc: '내 동료가 항상 먼저 행동' },
+  vamp:   { name: '흡혈의 밤',     kind: 'good', desc: '입힌 피해의 25%만큼 체력 회복' },
+  combo:  { name: '연속 공격',     kind: 'good', desc: '공격한 뒤 30% 확률로 한 번 더' },
+  spring: { name: '회복의 샘',     kind: 'good', desc: '턴이 끝날 때마다 체력 6% 회복' },
+  fresh:  { name: '상쾌한 출발',   kind: 'good', desc: '시작할 때 파티 전원 체력 30% 회복 + 상태이상 회복' },
+  immune: { name: '면역',          kind: 'good', desc: '이번 층 내 동료는 상태이상에 걸리지 않음' },
+  weak:   { name: '적 약화',       kind: 'good', desc: '적 레벨 -3' },
+  gold:   { name: '황금비',        kind: 'good', desc: '이번 층 승리 돈 ×2' },
+  xp:     { name: '경험치 폭풍',   kind: 'good', desc: '이번 층 경험치 ×2' },
+  catch:  { name: '포획의 날',     kind: 'good', desc: '볼 포획 확률 ×2' },
+  bonus:  { name: '보너스 보상',   kind: 'good', desc: '이번 층 보상 칸 +1' },
+  lucky:  { name: '행운 상자',     kind: 'good', desc: '이번 층 보상의 에픽·레전더리 확률 ×3' },
+  reroll: { name: '공짜 리롤',     kind: 'good', desc: '이번 층 보상 리롤 1번 공짜' },
+  strong: { name: '거센 적',       kind: 'bad', desc: '적 레벨 +3' },
+  slow:   { name: '둔한 발',       kind: 'bad', desc: '적이 항상 먼저 행동' },
+  dark:   { name: '깜깜한 밤',     kind: 'bad', desc: '내 기술 명중률 -20' },
+  poor:   { name: '빈털터리',      kind: 'bad', desc: '이번 층 승리 돈 0원' },
+  noball: { name: '볼 금지',       kind: 'bad', desc: '이번 층은 볼을 던질 수 없음' },
+  regen:  { name: '적 재생',       kind: 'bad', desc: '적이 턴마다 체력 6% 회복' },
+  cursed: { name: '저주받은 출발', kind: 'bad', desc: '선두 동료가 독에 걸린 채 시작' },
+  stingy: { name: '초라한 보상',   kind: 'bad', desc: '이번 층 보상 칸 -1' },
+  glass:  { name: '유리 대포',     kind: 'field', desc: '양쪽 모두 주는 피해 +50%' },
+  reverse:{ name: '거꾸로 상성',   kind: 'field', desc: '양쪽 모두 유리·불리 상성이 뒤바뀜' },
+};
+for (const t of ['fire', 'water', 'leaf', 'elec', 'sweet', 'shadow'])
+  DICE_FX['f_' + t] = { name: `${TYPES[t].name} 축제`, kind: 'field', type: t, desc: `양쪽 모두 ${TYPES[t].name} 기술 위력 ×1.5` };
+const DICE_MIX = { good: 8, bad: 4, field: 4 };   // 판마다 주사위 16면 구성 (32종 중에서 뽑음)
+const DICE_KIND = { good: { name: '좋음', color: '#2c8a4e' }, bad: { name: '나쁨', color: '#c0392b' }, field: { name: '필드', color: '#1f8a99' } };
+
+if (typeof module !== 'undefined') module.exports = { DICE_FX, DICE_MIX, DICE_KIND, STATUS, STATUS_BY_TYPE, TYPES, STRONG, typeMult, MOVES, LINES, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, lineGrade };

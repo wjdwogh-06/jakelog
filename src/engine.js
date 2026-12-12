@@ -1,6 +1,6 @@
 // ===== 도트로그 엔진 (화면과 분리된 게임 규칙) =====
 const ENGINE_DATA = (typeof module !== 'undefined') ? require('./data.js') : null;
-const D = ENGINE_DATA || { STATUS, STATUS_BY_TYPE, TYPES, STRONG, typeMult, MOVES, LINES, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_ODDS };
+const D = ENGINE_DATA || { DICE_FX, DICE_MIX, DICE_KIND, STATUS, STATUS_BY_TYPE, TYPES, STRONG, typeMult, MOVES, LINES, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_ODDS };
 
 const BAL = {
   maxWave: 200, startLevel: 5, budget: 10, party: 6, levelCap: 999,
@@ -110,7 +110,30 @@ function newRun(lineIds, seed, mode = 'classic') {
   const rng = mulberry32(seed || (Date.now() & 0xffffffff));
   const party = lineIds.map(id => { const m = newMon(D.LINES[id].forms[0].id, BAL.startLevel); m.trained = true; m.hp = maxHp(m); return m; });
   return { rng, seed, mode, wave: 0, party, active: 0, money: 100, bag: { cube: 5, gcube: 0, mcube: 0, map: 0 }, perks: {}, biome: 0, path: [0], nextBiome: null,
-    rerolls: 0, enemy: [], ei: 0, kind: 'wild', stages: [{}, {}], log: [], over: false, won: false, caughtLines: [] };
+    rerolls: 0, enemy: [], ei: 0, kind: 'wild', stages: [{}, {}], log: [], over: false, won: false, caughtLines: [],
+    die: buildDie(rng), face: 0, fx: null, fxFree: 0 };
+}
+// ---------- 16면 주사위 ----------
+// 판마다 32종 효과 중 좋음 8·나쁨 4·필드 4를 뽑아 1~16번 면에 배치
+function buildDie(rng) {
+  const out = [];
+  for (const kind of ['good', 'bad', 'field']) {
+    const pool = Object.keys(D.DICE_FX).filter(k => D.DICE_FX[k].kind === kind);
+    for (let i = 0; i < D.DICE_MIX[kind]; i++) out.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+  }
+  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+  return out;
+}
+const fx = (run, id) => run.fx === id;
+function rollDie(run) {
+  const i = Math.floor(run.rng() * run.die.length);
+  run.face = i + 1; run.fx = run.die[i];
+  return run.face;
+}
+// 주사위 효과까지 반영한 상성 배율
+function effMult(run, type, types) {
+  if (!fx(run, 'reverse')) return D.typeMult(type, types);
+  return types.reduce((a, t) => { const m = D.typeMult(type, [t]); return a * (m > 1 ? 0.7 : m < 1 ? 1.5 : 1); }, 1);
 }
 const curBiome = run => D.BIOMES[run.biome];
 // 다음 지역 후보: 각 길이 확률로 열린다 (항상 열린 길은 1)
@@ -152,6 +175,8 @@ function startWave(run) {
     ev.push({ t: 'biome', id: run.biome, name: D.BIOMES[run.biome].name, rare: !!D.BIOMES[run.biome].rare });
   }
   const biome = curBiome(run);
+  rollDie(run);
+  run.fxFree = fx(run, 'reroll') ? 1 : 0;
   run.kind = waveKind(w, run.mode);
   run.battleOver = false;
   run.stages = [{}, {}];
@@ -159,7 +184,7 @@ function startWave(run) {
   run.berryUsed = {}; run.bandUsed = {}; run.transUsed = {}; run.turn = 0;
   run.needSwitch = false;
   if (playerMon(run).hp <= 0) run.active = Math.max(0, run.party.findIndex(m => m.hp > 0));
-  const L = BAL.wildLevel(w);
+  const L = Math.max(2, BAL.wildLevel(w) + (fx(run, 'weak') ? -3 : fx(run, 'strong') ? 3 : 0));
   if (run.kind === 'wild') {
     const lineId = chooseLine(rng, biome, w).id;
     const lv = L + Math.floor(rng() * 3) - 1;
@@ -187,6 +212,12 @@ function startWave(run) {
     ev.push({ t: 'msg', text: run.mode === 'classic' ? `최종보스 ${D.FORMS.boss.name}가 화면을 뒤덮는다!` : `${w}층의 대형 보스 ${D.FORMS.boss.name}가 나타났다!` });
   }
   for (const m of run.enemy) { m.scale = BAL.enemyScale(w); }
+  ev.push({ t: 'dice', face: run.face, fx: run.fx });
+  if (fx(run, 'fresh')) {
+    for (const m of run.party) if (m.hp > 0) { m.hp = Math.min(maxHp(m), m.hp + Math.ceil(maxHp(m) * 0.3)); m.status = null; m.sleep = 0; }
+    const a = playerMon(run); ev.push({ t: 'heal', side: 0, hp: a.hp, max: maxHp(a), text: '상쾌한 바람! 파티 전원이 기운을 차렸다.' });
+  }
+  if (fx(run, 'cursed') && !playerMon(run).status) inflict(run, playerMon(run), 0, 'psn', ev);
   return ev;
 }
 
@@ -199,10 +230,15 @@ function calcDamage(run, att, def, move, as, ds) {
   const A = stat(att, 'atk', run.stages[as]), Df = stat(def, 'def', run.stages[ds]);
   const base = ((2 * att.level / 5 + 2) * move.pow * A / Df) / 50 + 2;
   const stab = formOf(att).types.includes(move.type) ? 1.5 : 1;
-  const eff = D.typeMult(move.type, formOf(def).types);
-  const crit = rng() < 1 / 16 + 0.08 * (att.held.glasses || 0);
+  const eff = effMult(run, move.type, formOf(def).types);
+  const crit = rng() < 1 / 16 + 0.08 * (att.held.glasses || 0) + (as === 0 && fx(run, 'crit') ? 0.25 : 0);
   const ts = att.held['ts_' + move.type] ? 1.5 : 1;
-  const dmg = Math.max(1, Math.floor(base * stab * eff * ts * (crit ? 1.5 : 1) * (0.85 + rng() * 0.15)));
+  let dice = 1;
+  if (as === 0 && fx(run, 'rage')) dice *= 1.3;
+  if (ds === 0 && fx(run, 'wall')) dice *= 0.7;
+  if (fx(run, 'glass')) dice *= 1.5;
+  if (run.fx && D.DICE_FX[run.fx].type === move.type) dice *= 1.5;
+  const dmg = Math.max(1, Math.floor(base * stab * eff * ts * dice * (crit ? 1.5 : 1) * (0.85 + rng() * 0.15)));
   return { dmg, eff, crit };
 }
 
@@ -217,7 +253,7 @@ function useMove(run, side, moveId, ev) {
   }
   if (att.status === 'par' && run.rng() < 0.25) { ev.push({ t: 'msg', text: `${who}은(는) 몸이 저려서 움직일 수 없다!` }); return; }
   ev.push({ t: 'use', side, text: `${who}의 ${move.name}!`, move: moveId });
-  if (run.rng() * 100 >= move.acc) { ev.push({ t: 'miss', side: 1 - side }); ev.push({ t: 'msg', text: '하지만 빗나갔다!' }); return; }
+  if (run.rng() * 100 >= move.acc - (side === 0 && fx(run, 'dark') ? 20 : 0)) { ev.push({ t: 'miss', side: 1 - side }); ev.push({ t: 'msg', text: '하지만 빗나갔다!' }); return; }
   if (move.buff) {
     const st = run.stages[side];
     if ((st[move.buff] || 0) >= 3) { ev.push({ t: 'msg', text: '더 이상 오르지 않는다!' }); return; }
@@ -258,6 +294,10 @@ function useMove(run, side, moveId, ev) {
     const h = Math.min(maxHp(att) - att.hp, Math.max(1, Math.floor(dmg * 0.1 * att.held.fang)));
     if (h > 0) { att.hp += h; ev.push({ t: 'heal', side, hp: att.hp, max: maxHp(att), text: `${formOf(att).name}은(는) 체력을 흡수했다!` }); }
   }
+  if (side === 0 && fx(run, 'vamp') && dmg > 0 && att.hp > 0 && att.hp < maxHp(att)) {
+    const h = Math.min(maxHp(att) - att.hp, Math.max(1, Math.floor(dmg * 0.25)));
+    att.hp += h; ev.push({ t: 'heal', side, hp: att.hp, max: maxHp(att), text: `흡혈의 밤! ${formOf(att).name}은(는) 체력을 빨아들였다.` });
+  }
   if (def.hp > 0 && def.held.berry && def.hp <= maxHp(def) / 2 && !run.berryUsed[key]) {
     run.berryUsed[key] = true;
     def.hp = Math.min(maxHp(def), def.hp + Math.floor(maxHp(def) * 0.25 * def.held.berry));
@@ -266,6 +306,7 @@ function useMove(run, side, moveId, ev) {
 }
 
 function inflict(run, m, side, st, ev) {
+  if (side === 0 && fx(run, 'immune')) return;
   m.status = st; m.sleep = st === 'slp' ? 1 + Math.floor(run.rng() * 3) : 0;
   const nm = (side === 1 && run.kind === 'wild' ? '야생 ' : '') + formOf(m).name;
   const txt = { psn: `${nm}은(는) 독에 걸렸다!`, brn: `${nm}은(는) 화상을 입었다!`, par: `${nm}은(는) 마비되었다!`, slp: `${nm}은(는) 잠들어 버렸다!` }[st];
@@ -282,6 +323,12 @@ function endOfTurn(run, ev) {
     ev.push({ t: 'msg', text: `${formOf(m).name}은(는) ${m.status === 'psn' ? '독' : '화상'} 때문에 아파한다!` });
     ev.push({ t: 'hit', side, dmg: d, eff: 1, crit: false, hp: m.hp, max: maxHp(m), dot: m.status });
   }
+  for (const [side, on, txt] of [[0, fx(run, 'spring'), '회복의 샘'], [1, fx(run, 'regen'), '적 재생']]) {
+    const m = side === 0 ? playerMon(run) : enemyMon(run);
+    if (!on || !m || m.hp <= 0 || m.hp >= maxHp(m)) continue;
+    m.hp = Math.min(maxHp(m), m.hp + Math.max(1, Math.floor(maxHp(m) * 0.06)));
+    ev.push({ t: 'heal', side, hp: m.hp, max: maxHp(m), text: `${txt}! ${formOf(m).name}의 체력이 조금 회복됐다.` });
+  }
   if (enemyMon(run).hp <= 0) onEnemyFaint(run, ev);
   if (playerMon(run).hp <= 0 && !run.over) onPlayerFaint(run, ev);
 }
@@ -294,7 +341,7 @@ function enemyChoice(run) {
   let best = atks[0], bv = -1;
   for (const id of atks) {
     const mv = D.MOVES[id];
-    const v = mv.pow * mv.acc * D.typeMult(mv.type, formOf(p).types) * (formOf(e).types.includes(mv.type) ? 1.5 : 1);
+    const v = mv.pow * mv.acc * effMult(run, mv.type, formOf(p).types) * (formOf(e).types.includes(mv.type) ? 1.5 : 1);
     if (v > bv) { bv = v; best = id; }
   }
   return best;
@@ -328,7 +375,7 @@ function onEnemyFaint(run, ev) {
   const base = expValue(e) * (e.level + 4) / 5 * mult;
   for (const m of run.party) {
     if (m.hp <= 0) continue;
-    let x = base * (m === playerMon(run) ? 1 : BAL.benchShare) * (1 + 0.1 * (run.perks.expboost || 0));
+    let x = base * (m === playerMon(run) ? 1 : BAL.benchShare) * (1 + 0.1 * (run.perks.expboost || 0)) * (fx(run, 'xp') ? 2 : 1);
     if (m.level < e.level) x *= Math.min(2.5, 1 + 0.12 * (e.level - m.level));
     if (m.level > e.level + 4) x = 0;
     else if (m.level > e.level + 2) x *= 0.25;
@@ -346,7 +393,7 @@ function onEnemyFaint(run, ev) {
 function winBattle(run, ev) {
   const coins = run.party.reduce((a, m) => a + (m.held.coin || 0), 0);
   const mult = { wild: 1, trainer: 2.5, boss: 3, final: 5 }[run.kind];
-  const money = Math.floor(BAL.money(run.wave) * mult * (1 + 0.25 * Math.min(3, coins)));
+  const money = fx(run, 'poor') ? 0 : Math.floor(BAL.money(run.wave) * mult * (1 + 0.25 * Math.min(3, coins)) * (fx(run, 'gold') ? 2 : 1));
   run.money += money;
   ev.push({ t: 'win', money, text: `승리! ${money}원을 얻었다.` });
   battleEndPerks(run, ev);
@@ -409,6 +456,7 @@ function act(run, action) {
     ev.push({ t: 'fled' }); run.battleOver = true;
     return ev;
   }
+  if (action.kind === 'ball' && fx(run, 'noball')) { ev.push({ t: 'msg', text: '주사위 효과 [볼 금지]! 이번 층은 볼을 던질 수 없다.' }); return ev; }
   if (action.kind === 'ball') {
     const b = action.ball;
     run.turn++;
@@ -417,7 +465,7 @@ function act(run, action) {
     const f = formOf(e), L = D.LINES[f.line];
     let base = L.kind === 'L' ? BAL.catchLegend : L.kind === '1' ? BAL.catchSingle : BAL.catchBase[f.stage];
     const stB = e.status === 'slp' || e.status === 'par' ? 1.5 : e.status ? 1.2 : 1;
-    const chance = b === 'mcube' ? 0.99 : Math.min(1, base * (1 - 0.75 * e.hp / maxHp(e)) * (b === 'gcube' ? 2 : 1) * stB + 0.03);
+    const chance = b === 'mcube' ? 0.99 : Math.min(1, base * (1 - 0.75 * e.hp / maxHp(e)) * (b === 'gcube' ? 2 : 1) * stB * (fx(run, 'catch') ? 2 : 1) + 0.03);
     const ok = run.rng() < chance;
     const shakes = ok ? 3 : Math.min(2, Math.floor(run.rng() * 3 * chance + chance * 2));
     ev.push({ t: 'shake', n: shakes, ok });
@@ -440,11 +488,15 @@ function act(run, action) {
   const eMove = enemyChoice(run);
   const ps = stat(p, 'spd', run.stages[0]), es = stat(e, 'spd', run.stages[1]);
   const sneak = p.held.sneaker || 0;
-  const playerFirst = (sneak && run.rng() < 0.2 * sneak) || ps > es || (ps === es && run.rng() < 0.5);
+  const playerFirst = fx(run, 'swift') ? true : fx(run, 'slow') ? false : (sneak && run.rng() < 0.2 * sneak) || ps > es || (ps === es && run.rng() < 0.5);
   const order = playerFirst ? [0, 1] : [1, 0];
   for (const side of order) {
     if (playerMon(run).hp <= 0 || enemyMon(run).hp <= 0) break;
     useMove(run, side, side === 0 ? myMove : eMove, ev);
+    if (side === 0 && fx(run, 'combo') && !D.MOVES[myMove].buff && enemyMon(run).hp > 0 && playerMon(run).hp > 0 && run.rng() < 0.3) {
+      ev.push({ t: 'msg', text: '주사위 효과 [연속 공격]! 한 번 더!' });
+      useMove(run, 0, myMove, ev);
+    }
     let stop = false;
     if (enemyMon(run).hp <= 0) { onEnemyFaint(run, ev); stop = true; }
     if (playerMon(run).hp <= 0 && !run.over) { onPlayerFaint(run, ev); stop = true; }
@@ -462,14 +514,15 @@ function addCaught(run, replaceIdx) {
 
 // ---------- 보상 ----------
 function tierOdds(run) {
-  const o = (D.TIER_ODDS || [91.7, 8, 0.3]), leg = o[2] + 0.2 * ((run.perks && run.perks.clover) || 0);
-  return [100 - o[1] - leg, o[1], leg];
+  const o = (D.TIER_ODDS || [91.7, 8, 0.3]), lk = fx(run, 'lucky') ? 3 : 1;
+  const leg = (o[2] + 0.2 * ((run.perks && run.perks.clover) || 0)) * lk, ep = o[1] * lk;
+  return [100 - ep - leg, ep, leg];
 }
 function rollTier(run) {
   const r = run.rng() * 100, o = tierOdds(run);
   return r < o[2] ? 2 : r < o[2] + o[1] ? 1 : 0;
 }
-function rewardCount(run) { return 3 + Math.min(3, run.perks.basket || 0); }
+function rewardCount(run) { return Math.max(2, 3 + Math.min(3, run.perks.basket || 0) + (fx(run, 'bonus') ? 1 : 0) - (fx(run, 'stingy') ? 1 : 0)); }
 function itemAvailable(run, id) {
   const it = D.ITEMS[id];
   if (it.noPool) return false;
@@ -549,5 +602,5 @@ function applyItem(run, id, idx) {
 }
 
 const ENGINE = { BAL, mulberry32, newMon, maxHp, stat, formOf, learnset, nextForm, newRun, startWave, act, addCaught,
-  genRewards, applyItem, shopPrice, rewardCount, tierOdds, curBiome, biomeOptions, pickBiome, isTransition, waveKind, alive, enemyMon, playerMon, checkEvolutions, typeMult: D.typeMult };
+  genRewards, applyItem, shopPrice, rewardCount, tierOdds, effMult, rollDie, buildDie, curBiome, biomeOptions, pickBiome, isTransition, waveKind, alive, enemyMon, playerMon, checkEvolutions, typeMult: D.typeMult };
 if (typeof module !== 'undefined') module.exports = ENGINE;
