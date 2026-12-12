@@ -159,30 +159,19 @@ function savedRun() {
   return r;
 }
 const L_ = () => layout(stageDim.W, stageDim.H);
-function anim(side, type, dur) { scene.anims.push({ side, type, t0: performance.now(), dur: dur / speed }); }
-const now = () => performance.now();
+// 전투 장면 시계: 타격 정지(히트스톱) 동안에는 흐르지 않아요. 체력바·진화 연출은 실제 시간을 써요.
+const fz = { acc: 0, from: 0, to: 0 };
+const now = () => { const r = performance.now(); return r - fz.acc - (r < fz.from ? 0 : Math.min(r, fz.to) - fz.from); };
+function hitStop(ms) {
+  if (!cfg.fx || ms <= 0) return;
+  const r = performance.now();
+  if (r >= fz.to) { fz.acc += fz.to - fz.from; fz.from = r; fz.to = r + ms; } else fz.to = Math.max(fz.to, r + ms);
+}
+function anim(side, type, dur) { scene.anims.push({ side, type, t0: now(), dur: dur / speed }); }
 function floatText(side, text, color, dy = 0) { const p = L_()[side]; scene.floats.push({ x: p.x, y: p.y - 32 * p.s - 6 + dy, text, color, t0: now(), dur: 950 / speed }); }
-function shake(mag, dur) { if (!cfg.fx) return; scene.shake = { t0: now(), dur: dur / speed, mag }; }
+function shake(mag, dur, dir = 0) { if (!cfg.fx) return; scene.shake = { t0: now(), dur: dur / speed, mag, dir }; }
 function flash(col, dur) { if (!cfg.fx) return; scene.flash = { t0: now(), dur: dur / speed, col }; }
 function target(side) { const p = L_()[side]; return { x: p.x, y: p.y - 16 * p.s }; }
-function fxProjectile(type, from) {
-  if (type === 'normal' || type === 'elec') return;
-  scene.fx.push({ kind: 'proj', type, t0: now(), dur: 300 / speed, a: target(from), b: target(1 - from), n: type === 'water' ? 6 : 4 });
-}
-function fxImpact(type, side, big) {
-  const p = target(side), t0 = now(), n = big ? 18 : 12, pal = TYPES[type].pal;
-  const P = (o) => scene.fx.push(Object.assign({ kind: 'part', t0, dur: 550 / speed, x: p.x, y: p.y, vx: 0, vy: 0, g: 0, sz: 2, col: '#fff' }, o));
-  const rnd = (a, b) => a + Math.random() * (b - a);
-  if (type === 'fire') for (let i = 0; i < n; i++) P({ vx: rnd(-35, 35), vy: rnd(-90, -30), col: ['#ffe45c', '#ffb36b', '#e8603c'][i % 3], sz: i % 4 ? 2 : 3 });
-  else if (type === 'water') for (let i = 0; i < n; i++) P({ vx: rnd(-70, 70), vy: rnd(-90, -20), g: 260, col: i % 3 ? '#8fd0ff' : '#ffffff' });
-  else if (type === 'leaf') for (let i = 0; i < n; i++) P({ vx: rnd(-60, 60), vy: rnd(-50, 30), g: 40, col: i % 2 ? '#a6e37a' : '#4fae4a', leaf: 1, dur: 700 / speed });
-  else if (type === 'elec') { scene.fx.push({ kind: 'bolt', t0, dur: 320 / speed, x: p.x, y: p.y }); for (let i = 0; i < 8; i++) P({ vx: rnd(-80, 80), vy: rnd(-80, 40), col: '#fff08a', sz: 1 }); }
-  else if (type === 'metal') { scene.fx.push({ kind: 'star', t0, dur: 220 / speed, x: p.x, y: p.y }); for (let i = 0; i < n; i++) P({ vx: rnd(-90, 90), vy: rnd(-90, 10), g: 220, col: ['#ffffff', '#d7dde6', '#ffe45c'][i % 3], sz: 1, dur: 450 / speed }); }
-  else if (type === 'ice') for (let i = 0; i < n; i++) P({ vx: rnd(-60, 60), vy: rnd(-70, 20), g: 120, col: ['#e2f8ff', '#7fd6ea', '#ffffff'][i % 3], star: i % 2, dur: 650 / speed });
-  else if (type === 'shadow') { scene.fx.push({ kind: 'ring', t0, dur: 480 / speed, x: p.x, y: p.y, col: '#b9a3f0' }); scene.fx.push({ kind: 'ring', t0: t0 + 90 / speed, dur: 480 / speed, x: p.x, y: p.y, col: '#46307e' }); }
-  else { scene.fx.push({ kind: 'star', t0, dur: 260 / speed, x: p.x, y: p.y }); for (let i = 0; i < 6; i++) P({ vx: rnd(-50, 50), vy: rnd(-50, 50), col: '#ffffff', sz: 1, dur: 300 / speed }); }
-  if (pal && big) for (let i = 0; i < 6; i++) P({ vx: rnd(-90, 90), vy: rnd(-90, 90), col: '#ffe45c', sz: 1, dur: 400 / speed });
-}
 function fxSparkleUp(side) { const p = target(side); for (let i = 0; i < 10; i++) scene.fx.push({ kind: 'part', t0: now() + i * 40 / speed, dur: 600 / speed, x: p.x + (Math.random() - 0.5) * 30, y: p.y + 14, vx: 0, vy: -50, g: 0, sz: 2, col: i % 2 ? '#4fd6c0' : '#ffffff', star: 1 }); }
 // 그림 크기: 직접 그린 96칸 캐릭터는 원본의 약 2/3~4/5 크기로, 실제 픽셀 정수배로만 줄인다
 const ART_SCALE = { 1: 0.68, 0: 0.8 };
@@ -194,7 +183,9 @@ function drawMon(c, formId, side, t, L) {
     if (a.side !== side) continue;
     const k = Math.min(1, (t - a.t0) / a.dur);
     if (k < 0) continue;
-    if (a.type === 'lunge') ox += Math.round(Math.sin(k * Math.PI) * (side === 0 ? 12 : -12));
+    if (a.type === 'lunge') { const d = side === 0 ? 1 : -1; ox += Math.round(d * (k < 0.25 ? -4 * (k / 0.25) : k < 0.5 ? -4 + 20 * ((k - 0.25) / 0.25) : 16 * (1 - (k - 0.5) / 0.5) ** 2)); }
+    if (a.type === 'knock') ox += Math.round((side === 1 ? 1 : -1) * 8 * (1 - k) ** 2);
+    if (a.type === 'flash') white = true;
     if (a.type === 'shake') { ox += Math.round(Math.sin(k * 30) * 3 * (1 - k)); white = k < 0.5 && Math.floor(k * 8) % 2 === 0; }
     if (a.type === 'faint') { oy += Math.round(k * 26); alpha = 1 - k; }
     if (a.type === 'appear') { scl = 0.3 + 0.7 * k; white = k < 0.6; }
@@ -219,46 +210,6 @@ function drawMon(c, formId, side, t, L) {
   c.restore();
   scene.monBox = scene.monBox || {}; scene.monBox[side] = { x: x + w / 2, y: y + w * 0.45, w };
 }
-function drawFx(c, t) {
-  const R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); };
-  scene.fx = scene.fx.filter(f => t - f.t0 < f.dur + (f.kind === 'proj' ? f.n * 40 : 0));
-  for (const f of scene.fx) {
-    const k = (t - f.t0) / f.dur;
-    if (k < 0) continue;
-    if (f.kind === 'proj') {
-      for (let i = 0; i < f.n; i++) {
-        const q = clamp((t - f.t0 - i * 40 / speed) / f.dur, 0, 1); if (q <= 0 || q >= 1) continue;
-        const x = f.a.x + (f.b.x - f.a.x) * q, y = f.a.y + (f.b.y - f.a.y) * q - Math.sin(q * Math.PI) * 18;
-        if (f.type === 'fire') { R(x - 1, y - 1, 3, 3, '#e8603c'); R(x, y, 1, 1, '#ffe45c'); R(x - (f.b.x - f.a.x) * 0.03, y + 2, 1, 1, '#ffb36b'); }
-        if (f.type === 'water') { R(x, y, 2, 2, '#3d8fe0'); R(x, y, 1, 1, '#ffffff'); }
-        if (f.type === 'leaf') { const sp = Math.floor(t / 80 + i) % 2; R(x, y, sp ? 3 : 1, sp ? 1 : 3, '#4fae4a'); R(x, y, 1, 1, '#a6e37a'); }
-        if (f.type === 'metal') { R(x - 1, y - 1, 3, 3, '#4f5866'); R(x - 1, y - 1, 2, 2, '#d7dde6'); R(x - 1, y - 1, 1, 1, '#ffffff'); }
-        if (f.type === 'ice') { R(x - 1, y, 3, 1, '#7fd6ea'); R(x, y - 1, 1, 3, '#7fd6ea'); R(x, y, 1, 1, '#ffffff'); }
-        if (f.type === 'shadow') { R(x - 1, y, 3, 1, '#7a5bc7'); R(x, y - 1, 1, 3, '#7a5bc7'); R(x, y, 1, 1, '#1b1726'); }
-      }
-    } else if (f.kind === 'part') {
-      const s = (t - f.t0) / 1000, x = f.x + f.vx * s, y = f.y + f.vy * s + 0.5 * f.g * s * s;
-      c.globalAlpha = 1 - k * k;
-      if (f.leaf) { const sp = Math.floor(t / 90) % 2; R(x, y, sp ? 3 : 1, sp ? 1 : 3, f.col); }
-      else if (f.star) { R(x - 1, y, 3, 1, f.col); R(x, y - 1, 1, 3, f.col); }
-      else R(x, y, f.sz, f.sz, f.col);
-      c.globalAlpha = 1;
-    } else if (f.kind === 'bolt') {
-      if (Math.floor(k * 6) % 2 === 0) {
-        let x = f.x + 6, y = 0; c.fillStyle = '#fff08a';
-        while (y < f.y) { const nx = x + (Math.random() < 0.5 ? -1 : 1) * 3, ny = y + 4; for (let j = 0; j < 4; j++) { c.fillRect(Math.round(x + (nx - x) * j / 4), y + j, 2, 1); } x = nx; y = ny; }
-        flashFill(c, 'rgba(255,240,138,0.18)');
-      }
-    } else if (f.kind === 'ring') {
-      const r = 3 + k * 24; c.fillStyle = f.col;
-      for (let a = 0; a < 40; a++) { const an = a / 40 * Math.PI * 2; c.fillRect(Math.round(f.x + Math.cos(an) * r), Math.round(f.y + Math.sin(an) * r * 0.7), 2, 2); }
-    } else if (f.kind === 'star') {
-      const r = Math.round(4 + k * 8); c.fillStyle = '#ffffff';
-      c.fillRect(f.x - r, f.y, r * 2 + 1, 1); c.fillRect(f.x, f.y - r, 1, r * 2 + 1);
-      c.fillRect(f.x - (r >> 1), f.y - (r >> 1), 1, 1); c.fillRect(f.x + (r >> 1), f.y + (r >> 1), 1, 1); c.fillRect(f.x + (r >> 1), f.y - (r >> 1), 1, 1); c.fillRect(f.x - (r >> 1), f.y + (r >> 1), 1, 1);
-    }
-  }
-}
 // 색이 다른 형태가 나오면 잠깐 반짝임
 function shinyFx(side) { scene.shinyFx = { side, t0: now(), dur: 1400 }; SFX.play('level'); }
 function drawShinySparkle(c, t, L) {
@@ -280,16 +231,17 @@ function drawScene(t) {
   c.setTransform(K, 0, 0, K, 0, 0);
   c.imageSmoothingEnabled = false;
   let sx = 0, sy = 0;
-  if (scene.shake) { const k = (t - scene.shake.t0) / scene.shake.dur; if (k < 1) { const m = scene.shake.mag * (1 - k); sx = Math.round((Math.random() - 0.5) * 2 * m); sy = Math.round((Math.random() - 0.5) * m); } else scene.shake = null; }
+  if (scene.shake) { const k = (t - scene.shake.t0) / scene.shake.dur; if (k < 1) { const m = scene.shake.mag * (1 - k); sx = Math.round((Math.random() - 0.5) * 2 * m + scene.shake.dir * m * (1 - k)); sy = Math.round((Math.random() - 0.5) * m); } else scene.shake = null; }
   c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
   c.save(); c.translate(sx, sy);
   const bg = getScene(scene.biome, W, H);
   c.drawImage(bg.c, 0, 0); sceneAnim(c, scene.biome, W, H, t, bg.anim);
+  drawFx(c, t, 'under');
   if (scene.enemy && scene.ev) drawMon(c, scene.enemy, 1, t, L);
   if (scene.player && scene.pv) drawMon(c, scene.player, 0, t, L);
   drawShinySparkle(c, t, L);
   c.drawImage(bg.fg, 0, 0);
-  drawFx(c, t);
+  drawFx(c, t, 'over');
   if (scene.cube) {
     const cb = scene.cube, k = Math.min(1, (t - cb.t0) / cb.dur), tg = target(1);
     let x = L[0].x + 10 + (tg.x - L[0].x - 10) * k, y = L[0].y - 50 + (tg.y + 8 - L[0].y + 50) * k - Math.sin(k * Math.PI) * 40;
@@ -298,7 +250,13 @@ function drawScene(t) {
   }
   c.restore();
   scene.floats = scene.floats.filter(f => t - f.t0 < f.dur);
-  for (const f of scene.floats) { const k = (t - f.t0) / f.dur; if (k > 0.75 && Math.floor(t / 60) % 2) continue; const w = textWidth35(f.text, 2); drawText35(c, f.text, Math.round(f.x - w / 2), Math.round(f.y - Math.min(1, k * 3) * 10), 2, f.color); }
+  for (const f of scene.floats) {
+    const k = (t - f.t0) / f.dur; if (k < 0 || (k > 0.75 && Math.floor(t / 60) % 2)) continue;
+    const sc = f.sc || 2, ps = f.pop && sc < 3 && k < 0.09 ? sc + 1 : sc, w = textWidth35(f.text, ps);
+    const rise = f.pop ? (1 - (1 - Math.min(1, k * 2.5)) ** 3) * 16 : Math.min(1, k * 3) * 10;
+    drawText35(c, f.text, Math.round(f.x + (f.vx || 0) * k - w / 2), Math.round(f.y - rise - (ps - sc) * 3), ps, f.color);
+  }
+  drawDanger(c, t);
   if (scene.warn) {
     const k = (t - scene.warn.t0) / scene.warn.dur;
     if (k < 1) {
@@ -316,7 +274,7 @@ function drawScene(t) {
 }
 function loop(t) {
   if ($('sTitle').classList.contains('on')) drawTitle(t);
-  if ($('sBattle').classList.contains('on')) drawScene(t);
+  if ($('sBattle').classList.contains('on')) drawScene(now());   // 전투는 타격 정지 시계로
   if ($('evo').classList.contains('on')) drawEvoBg(t);
   if ($('sGacha').classList.contains('on')) drawGacha(t);
   requestAnimationFrame(loop);
@@ -340,7 +298,7 @@ function renderCard(side) {
   }
   $(side ? 'eCard' : 'pCard').innerHTML = `<div class="nm"><span>${m.shiny ? '<b class="shy">★</b>' : ''}${esc(f.name)}${statusChip(m)}</span><span>Lv${m.level}</span></div>
     <div class="tp"><span>${f.types.map(chip).join('')}</span>${side ? tag : `<span class="hpn">${Math.max(0, m.hp)}/${mx}</span>`}</div>
-    <div class="hp"><b>HP</b><div class="bar"><i class="${hpCls(r)}" style="width:${r * 100}%"></i></div></div>
+    <div class="hp"><b>HP</b><div class="bar"><s style="width:${r * 100}%"></s><i class="${hpCls(r)}" style="width:${r * 100}%"></i></div></div>
     ${side === 0 ? `<div class="xp"><i style="width:${Math.min(100, m.xp / E.BAL.xpNeed(m.level) * 100)}%"></i></div>` : ''}`;
 }
 function setHpView(side, v, mx) {
@@ -352,7 +310,9 @@ function setHpView(side, v, mx) {
 function tweenHp(side, to) {
   return new Promise(res => {
     const m = side === 0 ? E.playerMon(run) : E.enemyMon(run), mx = E.maxHp(m), from = disp[side];
-    const dur = clamp(Math.abs(to - from) / mx * 900, 220, 750) / speed, t0 = now();
+    const dur = clamp(Math.abs(to - from) / mx * 900, 220, 750) / speed, t0 = performance.now();
+    const gh = $(side ? 'eCard' : 'pCard').querySelector('.bar s');
+    if (gh) { gh.style.transition = to < from ? '' : 'none'; gh.style.width = (Math.max(0, to) / mx * 100) + '%'; }
     cancelAnimationFrame(hpRaf[side]);
     const st = t => { const k = Math.min(1, (t - t0) / dur); setHpView(side, Math.round(from + (to - from) * k), mx); if (k < 1) hpRaf[side] = requestAnimationFrame(st); else res(); };
     hpRaf[side] = requestAnimationFrame(st);
@@ -409,32 +369,37 @@ async function playEvents(evs) {
     switch (ev.t) {
       case 'msg': await say(ev.text); await wait(420); break;
       case 'use': {
-        const mv = MOVES[ev.move];
-        await say(ev.text); SFX.play('move'); anim(ev.side, 'lunge', 280);
-        if (!mv.buff) fxProjectile(mv.type, ev.side);
-        await wait(mv.buff ? 250 : 340);
-        if (!mv.buff) scene.lastType = mv.type;
+        const mv = MOVES[ev.move], tier = moveTier(ev.move);
+        await say(ev.text); SFX.play('move'); anim(ev.side, 'lunge', 320);
+        if (!mv.buff) { scene.lastType = mv.type; scene.lastTier = tier; fxCast(mv.type, ev.side, tier); }
+        await wait(mv.buff ? 250 : 350);
         break;
       }
       case 'miss': floatText(ev.side, 'MISS', '#b9b3c6'); SFX.play('miss'); await wait(250); break;
       case 'status':
         await say(ev.text); renderCard(ev.side);
-        if (ev.st) { SFX.play('status'); floatText(ev.side, ({ psn: 'PSN', brn: 'BRN', par: 'PAR', slp: 'SLP' })[ev.st], STATUS[ev.st].color); anim(ev.side, 'shake', 300); }
+        if (ev.st) { SFX.play('status'); fxStatus(ev.side, ev.st); floatText(ev.side, ({ psn: 'PSN', brn: 'BRN', par: 'PAR', slp: 'SLP' })[ev.st], STATUS[ev.st].color); anim(ev.side, 'shake', 300); }
         await wait(380); break;
       case 'hit': {
-        if (ev.dot) { anim(ev.side, 'shake', 300); SFX.play('weak'); floatText(ev.side, '-' + ev.dmg, STATUS[ev.dot].color); await tweenHp(ev.side, ev.hp); await wait(100); break; }
-        const big = ev.eff > 1 || ev.crit;
-        fxImpact(scene.lastType || 'normal', ev.side, big); anim(ev.side, 'shake', 400);
-        SFX.play(ev.eff > 1 ? 'super' : ev.eff < 1 ? 'weak' : 'hit'); if (ev.crit) { SFX.play('crit'); flash('#ffffff', 180); }
-        shake(ev.eff > 1 ? 4 : ev.crit ? 3 : 2, ev.eff > 1 ? 360 : 240);
-        if (ev.eff > 1 || ev.crit) buzz(ev.side === 0 ? 45 : 20);
-        floatText(ev.side, '-' + ev.dmg, ev.eff > 1 ? '#ffe45c' : ev.eff < 1 ? '#b9b3c6' : '#ffffff');
-        if (ev.crit) floatText(ev.side, 'CRIT!', '#ff8a5a', -14);
+        if (ev.dot) { anim(ev.side, 'shake', 300); SFX.play('weak'); fxStatus(ev.side, ev.dot); floatText(ev.side, '-' + ev.dmg, STATUS[ev.dot].color); await tweenHp(ev.side, ev.hp); await wait(100); break; }
+        const big = ev.eff > 1 || ev.crit, type = scene.lastType || 'normal', tier = scene.lastTier || 1;
+        fxHit(type, ev.side, tier, big, ev.crit);
+        anim(ev.side, 'flash', 120); anim(ev.side, 'knock', 420); anim(ev.side, 'shake', 420);
+        SFX.play(ev.eff > 1 ? 'super' : ev.eff < 1 ? 'weak' : 'hit'); SFX.play(HIT_SFX[type] || 'hitNormal');
+        if (tier === 3 || ev.crit) SFX.play('heavy');
+        if (ev.crit) { SFX.play('crit'); flash('#ffffff', 160); }
+        shake(ev.eff > 1 ? 5 : ev.crit ? 4 : tier === 3 ? 4 : 2, ev.eff > 1 || tier === 3 ? 420 : 260, ev.side === 1 ? 1 : -1);
+        if (big || tier === 3) buzz(ev.side === 0 ? 50 : 25);
+        if (ev.side === 0) fxAdd({ kind: 'tint', col: '#ff2a2a', a: big ? 0.2 : 0.1, dur: 280 });
+        dmgNum(ev.side, ev.dmg, ev.eff, ev.crit);
+        if (ev.crit) floatText(ev.side, 'CRIT!', '#ff8a5a', -18);
+        const stop = cfg.fx ? Math.round((ev.crit ? 150 : ev.eff > 1 ? 120 : tier === 3 ? 100 : 55) / Math.sqrt(speed)) : 0;
+        hitStop(stop); if (stop) await new Promise(r => setTimeout(r, stop));
         await tweenHp(ev.side, ev.hp); await wait(120); break;
       }
-      case 'buff': await say(ev.text); SFX.play('buff'); fxSparkleUp(ev.side); floatText(ev.side, 'UP!', '#4fd6c0'); await wait(500); break;
-      case 'heal': await say(ev.text); SFX.play('heal'); fxSparkleUp(ev.side); floatText(ev.side, '+', '#5fd38a'); await tweenHp(ev.side, ev.hp); await wait(200); break;
-      case 'faint': if (ev.side === 0) buzz(90); await say(ev.text); SFX.play('faint'); anim(ev.side, 'faint', 600); await wait(750); if (ev.side === 1) scene.ev = false; else scene.pv = false; break;
+      case 'buff': await say(ev.text); SFX.play('buff'); fxBuff(ev.side); floatText(ev.side, 'UP!', '#4fd6c0'); await wait(500); break;
+      case 'heal': await say(ev.text); SFX.play('heal'); fxHeal(ev.side); floatText(ev.side, '+', '#5fd38a'); await tweenHp(ev.side, ev.hp); await wait(200); break;
+      case 'faint': if (ev.side === 0) buzz(90); await say(ev.text); SFX.play('faint'); anim(ev.side, 'faint', 600); fxFaint(ev.side); shake(2, 300); await wait(750); if (ev.side === 1) scene.ev = false; else scene.pv = false; break;
       case 'level': await say(ev.text); SFX.play('level'); if (E.playerMon(run).uid === ev.uid) { renderCard(0); floatText(0, 'LV UP!', '#f2c230'); } await wait(450); break;
       case 'xp': if (E.playerMon(run).hp > 0) renderCard(0); break;
       case 'send':
@@ -497,7 +462,7 @@ function playEvolution(ev) {
     box.classList.add('on'); $('evoOk').style.display = 'none';
     $('evoTxt').textContent = `어라…? ${FORMS[ev.from].name}의 모습이…!`;
     SFX.bgm(null);
-    const t0 = now(), dur = 2400 / Math.sqrt(speed); let last = -1;
+    const t0 = performance.now(), dur = 2400 / Math.sqrt(speed); let last = -1;
     const step = t => {
       const k = (t - t0) / dur; c.clearRect(0, 0, N, N);
       if (k < 1) {
@@ -954,4 +919,4 @@ $('bHow').onclick = () => {
 };
 renderTitle();
 fitAll();
-window.__dot = { get run() { return run; }, E, SFX, scene };
+window.__dot = { get run() { return run; }, E, SFX, scene, fx: { fxCast, fxHit, fxStatus, fxBuff, fxHeal, fxFaint, dmgNum, anim, hitStop, shake, fxAdd, now } };

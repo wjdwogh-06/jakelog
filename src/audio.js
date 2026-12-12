@@ -92,6 +92,16 @@ const SFX = (() => {
     diceGood: () => { arp([72, 76, 79, 84, 88], 0.055, { vol: 0.09 }); tone(2093, 0.12, { type: 'triangle', vol: 0.05, delay: 0.28 }); },
     diceBad: () => arp([67, 63, 60, 55], 0.085, { type: 'triangle', vol: 0.14 }),
     diceField: () => arp([67, 74, 79, 74, 79, 86], 0.05, { type: 'triangle', vol: 0.11 }),
+    // 속성별 타격음 (기본 타격음 위에 겹쳐요)
+    hitFire: () => { noise(0.24, { freq: 900, vol: 0.16 }); tone(150, 0.16, { type: 'triangle', vol: 0.14, to: 60 }); },
+    hitWater: () => { noise(0.16, { freq: 1400, vol: 0.13 }); tone(560, 0.09, { type: 'triangle', vol: 0.1, to: 260 }); tone(820, 0.08, { type: 'triangle', vol: 0.06, to: 420, delay: 0.06 }); },
+    hitLeaf: () => { noise(0.1, { freq: 5200, hp: true, vol: 0.12 }); noise(0.09, { freq: 4400, hp: true, vol: 0.09, delay: 0.06 }); },
+    hitElec: () => { for (let i = 0; i < 4; i++) tone(900 + Math.random() * 1500, 0.03, { vol: 0.05, delay: i * 0.03 }); noise(0.14, { freq: 4200, hp: true, vol: 0.1 }); },
+    hitMetal: () => { tone(1480, 0.2, { vol: 0.045, to: 1380 }); tone(2213, 0.15, { vol: 0.03 }); noise(0.05, { freq: 3200, vol: 0.12 }); },
+    hitIce: () => { tone(2637, 0.08, { type: 'triangle', vol: 0.08 }); tone(3136, 0.1, { type: 'triangle', vol: 0.06, delay: 0.04 }); noise(0.1, { freq: 6000, hp: true, vol: 0.08 }); },
+    hitShadow: () => { tone(120, 0.26, { type: 'sawtooth', vol: 0.06, to: 50 }); noise(0.18, { freq: 500, vol: 0.12 }); },
+    hitNormal: () => tone(170, 0.08, { type: 'triangle', vol: 0.16, to: 70 }),
+    heavy: () => { tone(72, 0.32, { type: 'triangle', vol: 0.3, to: 34 }); noise(0.26, { freq: 380, vol: 0.2 }); },
     reroll: () => arp([84, 79, 88, 83, 91], 0.03, { vol: 0.05 }),
   };
 

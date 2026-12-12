@@ -26,7 +26,7 @@ def char_art():
     return json.dumps(out, separators=(',', ':'))
 rep = {'/*CHARART*/': char_art(), '/*DATA*/': strip(rd('src/data.js')), '/*ENGINE*/': strip(rd('src/engine.js')),
        '/*PCART*/': rd('art/pc_sprites.json'), '/*PIXEL*/': rd('src/pixel.js'), '/*AUDIO*/': rd('src/audio.js'),
-       '/*SPRITES*/': rd('src/sprites.js'), '/*SCENES*/': rd('src/scenes.js'), '/*UI*/': rd('src/ui.js'), '/*DICE*/': rd('src/dice.js')}
+       '/*SPRITES*/': rd('src/sprites.js'), '/*SCENES*/': rd('src/scenes.js'), '/*UI*/': rd('src/ui.js'), '/*DICE*/': rd('src/dice.js'), '/*FX*/': rd('src/fx.js')}
 for k, v in rep.items():
     assert k in t, k
     t = t.replace(k, v)
