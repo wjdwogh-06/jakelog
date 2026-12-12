@@ -143,7 +143,7 @@ const START_UNLOCKED = [0, 2, 5];
 const BIOMES = [
   { name: '햇살초원', art: 'meadow', types: ['leaf', 'water', 'normal'], sky: ['#9fd9f2', '#d6f1e0'], ground: '#7cc46a', ground2: '#5aa04e',
     pos: [50, 120], next: [[1, 1], [3, 0.5], [6, 0.15]], pool: { c: [5, 3], u: [2, 0], r: [1, 10], s: [] } },
-  { name: '부엌마을', art: 'kitchen', types: ['fire', 'normal'], sky: ['#f7c9a0', '#fbe6c8'], ground: '#c98f5f', ground2: '#a8714a',
+  { name: '광산 마을', art: 'mine', types: ['fire', 'metal', 'normal'], sky: ['#1b2138', '#6e5052'], ground: '#463a32', ground2: '#30282a',
     pos: [150, 35], next: [[2, 1], [5, 0.5], [6, 0.15]], pool: { c: [6, 7], u: [3, 1], r: [4], s: [] } },
   { name: '고물상', art: 'junk', types: ['elec', 'metal'], sky: ['#a9b4c2', '#d9d2c0'], ground: '#8d8574', ground2: '#6d6656',
     pos: [150, 120], next: [[4, 1], [5, 0.5], [7, 0.15]], pool: { c: [0, 2], u: [6, 1], r: [4], s: [] } },
