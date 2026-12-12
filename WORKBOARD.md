@@ -6,7 +6,7 @@
 
 ## 진행 중
 
-- 없음
+- Claude: 강화석(잡으면 쌓임·이로치 해방), 기술 노트 보상, 새 지역 2곳(잿빛 마을·지하 미궁), 돼지마차 상점·보물상자 층, 야생 무리 — `src/data.js`(BIOMES·ITEMS 뒤쪽), `src/engine.js`, `src/ui.js`, `src/scenes.js`, `src/sprites.js`, `src/pixel.js`, `src/audio.js`, `src/template.html`. 캐릭터 줄(LINES_RAW) 추가는 그대로 해도 돼요
 
 ## 다음 할 일
 
