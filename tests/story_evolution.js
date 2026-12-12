@@ -11,11 +11,13 @@ for (const id of [24, 25]) {
   assert.deepEqual(form.base, D.makeStats(D.stageBST('1', D.LINES[id].cost, 0), D.LINES[id].role));
 }
 let transitions = 0;
-for (let id = 24; id <= 37; id++) {
+for (let id = 24; id <= 70; id++) {
   const line = D.LINES[id];
   assert.ok(D.ART_LINES.includes(id));
   assert.ok(D.BIOMES.some(b => Object.values(b.pool).some(ids => ids.includes(id))));
-  assert.deepEqual(line.evo, id <= 28 ? [20] : [16, 32]);
+  const levels = id >= 68 ? [] : id <= 28 || id >= 46 ? [20] : [16, 32];
+  assert.deepEqual(line.evo, levels);
+  assert.equal(line.forms.length, levels.length + 1);
   for (const f of line.forms) {
     assert.ok(fs.existsSync(path.join(__dirname, '../art/characters', f.img + '.png')), f.name);
   }
@@ -39,4 +41,5 @@ for (let id = 24; id <= 37; id++) {
   }
   assert.equal(E.nextForm(run.party[0]), null);
 }
+assert.equal(transitions, 61);
 console.log(transitions, 'evolutions — no errors');
