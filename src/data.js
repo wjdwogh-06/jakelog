@@ -69,7 +69,7 @@ const LINES_RAW = [
   [['양산 뱀파이어', '박쥐날개 뱀파이어'], ['shadow'], 4, 'atk', [20], 'img:vampire_girl,vampire_bat'],
   [['얼음 마법사'], ['ice'], 4, 'atk', [], 'img:ice_wizard'],
   [['빨간망토'], ['normal'], 2, 'spd', [], 'img:red_hood'],
-  [['불꽃공주'], ['fire'], 5, 'atk', [], 'img:ember'],
+  [['아기 불씨', '불꽃공주', '불꽃여왕'], ['fire'], 5, 'atk', [16, 32], 'img:little_ember,ember,flame_queen', [1, 0, 2]],
   [['뭉치'], ['water', 'ice'], 2, 'bulk', [], 'img:puffin'],
   [['새싹 모험가'], ['leaf'], 3, 'bal', [], 'img:sprout'],
   [['초승달 광대'], ['shadow'], 4, 'spd', [], 'img:moon_jester'],
@@ -77,9 +77,9 @@ const LINES_RAW = [
   [['졸음 기사'], ['metal'], 4, 'tank', [], 'img:sleepy_knight'],
   [['새싹코 소년'], ['leaf', 'normal'], 2, 'bal', [], 'img:sprout_nose'],
   [['거위 국왕'], ['water', 'normal'], 4, 'bulk', [], 'img:goose_king'],
-  [['계약 악마'], ['shadow', 'fire'], 5, 'atk', [], 'img:contract_devil'],
-  [['미치광이 박사'], ['elec'], 4, 'atk', [], 'img:mad_doctor'],
-  [['비극의 피에로'], ['normal', 'shadow'], 3, 'bal', [], 'img:pierrot'],
+  [['견습 악마', '계약 악마'], ['shadow', 'fire'], 5, 'atk', [20], 'img:imp_clerk,contract_devil', [1, 0]],
+  [['천재 연구원', '미치광이 박사'], ['elec'], 4, 'atk', [20], 'img:junior_scientist,mad_doctor', [1, 0]],
+  [['꼬마 피에로', '비극의 피에로'], ['normal', 'shadow'], 3, 'bal', [20], 'img:little_pierrot,pierrot', [1, 0]],
   [['열쇠 도둑 까마귀'], ['shadow'], 2, 'spd', [], 'img:key_crow'],
 ];
 // 직접 그린 도트 캐릭터 라인 번호
@@ -130,12 +130,13 @@ function makeStats(bst, role) {
 }
 
 const LINES = LINES_RAW.map((r, i) => {
-  const [names, types, cost, role, evo = [], art] = r;
+  const [names, types, cost, role, evo = [], art, formKeys] = r;
   const kind = cost === 8 ? 'L' : names.length === 1 ? '1' : String(names.length);
   return {
     id: i, kind, types, cost, role, evo, art: art && !art.startsWith('img:') ? art : null,
     forms: names.map((name, st) => ({
-      id: `${i}-${st}`, line: i, stage: st, name, types,
+      // 기존 단일형의 저장·도감 ID는 유지하고 진화 순서는 stage로 판정한다.
+      id: `${i}-${formKeys ? formKeys[st] : st}`, line: i, stage: st, name, types,
       base: makeStats(stageBST(kind, cost, st), role),
       art: art && !art.startsWith('img:') ? `${art}${st + 1}` : null,
       img: art && art.startsWith('img:') ? (k => k[Math.min(st, k.length - 1)])(art.slice(4).split(',')) : null,

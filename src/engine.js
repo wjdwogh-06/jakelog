@@ -625,6 +625,8 @@ function unpackRun(str) {
   if (!o || o.saveV !== SAVE_VER || !Array.isArray(o.party) || !o.party.length) return null;
   const mons = [...o.party, ...(o.enemy || [])];
   if (mons.some(m => !D.FORMS[m.formId]) || !D.BIOMES[o.biome]) return null;   // 캐릭터·지역 목록이 바뀐 옛 저장
+  // 기존 단일형이 중간 진화가 되어 최대 체력이 줄어든 저장도 안전하게 이어간다.
+  for (const m of mons) if (m.hp > maxHp(m)) m.hp = maxHp(m);
   o.rng = mulberry32(o.rngState); delete o.rngState; delete o.saveV;
   UID = Math.max(UID, ...mons.map(m => m.uid || 0)) + 1;
   return o;
