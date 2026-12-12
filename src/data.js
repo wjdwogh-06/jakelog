@@ -68,9 +68,11 @@ const LINES_RAW = [
   [['천재 연구원', '미치광이 박사'], ['elec'], 4, 'atk', [20], 'img:junior_scientist,mad_doctor', [1, 0]],
   [['꼬마 피에로', '비극의 피에로'], ['normal', 'shadow'], 3, 'bal', [20], 'img:little_pierrot,pierrot', [1, 0]],
   [['열쇠 도둑 까마귀'], ['shadow'], 2, 'spd', [], 'img:key_crow'],
+  [['이끼 골렘'], ['leaf', 'metal'], 4, 'tank', [], 'img:moss_golem'],
+  [['보석광 고블린'], ['shadow', 'normal'], 3, 'spd', [], 'img:gem_goblin'],
 ];
 // 직접 그린 도트 캐릭터 라인 번호
-const ART_LINES = [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23];
+const ART_LINES = [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25];
 // ===== 상태이상 =====
 // 큰 상태이상 (한 번에 하나). 설명은 moves.js의 EFFECTS
 const STATUS = {};
@@ -144,11 +146,11 @@ const BIOMES = [
   { name: '광산 마을', art: 'mine', types: ['fire', 'metal', 'normal'], sky: ['#1b2138', '#6e5052'], ground: '#463a32', ground2: '#30282a',
     pos: [150, 35], next: [[2, 1], [5, 0.5], [6, 0.15]], pool: { c: [6, 7, 18], u: [3, 1, 17, 22], r: [4, 12, 21], s: [] } },
   { name: '폐광 갱도', art: 'shaft', types: ['elec', 'metal'], sky: ['#15131b', '#2c2834'], ground: '#302b38', ground2: '#1e1b24',
-    pos: [150, 120], next: [[4, 1], [5, 0.5], [7, 0.15]], pool: { c: [0, 2], u: [6, 1, 17, 21], r: [4, 15], s: [] } },
+    pos: [150, 120], next: [[4, 1], [5, 0.5], [7, 0.15]], pool: { c: [0, 2], u: [6, 1, 17, 21, 25], r: [4, 15], s: [] } },
   { name: '안개 항구', art: 'harbor', types: ['water', 'ice'], sky: ['#101828', '#3a475c'], ground: '#3c3026', ground2: '#2e241c',
     pos: [50, 205], next: [[4, 1], [0, 0.5], [7, 0.2, -40]], pool: { c: [7, 5, 10, 13], u: [2, 19, 23], r: [3, 9, 22], s: [] } },
   { name: '검은 숲', art: 'darkwood', types: ['shadow', 'leaf'], sky: ['#0c0f18', '#26303c'], ground: '#1c2820', ground2: '#141c18',
-    pos: [150, 205], next: [[3, 1], [2, 0.5], [7, 0.15]], pool: { c: [4, 2, 16, 23], u: [3, 5, 8, 9, 11, 14], r: [7, 15], s: [] } },
+    pos: [150, 205], next: [[3, 1], [2, 0.5], [7, 0.15]], pool: { c: [4, 2, 16, 23], u: [3, 5, 8, 9, 11, 14], r: [7, 15, 24], s: [] } },
   { name: '대장간 협곡', art: 'forge', types: ['fire', 'metal'], sky: ['#1c0b0e', '#7e3018'], ground: '#2a1e1c', ground2: '#221816',
     pos: [250, 35], next: [[2, 1], [1, 0.5], [6, 0.2]], pool: { c: [1, 6], u: [0, 12], r: [4, 17, 20], s: [] } },
   { name: '얼어붙은 고개', art: 'pass', rare: true, types: ['ice', 'normal'], sky: ['#1a2a4e', '#70809e'], ground: '#c2d0e8', ground2: '#9aaccc',
