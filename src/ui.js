@@ -469,19 +469,21 @@ function playEvolution(ev) {
   return new Promise(res => {
     const box = $('evo'), c = $('evoCv').getContext('2d'); c.imageSmoothingEnabled = false;
     const mm = run && run.party.find(x => x.uid === ev.uid), sh = !!(mm && mm.shiny);
-    const A = sprite(ev.from, sh), B = sprite(ev.to, sh);
+    const A = sprite(ev.from, sh), B = sprite(ev.to, sh), N = Math.max(A.size, B.size), ecv = $('evoCv');
+    if (ecv.width !== N) { ecv.width = ecv.height = N; }
+    c.imageSmoothingEnabled = false;
     box.classList.add('on'); $('evoOk').style.display = 'none';
     $('evoTxt').textContent = `어라…? ${FORMS[ev.from].name}의 모습이…!`;
     SFX.bgm(null);
     const t0 = now(), dur = 2400 / Math.sqrt(speed); let last = -1;
     const step = t => {
-      const k = (t - t0) / dur; c.clearRect(0, 0, 32, 32);
+      const k = (t - t0) / dur; c.clearRect(0, 0, N, N);
       if (k < 1) {
         const period = 0.5 - k * 0.42, ph = Math.floor(k / period), showB = ph % 2 === 1;
         if (ph !== last) { last = ph; SFX.play('evoTick'); }
-        c.drawImage((showB ? B : A).white, 0, 0); requestAnimationFrame(step);
+        c.drawImage((showB ? B : A).white, 0, 0, N, N); requestAnimationFrame(step);
       } else {
-        c.drawImage(B.frames[0], 0, 0); $('evoTxt').textContent = ev.text; SFX.play('evolve');
+        c.drawImage(B.frames[0], 0, 0, N, N); $('evoTxt').textContent = ev.text; SFX.play('evolve');
         noteSeen(ev.to); addUniq(meta.caught, ev.to); saveMeta();
         $('evoOk').style.display = 'flex';
         $('evoOk').onclick = () => { box.classList.remove('on'); SFX.bgm(bgmFor()); res(); };

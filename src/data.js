@@ -56,7 +56,7 @@ const ROLE_W = {
 };
 const LINES_RAW = [
   // 기획자가 직접 정한 캐릭터만 (임의로 만든 임시 캐릭터는 모두 삭제)
-  // [이름들, 속성, 코스트, 역할, 진화 레벨, 그림]
+  // [이름들, 속성, 코스트, 역할, 진화 레벨, 그림] — 진화형 그림은 'img:1단,2단,3단'처럼 쉼표로
   [['삐삐컴', '안테컴', '서버타워'], ['elec', 'metal'], 3, 'bal', [16, 32], 'pc'],
   [['불꽃용사'], ['fire', 'metal'], 4, 'atk', [], 'img:flame_knight'],
   [['양말도적'], ['normal'], 2, 'spd', [], 'img:sock_rogue'],
@@ -66,9 +66,10 @@ const LINES_RAW = [
   [['토스트 성기사'], ['normal', 'metal'], 3, 'tank'],          // 그림 대기 (컨셉: 투덜이 토스트 성기사)
   [['아이스크림 마법사'], ['ice', 'water'], 4, 'atk'],          // 그림 대기 (컨셉: 녹아내린 아이스크림 마법사)
   [['요술사'], ['shadow'], 4, 'spd', [], 'img:sorcerer'],
+  [['양산 뱀파이어', '박쥐날개 뱀파이어'], ['shadow'], 4, 'atk', [20], 'img:vampire_girl,vampire_bat'],
 ];
 // 직접 그린 도트 캐릭터 라인 번호
-const ART_LINES = [1, 2, 3, 4, 5, 8];
+const ART_LINES = [1, 2, 3, 4, 5, 8, 9];
 // ===== 상태이상 =====
 const STATUS = {
   psn: { name: '독', color: '#9b59d6' }, brn: { name: '화상', color: '#e8603c' },
@@ -99,7 +100,7 @@ const LINES = LINES_RAW.map((r, i) => {
       id: `${i}-${st}`, line: i, stage: st, name, types,
       base: makeStats(stageBST(kind, cost, st), role),
       art: art && !art.startsWith('img:') ? `${art}${st + 1}` : null,
-      img: art && art.startsWith('img:') ? art.slice(4) : null,
+      img: art && art.startsWith('img:') ? (k => k[Math.min(st, k.length - 1)])(art.slice(4).split(',')) : null,
     })),
   };
 });
@@ -122,15 +123,15 @@ const BIOMES = [
   { name: '고물상', art: 'junk', types: ['elec', 'metal'], sky: ['#a9b4c2', '#d9d2c0'], ground: '#8d8574', ground2: '#6d6656',
     pos: [150, 120], next: [[4, 1], [5, 0.5], [7, 0.15]], pool: { c: [0, 2], u: [6, 1], r: [4], s: [] } },
   { name: '깊은 물가', art: 'sea', types: ['water', 'ice'], sky: ['#3f6f9e', '#8ec3d6'], ground: '#d9c79a', ground2: '#b8a57d',
-    pos: [50, 205], next: [[4, 1], [0, 0.5], [7, 0.2, -40]], pool: { c: [7, 5], u: [2], r: [3], s: [] } },
+    pos: [50, 205], next: [[4, 1], [0, 0.5], [7, 0.2, -40]], pool: { c: [7, 5], u: [2], r: [3, 9], s: [] } },
   { name: '그림자숲', art: 'forest', types: ['shadow', 'leaf'], sky: ['#1e1a33', '#44507a'], ground: '#3e5a3e', ground2: '#2b4030',
-    pos: [150, 205], next: [[3, 1], [2, 0.5], [7, 0.15]], pool: { c: [4, 2], u: [3, 5, 8], r: [7], s: [] } },
+    pos: [150, 205], next: [[3, 1], [2, 0.5], [7, 0.15]], pool: { c: [4, 2], u: [3, 5, 8, 9], r: [7], s: [] } },
   { name: '용암계곡', art: 'lava', types: ['fire', 'metal'], sky: ['#2a0f18', '#b8402a'], ground: '#5a2f26', ground2: '#3d1f1a',
     pos: [250, 35], next: [[2, 1], [1, 0.5], [6, 0.2]], pool: { c: [1, 6], u: [0], r: [4], s: [] } },
   { name: '사탕공장', art: 'candy', rare: true, types: ['ice', 'normal'], sky: ['#f7b8d6', '#fff0f6'], ground: '#e7a3c3', ground2: '#c77fa5',
     pos: [50, 35], next: [[1, 1], [0, 0.5]], pool: { c: [7, 6], u: [3], r: [2, 8], s: [] } },
   { name: '한밤의 서버룸', art: 'server', rare: true, types: ['elec', 'shadow'], sky: ['#1d1a36', '#3d3570'], ground: '#3a3f5c', ground2: '#2a2e45',
-    pos: [250, 160], next: [[4, 1], [2, 0.5]], pool: { c: [0, 4], u: [2, 8], r: [1], s: [] } },
+    pos: [250, 160], next: [[4, 1], [2, 0.5]], pool: { c: [0, 4, 9], u: [2, 8], r: [1], s: [] } },
 ];
 const TRAINERS = ['요리사 민지', '고물장수 철수', '등산가 보람', '낚시꾼 태오', '해커 유나', '마법학도 하린', '경비원 동석', '제빵사 수아'];
 
