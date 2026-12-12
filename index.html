@@ -334,20 +334,24 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 const TYPES = {
   fire:   { name: '불꽃',  color: '#e8603c', pal: ['#ffb36b', '#e8603c', '#a3341f'] },
   water:  { name: '물',    color: '#3d8fe0', pal: ['#8fd0ff', '#3d8fe0', '#245a9c'] },
-  leaf:   { name: '풀',    color: '#4fae4a', pal: ['#a6e37a', '#4fae4a', '#2c6e33'] },
+  leaf:   { name: '식물',  color: '#4fae4a', pal: ['#a6e37a', '#4fae4a', '#2c6e33'] },
   elec:   { name: '전기',  color: '#e3b627', pal: ['#fff08a', '#e3b627', '#9a7414'] },
-  sweet:  { name: '달콤',  color: '#e477b4', pal: ['#ffd0e6', '#e477b4', '#a3437a'] },
+  metal:  { name: '철',    color: '#7d8796', pal: ['#d7dde6', '#8b95a5', '#4f5866'] },
+  ice:    { name: '얼음',  color: '#3fb6d3', pal: ['#e2f8ff', '#7fd6ea', '#3a8fb0'] },
   shadow: { name: '그림자', color: '#7a5bc7', pal: ['#b9a3f0', '#7a5bc7', '#46307e'] },
   normal: { name: '노말',  color: '#9a9488', pal: ['#d8d2c4', '#9a9488', '#5f5a50'] },
 };
-// 공격 타입 → 효과가 굉장한 방어 타입 (각 타입 2개씩 유리, 2개씩 불리)
+// 공격에 쓰는 속성 7개 (노말 제외)
+const ATK_TYPES = ['fire', 'water', 'leaf', 'elec', 'metal', 'ice', 'shadow'];
+// 공격 타입 → 효과가 굉장한 방어 타입 (각 타입 2개씩 유리, 2개씩 불리 / 노말은 상성 없음)
 const STRONG = {
-  fire: ['leaf', 'sweet'],     // 태우고 녹인다
-  water: ['fire', 'elec'],     // 끄고 합선시킨다
-  leaf: ['water', 'shadow'],   // 물을 빨아들이고 햇빛으로 그림자를 걷는다
-  elec: ['leaf', 'shadow'],    // 태우고 밝힌다
-  sweet: ['water', 'elec'],    // 물을 끈적하게, 기계를 고장낸다
-  shadow: ['fire', 'sweet'],   // 불빛을 삼키고 단 걸 훔쳐먹는다
+  fire:   ['ice', 'leaf'],      // 얼음을 녹이고 식물을 태운다
+  water:  ['fire', 'metal'],    // 불을 끄고 쇠를 녹슬게 한다
+  leaf:   ['water', 'shadow'],  // 물을 빨아들이고, 마늘·나무 말뚝은 어둠의 것들이 싫어한다
+  elec:   ['metal', 'water'],   // 쇠와 물을 타고 흐른다
+  metal:  ['ice', 'shadow'],    // 얼음을 깨부수고, 은빛 쇠는 어둠의 것들이 싫어한다
+  ice:    ['elec', 'leaf'],     // 추위에 배터리가 방전되고, 서리에 식물이 시든다
+  shadow: ['elec', 'fire'],     // 정전을 일으키고 불빛을 삼킨다
   normal: [],
 };
 function typeMult(atk, defTypes) {
@@ -369,7 +373,9 @@ const MOVES = {
   water1: { name: '물방울', type: 'water', pow: 40, acc: 100 }, water2: { name: '물대포', type: 'water', pow: 70, acc: 95 },  water3: { name: '해일', type: 'water', pow: 105, acc: 85 },
   leaf1: { name: '잎날리기', type: 'leaf', pow: 40, acc: 100 }, leaf2: { name: '덩굴채찍', type: 'leaf', pow: 70, acc: 95 },  leaf3: { name: '꽃폭풍', type: 'leaf', pow: 105, acc: 85 },
   elec1: { name: '찌릿', type: 'elec', pow: 40, acc: 100 },    elec2: { name: '방전', type: 'elec', pow: 70, acc: 95 },     elec3: { name: '과부하', type: 'elec', pow: 105, acc: 85 },
-  sweet1: { name: '사탕던지기', type: 'sweet', pow: 40, acc: 100 }, sweet2: { name: '크림폭탄', type: 'sweet', pow: 70, acc: 95 }, sweet3: { name: '슈가러시', type: 'sweet', pow: 105, acc: 85 },
+  metal1: { name: '쇠구슬', type: 'metal', pow: 40, acc: 100 }, metal2: { name: '강철박치기', type: 'metal', pow: 70, acc: 95 }, metal3: { name: '쇠망치', type: 'metal', pow: 105, acc: 85 },
+  ice1: { name: '얼음조각', type: 'ice', pow: 40, acc: 100 }, ice2: { name: '고드름', type: 'ice', pow: 70, acc: 95 }, ice3: { name: '눈보라', type: 'ice', pow: 105, acc: 85 },
+  normal1: { name: '할퀴기', type: 'normal', pow: 40, acc: 100 }, normal2: { name: '연속치기', type: 'normal', pow: 70, acc: 95 }, normal3: { name: '혼신의 일격', type: 'normal', pow: 105, acc: 85 },
   shadow1: { name: '그림자손톱', type: 'shadow', pow: 40, acc: 100 }, shadow2: { name: '어둠찌르기', type: 'shadow', pow: 70, acc: 95 }, shadow3: { name: '심연', type: 'shadow', pow: 105, acc: 85 },
 };
 
@@ -381,76 +387,26 @@ const ROLE_W = {
   spd: [0.85, 1.1, 0.75, 1.45], bulk: [1.45, 1.05, 1.0, 0.65],
 };
 const LINES_RAW = [
-  // --- 3단 진화 15종 ---
-  [['삐삐컴', '안테컴', '서버타워'], ['elec'], 3, 'bal', [16, 32], 'pc'],
-  [['불씨톨', '불꽃전사', '화염기사왕'], ['fire'], 3, 'atk', [16, 34]],
-  [['토스트링', '투덜토스트', '버터성기사'], ['sweet'], 3, 'tank', [16, 33]],
-  [['레몬알', '시큼유자', '유자백작'], ['leaf', 'sweet'], 2, 'spd', [15, 31]],
-  [['콘아이스', '녹는마법사', '빙수대마법사'], ['sweet', 'water'], 3, 'atk', [17, 34]],
-  [['물방울톡', '주전자군', '보일러장군'], ['water'], 3, 'bulk', [16, 32]],
-  [['새싹콩', '콩나물전사', '거목콩왕'], ['leaf'], 3, 'tank', [16, 32]],
-  [['그림자솜', '어둠커튼', '밤장막'], ['shadow'], 3, 'spd', [17, 33]],
-  [['건전지꼬', '배터리맨', '발전소거인'], ['elec'], 2, 'bulk', [15, 30]],
-  [['젤리방울', '젤리기사', '젤리킹'], ['sweet'], 2, 'bulk', [14, 30]],
-  [['성냥개비', '횃불이', '등대불꽃'], ['fire'], 1, 'spd', [13, 28]],
-  [['빗방울', '우산요정', '폭풍우산'], ['water', 'shadow'], 2, 'bal', [15, 31]],
-  [['이끼돌', '돌정원', '분재노인'], ['leaf'], 1, 'tank', [14, 29]],
-  [['양초꼬마', '촛대유령', '샹들리에귀'], ['fire', 'shadow'], 3, 'atk', [18, 35]],
-  [['수도꼭지', '호스뱀', '소방대장'], ['water'], 1, 'atk', [13, 28]],
-  // --- 2단 진화 20종 ---
-  [['전구삐', '네온사인'], ['elec'], 2, 'spd', [20]],
-  [['만두말랑', '찐빵장군'], ['sweet', 'fire'], 2, 'bulk', [21]],
-  [['해초실', '미역도사'], ['water', 'leaf'], 1, 'bal', [18]],
-  [['박쥐우산', '망토박쥐'], ['shadow'], 2, 'spd', [20]],
-  [['고추꼬', '불닭무사'], ['fire', 'leaf'], 2, 'atk', [20]],
-  [['선풍기돌', '태풍팬'], ['elec'], 1, 'spd', [18]],
-  [['마카롱', '케이크성'], ['sweet'], 2, 'tank', [22]],
-  [['거미줄', '밤거미'], ['shadow', 'leaf'], 2, 'atk', [20]],
-  [['물풍선', '물대포통'], ['water'], 1, 'bulk', [18]],
-  [['리모컨', '게임기사'], ['elec', 'shadow'], 3, 'atk', [24]],
-  [['도토리', '다람참나무'], ['leaf'], 1, 'bal', [18]],
-  [['숯덩이', '화로곰'], ['fire'], 2, 'tank', [21]],
-  [['솜사탕', '구름사탕'], ['sweet', 'elec'], 2, 'spd', [21]],
-  [['해파리등', '심해등불'], ['water', 'elec'], 3, 'bal', [24]],
-  [['버섯꼬', '독버섯마녀'], ['leaf', 'shadow'], 2, 'atk', [21]],
-  [['시계똑', '괘종시계'], ['shadow', 'elec'], 3, 'tank', [24]],
-  [['팝콘톡', '팝콘폭군'], ['fire', 'sweet'], 2, 'atk', [21]],
-  [['얼음컵', '빙하잔'], ['water'], 1, 'tank', [18]],
-  [['꽃화분', '정원여왕'], ['leaf', 'sweet'], 2, 'bal', [21]],
-  [['확성기', '스피커왕'], ['elec'], 1, 'atk', [18]],
-  // --- 단일형 12종 ---
-  [['고장난로봇'], ['elec'], 4, 'tank'],
-  [['화산돌'], ['fire'], 4, 'bulk'],
-  [['심해문어'], ['water', 'shadow'], 5, 'atk'],
-  [['선인장권투'], ['leaf'], 4, 'atk'],
-  [['도넛링'], ['sweet'], 4, 'spd'],
-  [['거울귀신'], ['shadow'], 5, 'spd'],
-  [['번개구름'], ['elec', 'water'], 5, 'spd'],
-  [['용암게'], ['fire', 'water'], 4, 'tank'],
-  [['수박기사'], ['leaf', 'water'], 5, 'bulk'],
-  [['초콜릿골렘'], ['sweet', 'shadow'], 5, 'tank'],
-  [['허수아비'], ['leaf', 'shadow'], 4, 'bal'],
-  [['증기기관차'], ['fire', 'elec'], 5, 'atk'],
-  // --- 전설 3종 ---
-  [['태양토스터'], ['fire', 'sweet'], 8, 'atk'],
-  [['심연서버'], ['elec', 'shadow'], 8, 'bal'],
-  [['세계수'], ['leaf', 'water'], 8, 'bulk'],
-  // --- 직접 그린 도트 캐릭터 (art/characters/*.png, 96×96) — 지금은 단일형, 진화 그림이 생기면 단계 추가 ---
-  [['불꽃용사'], ['fire'], 4, 'atk', [], 'img:flame_knight'],
-  [['양말도적'], ['shadow'], 3, 'spd', [], 'img:sock_rogue'],
-  [['유자공작'], ['leaf', 'sweet'], 4, 'bal', [], 'img:yuzu_duke'],
+  // 기획자가 직접 정한 캐릭터만 (임의로 만든 임시 캐릭터는 모두 삭제)
+  // [이름들, 속성, 코스트, 역할, 진화 레벨, 그림]
+  [['삐삐컴', '안테컴', '서버타워'], ['elec', 'metal'], 3, 'bal', [16, 32], 'pc'],
+  [['불꽃용사'], ['fire', 'metal'], 4, 'atk', [], 'img:flame_knight'],
+  [['양말도적'], ['normal'], 2, 'spd', [], 'img:sock_rogue'],
+  [['유자공작'], ['leaf'], 3, 'bal', [], 'img:yuzu_duke'],
   [['망토 뱀파이어'], ['shadow'], 5, 'atk', [], 'img:vampire'],
-  [['초보 모험가'], ['leaf'], 2, 'bal', [], 'img:novice_adventurer'],
+  [['초보 모험가'], ['normal'], 2, 'bal', [], 'img:novice_adventurer'],
+  [['토스트 성기사'], ['normal', 'metal'], 3, 'tank'],          // 그림 대기 (컨셉: 투덜이 토스트 성기사)
+  [['아이스크림 마법사'], ['ice', 'water'], 4, 'atk'],          // 그림 대기 (컨셉: 녹아내린 아이스크림 마법사)
 ];
 // 직접 그린 도트 캐릭터 라인 번호
-const ART_LINES = [50, 51, 52, 53, 54];
+const ART_LINES = [1, 2, 3, 4, 5];
 // ===== 상태이상 =====
 const STATUS = {
   psn: { name: '독', color: '#9b59d6' }, brn: { name: '화상', color: '#e8603c' },
   par: { name: '마비', color: '#c9a21a' }, slp: { name: '잠듦', color: '#7a7f8c' },
 };
-// 속성 기술이 거는 상태이상 (1단 10%, 2단 15%, 3단 20%) — 물은 없음
-const STATUS_BY_TYPE = { fire: 'brn', elec: 'par', sweet: 'par', leaf: 'slp', shadow: 'psn' };
+// 속성 기술이 거는 상태이상 (1단 10%, 2단 15%, 3단 20%) — 물·철·노말은 없음, 얼음은 몸이 굳어 마비
+const STATUS_BY_TYPE = { fire: 'brn', elec: 'par', ice: 'par', leaf: 'slp', shadow: 'psn' };
 const FINAL_BOSS = { name: '블루스크린', types: ['elec', 'shadow'], role: 'bal', bst: 640 };
 
 function stageBST(kind, cost, stage) {
@@ -484,28 +440,28 @@ FORMS['boss'] = { id: 'boss', line: -1, stage: 2, name: FINAL_BOSS.name, types: 
   base: makeStats(FINAL_BOSS.bst, FINAL_BOSS.role), art: null };
 
 // 처음부터 해금된 스타터 (라인 번호)
-const START_UNLOCKED = [0, 1, 2, 5, 6, 7, 19, 23, 29];
+const START_UNLOCKED = [0, 2, 5];
 
 // ===== 바이옴 8개 (10웨이브마다 이동) =====
 // next: [도착 바이옴, 등장 확률] — 1 = 항상 길이 열림, 0.5 = 반반, 0.15~0.2 = 잘 안 열리는 희귀 길
-// pool: 등장 캐릭터(라인 번호) — c 흔함 / u 가끔 / r 드묾 / s 아주 드묾(전설, 21웨이브부터)
+// pool: 등장 캐릭터(라인 번호) — c 흔함 / u 가끔 / r 드묾 / s 아주 드묾(전설, 21웨이브부터) · 캐릭터가 늘면 여기에 추가
 const BIOMES = [
-  { name: '햇살초원', art: 'meadow', types: ['leaf', 'water', 'sweet'], sky: ['#9fd9f2', '#d6f1e0'], ground: '#7cc46a', ground2: '#5aa04e',
-    pos: [50, 120], next: [[1, 1], [3, 0.5], [6, 0.15]], pool: { c: [6, 25, 5, 23, 33, 54], u: [3, 12, 17, 1], r: [38, 43, 45], s: [49] } },
-  { name: '부엌마을', art: 'kitchen', types: ['sweet', 'fire'], sky: ['#f7c9a0', '#fbe6c8'], ground: '#c98f5f', ground2: '#a8714a',
-    pos: [150, 35], next: [[2, 1], [5, 0.5], [6, 0.15]], pool: { c: [2, 9, 16, 31, 21], u: [10, 19, 14, 4, 52], r: [39, 42], s: [47] } },
-  { name: '고물상', art: 'junk', types: ['elec', 'fire'], sky: ['#a9b4c2', '#d9d2c0'], ground: '#8d8574', ground2: '#6d6656',
-    pos: [150, 120], next: [[4, 1], [5, 0.5], [7, 0.15]], pool: { c: [8, 20, 15, 34], u: [0, 24, 26, 10, 51], r: [35, 46], s: [] } },
-  { name: '깊은 물가', art: 'sea', types: ['water', 'shadow'], sky: ['#3f6f9e', '#8ec3d6'], ground: '#d9c79a', ground2: '#b8a57d',
-    pos: [50, 205], next: [[4, 1], [0, 0.5], [7, 0.2, -40]], pool: { c: [5, 23, 17, 32, 11], u: [28, 14, 4], r: [37, 41, 43], s: [] } },
+  { name: '햇살초원', art: 'meadow', types: ['leaf', 'water', 'normal'], sky: ['#9fd9f2', '#d6f1e0'], ground: '#7cc46a', ground2: '#5aa04e',
+    pos: [50, 120], next: [[1, 1], [3, 0.5], [6, 0.15]], pool: { c: [5, 3], u: [2, 0], r: [1], s: [] } },
+  { name: '부엌마을', art: 'kitchen', types: ['fire', 'normal'], sky: ['#f7c9a0', '#fbe6c8'], ground: '#c98f5f', ground2: '#a8714a',
+    pos: [150, 35], next: [[2, 1], [5, 0.5], [6, 0.15]], pool: { c: [6, 7], u: [3, 1], r: [4], s: [] } },
+  { name: '고물상', art: 'junk', types: ['elec', 'metal'], sky: ['#a9b4c2', '#d9d2c0'], ground: '#8d8574', ground2: '#6d6656',
+    pos: [150, 120], next: [[4, 1], [5, 0.5], [7, 0.15]], pool: { c: [0, 2], u: [6, 1], r: [4], s: [] } },
+  { name: '깊은 물가', art: 'sea', types: ['water', 'ice'], sky: ['#3f6f9e', '#8ec3d6'], ground: '#d9c79a', ground2: '#b8a57d',
+    pos: [50, 205], next: [[4, 1], [0, 0.5], [7, 0.2, -40]], pool: { c: [7, 5], u: [2], r: [3], s: [] } },
   { name: '그림자숲', art: 'forest', types: ['shadow', 'leaf'], sky: ['#1e1a33', '#44507a'], ground: '#3e5a3e', ground2: '#2b4030',
-    pos: [150, 205], next: [[3, 1], [2, 0.5], [7, 0.15]], pool: { c: [7, 18, 22, 29], u: [13, 12, 25, 11, 51], r: [40, 45, 53], s: [49] } },
-  { name: '용암계곡', art: 'lava', types: ['fire', 'elec'], sky: ['#2a0f18', '#b8402a'], ground: '#5a2f26', ground2: '#3d1f1a',
-    pos: [250, 35], next: [[2, 1], [1, 0.5], [6, 0.2]], pool: { c: [10, 26, 1, 19], u: [31, 8, 42, 50], r: [36, 46], s: [47] } },
-  { name: '사탕공장', art: 'candy', rare: true, types: ['sweet', 'elec'], sky: ['#f7b8d6', '#fff0f6'], ground: '#e7a3c3', ground2: '#c77fa5',
-    pos: [50, 35], next: [[1, 1], [0, 0.5]], pool: { c: [27, 21, 9, 3], u: [4, 33, 39, 2], r: [44, 52], s: [47] } },
-  { name: '한밤의 서버룸', art: 'server', rare: true, types: ['shadow', 'elec'], sky: ['#1d1a36', '#3d3570'], ground: '#3a3f5c', ground2: '#2a2e45',
-    pos: [250, 160], next: [[4, 1], [2, 0.5]], pool: { c: [24, 30, 15, 18], u: [0, 28, 13], r: [35, 40, 53], s: [48] } },
+    pos: [150, 205], next: [[3, 1], [2, 0.5], [7, 0.15]], pool: { c: [4, 2], u: [3, 5], r: [7], s: [] } },
+  { name: '용암계곡', art: 'lava', types: ['fire', 'metal'], sky: ['#2a0f18', '#b8402a'], ground: '#5a2f26', ground2: '#3d1f1a',
+    pos: [250, 35], next: [[2, 1], [1, 0.5], [6, 0.2]], pool: { c: [1, 6], u: [0], r: [4], s: [] } },
+  { name: '사탕공장', art: 'candy', rare: true, types: ['ice', 'normal'], sky: ['#f7b8d6', '#fff0f6'], ground: '#e7a3c3', ground2: '#c77fa5',
+    pos: [50, 35], next: [[1, 1], [0, 0.5]], pool: { c: [7, 6], u: [3], r: [2], s: [] } },
+  { name: '한밤의 서버룸', art: 'server', rare: true, types: ['elec', 'shadow'], sky: ['#1d1a36', '#3d3570'], ground: '#3a3f5c', ground2: '#2a2e45',
+    pos: [250, 160], next: [[4, 1], [2, 0.5]], pool: { c: [0, 4], u: [2], r: [1], s: [] } },
 ];
 const TRAINERS = ['요리사 민지', '고물장수 철수', '등산가 보람', '낚시꾼 태오', '해커 유나', '마법학도 하린', '경비원 동석', '제빵사 수아'];
 
@@ -562,7 +518,7 @@ const ITEMS = {
   ticket10: { name: '뽑기 10회권',    tier: 2, target: false, desc: '타이틀의 뽑기에서 10번 뽑는다 (바로 보관함에 저장)' },
 };
 // 속성 강화석 6종 (보상 후보에는 '속성 강화석' 1칸으로 나오고 속성은 무작위)
-for (const t of ['fire', 'water', 'leaf', 'elec', 'sweet', 'shadow']) ITEMS['ts_' + t] = { name: `속성 강화석(${TYPES[t].name})`, tier: 1, target: true, held: 1, noPool: true, type: t, desc: `지닌 도구: ${TYPES[t].name} 기술 피해 1.5배` };
+for (const t of ATK_TYPES) ITEMS['ts_' + t] = { name: `속성 강화석(${TYPES[t].name})`, tier: 1, target: true, held: 1, noPool: true, type: t, desc: `지닌 도구: ${TYPES[t].name} 기술 피해 1.5배` };
 const TIER_NAMES = ['일반', '에픽', '레전더리'];
 // 보상 등급 확률 (%)
 const TIER_ODDS = [91.7, 8, 0.3];
@@ -601,7 +557,7 @@ const DICE_FX = {
   glass:  { name: '유리 대포',     kind: 'field', desc: '양쪽 모두 주는 피해 +50%' },
   reverse:{ name: '거꾸로 상성',   kind: 'field', desc: '양쪽 모두 유리·불리 상성이 뒤바뀜' },
 };
-for (const t of ['fire', 'water', 'leaf', 'elec', 'sweet', 'shadow'])
+for (const t of ATK_TYPES)
   DICE_FX['f_' + t] = { name: `${TYPES[t].name} 축제`, kind: 'field', type: t, desc: `양쪽 모두 ${TYPES[t].name} 기술 위력 ×1.5` };
 const DICE_MIX = { good: 8, bad: 4, field: 4 };   // 판마다 주사위 16면 구성 (32종 중에서 뽑음)
 const DICE_KIND = { good: { name: '좋음', color: '#2c8a4e' }, bad: { name: '나쁨', color: '#c0392b' }, field: { name: '필드', color: '#1f8a99' } };
@@ -609,7 +565,7 @@ const DICE_KIND = { good: { name: '좋음', color: '#2c8a4e' }, bad: { name: '�
 
 // ===== 도트로그 엔진 (화면과 분리된 게임 규칙) =====
 const ENGINE_DATA = (typeof module !== 'undefined') ? require('./data.js') : null;
-const D = ENGINE_DATA || { DICE_FX, DICE_MIX, DICE_KIND, STATUS, STATUS_BY_TYPE, TYPES, STRONG, typeMult, MOVES, LINES, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_ODDS };
+const D = ENGINE_DATA || { ATK_TYPES, DICE_FX, DICE_MIX, DICE_KIND, STATUS, STATUS_BY_TYPE, TYPES, STRONG, typeMult, MOVES, LINES, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_ODDS };
 
 const BAL = {
   maxWave: 200, startLevel: 5, budget: 10, party: 6, levelCap: 999,
@@ -1141,7 +1097,7 @@ function itemAvailable(run, id) {
 function genRewards(run) {
   const out = [], n = rewardCount(run);
   const hurt = run.party.some(m => m.hp < maxHp(m) / 2), dead = run.party.some(m => m.hp <= 0);
-  const TS = ['fire', 'water', 'leaf', 'elec', 'sweet', 'shadow'];
+  const TS = D.ATK_TYPES;
   for (let i = 0; i < n; i++) {
     const tier = i === 0 && run.wave % 10 === 0 ? 2 : rollTier(run);
     const taken = id => out.includes(id) || (id === 'tstone' && out.some(o => o.startsWith('ts_')));
@@ -1322,7 +1278,8 @@ const TYPE_ICON = {
   water:  ['...#...', '..###..', '..###..', '.#####.', '##.####', '##.####', '.#####.'],
   leaf:   ['....###', '..#####', '.####.#', '.###.##', '.##.###', '.#.###.', '#......'],
   elec:   ['...###.', '..###..', '.###...', '.#####.', '...###.', '..###..', '.##....'],
-  sweet:  ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...', '.......'],
+  metal:  ['..###..', '.#####.', '##...##', '##...##', '##...##', '.#####.', '..###..'],
+  ice:    ['#..#..#', '.#.#.#.', '..###..', '#######', '..###..', '.#.#.#.', '#..#..#'],
   shadow: ['..###..', '.##....', '##.....', '##.....', '##.....', '.##....', '..###..'],
   normal: ['.......', '..###..', '.#####.', '.#####.', '.#####.', '..###..', '.......'],
 };
@@ -1582,7 +1539,7 @@ function genGrid(form, frame) {
   } else if (feat === 'elec') {
     sym(12, top, '#5d5c6a'); sym(11, top - 1, '#5d5c6a'); sym(10, top - 2 - st, fp[0]); sym(10, top - 2, '#ffe45c');
     if (st > 0) { put(16, top - 1, fp[1]); put(17, top - 2, fp[1]); put(16, top - 3, fp[0]); }
-  } else if (feat === 'sweet') {
+  } else if (feat === 'ice') {
     for (let x = 16 - Math.round(rx * 0.6); x <= 16 + Math.round(rx * 0.6); x++) { let y = top; while (y < SP && !g[y][x]) y++; put(x, y, '#fffaf0'); if ((x * 7) % 3 === 0) put(x, y + 1, '#fffaf0'); }
     put(16, top - 1, '#e0344c'); put(17, top - 1, '#e0344c'); put(16, top - 2, '#e0344c'); put(17, top - 2, '#ff8a9a'); put(17, top - 3, '#3c7a2c');
   } else if (feat === 'shadow') {
@@ -2150,6 +2107,8 @@ function layout(W, H) {
 }
 
 // ---------- 타이틀 ----------
+// 캐릭터 목록을 새로 짠 뒤(로스터 2) 예전 번호의 해금·도감 기록은 정리
+if (meta.rosterV !== 2) { meta.unlocked = START_UNLOCKED.slice(); meta.seen = []; meta.caught = []; meta.artGift = 0; meta.rosterV = 2; saveMeta(); }
 // 직접 그린 캐릭터는 처음 한 번 선물로 해금
 if (!meta.artGift) { for (const id of ART_LINES) if (!meta.unlocked.includes(id)) meta.unlocked.push(id); meta.artGift = 1; saveMeta(); }
 function renderTitle() {
@@ -2177,7 +2136,7 @@ const lineUnlocked = id => meta.unlocked.includes(id);
 function renderModes() { document.querySelectorAll('#modes .md').forEach(b => b.classList.toggle('on', b.dataset.m === (meta.mode || 'classic'))); }
 $('modes').addEventListener('click', e => { const b = e.target.closest('.md'); if (!b) return; meta.mode = b.dataset.m; saveMeta(); renderModes(); SFX.play('select'); });
 function renderFilters() {
-  $('filters').innerHTML = ['all', 'fire', 'water', 'leaf', 'elec', 'sweet', 'shadow'].map(t => `<button class="ft nt ${filter === t ? 'on' : ''}" data-f="${t}">${t === 'all' ? '전체' : `<img alt="" src="${typeIconURL(t)}" style="background:${TYPES[t].color}">${TYPES[t].name}`}</button>`).join('');
+  $('filters').innerHTML = ['all', ...ATK_TYPES, 'normal'].map(t => `<button class="ft nt ${filter === t ? 'on' : ''}" data-f="${t}">${t === 'all' ? '전체' : `<img alt="" src="${typeIconURL(t)}" style="background:${TYPES[t].color}">${TYPES[t].name}`}</button>`).join('');
 }
 $('filters').addEventListener('click', e => { const b = e.target.closest('.ft'); if (!b) return; filter = b.dataset.f; renderFilters(); renderStart(); });
 function renderStart() {
@@ -2243,7 +2202,8 @@ function fxImpact(type, side, big) {
   else if (type === 'water') for (let i = 0; i < n; i++) P({ vx: rnd(-70, 70), vy: rnd(-90, -20), g: 260, col: i % 3 ? '#8fd0ff' : '#ffffff' });
   else if (type === 'leaf') for (let i = 0; i < n; i++) P({ vx: rnd(-60, 60), vy: rnd(-50, 30), g: 40, col: i % 2 ? '#a6e37a' : '#4fae4a', leaf: 1, dur: 700 / speed });
   else if (type === 'elec') { scene.fx.push({ kind: 'bolt', t0, dur: 320 / speed, x: p.x, y: p.y }); for (let i = 0; i < 8; i++) P({ vx: rnd(-80, 80), vy: rnd(-80, 40), col: '#fff08a', sz: 1 }); }
-  else if (type === 'sweet') for (let i = 0; i < n; i++) P({ vx: rnd(-55, 55), vy: rnd(-70, 10), g: 30, col: ['#ffd0e6', '#ffffff', '#f2c230'][i % 3], star: 1, dur: 700 / speed });
+  else if (type === 'metal') { scene.fx.push({ kind: 'star', t0, dur: 220 / speed, x: p.x, y: p.y }); for (let i = 0; i < n; i++) P({ vx: rnd(-90, 90), vy: rnd(-90, 10), g: 220, col: ['#ffffff', '#d7dde6', '#ffe45c'][i % 3], sz: 1, dur: 450 / speed }); }
+  else if (type === 'ice') for (let i = 0; i < n; i++) P({ vx: rnd(-60, 60), vy: rnd(-70, 20), g: 120, col: ['#e2f8ff', '#7fd6ea', '#ffffff'][i % 3], star: i % 2, dur: 650 / speed });
   else if (type === 'shadow') { scene.fx.push({ kind: 'ring', t0, dur: 480 / speed, x: p.x, y: p.y, col: '#b9a3f0' }); scene.fx.push({ kind: 'ring', t0: t0 + 90 / speed, dur: 480 / speed, x: p.x, y: p.y, col: '#46307e' }); }
   else { scene.fx.push({ kind: 'star', t0, dur: 260 / speed, x: p.x, y: p.y }); for (let i = 0; i < 6; i++) P({ vx: rnd(-50, 50), vy: rnd(-50, 50), col: '#ffffff', sz: 1, dur: 300 / speed }); }
   if (pal && big) for (let i = 0; i < 6; i++) P({ vx: rnd(-90, 90), vy: rnd(-90, 90), col: '#ffe45c', sz: 1, dur: 400 / speed });
@@ -2287,7 +2247,8 @@ function drawFx(c, t) {
         if (f.type === 'fire') { R(x - 1, y - 1, 3, 3, '#e8603c'); R(x, y, 1, 1, '#ffe45c'); R(x - (f.b.x - f.a.x) * 0.03, y + 2, 1, 1, '#ffb36b'); }
         if (f.type === 'water') { R(x, y, 2, 2, '#3d8fe0'); R(x, y, 1, 1, '#ffffff'); }
         if (f.type === 'leaf') { const sp = Math.floor(t / 80 + i) % 2; R(x, y, sp ? 3 : 1, sp ? 1 : 3, '#4fae4a'); R(x, y, 1, 1, '#a6e37a'); }
-        if (f.type === 'sweet') { R(x - 1, y, 3, 1, '#ffd0e6'); R(x, y - 1, 1, 3, '#ffd0e6'); R(x, y, 1, 1, '#ffffff'); }
+        if (f.type === 'metal') { R(x - 1, y - 1, 3, 3, '#4f5866'); R(x - 1, y - 1, 2, 2, '#d7dde6'); R(x - 1, y - 1, 1, 1, '#ffffff'); }
+        if (f.type === 'ice') { R(x - 1, y, 3, 1, '#7fd6ea'); R(x, y - 1, 1, 3, '#7fd6ea'); R(x, y, 1, 1, '#ffffff'); }
         if (f.type === 'shadow') { R(x - 1, y, 3, 1, '#7a5bc7'); R(x, y - 1, 1, 3, '#7a5bc7'); R(x, y, 1, 1, '#1b1726'); }
       }
     } else if (f.kind === 'part') {
@@ -2873,7 +2834,9 @@ function pull(n) {
   meta.tickets[key]--;
   const res = [];
   for (let i = 0; i < n; i++) {
-    const g = rollGrade(), pool = LINES.filter(L => lineGrade(L) === g), L = pool[Math.floor(Math.random() * pool.length)];
+    let g = rollGrade(), pool = LINES.filter(L => lineGrade(L) === g);
+    while (!pool.length && g > 0) { g--; pool = LINES.filter(L => lineGrade(L) === g); }
+    const L = pool[Math.floor(Math.random() * pool.length)];
     const isNew = !meta.unlocked.includes(L.id), sh = isNew ? 0 : [1, 3, 10][g];
     if (isNew) meta.unlocked.push(L.id); else meta.shards += sh;
     res.push({ L, g, isNew, sh });
@@ -2904,8 +2867,8 @@ $('bNew').onclick = () => { if (!picks.length) picks = [0, 1, 2]; SFX.play('sele
 $('bBack1').onclick = () => { renderTitle(); show('sTitle'); };
 $('bGo').onclick = () => beginRun();
 $('bChart').onclick = () => {
-  const ts = ['fire', 'water', 'leaf', 'elec', 'sweet', 'shadow'];
-  openSheet(`<h3>타입 상성</h3><p>유리하면 1.5배, 불리하면 0.7배. 모든 타입은 2개에 강하고 2개에 약해요.</p>
+  const ts = ATK_TYPES;
+  openSheet(`<h3>타입 상성</h3><p>유리하면 1.5배, 불리하면 0.7배. 노말을 뺀 모든 타입은 2개에 강하고 2개에 약해요. 노말은 상성이 없어요.</p>
     <table class="chartT">${ts.map(t => `<tr><td>${chip(t)}</td><td>▶ ${STRONG[t].map(chip).join('')}</td></tr>`).join('')}</table>
     <button class="pb dk nt" id="pClose" style="width:100%;margin-top:10px">닫기</button>`);
   $('pClose').onclick = closeSheet;

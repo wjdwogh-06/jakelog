@@ -78,10 +78,10 @@ function playRun(seed, starters, opts = {}) {
 }
 
 for (const [label, st, opts] of [
-  ['컴·불·토스트 (잡기X)', [0, 1, 2], {}],
-  ['컴·불·토스트 (잡기O)', [0, 1, 2], { catch: true }],
-  ['물·콩·그림자 (잡기O)', [5, 6, 7], { catch: true }],
-  ['전설+고추 (잡기O)', [47, 19], { catch: true }],
+  ['삐삐컴·불꽃용사·양말도적 (잡기X)', [0, 1, 2], {}],
+  ['삐삐컴·불꽃용사·양말도적 (잡기O)', [0, 1, 2], { catch: true }],
+  ['뱀파이어·모험가·유자공작 (잡기O)', [4, 5, 3], { catch: true }],
+  ['아이스크림·토스트 (잡기O)', [7, 6], { catch: true }],
 ]) {
   const res = [];
   for (let s = 1; s <= 120; s++) res.push(playRun(s * 7919, st, opts));

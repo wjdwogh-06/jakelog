@@ -1,6 +1,6 @@
 // ===== 도트로그 엔진 (화면과 분리된 게임 규칙) =====
 const ENGINE_DATA = (typeof module !== 'undefined') ? require('./data.js') : null;
-const D = ENGINE_DATA || { DICE_FX, DICE_MIX, DICE_KIND, STATUS, STATUS_BY_TYPE, TYPES, STRONG, typeMult, MOVES, LINES, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_ODDS };
+const D = ENGINE_DATA || { ATK_TYPES, DICE_FX, DICE_MIX, DICE_KIND, STATUS, STATUS_BY_TYPE, TYPES, STRONG, typeMult, MOVES, LINES, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_ODDS };
 
 const BAL = {
   maxWave: 200, startLevel: 5, budget: 10, party: 6, levelCap: 999,
@@ -532,7 +532,7 @@ function itemAvailable(run, id) {
 function genRewards(run) {
   const out = [], n = rewardCount(run);
   const hurt = run.party.some(m => m.hp < maxHp(m) / 2), dead = run.party.some(m => m.hp <= 0);
-  const TS = ['fire', 'water', 'leaf', 'elec', 'sweet', 'shadow'];
+  const TS = D.ATK_TYPES;
   for (let i = 0; i < n; i++) {
     const tier = i === 0 && run.wave % 10 === 0 ? 2 : rollTier(run);
     const taken = id => out.includes(id) || (id === 'tstone' && out.some(o => o.startsWith('ts_')));

@@ -73,7 +73,7 @@ function genGrid(form, frame) {
   } else if (feat === 'elec') {
     sym(12, top, '#5d5c6a'); sym(11, top - 1, '#5d5c6a'); sym(10, top - 2 - st, fp[0]); sym(10, top - 2, '#ffe45c');
     if (st > 0) { put(16, top - 1, fp[1]); put(17, top - 2, fp[1]); put(16, top - 3, fp[0]); }
-  } else if (feat === 'sweet') {
+  } else if (feat === 'ice') {
     for (let x = 16 - Math.round(rx * 0.6); x <= 16 + Math.round(rx * 0.6); x++) { let y = top; while (y < SP && !g[y][x]) y++; put(x, y, '#fffaf0'); if ((x * 7) % 3 === 0) put(x, y + 1, '#fffaf0'); }
     put(16, top - 1, '#e0344c'); put(17, top - 1, '#e0344c'); put(16, top - 2, '#e0344c'); put(17, top - 2, '#ff8a9a'); put(17, top - 3, '#3c7a2c');
   } else if (feat === 'shadow') {

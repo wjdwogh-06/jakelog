@@ -58,6 +58,8 @@ function layout(W, H) {
 }
 
 // ---------- 타이틀 ----------
+// 캐릭터 목록을 새로 짠 뒤(로스터 2) 예전 번호의 해금·도감 기록은 정리
+if (meta.rosterV !== 2) { meta.unlocked = START_UNLOCKED.slice(); meta.seen = []; meta.caught = []; meta.artGift = 0; meta.rosterV = 2; saveMeta(); }
 // 직접 그린 캐릭터는 처음 한 번 선물로 해금
 if (!meta.artGift) { for (const id of ART_LINES) if (!meta.unlocked.includes(id)) meta.unlocked.push(id); meta.artGift = 1; saveMeta(); }
 function renderTitle() {
@@ -85,7 +87,7 @@ const lineUnlocked = id => meta.unlocked.includes(id);
 function renderModes() { document.querySelectorAll('#modes .md').forEach(b => b.classList.toggle('on', b.dataset.m === (meta.mode || 'classic'))); }
 $('modes').addEventListener('click', e => { const b = e.target.closest('.md'); if (!b) return; meta.mode = b.dataset.m; saveMeta(); renderModes(); SFX.play('select'); });
 function renderFilters() {
-  $('filters').innerHTML = ['all', 'fire', 'water', 'leaf', 'elec', 'sweet', 'shadow'].map(t => `<button class="ft nt ${filter === t ? 'on' : ''}" data-f="${t}">${t === 'all' ? '전체' : `<img alt="" src="${typeIconURL(t)}" style="background:${TYPES[t].color}">${TYPES[t].name}`}</button>`).join('');
+  $('filters').innerHTML = ['all', ...ATK_TYPES, 'normal'].map(t => `<button class="ft nt ${filter === t ? 'on' : ''}" data-f="${t}">${t === 'all' ? '전체' : `<img alt="" src="${typeIconURL(t)}" style="background:${TYPES[t].color}">${TYPES[t].name}`}</button>`).join('');
 }
 $('filters').addEventListener('click', e => { const b = e.target.closest('.ft'); if (!b) return; filter = b.dataset.f; renderFilters(); renderStart(); });
 function renderStart() {
@@ -151,7 +153,8 @@ function fxImpact(type, side, big) {
   else if (type === 'water') for (let i = 0; i < n; i++) P({ vx: rnd(-70, 70), vy: rnd(-90, -20), g: 260, col: i % 3 ? '#8fd0ff' : '#ffffff' });
   else if (type === 'leaf') for (let i = 0; i < n; i++) P({ vx: rnd(-60, 60), vy: rnd(-50, 30), g: 40, col: i % 2 ? '#a6e37a' : '#4fae4a', leaf: 1, dur: 700 / speed });
   else if (type === 'elec') { scene.fx.push({ kind: 'bolt', t0, dur: 320 / speed, x: p.x, y: p.y }); for (let i = 0; i < 8; i++) P({ vx: rnd(-80, 80), vy: rnd(-80, 40), col: '#fff08a', sz: 1 }); }
-  else if (type === 'sweet') for (let i = 0; i < n; i++) P({ vx: rnd(-55, 55), vy: rnd(-70, 10), g: 30, col: ['#ffd0e6', '#ffffff', '#f2c230'][i % 3], star: 1, dur: 700 / speed });
+  else if (type === 'metal') { scene.fx.push({ kind: 'star', t0, dur: 220 / speed, x: p.x, y: p.y }); for (let i = 0; i < n; i++) P({ vx: rnd(-90, 90), vy: rnd(-90, 10), g: 220, col: ['#ffffff', '#d7dde6', '#ffe45c'][i % 3], sz: 1, dur: 450 / speed }); }
+  else if (type === 'ice') for (let i = 0; i < n; i++) P({ vx: rnd(-60, 60), vy: rnd(-70, 20), g: 120, col: ['#e2f8ff', '#7fd6ea', '#ffffff'][i % 3], star: i % 2, dur: 650 / speed });
   else if (type === 'shadow') { scene.fx.push({ kind: 'ring', t0, dur: 480 / speed, x: p.x, y: p.y, col: '#b9a3f0' }); scene.fx.push({ kind: 'ring', t0: t0 + 90 / speed, dur: 480 / speed, x: p.x, y: p.y, col: '#46307e' }); }
   else { scene.fx.push({ kind: 'star', t0, dur: 260 / speed, x: p.x, y: p.y }); for (let i = 0; i < 6; i++) P({ vx: rnd(-50, 50), vy: rnd(-50, 50), col: '#ffffff', sz: 1, dur: 300 / speed }); }
   if (pal && big) for (let i = 0; i < 6; i++) P({ vx: rnd(-90, 90), vy: rnd(-90, 90), col: '#ffe45c', sz: 1, dur: 400 / speed });
@@ -195,7 +198,8 @@ function drawFx(c, t) {
         if (f.type === 'fire') { R(x - 1, y - 1, 3, 3, '#e8603c'); R(x, y, 1, 1, '#ffe45c'); R(x - (f.b.x - f.a.x) * 0.03, y + 2, 1, 1, '#ffb36b'); }
         if (f.type === 'water') { R(x, y, 2, 2, '#3d8fe0'); R(x, y, 1, 1, '#ffffff'); }
         if (f.type === 'leaf') { const sp = Math.floor(t / 80 + i) % 2; R(x, y, sp ? 3 : 1, sp ? 1 : 3, '#4fae4a'); R(x, y, 1, 1, '#a6e37a'); }
-        if (f.type === 'sweet') { R(x - 1, y, 3, 1, '#ffd0e6'); R(x, y - 1, 1, 3, '#ffd0e6'); R(x, y, 1, 1, '#ffffff'); }
+        if (f.type === 'metal') { R(x - 1, y - 1, 3, 3, '#4f5866'); R(x - 1, y - 1, 2, 2, '#d7dde6'); R(x - 1, y - 1, 1, 1, '#ffffff'); }
+        if (f.type === 'ice') { R(x - 1, y, 3, 1, '#7fd6ea'); R(x, y - 1, 1, 3, '#7fd6ea'); R(x, y, 1, 1, '#ffffff'); }
         if (f.type === 'shadow') { R(x - 1, y, 3, 1, '#7a5bc7'); R(x, y - 1, 1, 3, '#7a5bc7'); R(x, y, 1, 1, '#1b1726'); }
       }
     } else if (f.kind === 'part') {
@@ -781,7 +785,9 @@ function pull(n) {
   meta.tickets[key]--;
   const res = [];
   for (let i = 0; i < n; i++) {
-    const g = rollGrade(), pool = LINES.filter(L => lineGrade(L) === g), L = pool[Math.floor(Math.random() * pool.length)];
+    let g = rollGrade(), pool = LINES.filter(L => lineGrade(L) === g);
+    while (!pool.length && g > 0) { g--; pool = LINES.filter(L => lineGrade(L) === g); }
+    const L = pool[Math.floor(Math.random() * pool.length)];
     const isNew = !meta.unlocked.includes(L.id), sh = isNew ? 0 : [1, 3, 10][g];
     if (isNew) meta.unlocked.push(L.id); else meta.shards += sh;
     res.push({ L, g, isNew, sh });
@@ -812,8 +818,8 @@ $('bNew').onclick = () => { if (!picks.length) picks = [0, 1, 2]; SFX.play('sele
 $('bBack1').onclick = () => { renderTitle(); show('sTitle'); };
 $('bGo').onclick = () => beginRun();
 $('bChart').onclick = () => {
-  const ts = ['fire', 'water', 'leaf', 'elec', 'sweet', 'shadow'];
-  openSheet(`<h3>타입 상성</h3><p>유리하면 1.5배, 불리하면 0.7배. 모든 타입은 2개에 강하고 2개에 약해요.</p>
+  const ts = ATK_TYPES;
+  openSheet(`<h3>타입 상성</h3><p>유리하면 1.5배, 불리하면 0.7배. 노말을 뺀 모든 타입은 2개에 강하고 2개에 약해요. 노말은 상성이 없어요.</p>
     <table class="chartT">${ts.map(t => `<tr><td>${chip(t)}</td><td>▶ ${STRONG[t].map(chip).join('')}</td></tr>`).join('')}</table>
     <button class="pb dk nt" id="pClose" style="width:100%;margin-top:10px">닫기</button>`);
   $('pClose').onclick = closeSheet;
