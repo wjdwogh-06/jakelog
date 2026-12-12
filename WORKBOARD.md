@@ -6,7 +6,7 @@
 
 ## 진행 중
 
-(비어 있음. 시작할 때 `- 이름: 작업 내용`으로 적어 주세요)
+- Claude: 얼음 마법사(얼음) 캐릭터 추가 — `art/characters/ice_wizard.png`, `src/data.js` 수정 중
 
 ## 다음 할 일
 
