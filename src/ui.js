@@ -36,25 +36,27 @@ renderSnd();
 SFX.bgm('title');
 
 // ---------- 정수배 픽셀 캔버스 ----------
-function fitCanvas(cv, box, target) {
+// hi: 화면 실제 픽셀 해상도로 그린다 (도트 한 칸 = K×K 실제 픽셀). 캐릭터 그림을 줄여도 픽셀이 뭉개지지 않게
+function fitCanvas(cv, box, target, hi) {
   const cw = box.clientWidth, ch = box.clientHeight;
   if (!cw || !ch) return null;
   const s = Math.max(2, Math.round(cw / target));
   const W = Math.ceil(cw / s), H = Math.ceil(ch / s);
-  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  const K = hi ? Math.max(4, Math.round(s * (window.devicePixelRatio || 1))) : 1;
+  if (cv.width !== W * K || cv.height !== H * K) { cv.width = W * K; cv.height = H * K; }
   cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px';
-  return { W, H, s };
+  return { W, H, s, K };
 }
-let stageDim = { W: 190, H: 240, s: 2 }, titleDim = { W: 150, H: 100, s: 3 };
+let stageDim = { W: 190, H: 240, s: 2, K: 4 }, titleDim = { W: 150, H: 100, s: 3 };
 function fitAll() {
-  const a = fitCanvas($('cv'), $('stage'), 190); if (a) stageDim = a;
+  const a = fitCanvas($('cv'), $('stage'), 190, true); if (a) stageDim = a;
   const b = fitCanvas($('titleCv'), $('tStage'), 180); if (b) titleDim = b;
 }
 { const ro = new ResizeObserver(fitAll); ro.observe($('stage')); ro.observe($('tStage')); }
 
 // ---------- 배경 배치 ----------
 function layout(W, H) {
-  return { hz: Math.round(H * 0.4), 1: { x: Math.round(W * 0.7), y: Math.round(H * 0.53), s: 2 }, 0: { x: Math.round(W * 0.27), y: Math.round(H * 0.95), s: H > 210 ? 3 : 2.5 } };
+  return { hz: Math.round(H * 0.4), 1: { x: Math.round(W * 0.72), y: Math.round(H * 0.57), s: 2 }, 0: { x: Math.round(W * 0.25), y: Math.round(H * 0.95), s: 2.5 } };
 }
 
 // ---------- 타이틀 ----------
@@ -160,8 +162,11 @@ function fxImpact(type, side, big) {
   if (pal && big) for (let i = 0; i < 6; i++) P({ vx: rnd(-90, 90), vy: rnd(-90, 90), col: '#ffe45c', sz: 1, dur: 400 / speed });
 }
 function fxSparkleUp(side) { const p = target(side); for (let i = 0; i < 10; i++) scene.fx.push({ kind: 'part', t0: now() + i * 40 / speed, dur: 600 / speed, x: p.x + (Math.random() - 0.5) * 30, y: p.y + 14, vx: 0, vy: -50, g: 0, sz: 2, col: i % 2 ? '#4fd6c0' : '#ffffff', star: 1 }); }
+// 그림 크기: 직접 그린 96칸 캐릭터는 원본의 약 2/3~4/5 크기로, 실제 픽셀 정수배로만 줄인다
+const ART_SCALE = { 1: 0.68, 0: 0.8 };
+function monShiny(side, formId) { const m = run && (side ? E.enemyMon(run) : E.playerMon(run)); return !!(m && m.formId === formId && m.shiny); }
 function drawMon(c, formId, side, t, L) {
-  const p = L[side], s = sprite(formId);
+  const p = L[side], s = sprite(formId, monShiny(side, formId));
   let ox = 0, oy = Math.round(Math.sin(t / 320 + side * 2) * 1), alpha = 1, white = false, scl = 1;
   for (const a of scene.anims) {
     if (a.side !== side) continue;
@@ -176,14 +181,21 @@ function drawMon(c, formId, side, t, L) {
   if (alpha <= 0 || scl <= 0) return;
   const bossNow = side === 1 && run && E.enemyMon(run) && E.enemyMon(run).boss;
   const big = bossNow ? (formId === 'boss' ? 3 : 2.5) : p.s;
-  const w = s.size > SP ? Math.round(s.size * scl * (bossNow ? 1.25 : 1)) : Math.round(32 * big * scl);
+  const K = stageDim.K;
+  const per = s.size > SP ? ART_SCALE[side] * (bossNow ? 1.2 : 1) : big;     // 그림 한 칸이 화면 몇 칸인지
+  const ap = Math.max(1, Math.round(K * per * scl));                            // 그림 한 칸 = 실제 픽셀 ap개
+  const wd = s.size * ap, w = wd / K;
   const art = FORMS[formId].art || FORMS[formId].img || formId === 'boss';
   const frame = s.frames[art ? Math.floor(t / 400) % 2 : ((t + side * 900) % 3400 < 150 ? 1 : 0)];
+  const x = p.x - w / 2 + ox, y = p.y - w + 2 + oy;
+  const m = c.getTransform();
   c.save(); c.globalAlpha = alpha;
-  const x = Math.round(p.x - w / 2 + ox), y = Math.round(p.y - w + 2 + oy);
-  if (side === 0) { c.translate(x + w, y); c.scale(-1, 1); c.drawImage(white ? s.white : frame, 0, 0, w, w); }
-  else c.drawImage(white ? s.white : frame, x, y, w, w);
+  c.setTransform(1, 0, 0, 1, m.e, m.f);
+  const X = Math.round(x * K), Y = Math.round(y * K);
+  if (side === 0) { c.translate(X + wd, Y); c.scale(-1, 1); c.drawImage(white ? s.white : frame, 0, 0, wd, wd); }
+  else c.drawImage(white ? s.white : frame, X, Y, wd, wd);
   c.restore();
+  scene.monBox = scene.monBox || {}; scene.monBox[side] = { x: x + w / 2, y: y + w * 0.45, w };
 }
 function drawFx(c, t) {
   const R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); };
@@ -225,9 +237,25 @@ function drawFx(c, t) {
     }
   }
 }
+// 색이 다른 형태가 나오면 잠깐 반짝임
+function shinyFx(side) { scene.shinyFx = { side, t0: now(), dur: 1400 }; SFX.play('level'); }
+function drawShinySparkle(c, t, L) {
+  const f = scene.shinyFx; if (!f) return;
+  const k = (t - f.t0) / f.dur; if (k >= 1) { scene.shinyFx = null; return; }
+  const b = (scene.monBox && scene.monBox[f.side]) || { x: L[f.side].x, y: L[f.side].y - 30, w: 60 };
+  for (let i = 0; i < 7; i++) {
+    const a = i / 7 * Math.PI * 2 + k * 3, r = b.w * (0.3 + 0.25 * Math.sin(k * 6 + i));
+    const x = Math.round(b.x + Math.cos(a) * r), y = Math.round(b.y + Math.sin(a) * r * 0.8), on = Math.floor(t / 90 + i) % 3;
+    if (!on) continue;
+    c.fillStyle = i % 2 ? '#fff6b0' : '#ffffff';
+    c.fillRect(x - 1, y, 3, 1); c.fillRect(x, y - 1, 1, 3);
+    if (on === 2) { c.fillRect(x - 2, y, 1, 1); c.fillRect(x + 2, y, 1, 1); c.fillRect(x, y - 2, 1, 1); c.fillRect(x, y + 2, 1, 1); }
+  }
+}
 function flashFill(c, col) { c.fillStyle = col; c.fillRect(0, 0, c.canvas.width, c.canvas.height); }
 function drawScene(t) {
-  const { W, H } = stageDim, c = cx, L = L_();
+  const { W, H, K } = stageDim, c = cx, L = L_();
+  c.setTransform(K, 0, 0, K, 0, 0);
   c.imageSmoothingEnabled = false;
   let sx = 0, sy = 0;
   if (scene.shake) { const k = (t - scene.shake.t0) / scene.shake.dur; if (k < 1) { const m = scene.shake.mag * (1 - k); sx = Math.round((Math.random() - 0.5) * 2 * m); sy = Math.round((Math.random() - 0.5) * m); } else scene.shake = null; }
@@ -237,6 +265,7 @@ function drawScene(t) {
   c.drawImage(bg.c, 0, 0); sceneAnim(c, scene.biome, W, H, t, bg.anim);
   if (scene.enemy && scene.ev) drawMon(c, scene.enemy, 1, t, L);
   if (scene.player && scene.pv) drawMon(c, scene.player, 0, t, L);
+  drawShinySparkle(c, t, L);
   c.drawImage(bg.fg, 0, 0);
   drawFx(c, t);
   if (scene.cube) {
@@ -287,7 +316,7 @@ function renderCard(side) {
     else if (run.kind === 'trainer') tag = `<span style="font-size:11px">${run.ei + 1}/${run.enemy.length}</span>`;
     else if (f.line >= 0 && meta.caught.includes(f.id)) tag = `<img class="ico" style="width:14px;height:14px" alt="잡은 적 있음" src="${iconURL('cube')}">`;
   }
-  $(side ? 'eCard' : 'pCard').innerHTML = `<div class="nm"><span>${esc(f.name)}${statusChip(m)}</span><span>Lv${m.level}</span></div>
+  $(side ? 'eCard' : 'pCard').innerHTML = `<div class="nm"><span>${m.shiny ? '<b class="shy">★</b>' : ''}${esc(f.name)}${statusChip(m)}</span><span>Lv${m.level}</span></div>
     <div class="tp"><span>${f.types.map(chip).join('')}</span>${side ? tag : `<span class="hpn">${Math.max(0, m.hp)}/${mx}</span>`}</div>
     <div class="hp"><b>HP</b><div class="bar"><i class="${hpCls(r)}" style="width:${r * 100}%"></i></div></div>
     ${side === 0 ? `<div class="xp"><i style="width:${Math.min(100, m.xp / E.BAL.xpNeed(m.level) * 100)}%"></i></div>` : ''}`;
@@ -389,7 +418,9 @@ async function playEvents(evs) {
         await say(ev.text); SFX.play('send');
         if (ev.side === 1) { scene.enemy = E.enemyMon(run).formId; scene.ev = true; noteSeen(scene.enemy); renderCard(1); }
         else { scene.player = E.playerMon(run).formId; scene.pv = true; renderCard(0); renderMoves(); }
-        scene.anims = scene.anims.filter(a => a.side !== ev.side); anim(ev.side, 'appear', 380); await wait(520); break;
+        scene.anims = scene.anims.filter(a => a.side !== ev.side); anim(ev.side, 'appear', 380); await wait(520);
+        if ((ev.side ? E.enemyMon(run) : E.playerMon(run)).shiny) { shinyFx(ev.side); await wait(500); }
+        break;
       case 'needSwitch': end = end || 'switch'; break;
       case 'lose': end = 'lose'; await wait(500); break;
       case 'win': SFX.play('win'); await say(ev.text); if (ev.money) SFX.play('coin'); end = end === 'victory' ? end : 'win'; renderHud(); await wait(700); break;
@@ -436,7 +467,8 @@ function drawEvoBg(t) {
 function playEvolution(ev) {
   return new Promise(res => {
     const box = $('evo'), c = $('evoCv').getContext('2d'); c.imageSmoothingEnabled = false;
-    const A = sprite(ev.from), B = sprite(ev.to);
+    const mm = run && run.party.find(x => x.uid === ev.uid), sh = !!(mm && mm.shiny);
+    const A = sprite(ev.from, sh), B = sprite(ev.to, sh);
     box.classList.add('on'); $('evoOk').style.display = 'none';
     $('evoTxt').textContent = `어라…? ${FORMS[ev.from].name}의 모습이…!`;
     SFX.bgm(null);
@@ -556,6 +588,7 @@ async function nextWave() {
   anim(1, 'appear', 500);
   if (run.kind === 'boss' || run.kind === 'final') { scene.warn = { t0: now(), dur: 1500 }; SFX.play('boss'); }
   else SFX.play('appear');
+  if (E.enemyMon(run).shiny) { await wait(450); shinyFx(1); await say(`반짝! 색이 다른 ${E.formOf(E.enemyMon(run)).name}이(가) 나타났다!`); await wait(500); }
   for (const ev of evs) {
     if (ev.t === 'biome') { const b = $('banner'); b.innerHTML = `${ev.rare ? '★ ' : ''}${esc(ev.name)}${ev.rare ? ' ★' : ''}<small>${newBiome ? '새 지역 발견! · ' : ''}${ev.rare ? '희귀 지역 · ' : ''}파티 전원 회복!</small>`; b.style.display = 'block'; SFX.play('heal'); await wait(1500); b.style.display = 'none'; renderCard(0); }
     else if (ev.t === 'msg') { await say(ev.text); await wait(450); }
@@ -591,8 +624,8 @@ $('bSpeed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $('
 function partyHtml() {
   return run.party.map((m, i) => {
     const f = E.formOf(m), mx = E.maxHp(m), r = Math.max(0, m.hp) / mx;
-    return `<button class="pb pm nt ${m.hp <= 0 ? 'dead' : ''} ${i === run.active ? 'act' : ''}" data-i="${i}"><div class="sp"><img class="pix" alt="" src="${spriteURL(f.id)}"></div><div>
-      <div class="nm"><span>${esc(f.name)}${m.hp <= 0 ? ' <small style="color:var(--red2)">기절</small>' : statusChip(m)}</span><span>Lv${m.level}</span></div>
+    return `<button class="pb pm nt ${m.hp <= 0 ? 'dead' : ''} ${i === run.active ? 'act' : ''}" data-i="${i}"><div class="sp"><img class="pix" alt="" src="${spriteURL(f.id, false, m.shiny)}"></div><div>
+      <div class="nm"><span>${m.shiny ? '<b class="shy">★</b>' : ''}${esc(f.name)}${m.hp <= 0 ? ' <small style="color:var(--red2)">기절</small>' : statusChip(m)}</span><span>Lv${m.level}</span></div>
       <div class="hp"><b>HP</b><div class="bar"><i class="${hpCls(r)}" style="width:${r * 100}%"></i></div><span style="font-size:11px">${Math.max(0, m.hp)}/${mx}</span></div>
       <div class="ml">${f.types.map(chip).join('')} ${m.moves.map(id => MOVES[id].name).join(' · ')}</div>
       ${Object.keys(m.held).length ? `<div class="hd">${heldIcons(m)}</div>` : ''}
@@ -703,7 +736,7 @@ function gameOver(won) {
   $('endTitle').textContent = won ? '엔딩!' : run.mode === 'endless' ? `${run.wave}층에서 끝` : '게임 오버';
   $('endTitle').style.color = won ? 'var(--gold)' : 'var(--red)';
   $('endBody').innerHTML = `<div class="big">${won ? '200층을 모두 돌파했어요! 수고했어요.<br>' : ''}${run.mode === 'classic' ? '일반 모드' : '엔드리스'} · 도달 <b>${run.wave}</b>층 · ${esc(E.curBiome(run).name)}${run.mode === 'endless' ? ` · 최고 ${meta.bestEndless}층` : ''}</div>
-    <div class="party6">${run.party.map(m => `<div><img class="pix" alt="" src="${spriteURL(m.formId)}">${esc(E.formOf(m).name)}<br>Lv${m.level}</div>`).join('')}</div>
+    <div class="party6">${run.party.map(m => `<div><img class="pix" alt="" src="${spriteURL(m.formId, false, m.shiny)}">${m.shiny ? '★' : ''}${esc(E.formOf(m).name)}<br>Lv${m.level}</div>`).join('')}</div>
     <p style="margin:0">${run.tickets ? `이번 판에서 뽑기 ${run.tickets}회분을 얻었어요. 타이틀의 뽑기에서 새 스타터를 뽑아보세요!` : '이번 판엔 뽑기권을 못 얻었어요. 보상에서 뽑기권을 골라 모아보세요.'}</p>`;
   show('sEnd');
 }

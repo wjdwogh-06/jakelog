@@ -13,6 +13,7 @@ const BAL = {
   money: w => 15 + w * 3,
   rerollCost: (w, n) => (10 + 2 * w) * (1 + n),
   interestCap: w => 60 + w * 12,
+  shinyRate: 0.001,   // 색이 다른 형태(관상용)가 나올 확률 0.1%
   price: { potion: w => 25 + 2 * w, gpotion: w => 45 + 3 * w, revive: w => 60 + 4 * w, salve: w => 20 + w, firstaid: w => 40 + 2 * w, cube1: w => 10 + w },
   catchBase: [0.6, 0.42, 0.28], catchSingle: 0.32, catchLegend: 0.08,
 };
@@ -53,7 +54,7 @@ function learnMove(mon, id) {
 }
 function newMon(formId, level, opts = {}) {
   const form = D.FORMS[formId];
-  const mon = { uid: UID++, formId, level, xp: 0, moves: [], held: {}, hpMul: opts.hpMul || 1, boss: !!opts.boss, hp: 0 };
+  const mon = { uid: UID++, formId, level, xp: 0, moves: [], held: {}, hpMul: opts.hpMul || 1, boss: !!opts.boss, hp: 0, shiny: !!opts.shiny };
   for (const [lv, id] of learnset(form)) if (lv <= level) learnMove(mon, id);
   if (opts.moves) mon.moves = opts.moves.slice();
   mon.hp = maxHp(mon);
@@ -108,7 +109,7 @@ function wildForm(line, level) {
 // ---------- 런 ----------
 function newRun(lineIds, seed, mode = 'classic') {
   const rng = mulberry32(seed || (Date.now() & 0xffffffff));
-  const party = lineIds.map(id => { const m = newMon(D.LINES[id].forms[0].id, BAL.startLevel); m.trained = true; m.hp = maxHp(m); return m; });
+  const party = lineIds.map(id => { const m = newMon(D.LINES[id].forms[0].id, BAL.startLevel, { shiny: rng() < BAL.shinyRate }); m.trained = true; m.hp = maxHp(m); return m; });
   return { rng, seed, mode, wave: 0, party, active: 0, money: 100, bag: { cube: 5, gcube: 0, mcube: 0, map: 0 }, perks: {}, biome: 0, path: [0], nextBiome: null,
     rerolls: 0, enemy: [], ei: 0, kind: 'wild', stages: [{}, {}], log: [], over: false, won: false, caughtLines: [],
     die: buildDie(rng), face: 0, fx: null, fxFree: 0 };
@@ -188,7 +189,7 @@ function startWave(run) {
   if (run.kind === 'wild') {
     const lineId = chooseLine(rng, biome, w).id;
     const lv = L + Math.floor(rng() * 3) - 1;
-    run.enemy = [newMon(wildForm(lineId, lv), lv)];
+    run.enemy = [newMon(wildForm(lineId, lv), lv, { shiny: rng() < BAL.shinyRate })];
     ev.push({ t: 'msg', text: `야생 ${formOf(run.enemy[0]).name}(이)가 나타났다!` });
   } else if (run.kind === 'trainer') {
     const n = w < 15 ? 2 : 3;
@@ -196,7 +197,7 @@ function startWave(run) {
     run.enemy = [];
     for (let i = 0; i < n; i++) {
       const lv = L + Math.floor(rng() * 3) - 1;
-      const tl = lv + (w >= 15 ? 1 : 0), tm = newMon(wildForm(chooseLine(rng, biome, w, 'cu').id, tl), tl); tm.trained = true; tm.hp = maxHp(tm);
+      const tl = lv + (w >= 15 ? 1 : 0), tm = newMon(wildForm(chooseLine(rng, biome, w, 'cu').id, tl), tl, { shiny: rng() < BAL.shinyRate }); tm.trained = true; tm.hp = maxHp(tm);
       run.enemy.push(tm);
     }
     ev.push({ t: 'msg', text: `${run.trainer}이(가) 승부를 걸어왔다!` });
@@ -205,7 +206,7 @@ function startWave(run) {
     const lv = L + 2;
     const nat = D.FORMS[wildForm(line.id, lv)].stage;
     const f = line.forms[Math.min(line.forms.length - 1, nat + (w >= 20 ? 1 : 0))];
-    run.enemy = [newMon(f.id, lv, { hpMul: BAL.bossHp(w), boss: true })];
+    run.enemy = [newMon(f.id, lv, { hpMul: BAL.bossHp(w), boss: true, shiny: rng() < BAL.shinyRate })];
     ev.push({ t: 'msg', text: `${biome.name}의 주인 ${f.name}이(가) 길을 막는다!` });
   } else {
     run.enemy = [newMon('boss', L + 6, { hpMul: run.mode === 'classic' ? BAL.finalHp : BAL.endlessBossHp(w), boss: true, moves: ['elec3', 'shadow3', 'focus', 'slam'] })];

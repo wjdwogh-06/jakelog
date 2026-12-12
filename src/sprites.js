@@ -120,6 +120,31 @@ function gridsFor(formId) {
   if (f.art && PC_ART.sprites[f.art]) return gridFromArt(f.art);
   return [genGrid(f, 0), genGrid(f, 1)];
 }
+// ---------- 색이 다른 형태 (관상용) ----------
+// 윤곽선·흰색·회색은 그대로 두고 색이 있는 부분만 색상환을 돌린다
+function hexToHsl(h) {
+  const r = parseInt(h.slice(1, 3), 16) / 255, g = parseInt(h.slice(3, 5), 16) / 255, b = parseInt(h.slice(5, 7), 16) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  if (!d) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const hh = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [hh * 60, s, l];
+}
+function hslToHex(h, s, l) {
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+  const [r, g, b] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return '#' + [r, g, b].map(v => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('');
+}
+const SHINY_SHIFT = [150, 200, 120, 240, 170, 210];   // 캐릭터마다 색상환을 돌리는 정도 (라인 번호로 고름)
+function shinyGrid(g, line) {
+  const deg = SHINY_SHIFT[Math.abs(line) % SHINY_SHIFT.length], memo = {};
+  return g.map(r => r.map(c => {
+    if (!c) return c;
+    if (memo[c]) return memo[c];
+    const [h, s, l] = hexToHsl(c);
+    return (memo[c] = s < 0.15 || l < 0.16 || l > 0.94 ? c : hslToHex((h + deg) % 360, Math.min(1, s * 1.05), l));
+  }));
+}
 function toCanvas(grid, mode) {
   const N = grid.length;
   const c = document.createElement('canvas'); c.width = c.height = N;
@@ -131,12 +156,14 @@ function toCanvas(grid, mode) {
   }
   return c;
 }
-function sprite(formId) {
-  if (!spriteCache[formId]) {
-    const gs = gridsFor(formId);
-    spriteCache[formId] = { frames: gs.map(g => toCanvas(g)), white: toCanvas(gs[0], 'white'), url: null, blackUrl: null, size: gs[0].length };
+function sprite(formId, shiny) {
+  const key = formId + (shiny ? '*' : '');
+  if (!spriteCache[key]) {
+    let gs = gridsFor(formId);
+    if (shiny) gs = gs.map(g => shinyGrid(g, FORMS[formId].line));
+    spriteCache[key] = { frames: gs.map(g => toCanvas(g)), white: toCanvas(gs[0], 'white'), url: null, blackUrl: null, size: gs[0].length };
   }
-  return spriteCache[formId];
+  return spriteCache[key];
 }
 // 큰 그림은 내용이 있는 부분만 정사각형으로 잘라서 (목록·카드에서 작아 보이지 않게)
 function cropSquare(c) {
@@ -148,8 +175,8 @@ function cropSquare(c) {
   o.getContext('2d').drawImage(c, Math.round((x0 + x1) / 2 - n / 2), y1 + 2 - n, n, n, 0, 0, n, n);
   return o;
 }
-function spriteURL(formId, black) {
-  const s = sprite(formId);
+function spriteURL(formId, black, shiny) {
+  const s = sprite(formId, shiny);
   if (black) return s.blackUrl || (s.blackUrl = cropSquare(toCanvas(gridsFor(formId)[0], 'black')).toDataURL());
   return s.url || (s.url = cropSquare(s.frames[0]).toDataURL());
 }
