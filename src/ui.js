@@ -518,7 +518,7 @@ function openMap() {
     <div class="legend"><span><i style="background:#f4e9cf"></i>항상 열린 길</span><span><i style="background:#5aa8f0"></i>50% 확률로 열림</span><span><i style="background:#f2c230"></i>잘 안 열리는 길</span></div>
     <div class="mapbox nt">${mapSvg(inRun ? run.biome : -1, path)}</div>
     ${inRun ? `<p>지나온 길: ${run.path.map(b => esc(BIOMES[b].name)).join(' → ')}</p><p>지도 아이템 ×${run.bag.map} · 10웨이브마다 열린 길 중 하나로 이동해요. 지도 아이템이 있으면 직접 고를 수 있어요.</p>`
-      : `<p>매 판 햇살초원에서 시작해 10웨이브마다 이동해요. ★희귀 지역에서만 나오는 캐릭터도 있어요.</p>`}
+      : `<p>매 판 새벽 들판에서 시작해 10웨이브마다 이동해요. ★희귀 지역에서만 나오는 캐릭터도 있어요.</p>`}
     <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
   $('pClose').onclick = closeSheet;
 }

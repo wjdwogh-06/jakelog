@@ -141,21 +141,21 @@ const START_UNLOCKED = [0, 2, 5];
 // next: [도착 바이옴, 등장 확률] — 1 = 항상 길이 열림, 0.5 = 반반, 0.15~0.2 = 잘 안 열리는 희귀 길
 // pool: 등장 캐릭터(라인 번호) — c 흔함 / u 가끔 / r 드묾 / s 아주 드묾(전설, 21웨이브부터) · 캐릭터가 늘면 여기에 추가
 const BIOMES = [
-  { name: '햇살초원', art: 'meadow', types: ['leaf', 'water', 'normal'], sky: ['#9fd9f2', '#d6f1e0'], ground: '#7cc46a', ground2: '#5aa04e',
+  { name: '새벽 들판', art: 'dawn', types: ['leaf', 'water', 'normal'], sky: ['#4b5a8c', '#efb98c'], ground: '#47663f', ground2: '#3a553a',
     pos: [50, 120], next: [[1, 1], [3, 0.5], [6, 0.15]], pool: { c: [5, 3], u: [2, 0], r: [1, 10], s: [] } },
   { name: '광산 마을', art: 'mine', types: ['fire', 'metal', 'normal'], sky: ['#1b2138', '#6e5052'], ground: '#463a32', ground2: '#30282a',
     pos: [150, 35], next: [[2, 1], [5, 0.5], [6, 0.15]], pool: { c: [6, 7], u: [3, 1], r: [4], s: [] } },
-  { name: '고물상', art: 'junk', types: ['elec', 'metal'], sky: ['#a9b4c2', '#d9d2c0'], ground: '#8d8574', ground2: '#6d6656',
+  { name: '폐광 갱도', art: 'shaft', types: ['elec', 'metal'], sky: ['#15131b', '#2c2834'], ground: '#302b38', ground2: '#1e1b24',
     pos: [150, 120], next: [[4, 1], [5, 0.5], [7, 0.15]], pool: { c: [0, 2], u: [6, 1], r: [4], s: [] } },
-  { name: '깊은 물가', art: 'sea', types: ['water', 'ice'], sky: ['#3f6f9e', '#8ec3d6'], ground: '#d9c79a', ground2: '#b8a57d',
+  { name: '안개 항구', art: 'harbor', types: ['water', 'ice'], sky: ['#101828', '#3a475c'], ground: '#3c3026', ground2: '#2e241c',
     pos: [50, 205], next: [[4, 1], [0, 0.5], [7, 0.2, -40]], pool: { c: [7, 5, 10], u: [2], r: [3, 9], s: [] } },
-  { name: '그림자숲', art: 'forest', types: ['shadow', 'leaf'], sky: ['#1e1a33', '#44507a'], ground: '#3e5a3e', ground2: '#2b4030',
+  { name: '검은 숲', art: 'darkwood', types: ['shadow', 'leaf'], sky: ['#0c0f18', '#26303c'], ground: '#1c2820', ground2: '#141c18',
     pos: [150, 205], next: [[3, 1], [2, 0.5], [7, 0.15]], pool: { c: [4, 2], u: [3, 5, 8, 9], r: [7], s: [] } },
-  { name: '용암계곡', art: 'lava', types: ['fire', 'metal'], sky: ['#2a0f18', '#b8402a'], ground: '#5a2f26', ground2: '#3d1f1a',
+  { name: '대장간 협곡', art: 'forge', types: ['fire', 'metal'], sky: ['#1c0b0e', '#7e3018'], ground: '#2a1e1c', ground2: '#221816',
     pos: [250, 35], next: [[2, 1], [1, 0.5], [6, 0.2]], pool: { c: [1, 6], u: [0], r: [4], s: [] } },
-  { name: '사탕공장', art: 'candy', rare: true, types: ['ice', 'normal'], sky: ['#f7b8d6', '#fff0f6'], ground: '#e7a3c3', ground2: '#c77fa5',
+  { name: '얼어붙은 고개', art: 'pass', rare: true, types: ['ice', 'normal'], sky: ['#1a2a4e', '#70809e'], ground: '#c2d0e8', ground2: '#9aaccc',
     pos: [50, 35], next: [[1, 1], [0, 0.5]], pool: { c: [7, 6], u: [3, 10], r: [2, 8], s: [] } },
-  { name: '한밤의 서버룸', art: 'server', rare: true, types: ['elec', 'shadow'], sky: ['#1d1a36', '#3d3570'], ground: '#3a3f5c', ground2: '#2a2e45',
+  { name: '폐허 성채', art: 'ruins', rare: true, types: ['elec', 'shadow'], sky: ['#141426', '#2e2e4a'], ground: '#2c2c38', ground2: '#22222c',
     pos: [250, 160], next: [[4, 1], [2, 0.5]], pool: { c: [0, 4, 9], u: [2, 8], r: [1], s: [] } },
 ];
 const TRAINERS = ['요리사 민지', '고물장수 철수', '등산가 보람', '낚시꾼 태오', '해커 유나', '마법학도 하린', '경비원 동석', '제빵사 수아'];
