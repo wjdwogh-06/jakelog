@@ -6,7 +6,7 @@
 
 ## 진행 중
 
-(비어 있음. 시작할 때 `- 이름: 작업 내용`으로 적어 주세요)
+- Claude: 16면 주사위 시스템 (층 시작마다 굴려서 그 층 효과 적용, 효과 32종) — `src/data.js`, `src/engine.js`, `src/ui.js`, `src/audio.js`, `src/template.html` 수정 중
 
 ## 다음 할 일
 
