@@ -1,0 +1,42 @@
+const assert = require('node:assert/strict');
+const D = require('../src/data');
+const E = require('../src/engine');
+const fs = require('node:fs');
+const path = require('node:path');
+
+// 기존 단일형 저장은 종족값과 체력을 유지한 채 최종형으로 이어진다.
+for (const id of [24, 25]) {
+  const form = D.FORMS[id + '-0'];
+  assert.equal(form.stage, 1);
+  assert.deepEqual(form.base, D.makeStats(D.stageBST('1', D.LINES[id].cost, 0), D.LINES[id].role));
+}
+let transitions = 0;
+for (let id = 24; id <= 37; id++) {
+  const line = D.LINES[id];
+  assert.ok(D.ART_LINES.includes(id));
+  assert.ok(D.BIOMES.some(b => Object.values(b.pool).some(ids => ids.includes(id))));
+  assert.deepEqual(line.evo, id <= 28 ? [20] : [16, 32]);
+  for (const f of line.forms) {
+    assert.ok(fs.existsSync(path.join(__dirname, '../art/characters', f.img + '.png')), f.name);
+  }
+  let run = E.newRun([id], 71);
+  for (const [stage, level] of line.evo.entries()) {
+    const m = run.party[0], events = [];
+    assert.equal(m.formId, line.forms[stage].id);
+    m.level = level - 1;
+    m.hp = E.maxHp(m);
+    E.checkEvolutions(run, events);
+    assert.equal(events.length, 0);
+    m.level = level;
+    m.hp = E.maxHp(m);
+    E.checkEvolutions(run, events);
+    assert.equal(events.length, 1);
+    assert.equal(m.formId, line.forms[stage + 1].id);
+    assert.equal(m.hp, E.maxHp(m));
+    run = E.unpackRun(E.packRun(run));
+    assert.equal(run.party[0].formId, m.formId);
+    transitions++;
+  }
+  assert.equal(E.nextForm(run.party[0]), null);
+}
+console.log(transitions, 'evolutions — no errors');

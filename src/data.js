@@ -68,11 +68,23 @@ const LINES_RAW = [
   [['천재 연구원', '미치광이 박사'], ['elec'], 4, 'atk', [20], 'img:junior_scientist,mad_doctor', [1, 0]],
   [['꼬마 피에로', '비극의 피에로'], ['normal', 'shadow'], 3, 'bal', [20], 'img:little_pierrot,pierrot', [1, 0]],
   [['열쇠 도둑 까마귀'], ['shadow'], 2, 'spd', [], 'img:key_crow'],
-  [['이끼 골렘'], ['leaf', 'metal'], 4, 'tank', [], 'img:moss_golem'],
-  [['보석광 고블린'], ['shadow', 'normal'], 3, 'spd', [], 'img:gem_goblin'],
+  [['이끼 골렘', '둥지숲 골렘'], ['leaf', 'metal'], 4, 'tank', [20], 'img:moss_golem,grove_golem', [1, 0]],
+  [['보석광 고블린', '루비 대왕'], ['shadow', 'normal'], 3, 'spd', [20], 'img:gem_goblin,ruby_king', [1, 0]],
+  [['겁쟁이 설인', '설산 수호자'], ['ice'], 4, 'bulk', [20], 'img:yeti,snow_guardian'],
+  [['피리 부는 사나이', '황금피리 악장'], ['normal', 'shadow'], 3, 'spd', [20], 'img:piper,grand_piper'],
+  [['개구리 왕자', '개구리 국왕'], ['water', 'leaf'], 3, 'bal', [20], 'img:frog_prince,frog_king'],
+  [['장화 신은 아기 고양이', '장화 신은 고양이', '장화 신은 후작'], ['normal', 'metal'], 4, 'spd', [16, 32], 'img:boot_kitten,boots,cat_marquis'],
+  [['꼬리 먹는 아기용', '꼬리 무는 비룡', '꼬리 무는 용왕'], ['fire', 'leaf'], 6, 'atk', [16, 32], 'img:hatchling,young_dragon,elder_dragon'],
+  [['길 잃은 송아지', '길치 미노타우로스', '미궁의 군주'], ['normal', 'metal'], 5, 'atk', [16, 32], 'img:lost_calf,minotaur,labyrinth_lord'],
+  [['알람 토끼', '지각쟁이 흰토끼', '시간지기 흰토끼'], ['normal', 'elec'], 4, 'spd', [16, 32], 'img:little_rabbit,rabbit,time_rabbit'],
+  [['탑 속 소녀', '가출한 라푼젤', '모험왕 라푼젤'], ['leaf', 'normal'], 4, 'bal', [16, 32], 'img:tower_girl,braid_princess,braid_queen'],
+  [['촛불 사신', '겁쟁이 저승사자', '영혼의 길잡이'], ['shadow', 'fire'], 5, 'atk', [16, 32], 'img:candle_imp,lantern_keeper,soul_guide'],
+  [['견습 광부', '보석광 드워프', '금강석 군주'], ['metal', 'ice'], 4, 'tank', [16, 32], 'img:gem_apprentice,dwarf,diamond_lord'],
+  [['단추 견습생', '골무 기사', '골무 기사단장'], ['metal', 'normal'], 3, 'tank', [16, 32], 'img:button_page,thimble_mouse,thimble_captain'],
+  [['꼬마 메두사', '메두사', '고르곤 여왕'], ['shadow', 'leaf'], 5, 'atk', [16, 32], 'img:little_medusa,medusa,gorgon_queen'],
 ];
 // 직접 그린 도트 캐릭터 라인 번호
-const ART_LINES = [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25];
+const ART_LINES = [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37];
 // ===== 상태이상 =====
 // 큰 상태이상 (한 번에 하나). 설명은 moves.js의 EFFECTS
 const STATUS = {};
@@ -142,21 +154,21 @@ const START_UNLOCKED = [0, 2, 5];
 // pool: 등장 캐릭터(라인 번호) — c 흔함 / u 가끔 / r 드묾 / s 아주 드묾(전설, 21웨이브부터) · 캐릭터가 늘면 여기에 추가
 const BIOMES = [
   { name: '새벽 들판', art: 'dawn', types: ['leaf', 'water', 'normal'], sky: ['#4b5a8c', '#efb98c'], ground: '#47663f', ground2: '#3a553a',
-    pos: [50, 120], next: [[1, 1], [3, 0.5], [6, 0.15]], pool: { c: [5, 3, 11], u: [2, 0, 14], r: [1, 10, 18], s: [] } },
+    pos: [50, 120], next: [[1, 1], [3, 0.5], [6, 0.15]], pool: { c: [5, 3, 11], u: [2, 0, 14, 28, 29, 32, 33], r: [1, 10, 18], s: [] } },
   { name: '광산 마을', art: 'mine', types: ['fire', 'metal', 'normal'], sky: ['#1b2138', '#6e5052'], ground: '#463a32', ground2: '#30282a',
-    pos: [150, 35], next: [[2, 1], [5, 0.5], [6, 0.15]], pool: { c: [6, 7, 18], u: [3, 1, 17, 22], r: [4, 12, 21], s: [] } },
+    pos: [150, 35], next: [[2, 1], [5, 0.5], [6, 0.15]], pool: { c: [6, 7, 18], u: [3, 1, 17, 22, 35, 36], r: [4, 12, 21], s: [] } },
   { name: '폐광 갱도', art: 'shaft', types: ['elec', 'metal'], sky: ['#15131b', '#2c2834'], ground: '#302b38', ground2: '#1e1b24',
-    pos: [150, 120], next: [[4, 1], [5, 0.5], [7, 0.15]], pool: { c: [0, 2], u: [6, 1, 17, 21, 25], r: [4, 15], s: [] } },
+    pos: [150, 120], next: [[4, 1], [5, 0.5], [7, 0.15]], pool: { c: [0, 2], u: [6, 1, 17, 21, 25], r: [4, 15, 31], s: [] } },
   { name: '안개 항구', art: 'harbor', types: ['water', 'ice'], sky: ['#101828', '#3a475c'], ground: '#3c3026', ground2: '#2e241c',
-    pos: [50, 205], next: [[4, 1], [0, 0.5], [7, 0.2, -40]], pool: { c: [7, 5, 10, 13], u: [2, 19, 23], r: [3, 9, 22], s: [] } },
+    pos: [50, 205], next: [[4, 1], [0, 0.5], [7, 0.2, -40]], pool: { c: [7, 5, 10, 13], u: [2, 19, 23, 27, 28], r: [3, 9, 22], s: [] } },
   { name: '검은 숲', art: 'darkwood', types: ['shadow', 'leaf'], sky: ['#0c0f18', '#26303c'], ground: '#1c2820', ground2: '#141c18',
-    pos: [150, 205], next: [[3, 1], [2, 0.5], [7, 0.15]], pool: { c: [4, 2, 16, 23], u: [3, 5, 8, 9, 11, 14], r: [7, 15, 24], s: [] } },
+    pos: [150, 205], next: [[3, 1], [2, 0.5], [7, 0.15]], pool: { c: [4, 2, 16, 23], u: [3, 5, 8, 9, 11, 14], r: [7, 15, 24, 34, 37], s: [] } },
   { name: '대장간 협곡', art: 'forge', types: ['fire', 'metal'], sky: ['#1c0b0e', '#7e3018'], ground: '#2a1e1c', ground2: '#221816',
-    pos: [250, 35], next: [[2, 1], [1, 0.5], [6, 0.2]], pool: { c: [1, 6], u: [0, 12], r: [4, 17, 20], s: [] } },
+    pos: [250, 35], next: [[2, 1], [1, 0.5], [6, 0.2]], pool: { c: [1, 6], u: [0, 12], r: [4, 17, 20, 30, 31], s: [] } },
   { name: '얼어붙은 고개', art: 'pass', rare: true, types: ['ice', 'normal'], sky: ['#1a2a4e', '#70809e'], ground: '#c2d0e8', ground2: '#9aaccc',
-    pos: [50, 35], next: [[1, 1], [0, 0.5]], pool: { c: [7, 6, 13], u: [3, 10], r: [2, 8, 19], s: [] } },
+    pos: [50, 35], next: [[1, 1], [0, 0.5]], pool: { c: [7, 6, 13], u: [3, 10, 26, 35], r: [2, 8, 19], s: [] } },
   { name: '폐허 성채', art: 'ruins', rare: true, types: ['elec', 'shadow'], sky: ['#141426', '#2e2e4a'], ground: '#2c2c38', ground2: '#22222c',
-    pos: [250, 160], next: [[4, 1], [2, 0.5]], pool: { c: [0, 4, 9, 17], u: [2, 8, 15, 20], r: [1, 19], s: [] } },
+    pos: [250, 160], next: [[4, 1], [2, 0.5]], pool: { c: [0, 4, 9, 17], u: [2, 8, 15, 20], r: [1, 19, 30, 34, 37], s: [] } },
 ];
 const TRAINERS = ['요리사 민지', '고물장수 철수', '등산가 보람', '낚시꾼 태오', '해커 유나', '마법학도 하린', '경비원 동석', '제빵사 수아'];
 
