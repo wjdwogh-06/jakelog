@@ -6,7 +6,7 @@
 
 ## 진행 중
 
-(비어 있음. 시작할 때 `- 이름: 작업 내용`으로 적어 주세요)
+- Claude: 판 이어하기(세이브), 타이틀 메뉴·설정, 버그 수정 (src/engine.js, src/ui.js, src/template.html)
 
 ## 다음 할 일
 
