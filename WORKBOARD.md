@@ -6,7 +6,7 @@
 
 ## 진행 중
 
-- 없음
+- Claude: 기술 239개 게임에 넣기 (src/moves.js 새로, src/engine.js 전투, src/ui.js·src/fx.js·src/audio.js 화면·이펙트, tests)
 
 ## 다음 할 일
 
