@@ -65,7 +65,48 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .meta{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;padding:6px 4px 8px}
 .meta b{display:block;font:24px/1.1 var(--F);color:var(--ink)}
 .meta span{font-size:12px;color:#6b5d44}
-.tBtns{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.tBtns{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+/* 강화석 · 이로치 해방 */
+.stRow{display:flex;align-items:center;gap:5px;margin-top:5px;font:12px var(--f)}
+.stRow img{width:16px;height:16px}
+.stRow b{font:13px var(--F);white-space:nowrap}
+.stRow .pb{font-size:12px;min-height:26px;padding:2px 7px}
+.stRow .pb.on{background:#fff0a0}
+.stBar{flex:1;min-width:30px;height:8px;border:2px solid var(--ink);background:#e9e1cf;position:relative;display:inline-block}
+.stBar i{position:absolute;left:0;top:0;bottom:0;background:#7ce0ff}
+.stBar.big{display:block;height:14px;margin-top:4px}
+.stBar.big em{position:absolute;inset:0;font:10px/10px var(--f);font-style:normal;text-align:center;color:var(--ink)}
+.portrait.shy{background:linear-gradient(#f6e8ff 60%,#d8f0b8 60%)}
+.cell .shyc{position:absolute;right:2px;top:2px;color:#f2c230;font-size:12px;text-shadow:1px 1px 0 var(--ink);z-index:1}
+.ul{display:grid;gap:6px;margin:6px 0}
+.uli{display:grid;grid-template-columns:54px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 8px;border:2px solid var(--ink);background:#fff6e0}
+.uli b{font:14px/1.2 var(--F)}.uli small{display:block;font:11px/1.35 var(--f);color:#6b5d44}
+.uli.lock{opacity:.7}.uli.done{background:#fffbe6}
+.ulp{width:54px;height:54px;display:grid;place-items:center;border:2px solid var(--ink);background:#e9e1cf;font:22px var(--F);color:#8a7f6a}
+.ulp.sh{background:#2a2440}.ulp img{width:50px;height:50px}
+.ulc{font:11px var(--f);padding:3px 6px;border:2px solid var(--ink);background:#e9e1cf}
+.ulc.ok{background:#fff0a0}
+.uli .pb{font-size:12px;padding:4px 6px}
+.stHow{font:11px/1.5 var(--f);color:#6b5d44;background:#f2ead8;border:2px dashed var(--cr3);padding:6px 8px;margin:6px 0}
+.stHow b{color:var(--ink);margin-right:4px}
+.stList{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.stI{display:grid!important;grid-template-columns:34px minmax(0,1fr) auto;gap:5px;align-items:center!important;justify-content:stretch!important;text-align:left;padding:4px 6px!important}
+.stI>img{width:34px;height:34px}
+.stI b{font:12px/1.2 var(--F);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.stI b em{color:#e8a91c;font-style:normal}
+.stI .stBar{display:block;margin-top:3px;height:6px}
+.stI small{font:11px var(--f);display:flex;align-items:center;gap:2px}.stI small img{width:12px;height:12px}
+.shRev{display:grid;justify-items:center;text-align:center;gap:4px;padding:6px 0 10px}
+.shRev>b{font:20px var(--F);color:#b07a00;animation:pop .4s steps(4) 1.1s both}
+.shRev small{font:12px var(--f);color:#6b5d44}
+.shStage{position:relative;width:150px;height:150px;background:#2a2440;border:2px solid var(--ink);overflow:hidden}
+.shStage img{position:absolute;inset:11px;width:128px;height:128px}
+.shStage img.a{animation:shA 1.2s steps(6) both}
+.shStage img.b{animation:shB 1.2s steps(6) both}
+.shStage i{position:absolute;left:50%;top:50%;color:#fff0a0;font-style:normal;font-size:12px;opacity:0;animation:shS .9s steps(6) calc(1s + var(--d)) both;transform:rotate(var(--a)) translateY(0)}
+@keyframes shA{0%{opacity:1;filter:none}55%{opacity:1;filter:brightness(4)}60%,100%{opacity:0}}
+@keyframes shB{0%,55%{opacity:0}60%{opacity:1;filter:brightness(4)}100%{opacity:1;filter:none}}
+@keyframes shS{0%{opacity:1;transform:rotate(var(--a)) translateY(-10px)}100%{opacity:0;transform:rotate(var(--a)) translateY(-70px)}}
+.shChain{display:flex;gap:4px;margin-top:4px}.shChain img{width:44px;height:44px;background:#2a2440;border:2px solid var(--ink)}
 .tMain{display:grid;grid-template-columns:2fr 1fr;gap:6px}.tMain .pb{font-size:18px;min-height:54px}
 .pb.gold{background:var(--gold);box-shadow:inset 0 var(--p) 0 #fff0a0,inset 0 calc(-2*var(--p)) 0 var(--gold2);position:relative}
 .badge{position:absolute;top:-2px;right:2px;font:10px/1 var(--f);background:var(--red);color:#fff;padding:3px 4px;border:2px solid var(--ink)}
@@ -88,7 +129,7 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
   <div class="meta pf nt" id="metaLine"></div>
   <button class="pb go cont nt" id="bCont" hidden></button>
   <div class="tMain"><button class="pb go nt" id="bNew">새 모험 시작</button><button class="pb gold nt" id="bGacha"><img class="ico" alt="" id="icTicket">뽑기<span class="badge" id="tixBadge"></span></button></div>
-  <div class="tBtns"><button class="pb nt" id="bChart">상성표</button><button class="pb nt" id="bMap0">지도</button><button class="pb nt" id="bHow">방법</button><button class="pb dk nt" id="bSet">⚙ 설정</button></div>
+  <div class="tBtns"><button class="pb nt" id="bStones">강화석</button><button class="pb nt" id="bChart">상성표</button><button class="pb nt" id="bMap0">지도</button><button class="pb nt" id="bHow">방법</button><button class="pb dk nt" id="bSet">⚙ 설정</button></div>
 </section>
 
 <!-- ===== 스타터 선택 ===== -->
@@ -325,6 +366,33 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .sheet h3{margin:0 0 8px;font:15px/1.3 var(--F);display:flex;align-items:center;gap:6px}
 .sheet p{margin:0 0 8px}
 .rwHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+/* 특별 층 · 돼지마차 상점 */
+.spMsg{grid-column:span 2;min-height:114px;display:grid;place-items:center;border:var(--p) dashed var(--nav3);color:var(--nav3);font:14px var(--F)}
+.wgHead{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:8px;align-items:center;margin-bottom:6px;padding:6px 8px;background:#ffe3ea;border:2px solid var(--ink)}
+.wgHead img{width:46px;height:31px}
+.wgHead b{font:17px/1.2 var(--F);color:var(--ink);display:block}
+.wgHead small{font:11px/1.3 var(--f);color:#8a4a5e}
+.wgHead .row b{font-size:15px;display:inline}
+.wgT{margin:8px 0 4px;border-bottom:2px solid;line-height:0}
+.wgT span{display:inline-block;font:11px/1 var(--f);color:#fff;padding:3px 6px;border:2px solid var(--ink);transform:translateY(50%)}
+.wg{display:grid;gap:4px;margin-top:8px}
+.wgi{display:grid!important;grid-template-columns:36px minmax(0,1fr) auto;gap:7px;align-items:center!important;justify-content:stretch!important;text-align:left;padding:5px 7px!important;min-height:48px}
+.wgi .ic{width:36px;height:36px;display:grid;place-items:center;border:2px solid var(--ink)}
+.wgi .ic img{width:24px;height:24px}
+.wgi .wt{min-width:0}
+.wgi .wt b{font:13px/1.25 var(--F)}
+.wgi .wt .tier{font:10px/1 var(--f);color:#fff;padding:1px 3px;border:2px solid var(--ink);margin-left:3px;vertical-align:middle}
+.wgi .wt small{display:block;font:11px/1.3 var(--f);opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wgi .wp{text-align:right;white-space:nowrap}
+.wgi .wp b{display:block;font:13px/1.2 var(--F);color:#7a4a00}
+.wgi .wp b.no{color:#c0392b}
+.wgi .wp small{font:10px/1.2 var(--f);color:#6b5d44}
+.wgi.off{opacity:.5}
+/* 무리 표시 · 기술 노트 대상 */
+.grp{font:11px/1 var(--f);color:#fff;background:#8a3a1a;border:2px solid var(--ink);padding:1px 4px}
+.pm.dim{opacity:.55}
+.pm small.ok{color:#2c8a4e;font-size:11px}
+.pm small.nok{color:#c0392b;font-size:11px}
 .rwHead b{font:18px var(--F);color:var(--ink)}
 .rw{display:grid;gap:6px}
 .rwi{display:grid!important;grid-template-columns:48px minmax(0,1fr);gap:9px;text-align:left;justify-content:stretch!important;padding:7px 9px calc(7px + 2*var(--p));animation:pop .3s steps(4) both}
@@ -379,6 +447,7 @@ const CHAR_ART = /*CHARART*/;
 /*AUDIO*/
 /*SPRITES*/
 /*SCENES*/
+/*PROPS*/
 /*UI*/
 /*DICE*/
 /*FX*/

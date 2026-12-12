@@ -17,13 +17,20 @@ const mix = (a, b, t) => { const A = hex(a), B = hex(b); return '#' + A.map((v, 
 
 // ---------- 저장 ----------
 const SAVE_KEY = 'dotrogue_v1';
-let meta = { unlocked: START_UNLOCKED.slice(), seen: [], caught: [], best: 0, bestEndless: 0, mode: 'classic', runs: 0, wins: 0, biomes: [0], tickets: { t1: 0, t5: 0, t10: 0 }, shards: 0, gift: false };
+let meta = { unlocked: START_UNLOCKED.slice(), seen: [], caught: [], best: 0, bestEndless: 0, mode: 'classic', runs: 0, wins: 0, biomes: [0], tickets: { t1: 0, t5: 0, t10: 0 }, shards: 0, gift: false, stones: {}, shinyOpen: [], shinyOn: [] };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.unlocked) meta = Object.assign(meta, s); } catch (e) {}
 const saveMeta = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(meta)); } catch (e) {} };
 if (!meta.tickets) meta.tickets = { t1: 0, t5: 0, t10: 0 };
+if (!meta.stones) meta.stones = {}; if (!meta.shinyOpen) meta.shinyOpen = []; if (!meta.shinyOn) meta.shinyOn = [];   // 강화석 · 이로치 해방
 if (!meta.gift) { meta.tickets.t1 += 3; meta.gift = true; saveMeta(); }
 const pullsLeft = () => meta.tickets.t1 + meta.tickets.t5 * 5 + meta.tickets.t10 * 10;
 const addUniq = (arr, v) => { if (!arr.includes(v)) arr.push(v); };
+// 강화석: 캐릭터(라인)마다 따로 쌓여요. 이름은 첫 모습 이름으로
+const stoneName = line => `${LINES[line].forms[0].name} 강화석`;
+const stoneIcon = line => iconURL('cs_' + LINES[line].types[0]);
+// 기술 노트 보상 칸: 등급 표시 + 배울 수 있는 동료
+const noteTag = mv => { const M = MOVES[mv], G = MOVE_GRADES[M.grade]; return `<span class="tier" style="background:${G.color}">${G.name}·Lv${G.lv}</span><span class="tier" style="background:${TYPES[M.type].color}">${TYPES[M.type].name}</span>`; };
+const noteWho = mv => { const ok = run.party.filter(m => !E.noteWhy(m, mv)).map(m => E.formOf(m).name); return `<br><b style="color:#2c8a4e">배울 수 있는 동료: ${ok.length ? esc(ok.join(', ')) : '없음'}</b>`; };
 
 function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); requestAnimationFrame(fitAll); }
 function toast(t, bad) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; if (bad) SFX.play('error'); clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 1700); }
@@ -109,24 +116,84 @@ function renderStart() {
   $('blocks').innerHTML = Array.from({ length: 10 }, (_, i) => `<i class="${i < used ? 'on' : ''}"></i>`).join('');
   $('startGrid').innerHTML = LINES.filter(L => filter === 'all' || L.types.includes(filter)).map(L => {
     const un = lineUnlocked(L.id), sel = picks.includes(L.id);
-    return `<button class="cell ${sel ? 'sel' : ''} ${un ? '' : 'lock'} ${infoLine === L.id ? 'ins' : ''}" data-l="${L.id}"><span class="cs" style="${lineGrade(L) ? `background:${TIER_COLORS[lineGrade(L)]};color:#fff` : ''}">${L.cost}</span><img class="pix" alt="" src="${spriteURL(L.forms[0].id, !un)}"><div class="nm">${un ? esc(L.forms[0].name) : '???'}</div></button>`;
+    return `<button class="cell ${sel ? 'sel' : ''} ${un ? '' : 'lock'} ${infoLine === L.id ? 'ins' : ''}" data-l="${L.id}"><span class="cs" style="${lineGrade(L) ? `background:${TIER_COLORS[lineGrade(L)]};color:#fff` : ''}">${L.cost}</span>${un && shinyOn(L.id) ? '<b class="shyc">★</b>' : ''}<img class="pix" alt="" src="${spriteURL(L.forms[0].id, !un, un && shinyOn(L.id))}"><div class="nm">${un ? esc(L.forms[0].name) : '???'}</div></button>`;
   }).join('');
   renderInfo();
-  $('slots').innerHTML = Array.from({ length: 6 }, (_, i) => picks[i] != null ? `<div class="f"><img class="pix" alt="" src="${spriteURL(LINES[picks[i]].forms[0].id)}"></div>` : '<div></div>').join('');
+  $('slots').innerHTML = Array.from({ length: 6 }, (_, i) => picks[i] != null ? `<div class="f"><img class="pix" alt="" src="${spriteURL(LINES[picks[i]].forms[0].id, false, shinyOn(picks[i]))}"></div>` : '<div></div>').join('');
   $('bGo').disabled = !picks.length;
 }
 function renderInfo() {
   const L = LINES[infoLine], un = lineUnlocked(L.id), f = L.forms[L.forms.length - 1];
-  if (!un) { $('startInfo').innerHTML = `<div class="portrait"><img class="pix" alt="" src="${spriteURL(L.forms[0].id, true)}"></div><div><h3>??? <span class="cbadge">코스트 ${L.cost}</span></h3><p style="margin:6px 0 0">${['일반', '에픽', '레전더리'][lineGrade(L)]} 등급 · 타이틀의 뽑기에서 나와요.</p></div>`; return; }
+  if (!un) { $('startInfo').innerHTML = `<div class="portrait"><img class="pix" alt="" src="${spriteURL(L.forms[0].id, true)}"></div><div><h3>??? <span class="cbadge">코스트 ${L.cost}</span></h3><p style="margin:6px 0 0">${['일반', '에픽', '레전더리'][lineGrade(L)]} 등급 · 타이틀의 뽑기에서 나와요.</p>${stoneRow(L.id)}</div>`; bindStoneRow(L.id); return; }
   const b = L.forms[0].base;
   const kinds = { '3': '3단 진화', '2': '2단 진화', '1': '단일형', 'L': '전설' };
   const sum = Object.values(f.base).reduce((a, v) => a + v, 0);
-  $('startInfo').innerHTML = `<div class="portrait"><img class="pix" alt="" src="${spriteURL(L.forms[0].id)}"></div><div>
+  $('startInfo').innerHTML = `<div class="portrait ${shinyOn(L.id) ? 'shy' : ''}"><img class="pix" alt="" src="${spriteURL(L.forms[0].id, false, shinyOn(L.id))}"></div><div>
     <h3>${esc(L.forms[0].name)} <span class="cbadge">코스트 ${L.cost}</span></h3>
     <div style="margin:3px 0">${L.types.map(chip).join('')}<span class="mut" style="color:#6b5d44">${kinds[L.kind]}${L.evo.length ? ' · Lv' + L.evo.join('/') : ''}</span></div>
     ${[['체력', 'hp'], ['공격', 'atk'], ['방어', 'def'], ['속도', 'spd']].map(([n, k]) => `<div class="st"><span>${n}</span><div class="seg"><i style="width:${Math.min(100, b[k] / 130 * 100)}%"></i></div><span>${b[k]}</span></div>`).join('')}
     <div class="chain">${L.forms.map((x, i) => `${i ? '▸' : ''}<img class="pix" alt="${esc(x.name)}" title="${esc(x.name)}" src="${spriteURL(x.id, !meta.seen.includes(x.id) && x.stage > 0)}">`).join('')}<span class="grow" style="text-align:right;color:#6b5d44">최종 합계 ${sum}</span></div>
+    ${stoneRow(L.id)}
   </div>`;
+  bindStoneRow(L.id);
+}
+// ---------- 강화석 · 해방 ----------
+const SHINY_COST = 999;
+const shinyOn = line => meta.shinyOpen.includes(line) && meta.shinyOn.includes(line);
+function stoneRow(line) {
+  const n = meta.stones[line] || 0, open = meta.shinyOpen.includes(line);
+  return `<div class="stRow"><img class="pix" alt="" src="${stoneIcon(line)}"><b>강화석 ${n}</b>
+    <button class="pb nt" id="bStone">해방</button>${open ? `<button class="pb nt ${shinyOn(line) ? 'on' : ''}" id="bShy">★ 이로치 ${shinyOn(line) ? '켬' : '끔'}</button>` : `<span class="stBar" title="이로치 해방까지"><i style="width:${Math.min(100, n / SHINY_COST * 100)}%"></i></span>`}</div>`;
+}
+function bindStoneRow(line) {
+  $('bStone').onclick = e => { e.stopPropagation(); SFX.play('select'); openStoneSheet(line); };
+  if ($('bShy')) $('bShy').onclick = e => {
+    e.stopPropagation();
+    if (meta.shinyOn.includes(line)) meta.shinyOn = meta.shinyOn.filter(x => x !== line); else meta.shinyOn.push(line);
+    saveMeta(); SFX.play(shinyOn(line) ? 'sparkle' : 'back'); renderStart();
+  };
+}
+function stoneHowHtml() {
+  const S = E.BAL.stones;
+  return `<div class="stHow"><b>얻는 법</b> 야생에서 그 캐릭터를 잡으면 쌓여요 (판이 끝나도 남아요)<br>1단 ${S.stage[0]}개 · 2단 ${S.stage[1]}개 · 최종 ${S.stage[2]}개 · 단일형 ${S.single}개 · 전설 ${S.legend}개<br>+ ${S.perFloors}층마다 1개 더 · 색이 다른 개체는 ×${S.shiny} · 처음 잡는 모습은 +${S.first}</div>`;
+}
+function openStoneSheet(line, back) {
+  const L = LINES[line], n = meta.stones[line] || 0, open = meta.shinyOpen.includes(line), f0 = L.forms[0].id;
+  openSheet(`<h3><img class="ico" alt="" src="${stoneIcon(line)}">${esc(stoneName(line))} <span style="font-size:13px;color:#2a7ab0">${n}개</span></h3>
+    <div class="ul">
+      <div class="uli lock"><div class="ulp"><span>?</span></div><div><b>고유 패시브</b><small>캐릭터마다 다른 특별한 능력 · 곧 열려요</small></div><span class="ulc">준비 중</span></div>
+      <div class="uli ${open ? 'done' : ''}"><div class="ulp sh"><img class="pix" alt="" src="${spriteURL(f0, false, true)}"></div><div><b>★ 이로치 해방</b><small>색이 다른 모습으로 시작할 수 있어요 (능력은 그대로)</small>${open ? '' : `<span class="stBar big"><i style="width:${Math.min(100, n / SHINY_COST * 100)}%"></i><em>${n} / ${SHINY_COST}</em></span>`}</div>
+        ${open ? '<span class="ulc ok">해방함</span>' : `<button class="pb gold nt" id="bUnShy" ${n < SHINY_COST ? 'disabled' : ''}>강화석 ${SHINY_COST}</button>`}</div>
+    </div>
+    ${stoneHowHtml()}
+    <button class="pb dk nt" id="pClose" style="width:100%">${back ? '목록으로' : '닫기'}</button>`);
+  $('pClose').onclick = () => { if (back) back(); else closeSheet(); };
+  if ($('bUnShy')) $('bUnShy').onclick = () => {
+    if ((meta.stones[line] || 0) < SHINY_COST) return toast('강화석이 모자라요', true);
+    meta.stones[line] -= SHINY_COST; addUniq(meta.shinyOpen, line); addUniq(meta.shinyOn, line); saveMeta();
+    shinyReveal(line, back);
+  };
+}
+// 이로치 해방 연출: 원래 모습 → 번쩍 → 반짝이는 색이 다른 모습
+function shinyReveal(line, back) {
+  const L = LINES[line], f0 = L.forms[0].id;
+  openSheet(`<div class="shRev"><div class="shStage"><img class="pix a" alt="" src="${spriteURL(f0)}"><img class="pix b" alt="" src="${spriteURL(f0, false, true)}">${Array.from({ length: 14 }, (_, i) => `<i style="--a:${i * 360 / 14}deg;--d:${(i % 4) * 0.08}s">★</i>`).join('')}</div>
+    <b>★ 이로치 해방! ★</b><small>${esc(L.forms[0].name)}${L.forms.length > 1 ? '부터 진화한 모습까지' : ''} 색이 다른 모습으로 시작해요</small>
+    <div class="shChain">${L.forms.map(x => `<img class="pix" alt="" src="${spriteURL(x.id, !meta.seen.includes(x.id) && x.stage > 0, true)}">`).join('')}</div></div>
+    <button class="pb gold nt" id="pClose" style="width:100%">좋아요!</button>`, true);
+  SFX.play('unlock'); buzz(60);
+  $('pClose').onclick = () => { closeSheet(); renderStart(); if (back) back(); };
+}
+// 타이틀: 모든 캐릭터의 강화석
+function openStones() {
+  const rows = LINES.map(L => ({ L, n: meta.stones[L.id] || 0 })).sort((a, b) => (meta.shinyOpen.includes(b.L.id) - meta.shinyOpen.includes(a.L.id)) || b.n - a.n || a.L.id - b.L.id);
+  const total = rows.reduce((a, r) => a + r.n, 0);
+  openSheet(`<h3><img class="ico" alt="" src="${iconURL('cs_elec')}">강화석 <span style="font-size:12px;color:#6b5d44">모두 ${total}개 · 이로치 ${meta.shinyOpen.length}/${LINES.length}</span></h3>
+    <div class="stList">${rows.map(({ L, n }) => { const un = lineUnlocked(L.id), open = meta.shinyOpen.includes(L.id), seen = un || n > 0; return `<button class="pb nt stI" data-l="${L.id}"><img class="pix" alt="" src="${spriteURL(L.forms[0].id, !seen, open && shinyOn(L.id))}"><span><b>${seen ? esc(L.forms[0].name) : '???'}${open ? ' <em>★</em>' : ''}</b><span class="stBar"><i style="width:${open ? 100 : Math.min(100, n / SHINY_COST * 100)}%"></i></span></span><small><img class="pix" alt="" src="${stoneIcon(L.id)}">${n}</small></button>`; }).join('')}</div>
+    ${stoneHowHtml()}
+    <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
+  $('pClose').onclick = closeSheet;
+  $('sheet').querySelectorAll('[data-l]').forEach(b => b.onclick = () => { SFX.play('select'); openStoneSheet(+b.dataset.l, openStones); });
 }
 $('startGrid').addEventListener('click', e => {
   const b = e.target.closest('.cell'); if (!b) return;
@@ -237,6 +304,7 @@ function drawScene(t) {
   const bg = getScene(scene.biome, W, H);
   c.drawImage(bg.c, 0, 0); sceneAnim(c, scene.biome, W, H, t, bg.anim);
   drawFx(c, t, 'under');
+  if (scene.special) drawSpecial(c, t, L);
   if (scene.enemy && scene.ev) drawMon(c, scene.enemy, 1, t, L);
   if (scene.player && scene.pv) drawMon(c, scene.player, 0, t, L);
   drawShinySparkle(c, t, L);
@@ -315,6 +383,7 @@ function renderCard(side) {
   if (side === 1) {
     if (m.boss) tag = '<span class="boss">BOSS</span>';
     else if (run.kind === 'trainer') tag = `<span style="font-size:11px">${run.ei + 1}/${run.enemy.length}</span>`;
+    else if (run.group) tag = `<span class="grp">무리 ${run.ei + 1}/${run.enemy.length}</span>`;
     else if (f.line >= 0 && meta.caught.includes(f.id)) tag = `<img class="ico" style="width:14px;height:14px" alt="잡은 적 있음" src="${iconURL('cube')}">`;
   }
   $(side ? 'eCard' : 'pCard').innerHTML = `<div class="nm"><span>${m.shiny ? '<b class="shy">★</b>' : ''}${esc(f.name)}${statusChip(m)}</span><span>Lv${m.level}</span></div>
@@ -550,10 +619,20 @@ async function playEvents(evs) {
         for (let i = 0; i < Math.max(1, ev.n); i++) { await wait(200); SFX.play('shake'); await wait(250); }
         if (!ev.ok) { scene.cube = null; scene.ev = true; scene.anims = scene.anims.filter(a => a.side !== 1); anim(1, 'appear', 300); SFX.play('appear'); await wait(300); }
         break;
-      case 'caught':
+      case 'caught': {
         SFX.play('catch'); floatText(1, 'CATCH!', '#f2c230'); fxSparkleUp(1);
-        await say(ev.text); await wait(900); scene.cube = null; end = 'caught';
-        addUniq(meta.caught, ev.formId); saveMeta(); break;
+        await say(ev.text); await wait(700); scene.cube = null;
+        const first = !meta.caught.includes(ev.formId), n = E.stoneYield(ev.formId, ev.shiny, run.wave, first);
+        addUniq(meta.caught, ev.formId);
+        if (n > 0 && ev.line >= 0) {
+          meta.stones[ev.line] = (meta.stones[ev.line] || 0) + n;
+          SFX.play('coin'); floatText(1, '+' + n, '#7ce0ff');
+          await say(`${stoneName(ev.line)} +${n}${first ? ' (처음 잡은 보너스!)' : ''} · 모두 ${meta.stones[ev.line]}개`); await wait(350);
+        }
+        saveMeta();
+        if (!ev.cont) end = end || 'caught';   // 무리면 다음 상대가 이어서 나와요
+        break;
+      }
       case 'evolve': await playEvolution(ev); break;
     }
   }
@@ -608,7 +687,143 @@ function playEvolution(ev) {
   });
 }
 function noteSeen(id) { if (id && id !== 'boss') addUniq(meta.seen, id); }
-const bgmFor = () => run && (run.kind === 'boss' || run.kind === 'final') ? 'boss' : 'battle';
+const bgmFor = () => run && (run.kind === 'boss' || run.kind === 'final') ? 'boss' : run && run.kind === 'shop' ? 'shop' : 'battle';
+async function biomeBanner(ev, newBiome) {
+  const b = $('banner'); b.innerHTML = `${ev.rare ? '★ ' : ''}${esc(ev.name)}${ev.rare ? ' ★' : ''}<small>${newBiome ? '새 지역 발견! · ' : ''}${ev.rare ? '희귀 지역 · ' : ''}파티 전원 회복!</small>`;
+  b.style.display = 'block'; SFX.play('heal'); await wait(1500); b.style.display = 'none'; renderCard(0);
+}
+
+// ---------- 특별 층: 돼지마차 상점 · 보물상자 ----------
+async function specialFloor(evs, newBiome) {
+  scene.enemy = null; scene.ev = false; scene.player = E.playerMon(run).formId; scene.pv = true;
+  scene.anims = []; scene.cube = null; scene.fx = [];
+  if (scene.monBox) scene.monBox[1] = null;   // 동전·반짝이는 상자 자리에서 터져요
+  scene.special = { kind: run.kind, t0: now(), grade: run.chest ? run.chest.grade : 0, opened: !!(run.chest && run.chest.opened), ot: 0, shakeT: 0 };
+  if (run.mode === 'classic') meta.best = Math.max(meta.best, run.wave); else meta.bestEndless = Math.max(meta.bestEndless || 0, run.wave);
+  saveMeta();
+  renderHud(); renderCard(0); $('eCard').style.visibility = 'hidden'; setEnabled(false);
+  $('moves').innerHTML = `<div class="spMsg">${run.kind === 'shop' ? '돼지마차 상점에 들렀어요' : '보물상자를 찾았어요'}</div>`;
+  scene.wipe = { t0: now(), dur: 520 };
+  SFX.bgm(bgmFor());
+  for (const ev of evs) {
+    if (ev.t === 'biome') await biomeBanner(ev, newBiome);
+    else if (ev.t === 'special') {
+      if (ev.kind === 'shop') { SFX.play('bell'); await say(ev.text); await wait(900); SFX.play('oink'); }
+      else { SFX.play('sparkle'); await say(ev.text); }
+      await wait(450);
+    }
+  }
+  if (run.kind === 'shop') { await say(pickLine(PIG_HELLO)); return openWagon(); }
+  return chestPrompt();
+}
+// 보물상자: 열기 → 덜컹덜컹 → 펑! 돈이 쏟아져요
+function chestPrompt() {
+  const g = run.chest.grade, nm = E.CHEST_NAMES[g];
+  if (run.chest.opened) return showRewards();
+  openSheet(`<h3>${icon('coin')}${nm}</h3><p>${['낡았지만 묵직하다. 뭐가 들었을까?', '은빛이 반짝인다. 꽤 들어 있을 것 같다!', '눈부신 황금 상자다! 대박의 냄새가 난다!'][g]}</p><button class="pb nt" id="cOpen" style="width:100%">상자 열기</button>`, true);
+  $('cOpen').onclick = async () => {
+    closeSheet(); SFX.play('select');
+    scene.special.shakeT = now();
+    for (let i = 0; i < 3; i++) { SFX.play('shake'); await wait(320); }
+    const before = run.money, evs = E.openChest(run);
+    scene.special.opened = true; scene.special.ot = now();
+    SFX.play('chest'); if (g === 2) setTimeout(() => SFX.play('victory'), 250);
+    flash(g === 2 ? '#fff6c8' : '#ffffff', 220); shake(g + 1, 260); chestBurst(g);
+    for (const e of evs) { floatText(1, '+' + e.amount, '#f2c230'); countMoney(before, run.money); await say(e.text); await wait(500); }
+    if (g === 2) { await say('황금 상자다! 오늘은 운이 좋다!'); await wait(300); }
+    showRewards();
+  };
+}
+function chestBurst(g) {
+  const P = monPt(1, 0.75), n = [14, 22, 34][g];
+  for (let i = 0; i < n; i++) fxAdd({ kind: 'part', x: P.x + rnd(-6, 6), y: P.y, vx: rnd(-70, 70), vy: -rnd(70, 150), g: 320, shape: 'coin', sz: 2, col: i % 4 ? '#f2c230' : '#fff0a0', delay: i * 12, dur: 900 });
+  for (let i = 0; i < 8; i++) fxAdd({ kind: 'part', x: P.x + rnd(-14, 14), y: P.y - rnd(0, 16), vx: 0, vy: -rnd(20, 40), shape: 'star', sz: 2, col: '#ffffff', delay: 200 + i * 60, dur: 600 });
+}
+// 돈 숫자가 올라가는 연출
+function countMoney(from, to) {
+  const t0 = now(), el = $('hMoney');
+  const step = () => { const k = Math.min(1, (now() - t0) / 700); el.textContent = Math.round(from + (to - from) * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(step); else renderHud(); };
+  step();
+}
+// 돼지 상인 말
+const PIG_HELLO = ['돼지 상인: 꿀꿀! 어서 오세요~ 없는 것 빼고 다 있어요!', '돼지 상인: 꿀! 길에서 손님을 만나다니 행운이에요!', '돼지 상인: 비싸다고요? 꿀꿀, 그만큼 귀한 물건이에요!'];
+const PIG_BUY = ['꿀꿀! 좋은 선택이에요!', '꿀! 눈이 높으시네요~', '감사합니다, 꿀꿀!', '이거 진짜 귀한 거예요, 꿀!'];
+const PIG_BYE = ['돼지 상인: 꿀꿀~ 또 만나요! (언제가 될지는 몰라요)', '돼지 상인: 다음에 또 들를게요, 꿀!'];
+const pickLine = arr => arr[Math.floor(Math.random() * arr.length)];
+function openWagon(keepScroll) {
+  const top = keepScroll ? $('sheet').scrollTop : 0, st = run.wagon.stock;
+  const row = id => {
+    const it = ITEMS[id], left = E.wagonLeft(run, id), pr = E.wagonPrice(run, id), bought = run.wagon.bought[id] || 0;
+    const why = left <= 0 ? (bought >= E.BAL.wagonMax ? '다 팔림' : '쓸 데 없음') : run.money < pr ? '돈 부족' : '';
+    return `<button class="pb nt wgi ${left <= 0 ? 'off' : ''}" data-w="${id}"><span class="ic" style="background:${mix(TIER_COLORS[it.tier], '#ffffff', 0.55)}"><img class="pix" alt="" src="${iconURL(id)}"></span><span class="wt"><b>${esc(it.name)}</b>${it.move ? noteTag(it.move) : ''}<small>${esc(it.desc)}${it.party ? ` (지금 ${run.perks[id] || 0}/${it.party})` : ''}</small></span><span class="wp"><b class="${run.money < pr ? 'no' : ''}">${pr}원</b><small>${why || `${left}개 남음`}</small></span></button>`;
+  };
+  openSheet(`<div class="wgHead"><img class="pix" alt="" src="${wagonIconURL()}"><div><b>돼지마차 상점</b><small>무엇이든 팔지만 아주 비싸요 · 물건마다 이번에 ${E.BAL.wagonMax}개까지</small></div><span class="row"><img class="ico" alt="" src="${iconURL('coin')}"><b id="wMoney">${run.money}</b></span></div>
+    ${[0, 1, 2].map(tier => { const ids = st.filter(id => ITEMS[id].tier === tier); return ids.length ? `<div class="wgT" style="border-color:${TIER_COLORS[tier]}"><span style="background:${TIER_COLORS[tier]}">${TIER_NAMES[tier]}</span></div><div class="wg">${ids.map(row).join('')}</div>` : ''; }).join('')}
+    <button class="pb dk nt" id="wLeave" style="width:100%;margin-top:8px">돼지마차 떠나기</button>`, true);
+  $('sheet').scrollTop = top;
+  $('wLeave').onclick = async () => { closeSheet(); SFX.play('oink'); await say(pickLine(PIG_BYE)); await wait(300); showRewards(); };
+  $('sheet').querySelectorAll('[data-w]').forEach(b => b.onclick = () => wagonPick(b.dataset.w));
+}
+async function wagonPick(id) {
+  const it = ITEMS[id], left = E.wagonLeft(run, id), pr = E.wagonPrice(run, id);
+  if (left <= 0) return toast((run.wagon.bought[id] || 0) >= E.BAL.wagonMax ? `이번엔 ${E.BAL.wagonMax}개까지만 팔아요` : '지금은 쓸 데가 없어요', true);
+  if (run.money < pr) return toast(`돈이 모자라요 (${pr - run.money}원 부족)`, true);
+  let idx = null, slot = null;
+  if (id.startsWith('tm_')) { const sel = await chooseNote(id); if (!sel) return openWagon(true); idx = sel.idx; slot = sel.slot; }
+  else if (it.target) { idx = await wagonTarget(id); if (idx == null) return openWagon(true); }
+  const r = E.wagonBuy(run, id, idx, slot);
+  if (typeof r === 'string') { toast(r, true); return openWagon(true); }
+  SFX.play('coin'); renderHud(); toast(`${it.name} 샀어요! · ${pickLine(PIG_BUY)}`);
+  const tk = r.find(e => e.t === 'ticket'); if (tk) { meta.tickets['t' + tk.n]++; saveMeta(); }
+  const rest = r.filter(e => e.t !== 'ticket');
+  if (rest.length) { closeSheet(); await playEvents(rest); renderCard(0); }
+  if (run.party[run.active] && idx === run.active) { scene.player = E.playerMon(run).formId; renderCard(0); }
+  openWagon(!rest.length);
+}
+function wagonTarget(id) {
+  const it = ITEMS[id];
+  return new Promise(res => {
+    openSheet(`<h3>${icon(id)}${esc(it.name)} · 누구에게?</h3><p>${esc(it.desc)} · <b>${E.wagonPrice(run, id)}원</b></p>${partyHtml()}<button class="pb dk nt" id="pBack" style="width:100%">돌아가기</button>`, true);
+    $('pBack').onclick = () => { SFX.play('back'); res(null); };
+    $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = () => res(+b.dataset.i));
+  });
+}
+// 상점 머리 아이콘: 마차 그림을 작게
+let wagonIcon = null;
+function wagonIconURL() { if (!wagonIcon) { const f = wagonFrame(0), c = document.createElement('canvas'); c.width = 46; c.height = 31; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(f, 0, 0, 46, 31); wagonIcon = c.toDataURL(); } return wagonIcon; }
+// 무대에 마차·상자 그리기
+function drawSpecial(c, t, L) {
+  const sp = scene.special, p = L[1];
+  if (sp.kind === 'shop') {
+    const k = Math.min(1, (t - sp.t0) / 1700), e = 1 - (1 - k) ** 3, rolling = k < 1;
+    const f = wagonFrame(rolling ? Math.floor(t / 100) % 4 : 0);
+    const x = Math.round(p.x - 48 + (1 - e) * 150), y = Math.round(p.y - WAGON.H + 7 - (rolling && Math.floor(t / 100) % 2 ? 1 : 0));
+    c.fillStyle = 'rgba(10,8,16,0.35)'; c.fillRect(x + 6, y + WAGON.H - 6, WAGON.W - 12, 3);
+    c.drawImage(f, x, y);
+    c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.45 + Math.sin(t / 230) * 0.08; c.drawImage(glowSprite('#ffb347', 9), x + WAGON.lantern[0] - 9, y + WAGON.lantern[1] - 9); c.restore();
+    if (!rolling) {
+      if (t % 3300 < 130) { c.fillStyle = '#f5a6b8'; c.fillRect(x + 6, y + 36, 2, 2); c.fillStyle = PROP_INK; c.fillRect(x + 6, y + 37, 2, 1); }   // 눈 깜빡
+      if (t % 2100 < 300) { c.fillStyle = '#fff6c8'; c.fillRect(x + WAGON.bell[0], y + WAGON.bell[1] - 1, 1, 1); }   // 방울 반짝
+      const tw = Math.floor(t / 260) % 7; if (tw < 3) { const gx = x + 47 + tw * 9, gy = y + 36; c.fillStyle = '#ffffff'; c.fillRect(gx, gy - 1, 1, 3); c.fillRect(gx - 1, gy, 3, 1); }   // 물건 반짝
+    } else if (Math.floor(t / 100) % 3 === 0) { c.fillStyle = 'rgba(200,180,150,0.5)'; c.fillRect(x + 70 + Math.round(Math.random() * 10), y + WAGON.H - 4, 2, 1); }   // 흙먼지
+  } else if (sp.kind === 'chest') {
+    const g = sp.grade, f = chestFrame(g, sp.opened);
+    let ox = 0, oy = 0;
+    if (!sp.opened && sp.shakeT) { const d = t - sp.shakeT; if (d < 1000) ox = Math.round(Math.sin(d / 28) * 2 * (1 - d / 1100)); }
+    else if (!sp.opened && t % 2600 < 220) oy = -Math.round(Math.sin((t % 2600) / 220 * Math.PI) * 2);
+    const x = Math.round(p.x - CHEST.W / 2 + ox), y = Math.round(p.y - CHEST.H + 5 + oy);
+    c.fillStyle = 'rgba(10,8,16,0.35)'; c.fillRect(x + 4, y + CHEST.H - 3, CHEST.W - 8, 2);
+    if (sp.opened) {   // 빛줄기
+      const d = t - sp.ot, a = d < 1500 ? 0.55 * (1 - d / 1500) + 0.15 : 0.15 + Math.sin(t / 400) * 0.05, cx0 = x + 17, cy0 = y + 12;
+      c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = a; c.fillStyle = ['#fff0c0', '#e8f4ff', '#fff6a0'][g];
+      for (let i = 0; i < 9; i++) { const an = -Math.PI / 2 + (i - 4) * 0.28 + Math.sin(t / 900 + i) * 0.05, len = 26 + (i % 3) * 8; for (let r = 4; r < len; r++) c.fillRect(Math.round(cx0 + Math.cos(an) * r), Math.round(cy0 + Math.sin(an) * r), 1, 1); }
+      c.globalAlpha = a * 0.9; c.drawImage(glowSprite(['#ffb347', '#9fd4ff', '#ffe45c'][g], 14), cx0 - 14, cy0 - 12);
+      c.restore();
+    }
+    c.drawImage(f, x, y);
+    if (!sp.opened && t % 1900 < 260) { const gx = x + 17, gy = y + 14; c.fillStyle = '#ffffff'; c.fillRect(gx, gy - 2, 1, 5); c.fillRect(gx - 2, gy, 5, 1); }   // 자물쇠 반짝
+  }
+}
 
 
 // ---------- 지도 ----------
@@ -651,6 +866,7 @@ function openMap() {
 }
 $('bMap').onclick = () => { if (!busy) openMap(); };
 $('bMap0').onclick = () => openMap();
+$('bStones').onclick = () => { SFX.play('select'); openStones(); };
 function biomeOptHtml(id) {
   const B = BIOMES[id], known = biomeKnown(id);
   return `<button class="pb opt nt" data-b="${id}"><span class="sw" style="background:linear-gradient(${B.sky[0]} 50%,${B.ground} 50%)"></span><span><b>${known ? esc(B.name) : '???'}</b><small>${known ? B.types.map(t => TYPES[t].name).join('·') + ' 타입이 많이 나와요' : '처음 가보는 곳'}</small></span>${B.rare ? '<span class="rareTag">희귀</span>' : ''}</button>`;
@@ -684,7 +900,7 @@ function chooseNextBiome() {
 async function beginRun() {
   clearRunSave();
   const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
-  run = E.newRun(picks.slice(), seed, meta.mode || 'classic');
+  run = E.newRun(picks.slice(), seed, meta.mode || 'classic', { shiny: picks.filter(shinyOn) });
   run.askLearn = true;
   meta.runs++; saveMeta();
   show('sBattle'); SFX.play('select');
@@ -698,6 +914,8 @@ async function nextWave() {
   const evs = E.startWave(run);
   const newBiome = !meta.biomes.includes(run.biome);
   scene.biome = run.biome; addUniq(meta.biomes, run.biome);
+  scene.special = null; $('eCard').style.visibility = '';
+  if (run.kind === 'shop' || run.kind === 'chest') return specialFloor(evs, newBiome);
   scene.enemy = E.enemyMon(run).formId; scene.player = E.playerMon(run).formId; scene.ev = scene.pv = true;
   scene.anims = []; scene.cube = null; scene.fx = [];
   noteSeen(scene.enemy);
@@ -710,7 +928,7 @@ async function nextWave() {
   else SFX.play('appear');
   if (E.enemyMon(run).shiny) { await wait(450); shinyFx(1); await say(`반짝! 색이 다른 ${josa(E.formOf(E.enemyMon(run)).name, '이', '가')} 나타났다!`); await wait(500); }
   for (const ev of evs) {
-    if (ev.t === 'biome') { const b = $('banner'); b.innerHTML = `${ev.rare ? '★ ' : ''}${esc(ev.name)}${ev.rare ? ' ★' : ''}<small>${newBiome ? '새 지역 발견! · ' : ''}${ev.rare ? '희귀 지역 · ' : ''}파티 전원 회복!</small>`; b.style.display = 'block'; SFX.play('heal'); await wait(1500); b.style.display = 'none'; renderCard(0); }
+    if (ev.t === 'biome') await biomeBanner(ev, newBiome);
     else if (ev.t === 'msg') { await say(ev.text); await wait(450); }
     else if (ev.t === 'dice') { $('bDice').style.display = 'none'; await say('주사위를 굴린다!'); await rollDice(ev.face, ev.fx); await say(`주사위 ${ev.face} · [${DICE_FX[ev.fx].name}] ${DICE_FX[ev.fx].desc}`); await wait(350); }
     else if (ev.t === 'heal') { renderCard(0); SFX.play('heal'); await say(ev.text); await wait(350); }
@@ -735,9 +953,8 @@ async function doAction(a) {
   busy = false;
   if (end === 'lose') return gameOver(false);
   if (end === 'victory') return gameOver(true);
-  if (end === 'fled') return nextWave();
-  if (end === 'caught') return afterCatch();
-  if (end === 'win') return showRewards();
+  if (end === 'fled') return placeCatches(() => nextWave());
+  if (end === 'caught' || end === 'win') return placeCatches(() => showRewards());
   if (end === 'switch') return openParty(true);
   renderCard(0); renderCard(1);
   prompt_();
@@ -752,11 +969,11 @@ $('bSpeed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; cfg
 renderSpeed();
 
 // ---------- 파티 · 볼 ----------
-function partyHtml() {
+function partyHtml(noteMove) {
   return run.party.map((m, i) => {
-    const f = E.formOf(m), mx = E.maxHp(m), r = Math.max(0, m.hp) / mx;
-    return `<button class="pb pm nt ${m.hp <= 0 ? 'dead' : ''} ${i === run.active ? 'act' : ''}" data-i="${i}"><div class="sp"><img class="pix" alt="" src="${spriteURL(f.id, false, m.shiny)}"></div><div>
-      <div class="nm"><span>${m.shiny ? '<b class="shy">★</b>' : ''}${esc(f.name)}${m.hp <= 0 ? ' <small style="color:var(--red2)">기절</small>' : statusChip(m)}</span><span>Lv${m.level}</span></div>
+    const f = E.formOf(m), mx = E.maxHp(m), r = Math.max(0, m.hp) / mx, why = noteMove ? E.noteWhy(m, noteMove) : null;
+    return `<button class="pb pm nt ${m.hp <= 0 && !noteMove ? 'dead' : ''} ${why ? 'dim' : ''} ${i === run.active ? 'act' : ''}" data-i="${i}"><div class="sp"><img class="pix" alt="" src="${spriteURL(f.id, false, m.shiny)}"></div><div>
+      <div class="nm"><span>${m.shiny ? '<b class="shy">★</b>' : ''}${esc(f.name)}${noteMove ? (why ? ` <small class="nok">${esc(why)}</small>` : ' <small class="ok">배울 수 있어요</small>') : m.hp <= 0 ? ' <small style="color:var(--red2)">기절</small>' : statusChip(m)}</span><span>Lv${m.level}</span></div>
       <div class="hp"><b>HP</b><div class="bar"><i class="${hpCls(r)}" style="width:${r * 100}%"></i></div><span style="font-size:11px">${Math.max(0, m.hp)}/${mx}</span></div>
       <div class="ml">${f.types.map(chip).join('')} ${m.moves.map(id => `<b style="color:${MOVE_GRADES[MOVES[id].grade].color}">${esc(MOVES[id].name)}</b>`).join(' · ')}</div>
       ${Object.keys(m.held).length ? `<div class="hd">${heldIcons(m)}</div>` : ''}
@@ -790,15 +1007,18 @@ $('bBag').onclick = () => {
   $('pClose').onclick = closeSheet;
   $('sheet').querySelectorAll('[data-b]').forEach(b => b.onclick = () => doAction({ kind: 'ball', ball: b.dataset.b }));
 };
-function afterCatch() {
-  if (run.party.length < E.BAL.party) { E.addCaught(run); return showRewards(); }
-  const nf = E.formOf(run.pendingCatch);
+// 잡은 캐릭터를 하나씩 파티에 넣어요 (무리에서 여럿 잡을 수도 있어요). 다 넣으면 done()
+function placeCatches(done) {
+  const m = E.nextCatch(run);
+  if (!m) return done();
+  if (run.party.length < E.BAL.party) { E.addCaught(run); return placeCatches(done); }
+  const nf = E.formOf(m);
   openSheet(`<h3>파티가 가득 찼어요</h3><p>${josa(esc(nf.name), '과', '와')} 바꿀 동료를 고르거나 놓아주세요.</p>${partyHtml()}<button class="pb warn nt" id="pRelease" style="width:100%">${esc(nf.name)} 놓아주기</button>`, true);
-  $('pRelease').onclick = () => { E.addCaught(run, -1); showRewards(); };
+  $('pRelease').onclick = () => { E.addCaught(run, -1); placeCatches(done); };
   $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = () => {
     const i = +b.dataset.i; E.addCaught(run, i);
     if (run.party[run.active].hp <= 0) run.active = run.party.findIndex(m => m.hp > 0);
-    showRewards();
+    placeCatches(done);
   });
 }
 
@@ -811,7 +1031,7 @@ function showRewards(regen = true) {
   const hurt = run.party.some(m => m.hp > 0 && m.hp < E.maxHp(m)), dead = run.party.some(m => m.hp <= 0);
   openSheet(`<div class="rwHead"><b>웨이브 ${w} 클리어!</b><span class="row"><img class="ico" alt="" src="${iconURL('coin')}"><b style="font-size:15px">${run.money}</b></span></div>
     <p style="margin:-4px 0 8px;color:#6b5d44">보상 ${rewards.length}개 중 1개를 골라요 · ${E.tierOdds(run).map((v, i) => `${TIER_NAMES[i]} ${+v.toFixed(1)}%`).join(' · ')}${run.wave % 10 === 0 ? ' · <b style="color:#b07a00">보스 보상: 레전더리 1칸 확정</b>' : ''}</p>
-    <div class="rw">${rewards.map((id, i) => { const it = ITEMS[id], col = TIER_COLORS[it.tier]; return `<button class="pb rwi nt ${it.tier === 2 ? 'leg' : ''}" data-r="${i}" style="box-shadow:inset 0 var(--p) 0 var(--wh),inset 0 calc(-2*var(--p)) 0 ${col}"><span class="ic" style="background:${mix(col, '#ffffff', 0.55)}"><img class="pix" alt="" src="${iconURL(id)}"></span><span><b>${esc(it.name)}</b><span class="tier" style="background:${col}">${TIER_NAMES[it.tier]}</span><small>${esc(it.desc)}${it.party ? ` (지금 ${run.perks[id] || 0}/${it.party})` : ''}</small></span></button>`; }).join('')}</div>
+    <div class="rw">${rewards.map((id, i) => { const it = ITEMS[id], col = TIER_COLORS[it.tier]; return `<button class="pb rwi nt ${it.tier === 2 ? 'leg' : ''}" data-r="${i}" style="box-shadow:inset 0 var(--p) 0 var(--wh),inset 0 calc(-2*var(--p)) 0 ${col}"><span class="ic" style="background:${mix(col, '#ffffff', 0.55)}"><img class="pix" alt="" src="${iconURL(id)}"></span><span><b>${esc(it.name)}</b><span class="tier" style="background:${col}">${TIER_NAMES[it.tier]}</span>${it.move ? noteTag(it.move) : ''}<small>${esc(it.desc)}${it.party ? ` (지금 ${run.perks[id] || 0}/${it.party})` : ''}${it.move ? noteWho(it.move) : ''}</small></span></button>`; }).join('')}</div>
     <div class="shop">
       <button class="pb nt" id="rReroll" ${run.money < rc ? 'disabled' : ''}>${free ? `<img class="pix" alt="" src="${iconURL('freeroll')}">무료 리롤 ×${free}` : `리롤 ${rc}원`}</button>
       <button class="pb nt" id="rParty">파티 보기</button>
@@ -835,7 +1055,36 @@ function showRewards(regen = true) {
   };
   $('rSkip').onclick = () => nextWave();
 }
+function fxLearnNote() { fxBuff(0); SFX.play('stone'); }
+// 기술 노트: 누구에게 가르칠지 → 기술이 4개면 잊을 기술 고르기. 취소하면 null
+function chooseNote(id) {
+  const mv = ITEMS[id].move;
+  return new Promise(res => {
+    const who = () => {
+      openSheet(`<h3>${icon(id)}누구에게 가르칠까?</h3>${moveCard(mv)}${partyHtml(mv)}<button class="pb dk nt" id="pBack" style="width:100%">돌아가기</button>`, true);
+      $('pBack').onclick = () => { SFX.play('back'); res(null); };
+      $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = () => {
+        const i = +b.dataset.i, m = run.party[i], why = E.noteWhy(m, mv);
+        if (why) return toast(why, true);
+        if (m.moves.length < 4) return res({ idx: i, slot: null });
+        SFX.play('select');
+        openSheet(`<h3>${esc(josa(E.formOf(m).name, '이', '가'))} 잊을 기술을 골라요</h3><div class="ist">새 기술</div>${moveCard(mv)}<div class="ist">지금 기술</div>${m.moves.map((x, k) => `<button class="pb nt lm" data-l="${k}">${moveCard(x)}</button>`).join('')}<button class="pb dk nt" id="pBack" style="width:100%">다른 동료 고르기</button>`, true);
+        $('pBack').onclick = () => { SFX.play('back'); who(); };
+        $('sheet').querySelectorAll('[data-l]').forEach(x => x.onclick = () => res({ idx: i, slot: +x.dataset.l }));
+      });
+    };
+    who();
+  });
+}
 async function takeReward(id) {
+  if (id.startsWith('tm_')) {
+    const sel = await chooseNote(id);
+    if (!sel) return showRewards(false);
+    const r = E.applyItem(run, id, sel.idx, sel.slot);
+    if (typeof r === 'string') { toast(r, true); return showRewards(false); }
+    closeSheet(); SFX.play('buff'); fxLearnNote(); for (const e of r) { await say(e.text); await wait(400); }
+    renderCard(0); renderMoves(); return nextWave();
+  }
   if (ITEMS[id].target) return pickTarget(id, true, 0);
   const r = E.applyItem(run, id, null);
   if (typeof r === 'string') return toast(r, true);

@@ -14,6 +14,12 @@ function playWave(run, trace) {
   if (E.playerMon(run).hp <= 0) run.active = run.party.findIndex(m => m.hp > 0);
   E.startWave(run);
   let turns = 0, done = false;
+  if (run.kind === 'chest') { E.openChest(run); done = true; }
+  if (run.kind === 'shop') {   // 돼지마차: 살 수 있는 첫 물건을 하나 사 봐요
+    const id = run.wagon.stock.find(x => E.wagonLeft(run, x) > 0 && run.money >= E.wagonPrice(run, x) && !D.ITEMS[x].target && !x.startsWith('ticket'));
+    if (id) E.wagonBuy(run, id);
+    done = true;
+  }
   while (!done && !run.over && turns++ < 300) {
     const e = E.enemyMon(run);
     let a;
@@ -21,8 +27,8 @@ function playWave(run, trace) {
     else if (run.kind === 'wild' && run.party.length < 6 && e.hp < E.maxHp(e) * 0.5 && run.bag.cube > 0) a = { kind: 'ball', ball: 'cube' };
     else a = { kind: 'move', i: bestMove(run) };
     const ev = E.act(run, a);
-    if (ev.some(x => x.t === 'caught')) E.addCaught(run);
-    if (ev.some(x => ['win', 'caught', 'fled'].includes(x.t))) done = true;
+    while (E.nextCatch(run)) E.addCaught(run);
+    if (ev.some(x => ['win', 'fled'].includes(x.t) || (x.t === 'caught' && !x.cont))) done = true;
   }
   if (!run.over) {
     const rw = E.genRewards(run);
@@ -31,7 +37,7 @@ function playWave(run, trace) {
   trace.push([run.wave, run.biome, run.fx, run.money, run.party.map(m => `${m.formId}:${m.level}:${m.hp}:${m.moves.join('/')}`).join(',')].join('|'));
 }
 
-for (const [seed, starters, at] of [[11, [0, 1, 2], 7], [222, [4, 5, 3], 4], [3333, [8, 9, 10], 3], [44444, [0, 2, 5], 2]]) {
+for (const [seed, starters, at] of [[11, [0, 1, 2], 7], [222, [4, 5, 3], 2], [3333, [8, 9, 10], 3], [44444, [0, 2, 5], 2]]) {
   const run = E.newRun(starters, seed);
   const a = [], b = [];
   let snap = null;
@@ -73,7 +79,7 @@ for (let seed = 1; seed <= 30; seed++) {
   try {
     for (let t = 0; t < 25 && !u.over; t++) {
       if (u.needSwitch) { const i = u.party.findIndex((m, j) => m.hp > 0 && j !== u.active); if (i < 0) break; E.act(u, { kind: 'switch', i }); continue; }
-      if (!E.enemyMon(u)) E.startWave(u);
+      for (let k = 0; k < 5 && !E.enemyMon(u); k++) E.startWave(u);   // 특별 층은 건너뛰어요
       E.act(u, E.botAction(u));
     }
   } catch (e) { errs.push(`형식 1 저장 ${seed}: 에러 ${e.stack.split('\n').slice(0, 2).join(' / ')}`); }

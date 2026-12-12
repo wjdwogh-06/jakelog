@@ -22,7 +22,8 @@ function playRun(seed, starters, opts = {}) {
   const run = E.newRun(starters, seed);
   while (!run.over) {
     E.startWave(run);
-    let turns = 0, done = false;
+    if (run.kind === 'chest') E.openChest(run);   // 보물상자 층: 열고 지나가요
+    let turns = 0, done = run.kind === 'shop' || run.kind === 'chest';   // 돼지마차는 그냥 지나가요
     while (!done && !run.over && turns < 300) {
       turns++;
       let action;
@@ -40,8 +41,8 @@ function playRun(seed, starters, opts = {}) {
         else action = { kind: 'move', i: bestMoveIdx(run) };
       }
       const ev = E.act(run, action);
-      if (ev.some(x => x.t === 'win' || x.t === 'caught' || x.t === 'fled')) done = true;
-      if (ev.some(x => x.t === 'caught')) E.addCaught(run);
+      if (ev.some(x => x.t === 'win' || (x.t === 'caught' && !x.cont) || x.t === 'fled')) done = true;
+      while (E.nextCatch(run)) E.addCaught(run);
     }
     if (run.over) break;
     // 보상: 간단한 휴리스틱

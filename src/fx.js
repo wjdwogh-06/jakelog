@@ -249,6 +249,7 @@ function drawFx(c, t, layer) {
         else if (shape === 'bubble') { const X = g.gx(x), Y = g.gy(y), m = sz >= 2 ? 2 : 1; g.px(X - m, Y, f.col, m, 2 * m); g.px(X + 2 * m, Y, f.col, m, 2 * m); g.px(X, Y - m, f.col, 2 * m, m); g.px(X, Y + 2 * m, f.col, 2 * m, m); g.px(X, Y, '#ffffff', m); }
         else if (shape === 'plus') { const X = g.gx(x), Y = g.gy(y), m = sz >= 2 ? 2 : 1; g.px(X - m, Y, f.col, 3 * m, m); g.px(X, Y - m, f.col, m, 3 * m); }
         else if (shape === 'chev') { const X = g.gx(x), Y = g.gy(y), m = sz >= 2 ? 2 : 1; for (let i = 0; i < 3; i++) { g.px(X - i * m, Y + i * m, f.col, m); g.px(X + i * m, Y + i * m, f.col, m); } }
+        else if (shape === 'coin') { const X = g.gx(x), Y = g.gy(y), fl = Math.floor((now() + (f.delay || 0) * 7) / 90) % 3; g.px(X - (fl === 1 ? 0 : 1), Y - 1, '#b58612', fl === 1 ? 1 : 3, 3); g.px(X - (fl === 1 ? 0 : 1), Y - 1, f.col, fl === 1 ? 1 : 2, 2); }
         else if (shape === 'chevd') { const X = g.gx(x), Y = g.gy(y), m = sz >= 2 ? 2 : 1; for (let i = 0; i < 3; i++) { g.px(X - i * m, Y - i * m, f.col, m); g.px(X + i * m, Y - i * m, f.col, m); } }
         else if (shape === 'note') { const X = g.gx(x), Y = g.gy(y); g.px(X, Y, f.col, 2, 2); g.px(X + 1, Y - 4, f.col, 1, 4); g.px(X + 2, Y - 4, f.col, 2, 1); }
         else if (shape === 'dust') { g.disc(x, y, Math.max(0, Math.round(sz * (0.6 + k))), f.col); }

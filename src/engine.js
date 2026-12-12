@@ -1,6 +1,6 @@
 // ===== 도트로그 엔진 (화면과 분리된 게임 규칙) =====
 const ENGINE_DATA = (typeof module !== 'undefined') ? require('./data.js') : null;
-const D = ENGINE_DATA || { ATK_TYPES, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, MOVES, MOVE_GRADES, GRADE_ORDER, EFFECTS, FIELDS, WARP, LINES, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_ODDS };
+const D = ENGINE_DATA || { ATK_TYPES, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, MOVES, MOVE_GRADES, GRADE_ORDER, EFFECTS, FIELDS, WARP, LINES, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_ODDS, NOTE_TIER };
 
 const BAL = {
   maxWave: 200, startLevel: 5, budget: 10, party: 6, levelCap: 999,
@@ -18,6 +18,16 @@ const BAL = {
   catchBase: [0.6, 0.42, 0.28], catchSingle: 0.32, catchLegend: 0.08,
   stageCap: 6,                       // 능력 단계 한도 ±6
   multiHit: [[2, 0.35], [3, 0.35], [4, 0.15], [5, 0.15]],   // 연속 기술 횟수 확률
+  // 강화석: 잡으면 그 캐릭터의 강화석을 얻어요(판이 끝나도 남음). 진화 단계별 기본 + 깊이 보너스(25층마다 +1), 색이 다른 개체 ×5, 처음 잡으면 +10
+  stones: { stage: [3, 5, 8], single: 6, legend: 12, perFloors: 25, shiny: 5, first: 10 },
+  // 특별 층: 야생 층 대신 돼지마차 상점 0.1% · 보물상자 0.5% (1층 제외)
+  special: { wagon: 0.001, chest: 0.005 },
+  wagonPrice: [10, 30, 90],   // 돼지마차 값 = 그 층 기본 승리 돈 × 등급별 배수(일반·에픽·레전더리)
+  wagonMax: 9,                // 한 번 들를 때 물건마다 최대 9개 (겹치기 한도가 더 작으면 그만큼)
+  // 보물상자: [확률, 최소, 최대] × 그 층 기본 승리 돈 — 나무 상자 · 은 상자 · 황금 상자
+  chest: [[0.7, 5, 10], [0.25, 12, 20], [0.05, 35, 50]],
+  // 야생 무리: 21층부터 야생 층의 5%. 마릿수 [수, 비중] — 보통 2마리, 7마리는 아주 드묾
+  group: { from: 21, rate: 0.05, sizes: [[2, 62], [3, 22], [4, 9], [5, 4.5], [6, 2], [7, 0.5]], money: 0.6, bonusAt: 4 },
 };
 
 function mulberry32(a) {
@@ -158,6 +168,26 @@ function moveValue(m, id) {
   return 35 + gi * 14 - (mv.sp === 'nothing' ? 40 : 0);
 }
 // 새 기술 배우기. 칸이 차 있으면: 화면이 물어보거나(run.askLearn) 가장 약한 기술을 잊어요
+// ---------- 기술 노트 ----------
+// 노트로 배울 수 있는 기술: 자기 속성 기술 + 노말 기술 (+ 원래 배우는 기술). 레벨·전설 제한은 noteWhy에서
+function noteCompat(m, id) {
+  const mv = MV(id), f = formOf(m);
+  if (!mv || mv.hidden) return false;
+  if (mv.type === 'normal' || f.types.includes(mv.type)) return true;
+  return learnset(f).some(([, x]) => x === id);
+}
+function noteWhy(m, id) {   // 지금 못 배우면 이유, 배울 수 있으면 ''
+  if (!noteCompat(m, id)) return '속성이 안 맞아요';
+  if (m.moves.includes(id)) return '이미 알아요';
+  const g = D.MOVE_GRADES[MV(id).grade];
+  if (g.legendOnly && !isLegendMon(m)) return '전설 캐릭터만';
+  if (m.level < g.lv) return `Lv${g.lv}부터`;
+  return '';
+}
+// 이 보상 등급에서 나올 수 있는 노트 기술: 파티의 누군가가 지금 배울 수 있는 것만
+function noteCands(run, tier, skip = []) {
+  return Object.keys(D.MOVES).filter(id => { const mv = MV(id); return !mv.hidden && D.NOTE_TIER[mv.grade] === tier && !skip.includes('tm_' + id) && run.party.some(m => !noteWhy(m, id)); });
+}
 function learnMove(run, mon, id, ev) {
   if (mon.moves.includes(id) || !gradeOK(mon, id)) return false;
   const nm = formOf(mon).name;
@@ -241,12 +271,12 @@ function wildForm(line, level) {
 }
 
 // ---------- 런 ----------
-function newRun(lineIds, seed, mode = 'classic') {
-  const rng = mulberry32(seed || (Date.now() & 0xffffffff));
-  const party = lineIds.map(id => { const m = newMon(D.LINES[id].forms[0].id, BAL.startLevel, { shiny: rng() < BAL.shinyRate, seed: rng() }); m.trained = true; m.hp = maxHp(m); return m; });
+function newRun(lineIds, seed, mode = 'classic', opts = {}) {
+  const rng = mulberry32(seed || (Date.now() & 0xffffffff)), shinyPick = opts.shiny || [];   // shinyPick: 강화석으로 해방한 이로치를 켠 캐릭터
+  const party = lineIds.map(id => { const lucky = rng() < BAL.shinyRate; const m = newMon(D.LINES[id].forms[0].id, BAL.startLevel, { shiny: lucky || shinyPick.includes(id), seed: rng() }); m.trained = true; m.hp = maxHp(m); return m; });
   return { rng, seed, mode, wave: 0, party, active: 0, money: 100, bag: { cube: 5, gcube: 0, mcube: 0, map: 0 }, perks: {}, biome: 0, path: [0], nextBiome: null,
     rerolls: 0, enemy: [], ei: 0, kind: 'wild', stages: [{}, {}], log: [], over: false, won: false, caughtLines: [],
-    die: buildDie(rng), face: 0, fx: null, fxFree: 0 };
+    die: buildDie(rng), face: 0, fx: null, fxFree: 0, caughtQ: [], group: 0, chest: null, wagon: null };
 }
 // ---------- 16면 주사위 ----------
 // 판마다 32종 효과 중 좋음 8·나쁨 4·필드 4를 뽑아 1~16번 면에 배치
@@ -311,9 +341,16 @@ function startWave(run) {
     ev.push({ t: 'biome', id: run.biome, name: D.BIOMES[run.biome].name, rare: !!D.BIOMES[run.biome].rare });
   }
   const biome = curBiome(run);
-  rollDie(run);
-  run.fxFree = fx(run, 'reroll') ? 1 : 0;
   run.kind = waveKind(w, run.mode);
+  run.group = 0; run.chest = null; run.wagon = null; run.caughtQ = [];
+  if (run.kind === 'wild' && w > 1) {   // 특별 층은 야생 층 대신 나와요
+    const r = rng();
+    if (r < BAL.special.wagon) run.kind = 'shop';
+    else if (r < BAL.special.wagon + BAL.special.chest) run.kind = 'chest';
+  }
+  if (run.kind === 'shop' || run.kind === 'chest') { run.face = 0; run.fx = null; }   // 싸우지 않는 층은 주사위도 없어요
+  else rollDie(run);
+  run.fxFree = fx(run, 'reroll') ? 1 : 0;
   run.battleOver = false;
   run.stages = [{}, {}];
   run.ei = 0;
@@ -323,11 +360,34 @@ function startWave(run) {
   for (const m of run.party) { m.bt = {}; m.bp = {}; if (!m.grow) m.grow = {}; }
   if (playerMon(run).hp <= 0) run.active = Math.max(0, run.party.findIndex(m => m.hp > 0));
   const L = Math.max(2, BAL.wildLevel(w) + (fx(run, 'weak') ? -3 : fx(run, 'strong') ? 3 : 0));
+  if (run.kind === 'shop') {
+    run.enemy = []; run.battleOver = true;
+    run.wagon = { bought: {}, stock: wagonStock(run) };
+    ev.push({ t: 'special', kind: 'shop', text: '딸랑딸랑… 돼지마차 상점이 길가에 멈춰 섰다!' });
+    return ev;
+  }
+  if (run.kind === 'chest') {
+    run.enemy = []; run.battleOver = true;
+    let r = rng(), g = 0;
+    while (g < BAL.chest.length - 1 && r >= BAL.chest[g][0]) { r -= BAL.chest[g][0]; g++; }
+    const [, lo, hi] = BAL.chest[g];
+    run.chest = { grade: g, gold: Math.round(BAL.money(w) * (lo + rng() * (hi - lo))), opened: false };
+    ev.push({ t: 'special', kind: 'chest', grade: g, text: `길 한가운데 ${CHEST_NAMES[g]}가 놓여 있다!` });
+    return ev;
+  }
   if (run.kind === 'wild') {
-    const lineId = chooseLine(rng, biome, w).id;
-    const lv = L + Math.floor(rng() * 3) - 1;
-    run.enemy = [newMon(wildForm(lineId, lv), lv, { shiny: rng() < BAL.shinyRate, seed: rng(), wild: true })];
-    ev.push({ t: 'msg', text: `야생 ${josa(formOf(run.enemy[0]).name, '이', '가')} 나타났다!` });
+    let n = 1;
+    if (w >= BAL.group.from && rng() < BAL.group.rate) n = wpick(rng, BAL.group.sizes, x => x[1])[0];
+    const lead = chooseLine(rng, biome, w).id;
+    run.enemy = [];
+    for (let i = 0; i < n; i++) {
+      const lineId = i === 0 || rng() < 0.5 ? lead : chooseLine(rng, biome, w).id;   // 무리는 절반쯤 같은 종류
+      const lv = L + Math.floor(rng() * 3) - 1 - (n >= 4 ? 1 : 0);
+      run.enemy.push(newMon(wildForm(lineId, lv), lv, { shiny: rng() < BAL.shinyRate, seed: rng(), wild: true }));
+    }
+    run.group = n > 1 ? n : 0;
+    if (n > 1) ev.push({ t: 'msg', text: `야생 무리다! ${josa(formOf(run.enemy[0]).name, '이', '가')} 앞장선 ${n}마리가 나타났다!` });
+    else ev.push({ t: 'msg', text: `야생 ${josa(formOf(run.enemy[0]).name, '이', '가')} 나타났다!` });
   } else if (run.kind === 'trainer') {
     const n = w < 15 ? 2 : 3;
     run.trainer = pick(rng, D.TRAINERS);
@@ -1546,13 +1606,16 @@ function act(run, action) {
     const shakes = ok ? 3 : Math.min(2, Math.floor(run.rng() * 3 * chance + chance * 2));
     ev.push({ t: 'shake', n: shakes, ok });
     if (ok) {
-      ev.push({ t: 'caught', text: `${josa(f.name, '을', '를')} 잡았다!`, line: f.line, formId: f.id });
+      const more = run.group && run.ei + 1 < run.enemy.length;
+      ev.push({ t: 'caught', text: `${josa(f.name, '을', '를')} 잡았다!`, line: f.line, formId: f.id, shiny: !!e.shiny, cont: !!more });
       e.xp = 0; e.held = {}; e.trained = true; e.hp = Math.min(maxHp(e), e.hp + Math.floor(maxHp(e) * 0.1));
       e.bt = {}; e.bp = {}; e.grow = {};
       run.caughtLines.push(f.line);
-      run.pendingCatch = e; e.status = null; e.sleep = 0; run.battleOver = true;
-      battleEndPerks(run, ev);
-      checkEvolutions(run, ev);
+      e.status = null; e.sleep = 0;
+      (run.caughtQ = run.caughtQ || []).push(e);   // 전투가 끝나면 하나씩 파티에 넣어요
+      if (more) sendNextFoe(run, ev);
+      else if (run.group) winBattle(run, ev);   // 무리의 마지막을 잡으면 무리를 이긴 것으로
+      else { run.battleOver = true; battleEndPerks(run, ev); checkEvolutions(run, ev); }
     } else {
       msg(ev, '앗! 볼에서 빠져나왔다!');
       enemyOnly();
@@ -1603,17 +1666,20 @@ function onEnemyFaint(run, ev) {
     gainXp(run, m, x, ev);
   }
   ev.push({ t: 'xp' });
-  if (run.ei + 1 < run.enemy.length) {
-    run.ei++;
-    run.stages[1] = {}; run.turn = 0;
-    const ne = enemyMon(run); ne.bt = {}; if (!ne.bp) ne.bp = {};
-    ev.push({ t: 'send', side: 1, text: `${josa(run.trainer, '은', '는')} ${josa(formOf(ne).name, '을', '를')} 내보냈다!` });
-    if (run.btl.trample) { const d = run.btl.trample; run.btl.trample = 0; hurt(run, 1, ne, d, ev, 'self', '넘친 번개가 다음 상대에게 꽂혔다!', 0); }
-  } else winBattle(run, ev);
+  if (run.ei + 1 < run.enemy.length) sendNextFoe(run, ev);
+  else winBattle(run, ev);
+}
+function sendNextFoe(run, ev) {
+  run.ei++;
+  run.stages[1] = {}; run.turn = 0;
+  const ne = enemyMon(run); ne.bt = {}; if (!ne.bp) ne.bp = {};
+  const left = run.enemy.length - run.ei;
+  ev.push({ t: 'send', side: 1, text: run.group ? `무리에서 ${josa(formOf(ne).name, '이', '가')} 뛰쳐나왔다! (남은 ${left}마리)` : `${josa(run.trainer, '은', '는')} ${josa(formOf(ne).name, '을', '를')} 내보냈다!` });
+  if (run.btl.trample) { const d = run.btl.trample; run.btl.trample = 0; hurt(run, 1, ne, d, ev, 'self', '넘친 번개가 다음 상대에게 꽂혔다!', 0); }
 }
 function winBattle(run, ev) {
   const coins = run.party.reduce((a, m) => a + (m.held.coin || 0), 0);
-  const mult = { wild: 1, trainer: 2.5, boss: 3, final: 5 }[run.kind];
+  const mult = { wild: 1 + BAL.group.money * Math.max(0, (run.group || 1) - 1), trainer: 2.5, boss: 3, final: 5 }[run.kind];
   const money = fx(run, 'poor') ? 0 : Math.floor(BAL.money(run.wave) * mult * (1 + 0.25 * Math.min(3, coins)) * (fx(run, 'gold') ? 2 : 1) * (run.btl && run.btl.dare ? 2 : 1)) + ((run.btl && run.btl.payday) || 0);
   run.money += money;
   ev.push({ t: 'win', money, text: `승리! ${money}원을 얻었다.` });
@@ -1650,7 +1716,13 @@ function onPlayerFaint(run, ev) {
   if (!alive(run).length) { run.over = true; ev.push({ t: 'lose' }); }
   else { run.needSwitch = true; ev.push({ t: 'needSwitch' }); }
 }
+// 잡은 캐릭터를 하나씩 꺼내 파티에 넣어요: nextCatch로 꺼내고 addCaught로 넣기
+function nextCatch(run) {
+  if (!run.pendingCatch && run.caughtQ && run.caughtQ.length) run.pendingCatch = run.caughtQ.shift();
+  return run.pendingCatch || null;
+}
 function addCaught(run, replaceIdx) {
+  if (!run.pendingCatch) nextCatch(run);
   const m = run.pendingCatch; run.pendingCatch = null;
   if (!m) return;
   if (run.party.length < BAL.party) run.party.push(m);
@@ -1686,16 +1758,17 @@ function rollTier(run) {
   const r = run.rng() * 100, o = tierOdds(run);
   return r < o[2] ? 2 : r < o[2] + o[1] ? 1 : 0;
 }
-function rewardCount(run) { return Math.max(2, 3 + Math.min(3, run.perks.basket || 0) + (fx(run, 'bonus') ? 1 : 0) - (fx(run, 'stingy') ? 1 : 0) + (run.btl && run.btl.sniff ? 1 : 0)); }
+function rewardCount(run) { return Math.max(2, 3 + Math.min(3, run.perks.basket || 0) + (fx(run, 'bonus') ? 1 : 0) - (fx(run, 'stingy') ? 1 : 0) + (run.btl && run.btl.sniff ? 1 : 0) + (run.group >= BAL.group.bonusAt ? 1 : 0)); }
 // 지금 쓸 대상이 없는 회복 도구는 보상에 안 나와요 (예: 상태이상이 없는데 만능 연고)
 const NEEDS = {
   salve: m => m.hp > 0 && m.status, firstaid: m => m.hp > 0 && m.status, revive: m => m.hp <= 0,
   potion: m => m.hp > 0 && m.hp < maxHp(m), gpotion: m => m.hp > 0 && m.hp < maxHp(m), spotion: m => m.hp > 0 && m.hp < maxHp(m),
   rest: m => m.hp > 0 && m.hp < maxHp(m), fullheal: m => m.hp > 0 && m.hp < maxHp(m),
 };
-function itemAvailable(run, id) {
+function itemAvailable(run, id, taken = []) {
   const it = D.ITEMS[id];
   if (it.noPool) return false;
+  if (it.note != null) return noteCands(run, it.note, taken).length > 0;
   if (it.party && (run.perks[id] || 0) >= it.party) return false;
   if (NEEDS[id] && !run.party.some(NEEDS[id])) return false;
   return true;
@@ -1707,10 +1780,11 @@ function genRewards(run) {
   for (let i = 0; i < n; i++) {
     const tier = i === 0 && run.wave % 10 === 0 ? 2 : rollTier(run);
     const taken = id => out.includes(id) || (id === 'tstone' && out.some(o => o.startsWith('ts_')));
-    let pool = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === tier && itemAvailable(run, id) && !taken(id));
-    if (!pool.length) pool = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === 0 && itemAvailable(run, id) && !taken(id));
-    let id = wpick(run.rng, pool, id => (['potion', 'gpotion', 'spotion'].includes(id)) && hurt_ ? 2 : id === 'revive' && dead ? 3 : 1);
+    let pool = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === tier && itemAvailable(run, id, out) && !taken(id));
+    if (!pool.length) pool = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === 0 && itemAvailable(run, id, out) && !taken(id));
+    let id = wpick(run.rng, pool, id => (['potion', 'gpotion', 'spotion'].includes(id)) && hurt_ ? 2 : id === 'revive' && dead ? 3 : D.ITEMS[id].note != null ? D.ITEMS[id].w : 1);
     if (id === 'tstone') id = 'ts_' + pick(run.rng, TS);
+    if (D.ITEMS[id].note != null) id = 'tm_' + pick(run.rng, noteCands(run, D.ITEMS[id].note, out));   // 기술 노트: 실제 기술 하나로
     out.push(id);
   }
   return out;
@@ -1720,6 +1794,62 @@ function shopPrice(run, kind) {
   const base = kind === 'reroll' ? BAL.rerollCost(w, run.rerolls) : (BAL.price[kind] || BAL.price.cube1)(w);
   return Math.max(1, Math.round(base * disc));
 }
+// ---------- 특별 층: 돼지마차 상점 · 보물상자 ----------
+const CHEST_NAMES = ['나무 상자', '은 상자', '황금 상자'];
+const WAGON_SKIP = ['pouch', 'nugget'];   // 돈으로 돈을 사는 물건은 빼요
+function wagonStock(run) {
+  const ids = Object.keys(D.ITEMS).filter(id => { const it = D.ITEMS[id]; return !it.noPool && it.note == null && id !== 'tstone' && !WAGON_SKIP.includes(id); });
+  const a = pick(run.rng, D.ATK_TYPES), b = pick(run.rng, D.ATK_TYPES.filter(t => t !== a));
+  ids.push('ts_' + a, 'ts_' + b);   // 속성 강화석은 두 가지
+  for (const tier of [0, 1, 2]) { const c = noteCands(run, tier, ids); if (c.length) ids.push('tm_' + pick(run.rng, c)); }   // 기술 노트는 등급마다 한 장
+  return ids.map((id, i) => [id, i]).sort((x, y) => D.ITEMS[x[0]].tier - D.ITEMS[y[0]].tier || x[1] - y[1]).map(x => x[0]);
+}
+function wagonPrice(run, id) {
+  const disc = 1 - 0.2 * Math.min(2, run.perks.coupon || 0);
+  return Math.max(1, Math.round(BAL.money(run.wave) * BAL.wagonPrice[D.ITEMS[id].tier] * disc));
+}
+// 지금 파티에 더 쓸 수 있는 개수 (겹치기 한도·쓸 대상 기준). 한도가 없으면 Infinity
+function wagonCap(run, id) {
+  const it = D.ITEMS[id];
+  if (it.party) return Math.max(0, it.party - (run.perks[id] || 0));
+  if (it.held) return run.party.reduce((a, m) => a + Math.max(0, it.held - (m.held[id] || 0)), 0);
+  if (id.startsWith('tm_')) return run.party.filter(m => !noteWhy(m, id.slice(3))).length;
+  if (NEEDS[id]) return it.target ? run.party.filter(NEEDS[id]).length : run.party.some(NEEDS[id]) ? 1 : 0;
+  if (id === 'stone') return run.party.filter(m => nextForm(m)).length;
+  if (id === 'book') return run.party.filter(m => bookMove(m)).length;
+  return Infinity;
+}
+// 이번 방문에 더 살 수 있는 개수: 최대 9개와 겹치기 한도 중 작은 쪽
+function wagonLeft(run, id) {
+  if (!run.wagon) return 0;
+  return Math.max(0, Math.min(BAL.wagonMax - (run.wagon.bought[id] || 0), wagonCap(run, id)));
+}
+function wagonBuy(run, id, idx, slot) {
+  if (!run.wagon || !run.wagon.stock.includes(id)) return '지금은 살 수 없어요';
+  if (wagonLeft(run, id) <= 0) return (run.wagon.bought[id] || 0) >= BAL.wagonMax ? `한 번에 ${BAL.wagonMax}개까지만 팔아요` : '지금은 더 쓸 데가 없어요';
+  const price = wagonPrice(run, id);
+  if (run.money < price) return '돈이 모자라요';
+  const r = applyItem(run, id, idx, slot);
+  if (typeof r === 'string') return r;   // 못 쓰면 돈도 안 받아요
+  run.money -= price; run.wagon.bought[id] = (run.wagon.bought[id] || 0) + 1;
+  return r;
+}
+function openChest(run) {
+  const c = run.chest; if (!c || c.opened) return [];
+  c.opened = true; run.money += c.gold;
+  return [{ t: 'money', amount: c.gold, text: `${CHEST_NAMES[c.grade]}에서 ${c.gold}원이 쏟아졌다!` }];
+}
+// 강화석: 잡은 캐릭터의 진화 단계 · 층 깊이 · 색이 다른지 · 처음 잡는 모습인지
+function stoneYield(formId, shiny, wave, first) {
+  const f = D.FORMS[formId], S = BAL.stones;
+  if (!f || f.line < 0) return 0;
+  const L = D.LINES[f.line];
+  let n = L.kind === 'L' ? S.legend : L.kind === '1' ? S.single : S.stage[Math.min(2, f.stage)];
+  n += Math.floor(wave / S.perFloors);
+  if (shiny) n *= S.shiny;
+  if (first) n += S.first;
+  return n;
+}
 // 비전서: 자기 속성에서 지금 레벨로 쓸 수 있는 가장 좋은 기술
 function bookMove(m) {
   const t = formOf(m).types[0];
@@ -1727,8 +1857,9 @@ function bookMove(m) {
     .sort((a, b) => D.GRADE_ORDER.indexOf(MV(b).grade) - D.GRADE_ORDER.indexOf(MV(a).grade) || moveValue(m, b) - moveValue(m, a))[0];
 }
 // 아이템 적용. 실패하면 사유 문자열 반환
-function applyItem(run, id, idx) {
+function applyItem(run, id, idx, slot) {
   const it = D.ITEMS[id], m = idx != null ? run.party[idx] : null, ev = [];
+  if (!it) return '없는 아이템이에요';
   if (id === 'cube5') { run.bag.cube += 5; return ev; }
   if (id === 'cube1') { run.bag.cube += 1; return ev; }
   if (id === 'gcube3') { run.bag.gcube += 3; return ev; }
@@ -1768,6 +1899,16 @@ function applyItem(run, id, idx) {
     ev.push({ t: 'evolve', uid: m.uid, from: fromId, to: nf.id, text: `${josa(from, '은', '는')} ${ro(nf.name)} 진화했다!` });
     return ev;
   }
+  if (id.startsWith('tm_')) {   // 기술 노트: slot = 잊을 기술 자리(기술이 4개일 때)
+    const mv = id.slice(3), why = noteWhy(m, mv), nm = formOf(m).name;
+    if (why) return why;
+    if (m.moves.length >= 4) {
+      if (slot == null || slot < 0 || slot >= m.moves.length) return '잊을 기술을 골라야 해요';
+      const old = m.moves[slot]; m.moves[slot] = mv;
+      ev.push({ t: 'learned', side: 0, text: `${josa(nm, '은', '는')} ${josa(MV(old).name, '을', '를')} 잊고 ${josa(MV(mv).name, '을', '를')} 배웠다!` });
+    } else { m.moves.push(mv); ev.push({ t: 'learned', side: 0, text: `${josa(nm, '은', '는')} ${josa(MV(mv).name, '을', '를')} 배웠다!` }); }
+    return ev;
+  }
   if (id === 'book') {
     const t = bookMove(m);
     if (!t) return '지금 배울 수 있는 기술이 없어요';
@@ -1802,6 +1943,7 @@ function unpackRun(str) {
     if (m.hp > maxHp(m)) m.hp = maxHp(m);
   }
   for (const m of o.party) if (!m.grow) m.grow = {};
+  if (!o.caughtQ) o.caughtQ = []; if (!o.group) o.group = 0; if (o.chest === undefined) o.chest = null; if (o.wagon === undefined) o.wagon = null;
   // 예전 저장(형식 1)에는 새 전투 상태가 없어요
   if (!o.stages) o.stages = [{}, {}];
   if (o.field === undefined) o.field = null; if (!o.warp) o.warp = 0;
@@ -1814,5 +1956,6 @@ function unpackRun(str) {
 
 const ENGINE = { BAL, packRun, unpackRun, mulberry32, newMon, maxHp, stat, formOf, learnset, pickMoves, nextForm, newRun, startWave, act, addCaught,
   genRewards, applyItem, shopPrice, rewardCount, tierOdds, effMult, rollDie, buildDie, curBiome, biomeOptions, pickBiome, isTransition, waveKind, alive, enemyMon, playerMon, checkEvolutions, typeMult: D.typeMult,
-  movesOf, moveBlock, usableList, forcedMove, canSwitch, aiChoice, botAction, chooseLearn, setControl, gradeOK, typesOf, speedOf, effectsOf, estDamage, learnMove, bookMove, moveKind, harmOf, josa, ro };
+  movesOf, moveBlock, usableList, forcedMove, canSwitch, aiChoice, botAction, chooseLearn, setControl, gradeOK, typesOf, speedOf, effectsOf, estDamage, learnMove, bookMove, moveKind, harmOf, josa, ro,
+  nextCatch, noteWhy, noteCompat, noteCands, wagonPrice, wagonLeft, wagonCap, wagonBuy, openChest, stoneYield, CHEST_NAMES };
 if (typeof module !== 'undefined') module.exports = ENGINE;

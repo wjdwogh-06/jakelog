@@ -86,6 +86,13 @@ const SFX = (() => {
     evolve: () => { arp([60, 64, 67, 72, 76, 79, 84], 0.07, { vol: 0.08 }); arp([84], 0.5, { vol: 0.08, delay: 0.5 }); arp([48, 55, 60], 0.18, { type: 'triangle', vol: 0.18 }); },
     victory: () => { arp([67, 72, 76, 79, null, 76, 79, null, 84], 0.12, { vol: 0.09 }); arp([48, null, 52, null, 55, null, 60], 0.15, { type: 'triangle', vol: 0.18 }); },
     debuff: () => arp([76, 72, 67, 63], 0.045, { type: 'triangle', vol: 0.12 }),
+    // 돼지마차 · 보물상자
+    bell: () => { for (let k = 0; k < 3; k++) { tone(1568, 0.22, { type: 'triangle', vol: 0.08, delay: k * 0.28 }); tone(2093, 0.16, { type: 'sine', vol: 0.05, delay: k * 0.28 + 0.01 }); } },
+    oink: () => { tone(330, 0.09, { type: 'square', vol: 0.07, to: 200 }); tone(300, 0.12, { type: 'square', vol: 0.07, to: 160, delay: 0.13 }); noise(0.05, { freq: 900, vol: 0.05, delay: 0.13 }); },
+    sparkle: () => arp([96, 100, 103, 108, 103, 108], 0.035, { type: 'triangle', vol: 0.05 }),
+    chest: () => { tone(150, 0.16, { type: 'sawtooth', vol: 0.06, to: 260 }); noise(0.1, { freq: 1200, vol: 0.12, delay: 0.14 }); arp([72, 76, 79, 84, 88], 0.06, { type: 'triangle', vol: 0.13, delay: 0.2 }); },
+    stone: () => { arp([84, 91, 96], 0.05, { type: 'triangle', vol: 0.1 }); tone(1975, 0.3, { type: 'sine', vol: 0.04, delay: 0.15 }); },
+    unlock: () => { arp([60, 64, 67, 72, 76, 79, 84], 0.07, { type: 'square', vol: 0.07 }); arp([84, 88, 91, 96], 0.09, { type: 'triangle', vol: 0.1, delay: 0.5 }); noise(0.4, { freq: 6000, hp: true, vol: 0.05, delay: 0.5 }); },
     guard: () => { tone(880, 0.16, { type: 'triangle', vol: 0.09, to: 1320 }); tone(1320, 0.12, { vol: 0.04, delay: 0.06 }); },
     field: () => { noise(0.3, { freq: 2400, hp: true, vol: 0.06 }); arp([60, 67, 72, 79], 0.07, { type: 'triangle', vol: 0.12 }); },
     status: () => { tone(500, 0.08, { type: 'triangle', vol: 0.14, to: 300 }); tone(380, 0.12, { type: 'triangle', vol: 0.12, to: 200, delay: 0.08 }); },
@@ -117,6 +124,9 @@ const SFX = (() => {
       bass: [45, 57, 45, 57, 45, 57, 45, 57, 41, 53, 41, 53, 41, 53, 41, 53, 43, 55, 43, 55, 43, 55, 43, 55, 40, 52, 40, 52, 40, 52, 40, 52], hat: 1 },
     boss: { bpm: 172, lead: [76, R, 76, 79, 78, 76, 74, 71, 72, R, 72, 76, 74, 72, 71, 69, 74, R, 74, 78, 76, 74, 72, 71, 71, 74, 78, 83, 81, 78, 75, 71],
       bass: [40, 40, 52, 40, 40, 52, 40, 52, 36, 36, 48, 36, 36, 48, 36, 48, 38, 38, 50, 38, 38, 50, 38, 50, 35, 35, 47, 35, 35, 47, 35, 47], hat: 2 },
+    // 돼지마차 상점: 통통 튀는 쿵짝 리듬
+    shop: { bpm: 136, lead: [72, R, 76, R, 79, 81, 79, R, 77, R, 74, R, 77, 79, 77, R, 76, R, 72, R, 76, 77, 79, R, 74, 76, 77, 74, 72, R, R, R],
+      bass: [48, R, 55, 52, 48, R, 55, 52, 50, R, 57, 53, 50, R, 57, 53, 48, R, 55, 52, 45, R, 52, 48, 43, R, 50, 47, 48, R, 43, R], hat: 1 },
   };
   function schedule() {
     if (!ctx || !track) return;

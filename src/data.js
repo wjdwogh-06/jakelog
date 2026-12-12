@@ -226,6 +226,16 @@ const ITEMS = {
 };
 // 속성 강화석 6종 (보상 후보에는 '속성 강화석' 1칸으로 나오고 속성은 무작위)
 for (const t of ATK_TYPES) ITEMS['ts_' + t] = { name: `속성 강화석(${TYPES[t].name})`, tier: 1, target: true, held: 1, noPool: true, type: t, desc: `지닌 도구: ${TYPES[t].name} 기술 피해 1.5배` };
+// 기술 노트: 기술 등급 ↔ 보상 등급 (일반·고급 = 일반, 희귀 = 에픽, 영웅·전설 = 레전더리)
+const NOTE_TIER = { common: 0, uncommon: 0, rare: 1, epic: 2, legend: 2 };
+// 보상 풀에는 등급마다 '기술 노트' 하나씩 들어 있고, 뽑히면 파티가 지금 배울 수 있는 기술 하나로 바뀌어요 (w = 뽑힐 비중)
+ITEMS.note0 = { name: '기술 노트', tier: 0, target: true, note: 0, w: 2, desc: '일반·고급 기술 하나를 배운다' };
+ITEMS.note1 = { name: '기술 노트', tier: 1, target: true, note: 1, w: 2, desc: '희귀 기술 하나를 배운다' };
+ITEMS.note2 = { name: '기술 노트', tier: 2, target: true, note: 2, w: 1.5, desc: '영웅·전설 기술 하나를 배운다' };
+for (const id of Object.keys(MOVE_DATA.MOVES)) {
+  const mv = MOVE_DATA.MOVES[id]; if (mv.hidden) continue;
+  ITEMS['tm_' + id] = { name: `기술 노트 · ${mv.name}`, tier: NOTE_TIER[mv.grade], target: true, noPool: true, move: id, desc: mv.desc };
+}
 const TIER_NAMES = ['일반', '에픽', '레전더리'];
 // 보상 등급 확률 (%)
 const TIER_ODDS = [91.7, 8, 0.3];
@@ -269,4 +279,4 @@ for (const t of ATK_TYPES)
 const DICE_MIX = { good: 8, bad: 4, field: 4 };   // 판마다 주사위 16면 구성 (32종 중에서 뽑음)
 const DICE_KIND = { good: { name: '좋음', color: '#2c8a4e' }, bad: { name: '나쁨', color: '#c0392b' }, field: { name: '필드', color: '#1f8a99' } };
 
-if (typeof module !== 'undefined') module.exports = { ...MOVE_DATA, ATK_TYPES, BST_RULE, ROLE_W, stageBST, makeStats, ART_LINES, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, LINES, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, lineGrade };
+if (typeof module !== 'undefined') module.exports = { ...MOVE_DATA, ATK_TYPES, BST_RULE, ROLE_W, stageBST, makeStats, ART_LINES, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, LINES, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, lineGrade, NOTE_TIER };

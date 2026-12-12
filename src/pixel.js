@@ -17,6 +17,8 @@ const ICON_SHAPES = {
   band:   ['..........', '..........', 'kkkkkkkk..', 'kbbbbbbkk.', 'kaaaaaakak', 'kccccccka.', 'kkkkkkkk.k', '.......kak', '........kk', '..........'],
   crown:  ['..........', 'k...kk...k', 'kk.kbbk.kk', 'kbkkaakkbk', 'kbaaaaaaak', 'kaaraaraak', 'kaaaaaaack', 'kcccccccck', 'kkkkkkkkkk', '..........'],
   mapi:   ['kkkkkkkkkk', 'kaaackaaak', 'karacaaaak', 'kaarcaaaak', 'kaaackaaak', 'kaaacrraak', 'kaaackaark', 'kaaacaarak', 'kaaackaaak', 'kkkkkkkkkk'],
+  note:   ['kkkkkkk...', 'kwwwwwkk..', 'kwaaaawkk.', 'kwaaaawwck', 'kwwwwwwwck', 'kwbbbbbwck', 'kwwwwwwwck', 'kwbbbbwwck', 'kwwwwwwwck', 'kkkkkkkkkk'],
+  shard:  ['...k......', '..kwk.....', '..kbak..k.', '.kbwak.kbk', '.kbaak.kak', 'kbaaackbak', 'kbaaackaak', '.kaacckcck', '..kkkk.kk.', '..........'],
   ticket: ['..........', 'kkkkkkkkkk', 'kbbbbcbbbk', 'kaaaacaaak', '.awaacaaa.', '.waaacaaa.', 'kaaaacaaak', 'kcccccccck', 'kkkkkkkkkk', '..........'],
   candy:  ['..........', '..........', 'k..kkkk..k', 'kakbbaakak', 'kaabaaaaak', 'kakaacckak', 'k..kkkk..k', '..........', '..........', '..........'],
   ball:   ['...kkkk...', '.kkaaaakk.', 'kabaaaaack', 'kaaaaaaack', 'kkkkwwkkkk', 'kwwwkkwwwk', 'kwwwwwwwck', 'kwwwwwwcck', '.kkwwwckk.', '...kkkk...'],
@@ -89,7 +91,14 @@ const iconCache = {};
 function iconURL(id) {
   if (iconCache[id]) return iconCache[id];
   const tsT = id.startsWith('ts_') ? id.slice(3) : null;
-  const [shape, pal] = ICON_PAL[id] || (tsT ? ['gem', { a: TYPES[tsT].pal[1], b: TYPES[tsT].pal[0], c: TYPES[tsT].pal[2] }] : ICON_PAL.potion);
+  const typePal = t => ({ a: TYPES[t].pal[1], b: TYPES[t].pal[0], c: TYPES[t].pal[2] });
+  let def = ICON_PAL[id] || (tsT ? ['gem', typePal(tsT)] : null);
+  // 기술 노트: 기술 속성 색 / 보상 칸의 '기술 노트': 보상 등급 색
+  if (!def && id.startsWith('tm_') && MOVES[id.slice(3)]) def = ['note', { a: TYPES[MOVES[id.slice(3)].type].color, w: '#fff6e0', b: '#9a8f7a', c: '#d9c9a3' }];
+  if (!def && /^note[0-2]$/.test(id)) def = ['note', { a: TIER_COLORS[+id[4]], w: '#fff6e0', b: '#9a8f7a', c: '#d9c9a3' }];
+  // 강화석(캐릭터마다): cs_속성 → 그 속성 색 결정
+  if (!def && id.startsWith('cs_')) def = ['shard', { ...typePal(id.slice(3)), w: '#ffffff' }];
+  const [shape, pal] = def || ICON_PAL.potion;
   const rows = ICON_SHAPES[shape];
   const c = document.createElement('canvas'); c.width = c.height = 10;
   const x = c.getContext('2d');
