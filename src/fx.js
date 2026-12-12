@@ -12,7 +12,7 @@ const FXPAL = {
   normal: ['#ffffff', '#fff6e0', '#f4e3b8', '#c9a86a', '#6e5a3a'],
 };
 const HIT_SFX = { fire: 'hitFire', water: 'hitWater', leaf: 'hitLeaf', elec: 'hitElec', metal: 'hitMetal', ice: 'hitIce', shadow: 'hitShadow', normal: 'hitNormal' };
-const moveTier = id => { const m = MOVES[id]; if (!m || m.buff) return 0; return m.pow >= 95 ? 3 : m.pow >= 60 ? 2 : 1; };
+const moveTier = id => { const m = MOVES[id]; if (!m || m.cat !== 'atk') return 0; const p = typeof m.pow === 'number' ? m.pow : 75; return m.hits ? 1 : p >= 95 ? 3 : p >= 60 ? 2 : 1; };
 const rnd = (a, b) => a + Math.random() * (b - a);
 const EASE = { out: k => 1 - (1 - k) ** 3, in: k => k * k, io: k => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2) };
 
@@ -249,6 +249,8 @@ function drawFx(c, t, layer) {
         else if (shape === 'bubble') { const X = g.gx(x), Y = g.gy(y), m = sz >= 2 ? 2 : 1; g.px(X - m, Y, f.col, m, 2 * m); g.px(X + 2 * m, Y, f.col, m, 2 * m); g.px(X, Y - m, f.col, 2 * m, m); g.px(X, Y + 2 * m, f.col, 2 * m, m); g.px(X, Y, '#ffffff', m); }
         else if (shape === 'plus') { const X = g.gx(x), Y = g.gy(y), m = sz >= 2 ? 2 : 1; g.px(X - m, Y, f.col, 3 * m, m); g.px(X, Y - m, f.col, m, 3 * m); }
         else if (shape === 'chev') { const X = g.gx(x), Y = g.gy(y), m = sz >= 2 ? 2 : 1; for (let i = 0; i < 3; i++) { g.px(X - i * m, Y + i * m, f.col, m); g.px(X + i * m, Y + i * m, f.col, m); } }
+        else if (shape === 'chevd') { const X = g.gx(x), Y = g.gy(y), m = sz >= 2 ? 2 : 1; for (let i = 0; i < 3; i++) { g.px(X - i * m, Y - i * m, f.col, m); g.px(X + i * m, Y - i * m, f.col, m); } }
+        else if (shape === 'note') { const X = g.gx(x), Y = g.gy(y); g.px(X, Y, f.col, 2, 2); g.px(X + 1, Y - 4, f.col, 1, 4); g.px(X + 2, Y - 4, f.col, 2, 1); }
         else if (shape === 'dust') { g.disc(x, y, Math.max(0, Math.round(sz * (0.6 + k))), f.col); }
         else if (shape === 'z') { const X = g.gx(x), Y = g.gy(y), n = 2 + sz; g.px(X, Y, f.col, n + 1, 1); for (let i = 1; i < n; i++) g.px(X + n - i, Y + i, f.col); g.px(X, Y + n, f.col, n + 1, 1); }
         else g.dot(x, y, sz, f.col);
@@ -341,6 +343,34 @@ function drawFx(c, t, layer) {
         break;
       }
       case 'tint': g.fill(f.col, f.a * (k < 0.1 ? 0.5 + k / 0.2 : 1 - (k - 0.1) / 0.9)); break;
+      case 'dome': {   // 막기·보호막: 캐릭터를 감싸는 둥근 막
+        const a = k < 0.2 ? k / 0.2 : 1 - (k - 0.2) / 0.8, r = f.r * (0.9 + 0.1 * EASE.out(Math.min(1, k * 3)));
+        if (Math.floor(t / 60) % 4 === 3 && k > 0.6) break;
+        g.c.globalAlpha = Math.max(0, a); g.ring(f.x, f.y, r, f.sq || 0.95, 2, f.col, f.gap || 0); g.ring(f.x, f.y, r - 2, f.sq || 0.95, 1, f.col2 || '#ffffff', 5); g.c.globalAlpha = 1;
+        break;
+      }
+      case 'reticle': {   // 표식
+        const r = f.r * (1.4 - 0.4 * EASE.out(Math.min(1, k * 2))), c2 = Math.floor(t / 90) % 2 ? f.col : '#ffffff';
+        g.ring(f.x, f.y, r, 1, 2, c2, 4); g.line(f.x - r - 4, f.y, f.x - r + 3, f.y, 2, c2); g.line(f.x + r - 3, f.y, f.x + r + 4, f.y, 2, c2); g.line(f.x, f.y - r - 4, f.x, f.y - r + 3, 2, c2); g.line(f.x, f.y + r - 3, f.x, f.y + r + 4, 2, c2);
+        break;
+      }
+      case 'clock': {   // 시간 기술
+        const r = f.r, a = (f.rev ? -1 : 1) * k * Math.PI * 4;
+        g.ring(f.x, f.y, r, 1, 2, f.col); g.ring(f.x, f.y, r + 3, 1, 1, f.col, 3);
+        g.line(f.x, f.y, f.x + Math.sin(a) * r * 0.8, f.y - Math.cos(a) * r * 0.8, 2, '#ffffff');
+        g.line(f.x, f.y, f.x + Math.sin(a / 12) * r * 0.5, f.y - Math.cos(a / 12) * r * 0.5, 2, f.col);
+        break;
+      }
+      case 'crackl': {   // 균열: 갈라지는 선
+        const L = f.len * EASE.out(Math.min(1, k * 2.5));
+        for (let i = 0; i < f.n; i++) { const a = f.rot + i * Math.PI * 2 / f.n; let x = f.x, y = f.y; const seg = 4; for (let j = 0; j < seg; j++) { const nx = x + Math.cos(a + (j % 2 ? 0.5 : -0.5)) * L / seg, ny = y + Math.sin(a + (j % 2 ? 0.5 : -0.5)) * L / seg; g.line(x, y, nx, ny, 2, f.col); x = nx; y = ny; } }
+        break;
+      }
+      case 'chain': {   // 영혼 사슬·기생: 두 점을 잇는 고리
+        const n = 9;
+        for (let i = 0; i <= n; i++) { const q = i / n; if (q > EASE.out(Math.min(1, k * 2.5))) break; const x = f.a.x + (f.b.x - f.a.x) * q, y = f.a.y + (f.b.y - f.a.y) * q - Math.sin(q * Math.PI) * 8; g.ring(x, y, 2, 0.8, 1, i % 2 ? f.col : f.col2 || '#ffffff'); }
+        break;
+      }
       case 'vignette': {
         const a = f.a * (k < 0.08 ? 0.5 + k / 0.16 : 1 - (k - 0.08) / 0.92), W = stageDim.W * g.K, H = stageDim.H * g.K, b = Math.round(18 * g.K / 6);
         for (let i = 0; i < 6; i++) { g.c.globalAlpha = a * (1 - i / 6); g.c.fillStyle = f.col; g.c.fillRect(0, i * b, W, b); g.c.fillRect(0, H - (i + 1) * b, W, b); g.c.fillRect(i * b, 0, b, H); g.c.fillRect(W - (i + 1) * b, 0, b, H); }
@@ -359,4 +389,114 @@ function drawDanger(c, t) {
   const g = fxGrid(c), W = stageDim.W * g.K, H = stageDim.H * g.K, b = Math.round(3 * g.K), a = 0.16 + 0.1 * Math.sin(t / 180);
   for (let i = 0; i < 4; i++) { c.globalAlpha = a * (1 - i / 4); c.fillStyle = '#e0302a'; c.fillRect(0, i * b, W, b); c.fillRect(0, H - (i + 1) * b, W, b); c.fillRect(i * b, 0, b, H); c.fillRect(W - (i + 1) * b, 0, b, H); }
   c.globalAlpha = 1; g.end();
+}
+
+// ---------- 변화 기술 · 효과 · 장판 ----------
+// 변화 기술을 쓸 때: 내 몸에서 빛이 오르고, 상대에게 거는 기술이면 작은 구슬이 날아가요
+function fxCastStatus(type, from, toFoe) {
+  const A = monPt(from, 0.5), F = monPt(from, 1), P = FXPAL[type] || FXPAL.normal;
+  fxAdd({ kind: 'ring', under: 1, x: F.x, y: F.y, r0: 4, r1: 20, sq: 0.32, col: P[2], dur: 420 });
+  for (let i = 0; i < 7; i++) fxAdd({ kind: 'part', x: A.x + rnd(-14, 14), y: A.y + rnd(-4, 16), vx: 0, vy: -rnd(25, 50), shape: 'star', sz: i % 3 ? 1 : 2, col: P[i % 2 ? 1 : 0], delay: i * 35, dur: 460 });
+  if (toFoe) { const B = monPt(1 - from, 0.5); fxAdd({ kind: 'orb', type, a: A, b: B, r: 1, arc: 16, wob: 1, trail: 4, delay: 140, dur: 280 }); }
+}
+function fxDebuff(side) {
+  const B = monPt(side, 0.35);
+  for (let i = 0; i < 8; i++) fxAdd({ kind: 'part', x: B.x + rnd(-16, 16), y: B.y + rnd(-6, 6), vx: 0, vy: rnd(35, 60), shape: 'chevd', sz: 2, col: i % 2 ? '#e8604a' : '#ffb0a0', delay: i * 45, dur: 560 });
+  fxAdd({ kind: 'tint', col: '#5a1830', a: 0.08, dur: 260 });
+}
+const VOLFX = {
+  heat: ['ember', '#ff8a2a'], bleed: ['drop', '#c8323c'], chill: ['shard', '#bfeefa'], frozen: ['shard', '#ffffff'], seed: ['leaf', '#5fbf4a'],
+  shock: ['spark', '#ffe45c'], soak: ['drop', '#6cc2ff'], corrode: ['dust', '#b06a3a'], gas: ['bubble', '#a8c83a'], fever: ['ember', '#ff5a3a'],
+  siphon: ['plus', '#5fbf4a'], drowsy: ['z', '#cfe0ff'], confuse: ['star', '#f2c230'], powder: ['dot', '#f2d23a'],
+};
+function fxVol(side, key, end) {
+  const B = monPt(side, 0.45), F = monPt(side, 1);
+  const part = o => fxAdd(Object.assign({ kind: 'part', x: B.x, y: B.y, vx: 0, vy: 0, g: 0, sz: 2, dur: 650 }, o));
+  if (end) { for (let i = 0; i < 8; i++) part({ x: B.x + rnd(-14, 14), y: B.y + rnd(-6, 16), vy: -rnd(30, 50), shape: 'star', sz: 1, col: '#ffffff', delay: i * 30 }); return; }
+  if (key === 'mark') { fxAdd({ kind: 'reticle', x: B.x, y: B.y, r: 12, col: '#e84a6a', dur: 700 }); return; }
+  if (key === 'crack') { fxAdd({ kind: 'crackl', x: B.x, y: B.y, len: 16, n: 4, rot: rnd(0, 1), col: '#2a2420', dur: 600 }); return; }
+  if (key === 'stop') { fxAdd({ kind: 'clock', x: B.x, y: B.y, r: 14, col: '#bfe8f5', dur: 900 }); fxAdd({ kind: 'tint', col: '#bfe8f5', a: 0.22, dur: 600 }); return; }
+  if (key === 'bind' || key === 'cage' || key === 'trap' || key === 'quash') { fxAdd({ kind: 'ring', x: F.x, y: F.y - 6, r0: 22, r1: 10, sq: 0.45, col: { bind: '#3f8a3a', cage: '#e8452a', trap: '#8b95a5', quash: '#9fdcf0' }[key], dur: 500 }); fxAdd({ kind: 'ring', x: F.x, y: F.y - 14, r0: 20, r1: 9, sq: 0.45, col: '#ffffff', dur: 500, delay: 90 }); return; }
+  if (key === 'blind') { fxAdd({ kind: 'tint', col: '#ffffff', a: 0.35, dur: 300 }); for (let i = 0; i < 6; i++) part({ vx: rnd(-60, 60), vy: rnd(-50, 10), shape: 'star', col: '#ffffff' }); return; }
+  if (['fear', 'nightmare', 'doom', 'knell', 'grudge', 'ctrl', 'lock', 'forgot', 'encore', 'torment', 'hush', 'disable'].includes(key)) {
+    const col = (EFFECTS[key] || {}).color || '#46307e';
+    fxAdd({ kind: 'ring', x: B.x, y: B.y, r0: 24, r1: 4, sq: 0.8, col, dur: 420 });
+    for (let i = 0; i < 10; i++) { const a = rnd(0, Math.PI * 2), r = rnd(16, 26); part({ x: B.x + Math.cos(a) * r, y: B.y + Math.sin(a) * r * 0.8, tx: B.x, ty: B.y, shape: 'dot', sz: 2, col: i % 2 ? col : '#ffffff', dur: 380 }); }
+    if (['doom', 'knell', 'nightmare', 'grudge'].includes(key)) fxAdd({ kind: 'vignette', col: '#0e0818', a: 0.4, dur: 600 });
+    return;
+  }
+  const v = VOLFX[key] || ['dot', '#ffffff'];
+  for (let i = 0; i < 10; i++) part({ x: B.x + rnd(-14, 14), y: B.y + rnd(-8, 14), vx: rnd(-20, 20), vy: v[0] === 'drop' ? rnd(10, 40) : -rnd(20, 50), g: v[0] === 'drop' ? 200 : 0, shape: v[0], sz: 2, col: i % 3 ? v[1] : '#ffffff', delay: i * 30 });
+  if (key === 'frozen') { fxAdd({ kind: 'dome', x: B.x, y: B.y + 4, r: 20, sq: 1.1, col: '#bfeefa', col2: '#ffffff', dur: 700 }); fxAdd({ kind: 'tint', col: '#bff2ff', a: 0.18, dur: 400 }); }
+}
+// 나에게 거는 효과·막기
+function fxGuard(side, key, end) {
+  const B = monPt(side, 0.5), F = monPt(side, 1), w = (scene.monBox && scene.monBox[side] ? scene.monBox[side].w : 60);
+  if (end) { for (let i = 0; i < 10; i++) fxAdd({ kind: 'part', x: B.x + rnd(-16, 16), y: B.y + rnd(-10, 16), vx: rnd(-40, 40), vy: rnd(-40, 10), g: 60, shape: 'dust', sz: 2, col: '#d8d2c4', dur: 520 }); return; }
+  const dome = (col, col2, gap) => fxAdd({ kind: 'dome', x: B.x, y: B.y + 2, r: w * 0.42, sq: 1, col, col2, gap, dur: 720 });
+  if (key === 'protect') return dome('#8fd0ff', '#ffffff');
+  if (key === 'shield') return dome('#6cc2ff', '#c4ecff', 3);
+  if (key === 'mirror' || key === 'mirrorSea') { dome('#6cc2ff', '#ffffff', 2); fxAdd({ kind: 'tint', col: '#6cc2ff', a: 0.12, dur: 360 }); return; }
+  if (key === 'aegis' || key === 'bubble') return dome(key === 'aegis' ? '#e8edf3' : '#c4ecff', '#ffffff', key === 'aegis' ? 0 : 4);
+  if (key === 'sub') { for (let i = 0; i < 14; i++) fxAdd({ kind: 'part', x: B.x + rnd(-18, 18), y: F.y - rnd(0, 30), vx: rnd(-20, 20), vy: -rnd(10, 30), shape: 'dust', sz: 2, col: '#ffffff', dur: 600 }); return; }
+  if (key === 'dive') { for (let i = 0; i < 14; i++) fxAdd({ kind: 'part', x: F.x + rnd(-12, 12), y: F.y - 4, vx: rnd(-60, 60), vy: -rnd(60, 120), g: 320, shape: 'drop', col: '#6cc2ff', dur: 650 }); fxAdd({ kind: 'ring', under: 1, x: F.x, y: F.y, r0: 4, r1: 24, sq: 0.3, col: '#2f7fd8', dur: 500 }); return; }
+  if (key === 'turret' || key === 'fuse') { for (let i = 0; i < 10; i++) fxAdd({ kind: 'part', x: F.x + (side ? -24 : 24) * (key === 'fuse' ? -1 : 1) + rnd(-6, 6), y: F.y - rnd(0, 6), vx: rnd(-30, 30), vy: -rnd(20, 40), g: 60, shape: 'dust', sz: 2, col: '#bfb39a', dur: 600 }); return; }
+  if (key === 'soul' || key === 'bond') { fxAdd({ kind: 'chain', a: monPt(side, 0.5), b: monPt(1 - side, 0.5), col: '#7a5bc7', col2: '#b9a3f0', dur: 800 }); return; }
+  if (key === 'regen' || key === 'rooted' || key === 'train') return fxHeal(side);
+  const col = (EFFECTS[key] || {}).color || '#4fd6c0';
+  fxAdd({ kind: 'ring', under: 1, x: F.x, y: F.y, r0: 6, r1: 22, sq: 0.32, col, dur: 450 });
+  for (let i = 0; i < 8; i++) fxAdd({ kind: 'part', x: B.x + rnd(-16, 16), y: F.y - rnd(0, 10), vx: 0, vy: -rnd(40, 70), shape: key === 'insured' || key === 'stock' ? 'star' : 'chev', sz: 2, col: i % 2 ? col : '#ffffff', delay: i * 45, dur: 600 });
+}
+// 장판이 펼쳐질 때 / 사라질 때
+function fxField(id, end) {
+  const F = (FIELDS[id] || WARP), col = F.color;
+  if (end) { fxAdd({ kind: 'tint', col, a: 0.08, dur: 300 }); return; }
+  fxAdd({ kind: 'tint', col, a: 0.22, dur: 600 });
+  if (id === 'warp') { fxAdd({ kind: 'clock', x: stageDim.W / 2, y: stageDim.H * 0.45, r: 26, col, rev: 1, dur: 900 }); fxAdd({ kind: 'vignette', col: '#2a1050', a: 0.45, dur: 800 }); return; }
+  for (const side of [0, 1]) { const Fp = monPt(side, 1); fxAdd({ kind: 'ring', under: 1, x: Fp.x, y: Fp.y, r0: 6, r1: 40, sq: 0.3, col, dur: 600 }); }
+}
+// 시간 기술 (되감기)
+function fxTime(side) {
+  const B = monPt(side, 0.45);
+  fxAdd({ kind: 'clock', x: B.x, y: B.y, r: 16, col: '#bfe8f5', rev: 1, dur: 900 });
+  fxAdd({ kind: 'tint', col: '#bfe8f5', a: 0.2, dur: 500 });
+}
+// 장판이 깔려 있는 동안 늘 보이는 날씨
+function drawFieldAmbient(c, t) {
+  if (!run || !(run.field || run.warp) || !cfg.fx) return;
+  const g = fxGrid(c), W = stageDim.W, H = stageDim.H, id = run.field && run.field.id;
+  c.globalAlpha = 0.75;
+  const wrap = (v, m) => ((v % m) + m) % m;
+  if (id === 'rain') for (let i = 0; i < 40; i++) { const x = wrap(i * 53.7 - t * 0.05, W + 20) - 10, y = wrap(i * 31.3 + t * 0.3, H + 20) - 10; g.line(x, y, x - 2, y + 7, 1, i % 4 ? '#8fd0ff' : '#ffffff'); }
+  if (id === 'snow') for (let i = 0; i < 34; i++) { const x = wrap(i * 47.9 + Math.sin(t / 900 + i) * 8, W), y = wrap(i * 29.7 + t * 0.03, H); g.dot(x, y, i % 3 ? 1 : 2, '#ffffff'); }
+  if (id === 'hot') for (let i = 0; i < 22; i++) { const x = wrap(i * 41.3 + Math.sin(t / 500 + i) * 4, W), y = H - wrap(i * 23.1 + t * 0.04, H * 0.55); g.dot(x, y, 1, i % 3 ? '#ff8a2a' : '#ffd23f'); }
+  if (id === 'meadow') for (let i = 0; i < 18; i++) { const x = wrap(i * 61.3 + t * 0.02, W), y = wrap(i * 37.7 + Math.sin(t / 700 + i) * 10 + t * 0.012, H); g.dot(x, y, 2, ['#ffb0d0', '#fff08a', '#ffffff'][i % 3]); }
+  if (id === 'storm') { for (let i = 0; i < 18; i++) { const x = wrap(i * 59.1 + Math.sin(t / 300 + i) * 6, W), y = wrap(i * 27.9 - t * 0.02, H); if ((Math.floor(t / 120) + i) % 5) g.dot(x, y, 1, '#fff7a8'); } if (t % 3100 < 70) g.fill('#fff7a8', 0.12); }
+  if (id === 'dust') for (let i = 0; i < 30; i++) { const x = wrap(i * 43.3 + t * 0.06, W), y = wrap(i * 33.7 + Math.sin(t / 600 + i) * 6, H); g.dot(x, y, 1, i % 2 ? '#b8c0cc' : '#7c8694'); }
+  if (id === 'bustle') for (let i = 0; i < 6; i++) { const x = wrap(i * 67 + t * 0.01, W), y = H * 0.25 + Math.abs(Math.sin(t / 400 + i)) * -10 + (i % 2) * H * 0.3; const X = g.gx(x), Y = g.gy(y); g.px(X, Y, '#f4e3b8', 2, 2); g.px(X + 1, Y - 4, '#f4e3b8', 1, 4); g.px(X + 2, Y - 4, '#f4e3b8', 2, 1); }
+  c.globalAlpha = 1;
+  if (run.warp) { const a = 0.12 + 0.06 * Math.sin(t / 260), b = Math.round(3 * g.K); for (let i = 0; i < 3; i++) { c.globalAlpha = a * (1 - i / 3); c.fillStyle = '#7a5bc7'; const Wd = W * g.K, Hd = H * g.K; c.fillRect(0, i * b, Wd, b); c.fillRect(0, Hd - (i + 1) * b, Wd, b); c.fillRect(i * b, 0, b, Hd); c.fillRect(Wd - (i + 1) * b, 0, b, Hd); } c.globalAlpha = 1; }
+  g.end();
+}
+// 쇠 수호상·시한 화약처럼 바닥에 놓인 것
+function drawSummons(c, t) {
+  if (!run || !run.turret) return;
+  const g = fxGrid(c);
+  for (const s of [0, 1]) {
+    const F = monPt(s, 1);
+    if (run.turret[s]) {
+      const X = g.gx(F.x + (s === 0 ? -30 : 30)), Y = g.gy(F.y), ink = '#2a2430';
+      g.px(X - 4, Y - 14, ink, 9, 15); g.px(X - 3, Y - 13, '#8b95a5', 7, 13); g.px(X - 3, Y - 13, '#b8c0cc', 7, 2);
+      g.px(X - 3, Y - 19, ink, 7, 6); g.px(X - 2, Y - 18, '#8b95a5', 5, 4);
+      const on = Math.floor(t / 300) % 4 !== 0; g.px(X - 1, Y - 17, on ? '#ffe45c' : '#7c8694', 1, 1); g.px(X + 1, Y - 17, on ? '#ffe45c' : '#7c8694', 1, 1);
+      g.px(X - 6, Y, ink, 13, 2);
+    }
+    if (run.fuse && run.fuse[s]) {
+      const X = g.gx(F.x + (s === 0 ? 26 : -26)), Y = g.gy(F.y);
+      g.px(X - 3, Y - 6, '#1b1726', 7, 6); g.px(X - 2, Y - 7, '#1b1726', 5, 8); g.px(X - 1, Y - 6, '#5a5470', 2, 2);
+      g.px(X + 2, Y - 9, '#c9a86a', 1, 3);
+      if (Math.floor(t / 90) % 2) { g.px(X + 2, Y - 11, '#ffd23f', 2, 2); g.px(X + 3, Y - 12, '#ff8a2a', 1, 1); }
+    }
+  }
+  g.end();
 }

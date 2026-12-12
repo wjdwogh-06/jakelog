@@ -13,6 +13,9 @@
    - 난이도·경험치·돈: `src/engine.js`의 `BAL`
    - 보상 등급 확률: `src/data.js`의 `TIER_ODDS`, 뽑기 확률: `GACHA_ODDS`
    - 종족값(능력치 합계): `src/data.js`의 `BST_RULE` (아래 "종족값 규칙")
+   - 기술(이름·등급·위력·명중·효과)과 효과 사전·장판: `src/moves.js`. 기술 동작은 `src/engine.js`
+     기술을 고치면 `node tests/moves.js`를 돌리고, `node tools/skills_export.js`로 `design/skills.*` 정리표도 다시 뽑아요.
+     설명(`desc`)은 실제 동작과 똑같이 써요. 선공·후공은 화면이 따로 보여 주니 설명에 쓰지 않아요.
 5. **게임 안 글자는 한국어**, 화면은 **폰 세로(390px 폭)** 기준으로 확인해요.
 6. **파일 하나로 돌아가게 유지해요.** 외부 라이브러리는 넣지 않아요(글꼴 Galmuri만 CDN, 못 불러와도 기본 글꼴로 동작).
 7. **포켓몬·포케로그의 이름, 그림, 문구는 가져오지 않아요.**
@@ -60,6 +63,7 @@ node tools/sim.js            # 에러 없이 끝나야 함
 python3 tests/autoplay.py    # "no errors"
 node tests/stats.js          # 종족값 규칙, "no errors"
 node tests/save.js           # 판 저장·불러오기, "no errors"
+node tests/moves.js          # 기술 239개 전투 검사, "no errors"
 ```
 
 아이템이나 보상을 건드렸다면 `tests/items.py`, 뽑기를 건드렸다면 `tests/gacha.py`, 타이틀·설정·이어하기를 건드렸다면 `tests/save_settings.py`도 돌려요.

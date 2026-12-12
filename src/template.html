@@ -216,7 +216,32 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .mv small{font:11px var(--f);opacity:.75;margin-top:2px;white-space:nowrap}
 .mv .ef{position:absolute;right:5px;top:4px;font:10px/1 var(--f);padding:2px 3px;color:#fff;border:2px solid var(--ink)}
 .mv{position:relative}
-.acts{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px}
+.acts{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.mv .gd{position:absolute;left:0;top:0;bottom:0;width:4px}
+.mv .why{color:#c0392b;font-weight:normal}
+.mv.wide{grid-column:span 2;min-height:114px;justify-content:center}
+.moves .mv:nth-child(5){grid-column:span 2}
+.card{cursor:pointer}
+.fxr{display:flex;flex-wrap:wrap;gap:2px;margin-top:3px}
+.ec{font:10px/1 var(--f);padding:2px 3px;border:1px solid var(--ink);background:#ddd;color:#1b1726;white-space:nowrap;flex:none}
+.ec.up{background:#4fd6c0}.ec.dn{background:#e8604a;color:#fff}.ec.more{background:#fff6e0}
+.fchip{position:absolute;right:6px;top:44px;z-index:3;display:none;align-items:center;gap:4px;max-width:46%;padding:3px 6px;background:var(--nav);color:var(--wh);border:var(--p) solid var(--ink);font:12px/1 var(--f);white-space:nowrap}
+.fchip span{width:8px;height:8px;border:1px solid var(--ink);display:inline-block}
+.fchip i{width:6px}
+.mvc{padding:6px 7px;margin-bottom:5px;background:#fff6e0;border:2px solid var(--cr3);text-align:left}
+.mvh{display:flex;gap:6px;align-items:center;font:14px/1.2 var(--F)}
+.mvh b{flex:1;min-width:0}
+.gt{font:10px/1 var(--f);color:#fff;padding:2px 4px;border:2px solid var(--ink);flex:none}
+.mvs{font:11px/1.3 var(--f);color:#6b5d44;margin:3px 0 2px}
+.mvs .why{color:#c0392b}
+.mvd{font:12px/1.4 var(--f);color:var(--ink)}
+.ist{font:14px/1.2 var(--F);margin:10px 0 5px;color:var(--ink)}
+.ist small{font:11px var(--f);color:#6b5d44;margin-left:4px}
+.lm{display:block;width:100%;padding:0;margin-bottom:4px;background:none;border:0;box-shadow:none}
+.lm .mvc{margin:0}
+.efr{display:flex;gap:6px;align-items:flex-start;font:12px/1.35 var(--f);margin-bottom:4px;color:var(--ink)}
+.efr .ec{margin-top:1px}
+.dim{color:#8a7f6a;font-size:12px}
 .acts .pb{font-size:13px;padding-inline:4px}
 </style>
 <section class="screen" id="sBattle">
@@ -231,12 +256,13 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
     <div class="card ecard pf nt" id="eCard"></div>
     <div class="card pcard pf nt" id="pCard"></div>
     <div class="banner" id="banner"></div>
+    <button class="fchip nt" id="fChip" aria-label="장판"></button>
     <button class="dchip nt" id="bDice" aria-label="이번 층 주사위 효과"><img class="pix" alt="" id="dChipI"><b id="dChipN">-</b><span id="dChipT"></span></button>
     <div class="dlay" id="dLay"><canvas id="dCv"></canvas><div class="dcard nt" id="dCard"></div></div>
   </div>
   <div class="dlg nt" id="dlg"><span id="logText">…</span><span class="arw">▼</span></div>
   <div class="moves" id="moves"></div>
-  <div class="acts"><button class="pb nt" id="bParty">교체</button><button class="pb nt" id="bBag">볼</button><button class="pb nt" id="bRun">도망</button><button class="pb dk nt" id="bSpeed">속도1</button></div>
+  <div class="acts"><button class="pb nt" id="bParty">교체</button><button class="pb nt" id="bBag">볼</button><button class="pb nt" id="bRun">도망</button><button class="pb nt" id="bInfo">정보</button><button class="pb dk nt" id="bSpeed">속도1</button></div>
 </section>
 
 <!-- ===== 뽑기 ===== -->
@@ -344,6 +370,7 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 
 <script>
 {
+/*MOVES*/
 /*DATA*/
 /*ENGINE*/
 const PC_ART = /*PCART*/;

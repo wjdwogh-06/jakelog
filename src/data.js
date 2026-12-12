@@ -31,21 +31,8 @@ function typeMult(atk, defTypes) {
   return m;
 }
 
-// ===== 기술 =====
-const MOVES = {
-  tackle: { name: '몸통박치기', type: 'normal', pow: 40, acc: 100 },
-  slam:   { name: '들이받기',   type: 'normal', pow: 75, acc: 90 },
-  focus:  { name: '기합넣기',   type: 'normal', buff: 'atk', acc: 100 },
-  guard:  { name: '웅크리기',   type: 'normal', buff: 'def', acc: 100 },
-  fire1: { name: '불씨', type: 'fire', pow: 40, acc: 100 },   fire2: { name: '화염돌진', type: 'fire', pow: 70, acc: 95 },   fire3: { name: '대폭발불꽃', type: 'fire', pow: 105, acc: 85 },
-  water1: { name: '물방울', type: 'water', pow: 40, acc: 100 }, water2: { name: '물대포', type: 'water', pow: 70, acc: 95 },  water3: { name: '해일', type: 'water', pow: 105, acc: 85 },
-  leaf1: { name: '잎날리기', type: 'leaf', pow: 40, acc: 100 }, leaf2: { name: '덩굴채찍', type: 'leaf', pow: 70, acc: 95 },  leaf3: { name: '꽃폭풍', type: 'leaf', pow: 105, acc: 85 },
-  elec1: { name: '찌릿', type: 'elec', pow: 40, acc: 100 },    elec2: { name: '방전', type: 'elec', pow: 70, acc: 95 },     elec3: { name: '과부하', type: 'elec', pow: 105, acc: 85 },
-  metal1: { name: '쇠구슬', type: 'metal', pow: 40, acc: 100 }, metal2: { name: '강철박치기', type: 'metal', pow: 70, acc: 95 }, metal3: { name: '쇠망치', type: 'metal', pow: 105, acc: 85 },
-  ice1: { name: '얼음조각', type: 'ice', pow: 40, acc: 100 }, ice2: { name: '고드름', type: 'ice', pow: 70, acc: 95 }, ice3: { name: '눈보라', type: 'ice', pow: 105, acc: 85 },
-  normal1: { name: '할퀴기', type: 'normal', pow: 40, acc: 100 }, normal2: { name: '연속치기', type: 'normal', pow: 70, acc: 95 }, normal3: { name: '혼신의 일격', type: 'normal', pow: 105, acc: 85 },
-  shadow1: { name: '그림자손톱', type: 'shadow', pow: 40, acc: 100 }, shadow2: { name: '어둠찌르기', type: 'shadow', pow: 70, acc: 95 }, shadow3: { name: '심연', type: 'shadow', pow: 105, acc: 85 },
-};
+// ===== 기술 (src/moves.js) =====
+const MOVE_DATA = (typeof module !== 'undefined') ? require('./moves.js') : { MOVE_GRADES, GRADE_ORDER, EFFECTS, FIELDS, WARP, MOVES };
 
 // ===== 캐릭터 (진화 라인) =====
 // [형태 이름들, 타입, 코스트, 역할, 진화레벨]
@@ -85,12 +72,9 @@ const LINES_RAW = [
 // 직접 그린 도트 캐릭터 라인 번호
 const ART_LINES = [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23];
 // ===== 상태이상 =====
-const STATUS = {
-  psn: { name: '독', color: '#9b59d6' }, brn: { name: '화상', color: '#e8603c' },
-  par: { name: '마비', color: '#c9a21a' }, slp: { name: '잠듦', color: '#7a7f8c' },
-};
-// 속성 기술이 거는 상태이상 (1단 10%, 2단 15%, 3단 20%) — 물·철·노말은 없음, 얼음은 몸이 굳어 마비
-const STATUS_BY_TYPE = { fire: 'brn', elec: 'par', ice: 'par', leaf: 'slp', shadow: 'psn' };
+// 큰 상태이상 (한 번에 하나). 설명은 moves.js의 EFFECTS
+const STATUS = {};
+for (const k of ['psn', 'brn', 'par', 'slp', 'rot', 'fbt']) STATUS[k] = { name: MOVE_DATA.EFFECTS[k].name, color: MOVE_DATA.EFFECTS[k].color };
 const FINAL_BOSS = { name: '블루스크린', types: ['elec', 'shadow'], role: 'bal' };
 
 // ===== 종족값 규칙 (AGENTS.md "종족값 규칙"과 같은 숫자 — 검사: node tests/stats.js) =====
@@ -206,7 +190,7 @@ const ITEMS = {
   gcube3:   { name: '에픽볼 ×3',     tier: 1, target: false, desc: '포획률 2배' },
   candybag: { name: '성장 젤리 봉지',  tier: 1, target: true,  desc: '레벨 +3' },
   stone:    { name: '진화석',         tier: 1, target: true,  desc: '즉시 다음 단계로 진화' },
-  book:     { name: '비전서',         tier: 1, target: true,  desc: '자기 타입 최강 기술을 배운다' },
+  book:     { name: '비전서',         tier: 1, target: true,  desc: '자기 속성 기술 중 지금 레벨로 쓸 수 있는 가장 좋은 기술을 배운다' },
   fang:     { name: '흡혈이빨',       tier: 1, target: true, held: 5, desc: '지닌 도구: 입힌 피해의 10%만큼 회복 (최대 5중첩, 중첩당 +10%)' },
   berry:    { name: '생명열매',       tier: 1, target: true, held: 2, desc: '지닌 도구: 체력 절반 이하에서 25% 회복, 전투당 1회' },
   map:      { name: '지도',           tier: 1, target: false, desc: '다음 지역으로 갈 때 갈 곳을 직접 고른다' },
@@ -271,4 +255,4 @@ for (const t of ATK_TYPES)
 const DICE_MIX = { good: 8, bad: 4, field: 4 };   // 판마다 주사위 16면 구성 (32종 중에서 뽑음)
 const DICE_KIND = { good: { name: '좋음', color: '#2c8a4e' }, bad: { name: '나쁨', color: '#c0392b' }, field: { name: '필드', color: '#1f8a99' } };
 
-if (typeof module !== 'undefined') module.exports = { ATK_TYPES, BST_RULE, ROLE_W, stageBST, makeStats, ART_LINES, DICE_FX, DICE_MIX, DICE_KIND, STATUS, STATUS_BY_TYPE, TYPES, STRONG, typeMult, MOVES, LINES, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, lineGrade };
+if (typeof module !== 'undefined') module.exports = { ...MOVE_DATA, ATK_TYPES, BST_RULE, ROLE_W, stageBST, makeStats, ART_LINES, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, LINES, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, lineGrade };

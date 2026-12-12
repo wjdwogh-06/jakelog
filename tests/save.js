@@ -5,14 +5,8 @@ const E = require('../src/engine.js');
 const errs = [];
 
 function bestMove(run) {
-  const p = E.playerMon(run), e = E.enemyMon(run);
-  let bi = 0, bv = -1;
-  p.moves.forEach((id, i) => {
-    const mv = D.MOVES[id]; if (mv.buff) return;
-    const v = mv.pow * mv.acc * D.typeMult(mv.type, E.formOf(e).types);
-    if (v > bv) { bv = v; bi = i; }
-  });
-  return bi;
+  const id = E.aiChoice(run, 0, true), ms = E.movesOf(E.playerMon(run));
+  return Math.max(0, ms.indexOf(id));
 }
 // 층 하나를 봇으로 진행하고, 결과를 글자로 남겨요
 function playWave(run, trace) {
@@ -37,7 +31,7 @@ function playWave(run, trace) {
   trace.push([run.wave, run.biome, run.fx, run.money, run.party.map(m => `${m.formId}:${m.level}:${m.hp}:${m.moves.join('/')}`).join(',')].join('|'));
 }
 
-for (const [seed, starters, at] of [[11, [0, 1, 2], 7], [222, [4, 5, 3], 4], [3333, [8, 9, 10], 9], [44444, [0, 2, 5], 2]]) {
+for (const [seed, starters, at] of [[11, [0, 1, 2], 7], [222, [4, 5, 3], 4], [3333, [8, 9, 10], 3], [44444, [0, 2, 5], 2]]) {
   const run = E.newRun(starters, seed);
   const a = [], b = [];
   let snap = null;
@@ -64,5 +58,26 @@ for (const [seed, starters, at] of [[11, [0, 1, 2], 7], [222, [4, 5, 3], 4], [33
 for (const bad of ['', '{', '{"saveV":1,"party":[]}', '{"saveV":1,"party":[{"formId":"999-0"}],"biome":0}', '{"saveV":0,"party":[{"formId":"0-0"}],"biome":0}'])
   if (E.unpackRun(bad) !== null) errs.push(`망가진 저장을 불러옴: ${bad}`);
 
+// 예전 저장(형식 1, 기술 28개 시절)도 불러와서 이어 싸울 수 있어야 해요
+for (let seed = 1; seed <= 30; seed++) {
+  const r = E.newRun([0, 1, 2], seed * 97); E.startWave(r);
+  const o = JSON.parse(E.packRun(r));
+  o.saveV = 1;
+  for (const k of ['stages', 'field', 'warp', 'fuse', 'turret', 'btl', 'pivot', 'queue']) delete o[k];
+  for (const m of [...o.party, ...(o.enemy || [])]) { m.moves = ['fire2', 'water3', 'normal1', 'tackle'].slice(0, 2 + seed % 3); delete m.grow; m.hp = 9999; }
+  const u = E.unpackRun(JSON.stringify(o));
+  if (!u) { errs.push(`형식 1 저장 ${seed}: 못 불러옴`); continue; }
+  const all = [...u.party, ...(u.enemy || [])];
+  if (all.some(m => m.hp > E.maxHp(m))) errs.push(`형식 1 저장 ${seed}: 체력이 최대 체력보다 큼`);
+  if (all.some(m => m.moves.some(id => !E.gradeOK(m, id)))) errs.push(`형식 1 저장 ${seed}: 레벨에 안 맞는 등급 기술`);
+  try {
+    for (let t = 0; t < 25 && !u.over; t++) {
+      if (u.needSwitch) { const i = u.party.findIndex((m, j) => m.hp > 0 && j !== u.active); if (i < 0) break; E.act(u, { kind: 'switch', i }); continue; }
+      if (!E.enemyMon(u)) E.startWave(u);
+      E.act(u, E.botAction(u));
+    }
+  } catch (e) { errs.push(`형식 1 저장 ${seed}: 에러 ${e.stack.split('\n').slice(0, 2).join(' / ')}`); }
+}
+
 if (errs.length) { console.log(errs.join('\n')); process.exit(1); }
-console.log('저장·불러오기 4판 비교 — no errors');
+console.log('저장·불러오기 4판 비교 + 예전 저장 30개 — no errors');

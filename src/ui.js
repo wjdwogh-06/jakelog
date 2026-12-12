@@ -4,14 +4,14 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.15';
+const GAME_VER = 'v0.18';
 const CFG_KEY = 'dotrogue_cfg';
 const cfg = Object.assign({ speed: 1, text: 'normal', fx: true, vib: true, dice: 'full' }, (() => { try { return JSON.parse(localStorage.getItem(CFG_KEY)) || {}; } catch (e) { return {}; } })());
 const saveCfg = () => { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {} };
 let speed = [1, 2, 3].includes(cfg.speed) ? cfg.speed : 1;
 const buzz = ms => { if (cfg.vib && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} };
 const wait = ms => new Promise(r => setTimeout(r, ms / speed));
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+// clamp 은 engine.js 것을 같이 써요 (한 스크립트 안이라 이름이 겹치면 안 돼요)
 const hex = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
 const mix = (a, b, t) => { const A = hex(a), B = hex(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
 
@@ -240,7 +240,9 @@ function drawScene(t) {
   if (scene.enemy && scene.ev) drawMon(c, scene.enemy, 1, t, L);
   if (scene.player && scene.pv) drawMon(c, scene.player, 0, t, L);
   drawShinySparkle(c, t, L);
+  drawSummons(c, t);
   c.drawImage(bg.fg, 0, 0);
+  drawFieldAmbient(c, t);
   drawFx(c, t, 'over');
   if (scene.cube) {
     const cb = scene.cube, k = Math.min(1, (t - cb.t0) / cb.dur), tg = target(1);
@@ -286,6 +288,25 @@ const disp = { 0: 0, 1: 0 }, hpRaf = {};
 const hpCls = r => r > 0.5 ? '' : r > 0.2 ? 'mid' : 'low';
 function heldIcons(m) { return Object.entries(m.held).map(([k, n]) => `<img class="ico" alt="${esc(ITEMS[k].name)}" title="${esc(ITEMS[k].name)}" src="${iconURL(k)}">${n > 1 ? '×' + n : ''}`).join(' '); }
 const statusChip = m => m.status ? `<span class="stc" style="background:${STATUS[m.status].color}">${STATUS[m.status].name}</span>` : '';
+const lum = h => { const [r, g, b] = hex(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; };
+// 카드 아래 효과 칩: 능력 단계(공+2) + 걸린 효과(출혈3)
+function fxChips(side) {
+  if (!run || !run.stages) return '';
+  const st = run.stages[side] || {}, out = [];
+  for (const k of ['atk', 'def', 'spd']) { const v = st[k] || 0; if (v) out.push(`<span class="ec ${v > 0 ? 'up' : 'dn'}">${{ atk: '공', def: '방', spd: '속' }[k]}${v > 0 ? '+' : ''}${v}</span>`); }
+  for (const e of E.effectsOf(run, side)) { const X = EFFECTS[e.key]; if (!X || !X.name) continue; out.push(`<span class="ec" style="background:${X.color};color:${lum(X.color) > 0.62 ? '#1b1726' : '#fff'}">${esc(X.name)}${e.n ? e.n : ''}</span>`); }
+  if (!out.length) return '';
+  const max = 6;
+  return `<div class="fxr">${out.slice(0, max).join('')}${out.length > max ? `<span class="ec more">+${out.length - max}</span>` : ''}</div>`;
+}
+// 장판 칩 (화면 오른쪽 위, 주사위 칩 아래)
+function renderField() {
+  const el = $('fChip'); if (!el) return;
+  const parts = [];
+  if (run && run.field) { const F = FIELDS[run.field.id]; parts.push(`<span style="background:${F.color}"></span>${esc(F.name)} ${run.field.turns}`); }
+  if (run && run.warp) parts.push(`<span style="background:${WARP.color}"></span>${esc(WARP.name)} ${run.warp}`);
+  el.innerHTML = parts.join('<i></i>'); el.style.display = parts.length ? 'flex' : 'none';
+}
 function renderCard(side) {
   const m = side === 0 ? E.playerMon(run) : E.enemyMon(run), f = E.formOf(m), mx = E.maxHp(m);
   disp[side] = m.hp;
@@ -297,9 +318,11 @@ function renderCard(side) {
     else if (f.line >= 0 && meta.caught.includes(f.id)) tag = `<img class="ico" style="width:14px;height:14px" alt="잡은 적 있음" src="${iconURL('cube')}">`;
   }
   $(side ? 'eCard' : 'pCard').innerHTML = `<div class="nm"><span>${m.shiny ? '<b class="shy">★</b>' : ''}${esc(f.name)}${statusChip(m)}</span><span>Lv${m.level}</span></div>
-    <div class="tp"><span>${f.types.map(chip).join('')}</span>${side ? tag : `<span class="hpn">${Math.max(0, m.hp)}/${mx}</span>`}</div>
+    <div class="tp"><span>${E.typesOf(m).map(chip).join('')}</span>${side ? tag : `<span class="hpn">${Math.max(0, m.hp)}/${mx}</span>`}</div>
     <div class="hp"><b>HP</b><div class="bar"><s style="width:${r * 100}%"></s><i class="${hpCls(r)}" style="width:${r * 100}%"></i></div></div>
+    ${fxChips(side)}
     ${side === 0 ? `<div class="xp"><i style="width:${Math.min(100, m.xp / E.BAL.xpNeed(m.level) * 100)}%"></i></div>` : ''}`;
+  renderField();
 }
 function setHpView(side, v, mx) {
   disp[side] = v;
@@ -326,17 +349,27 @@ function renderHud() {
   $('pips').innerHTML = Array.from({ length: 10 }, (_, i) => { const w = st + i; return `<i class="${w < run.wave ? 'd' : w === run.wave ? 'c' : w % 10 === 0 ? 'b' : w % 10 === 5 ? 't' : ''}"></i>`; }).join('');
 }
 $('icCoin').src = iconURL('coin'); $('icCube').src = iconURL('cube'); $('icTicket').src = iconURL('ticket10');
+// 기술 버튼 아래 작은 글
+function moveSub(mv) {
+  if (mv.cat === 'atk') return `위력 ${typeof mv.pow === 'number' ? mv.pow : mv.pow === 'fix' ? '고정' : '변동'} · 명중 ${mv.acc === true ? '필중' : mv.acc}`;
+  return `변화${typeof mv.acc === 'number' ? ' · 명중 ' + mv.acc : ''}`;
+}
+function moveBtn(id, i, p, e) {
+  const mv = MOVES[id], why = E.moveBlock(run, 0, p, id), G = MOVE_GRADES[mv.grade];
+  let ef = '';
+  if (mv.cat === 'atk' && !why && e) { const m = E.effMult(run, mv.type, E.typesOf(e)); ef = m > 1 ? '<span class="ef" style="background:#2c8a4e">유리</span>' : m < 1 ? '<span class="ef" style="background:#8a7f9a">불리</span>' : ''; }
+  return `<button class="pb mv nt" data-i="${i}" ${why ? 'disabled' : ''}><i class="gd" style="background:${G.color}"></i><span class="ti" style="background:${TYPES[mv.type].color}"><img alt="" src="${typeIconURL(mv.type)}"></span><span class="t">${esc(mv.name)}<small>${why ? `<b class="why">${esc(why)}</b>` : moveSub(mv)}</small></span>${ef}</button>`;
+}
 function renderMoves() {
-  const p = E.playerMon(run), e = E.enemyMon(run);
-  const slots = [0, 1, 2, 3].map(i => {
-    const id = p.moves[i];
-    if (!id) return `<div class="mv nt" style="border:var(--p) dashed var(--nav3);display:grid;place-items:center;color:var(--nav3);font-size:11px">빈 기술칸</div>`;
-    const mv = MOVES[id];
-    let ef = '';
-    if (!mv.buff) { const m = E.effMult(run, mv.type, E.formOf(e).types); ef = m > 1 ? '<span class="ef" style="background:#2c8a4e">유리</span>' : m < 1 ? '<span class="ef" style="background:#8a7f9a">불리</span>' : ''; }
-    return `<button class="pb mv nt" data-i="${i}"><span class="ti" style="background:${TYPES[mv.type].color}"><img alt="" src="${typeIconURL(mv.type)}"></span><span class="t">${esc(mv.name)}<small>${mv.buff ? (mv.buff === 'atk' ? '공격 1단계 업' : '방어 1단계 업') : `위력 ${mv.pow} · 명중 ${mv.acc}`}</small></span>${ef}</button>`;
-  });
-  $('moves').innerHTML = slots.join('');
+  const p = E.playerMon(run), e = E.enemyMon(run), forced = E.forcedMove(run, 0);
+  if (forced) {
+    const mv = MOVES[forced], label = forced === '_rest' ? '숨 고르기' : forced === '_cower' ? '떨기' : forced === 'struggle' ? '몸부림' : mv.name + ' (계속)';
+    const note = forced === '_rest' ? '큰 기술을 쓴 뒤라 쉬어야 해요' : forced === 'struggle' || forced === '_cower' ? '쓸 수 있는 기술이 없어요' : '이번 턴은 이 기술을 이어서 써요';
+    $('moves').innerHTML = `<button class="pb mv nt wide" data-i="0"><span class="ti" style="background:${TYPES[mv.type].color}"><img alt="" src="${typeIconURL(mv.type)}"></span><span class="t">${esc(label)}<small>${note}</small></span></button>`;
+  } else {
+    const ms = E.movesOf(p), slots = ms.length > 4 ? ms : [0, 1, 2, 3].map(i => ms[i]);
+    $('moves').innerHTML = slots.map((id, i) => id ? moveBtn(id, i, p, e) : `<div class="mv nt" style="border:var(--p) dashed var(--nav3);display:grid;place-items:center;color:var(--nav3);font-size:11px">빈 기술칸</div>`).join('');
+  }
   const wild = run.kind === 'wild';
   $('bBag').disabled = !wild || run.fx === 'noball'; $('bRun').disabled = !wild;
 }
@@ -359,8 +392,73 @@ function say(text) {
     typing = { finish: done };
   });
 }
-function prompt_() { say(`${E.formOf(E.playerMon(run)).name}은(는) 무엇을 할까?` + (run.turn === 0 ? ' (첫 턴 교체 공짜)' : '')).then(() => $('dlg').classList.add('idle')); }
+function prompt_() { say(`${josa(E.formOf(E.playerMon(run)).name, '은', '는')} 무엇을 할까?` + (run.turn === 0 ? ' (첫 턴 교체 공짜)' : '')).then(() => $('dlg').classList.add('idle')); }
 $('dlg').onclick = () => typing && typing.finish();
+
+// ---------- 기술·효과 정보 ----------
+const dotColor = k => (STATUS[k] || EFFECTS[k] || { color: '#ffffff' }).color;
+function moveCard(id, m, side) {
+  const mv = MOVES[id], G = MOVE_GRADES[mv.grade];
+  const pw = mv.cat === 'atk' ? `위력 ${typeof mv.pow === 'number' ? mv.pow : mv.pow === 'fix' ? '고정' : '변동'}` : '변화';
+  const info = [pw, mv.acc === true ? '반드시 맞음' : typeof mv.acc === 'number' ? `명중 ${mv.acc}` : '', mv.pri ? (mv.pri > 0 ? `선공 +${mv.pri}` : '항상 마지막') : '', mv.cool ? `쿨타임 ${mv.cool}` : '', mv.once ? '한 전투 1번' : ''].filter(Boolean).join(' · ');
+  const why = m ? E.moveBlock(run, side, m, id) : '';
+  return `<div class="mvc"><div class="mvh">${chip(mv.type)}<b>${esc(mv.name)}</b><span class="gt" style="background:${G.color}">${G.name}${mv.grade === 'legend' ? '' : ' Lv' + G.lv}</span></div><div class="mvs">${info}${why ? ` · <b class="why">${esc(why)}</b>` : ''}</div><div class="mvd">${esc(mv.desc)}</div></div>`;
+}
+function effList(side) {
+  const m = side === 0 ? E.playerMon(run) : E.enemyMon(run), rows = [];
+  if (m.status) rows.push([m.status, STATUS[m.status].name, EFFECTS[m.status].desc]);
+  for (const e of E.effectsOf(run, side)) { const X = EFFECTS[e.key]; if (X && X.name) rows.push([e.key, X.name + (e.n ? ' ' + e.n : ''), X.desc]); }
+  const st = run.stages[side] || {}, sv = ['atk', 'def', 'spd'].filter(k => st[k]).map(k => `${{ atk: '공격', def: '방어', spd: '속도' }[k]} ${st[k] > 0 ? '+' : ''}${st[k]}`);
+  const net = ['atk', 'def', 'spd'].reduce((a, k) => a + (st[k] || 0), 0);
+  return (sv.length ? `<div class="efr"><span class="ec ${net >= 0 ? 'up' : 'dn'}">능력</span><span>${sv.join(' · ')} <small>(교체하면 원래대로)</small></span></div>` : '') +
+    rows.map(([k, n, d]) => `<div class="efr"><span class="ec" style="background:${dotColor(k)};color:${lum(dotColor(k)) > 0.62 ? '#1b1726' : '#fff'}">${esc(n)}</span><span>${esc(d)}</span></div>`).join('');
+}
+function openInfo() {
+  if (!run || !E.enemyMon(run)) return;
+  const p = E.playerMon(run), e = E.enemyMon(run);
+  const used = Object.keys((e.bp && e.bp.used) || {}).filter(id => MOVES[id] && !MOVES[id].hidden);
+  const fld = (run.field ? `<div class="efr"><span class="ec" style="background:${FIELDS[run.field.id].color};color:#fff">${esc(FIELDS[run.field.id].name)} ${run.field.turns}턴</span><span>${esc(FIELDS[run.field.id].desc)}</span></div>` : '') +
+    (run.warp ? `<div class="efr"><span class="ec" style="background:${WARP.color};color:#fff">${esc(WARP.name)} ${run.warp}턴</span><span>${esc(WARP.desc)}</span></div>` : '');
+  openSheet(`<h3>기술 · 효과</h3>
+    <div class="ist">내 기술 <small>${esc(E.formOf(p).name)} Lv${p.level}</small></div>${E.movesOf(p).map(id => moveCard(id, p, 0)).join('')}
+    ${fld ? `<div class="ist">장판</div>${fld}` : ''}
+    <div class="ist">${esc(E.formOf(p).name)}</div>${effList(0) || '<p class="dim">걸린 효과 없음</p>'}
+    <div class="ist">상대 ${esc(E.formOf(e).name)} <small>Lv${e.level}</small></div>${effList(1) || '<p class="dim">걸린 효과 없음</p>'}
+    ${used.length ? `<div class="ist">상대가 쓴 기술</div>${used.map(id => moveCard(id)).join('')}` : ''}
+    <p class="dim">기술 등급과 배울 수 있는 레벨: ${GRADE_ORDER.map(g => `<b style="color:${MOVE_GRADES[g].color}">${MOVE_GRADES[g].name}</b> ${MOVE_GRADES[g].lv}`).join(' · ')}. 전설 기술은 전설 캐릭터만 써요.</p>
+    <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
+  $('pClose').onclick = closeSheet;
+}
+// 레벨 업으로 새 기술: 잊을 기술 고르기
+async function askLearn(ev) {
+  const m = run.party.find(x => x.uid === ev.uid); if (!m || m.moves.includes(ev.move)) return;
+  const nm = ev.name || E.formOf(m).name;
+  SFX.play('level');
+  const slot = await new Promise(res => {
+    openSheet(`<h3>${esc(josa(nm, '이', '가'))} 새 기술을 배우려고 해요!</h3><div class="ist">새 기술</div>${moveCard(ev.move)}
+      <div class="ist">잊을 기술을 골라요 <small>기술은 4개까지</small></div>${m.moves.map((id, i) => `<button class="pb nt lm" data-l="${i}">${moveCard(id)}</button>`).join('')}
+      <button class="pb dk nt" id="pClose" style="width:100%">배우지 않기</button>`, true);
+    $('pClose').onclick = () => res(-1);
+    $('sheet').querySelectorAll('[data-l]').forEach(b => b.onclick = () => res(+b.dataset.l));
+  });
+  closeSheet();
+  for (const x of E.chooseLearn(run, ev.uid, ev.move, slot, nm)) { SFX.play(slot >= 0 ? 'buff' : 'back'); await say(x.text); await wait(350); }
+}
+// 신경 조종: 상대가 다음 턴 쓸 기술 고르기
+async function pickFoeMove() {
+  const e = E.enemyMon(run);
+  if (!e || e.hp <= 0 || !e.bt || !e.bt.ctrl) return;   // 같은 턴에 쓰러졌으면 묻지 않아요
+  const ms = E.movesOf(e).filter(id => !E.moveBlock(run, 1, e, id));
+  if (ms.length < 2) return;
+  const id = await new Promise(res => {
+    openSheet(`<h3>상대가 쓸 기술을 골라요</h3><p>다음 턴 ${esc(josa(E.formOf(e).name, '은', '는'))} 고른 기술을 써요.</p>${ms.map(id => `<button class="pb nt lm" data-c="${id}">${moveCard(id)}</button>`).join('')}
+      <button class="pb dk nt" id="pClose" style="width:100%">알아서 골라 줘</button>`, true);
+    $('pClose').onclick = () => res(null);
+    $('sheet').querySelectorAll('[data-c]').forEach(b => b.onclick = () => res(b.dataset.c));
+  });
+  closeSheet();
+  if (id) { E.setControl(run, id); SFX.play('select'); }
+}
 
 // ---------- 이벤트 재생 ----------
 async function playEvents(evs) {
@@ -369,20 +467,24 @@ async function playEvents(evs) {
     switch (ev.t) {
       case 'msg': await say(ev.text); await wait(420); break;
       case 'use': {
-        const mv = MOVES[ev.move], tier = moveTier(ev.move);
-        await say(ev.text); SFX.play('move'); anim(ev.side, 'lunge', 320);
-        if (!mv.buff) { scene.lastType = mv.type; scene.lastTier = tier; fxCast(mv.type, ev.side, tier); }
-        await wait(mv.buff ? 250 : 350);
+        const mv = MOVES[ev.move], tier = Math.max(1, moveTier(ev.move));
+        if (ev.text && !ev.silent) await say(ev.text);
+        SFX.play('move');
+        if (mv.cat === 'atk') { if (!ev.silent) anim(ev.side, 'lunge', 320); scene.lastType = mv.type; scene.lastTier = tier; fxCast(mv.type, ev.side, tier); }
+        else fxCastStatus(mv.type, ev.side, mv.tgt === 'foe');
+        await wait(mv.cat === 'atk' ? 350 : 280);
         break;
       }
       case 'miss': floatText(ev.side, 'MISS', '#b9b3c6'); SFX.play('miss'); await wait(250); break;
       case 'status':
-        await say(ev.text); renderCard(ev.side);
-        if (ev.st) { SFX.play('status'); fxStatus(ev.side, ev.st); floatText(ev.side, ({ psn: 'PSN', brn: 'BRN', par: 'PAR', slp: 'SLP' })[ev.st], STATUS[ev.st].color); anim(ev.side, 'shake', 300); }
+        if (ev.text) await say(ev.text); renderCard(ev.side);
+        if (ev.st) { SFX.play('status'); fxStatus(ev.side, ev.st); floatText(ev.side, ({ psn: 'PSN', brn: 'BRN', par: 'PAR', slp: 'SLP', rot: 'ROT', fbt: 'FBT' })[ev.st], STATUS[ev.st].color); anim(ev.side, 'shake', 300); }
         await wait(380); break;
       case 'hit': {
-        if (ev.dot) { anim(ev.side, 'shake', 300); SFX.play('weak'); fxStatus(ev.side, ev.dot); floatText(ev.side, '-' + ev.dmg, STATUS[ev.dot].color); await tweenHp(ev.side, ev.hp); await wait(100); break; }
-        const big = ev.eff > 1 || ev.crit, type = scene.lastType || 'normal', tier = scene.lastTier || 1;
+        if (ev.dot) { anim(ev.side, 'shake', 300); SFX.play('weak'); fxStatus(ev.side, ev.dot); floatText(ev.side, '-' + ev.dmg, dotColor(ev.dot)); await tweenHp(ev.side, ev.hp); await wait(100); break; }
+        if (ev.sub) { floatText(ev.side, '분신!', '#e2f8ff'); SFX.play('weak'); fxGuard(ev.side, 'sub'); renderCard(ev.side); await wait(260); break; }
+        if (!ev.dmg) { floatText(ev.side, '막음!', '#8fd0ff'); SFX.play('miss'); renderCard(ev.side); await wait(220); break; }
+        const big = ev.eff > 1 || ev.crit, type = scene.lastType || 'normal', tier = ev.multi ? 1 : scene.lastTier || 1;
         fxHit(type, ev.side, tier, big, ev.crit);
         anim(ev.side, 'flash', 120); anim(ev.side, 'knock', 420); anim(ev.side, 'shake', 420);
         SFX.play(ev.eff > 1 ? 'super' : ev.eff < 1 ? 'weak' : 'hit'); SFX.play(HIT_SFX[type] || 'hitNormal');
@@ -393,12 +495,37 @@ async function playEvents(evs) {
         if (ev.side === 0) fxAdd({ kind: 'tint', col: '#ff2a2a', a: big ? 0.2 : 0.1, dur: 280 });
         dmgNum(ev.side, ev.dmg, ev.eff, ev.crit);
         if (ev.crit) floatText(ev.side, 'CRIT!', '#ff8a5a', -18);
-        const stop = cfg.fx ? Math.round((ev.crit ? 150 : ev.eff > 1 ? 120 : tier === 3 ? 100 : 55) / Math.sqrt(speed)) : 0;
+        const stop = cfg.fx ? Math.round((ev.crit ? 150 : ev.eff > 1 ? 120 : tier === 3 ? 100 : ev.multi ? 35 : 55) / Math.sqrt(speed)) : 0;
         hitStop(stop); if (stop) await new Promise(r => setTimeout(r, stop));
-        await tweenHp(ev.side, ev.hp); await wait(120); break;
+        await tweenHp(ev.side, ev.hp); renderCard(ev.side); await wait(ev.multi ? 60 : 120); break;
       }
       case 'buff': await say(ev.text); SFX.play('buff'); fxBuff(ev.side); floatText(ev.side, 'UP!', '#4fd6c0'); await wait(500); break;
-      case 'heal': await say(ev.text); SFX.play('heal'); fxHeal(ev.side); floatText(ev.side, '+', '#5fd38a'); await tweenHp(ev.side, ev.hp); await wait(200); break;
+      case 'stage':
+        if (ev.text) await say(ev.text);
+        if (!ev.quiet) { SFX.play(ev.up ? 'buff' : 'debuff'); if (ev.up) fxBuff(ev.side); else fxDebuff(ev.side); floatText(ev.side, ev.up ? 'UP!' : 'DOWN', ev.up ? '#4fd6c0' : '#ff8a7a'); }
+        renderCard(ev.side); await wait(ev.text ? 380 : 120); break;
+      case 'vol':
+        if (ev.text) await say(ev.text);
+        SFX.play(ev.end ? 'heal' : 'status'); fxVol(ev.side, ev.key, ev.end); if (!ev.end) anim(ev.side, 'shake', 260);
+        renderCard(ev.side); await wait(360); break;
+      case 'guard':
+        if (ev.text) await say(ev.text);
+        SFX.play(ev.end ? 'weak' : 'guard'); fxGuard(ev.side, ev.key, ev.end);
+        renderCard(ev.side); await wait(360); break;
+      case 'field':
+        if (ev.text) await say(ev.text);
+        SFX.play(ev.end ? 'back' : 'field'); fxField(ev.id, ev.end); renderField(); await wait(420); break;
+      case 'xform':
+        if (ev.side === 0) { scene.player = ev.formId || E.playerMon(run).formId; renderCard(0); } else { scene.enemy = ev.formId || E.enemyMon(run).formId; renderCard(1); }
+        if (ev.formId) { flash('#ffffff', 200); anim(ev.side, 'appear', 380); SFX.play('appear'); }
+        if (ev.text) await say(ev.text); await wait(300); break;
+      case 'money': if (ev.text) await say(ev.text); SFX.play('coin'); renderHud(); await wait(300); break;
+      case 'learned': SFX.play('buff'); if (ev.text) await say(ev.text); await wait(350); break;
+      case 'learn': await askLearn(ev); break;
+      case 'pickFoe': if (ev.text) await say(ev.text); await pickFoeMove(); break;
+      case 'heal':
+        if (ev.text) await say(ev.text);
+        SFX.play('heal'); if (ev.time) fxTime(ev.side); else fxHeal(ev.side); floatText(ev.side, '+', '#5fd38a'); await tweenHp(ev.side, ev.hp); renderCard(ev.side); await wait(200); break;
       case 'faint': if (ev.side === 0) buzz(90); await say(ev.text); SFX.play('faint'); anim(ev.side, 'faint', 600); fxFaint(ev.side); shake(2, 300); await wait(750); if (ev.side === 1) scene.ev = false; else scene.pv = false; break;
       case 'level': await say(ev.text); SFX.play('level'); if (E.playerMon(run).uid === ev.uid) { renderCard(0); floatText(0, 'LV UP!', '#f2c230'); } await wait(450); break;
       case 'xp': if (E.playerMon(run).hp > 0) renderCard(0); break;
@@ -558,6 +685,7 @@ async function beginRun() {
   clearRunSave();
   const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
   run = E.newRun(picks.slice(), seed, meta.mode || 'classic');
+  run.askLearn = true;
   meta.runs++; saveMeta();
   show('sBattle'); SFX.play('select');
   await nextWave();
@@ -580,7 +708,7 @@ async function nextWave() {
   anim(1, 'appear', 500);
   if (run.kind === 'boss' || run.kind === 'final') { scene.warn = { t0: now(), dur: 1500 }; SFX.play('boss'); }
   else SFX.play('appear');
-  if (E.enemyMon(run).shiny) { await wait(450); shinyFx(1); await say(`반짝! 색이 다른 ${E.formOf(E.enemyMon(run)).name}이(가) 나타났다!`); await wait(500); }
+  if (E.enemyMon(run).shiny) { await wait(450); shinyFx(1); await say(`반짝! 색이 다른 ${josa(E.formOf(E.enemyMon(run)).name, '이', '가')} 나타났다!`); await wait(500); }
   for (const ev of evs) {
     if (ev.t === 'biome') { const b = $('banner'); b.innerHTML = `${ev.rare ? '★ ' : ''}${esc(ev.name)}${ev.rare ? ' ★' : ''}<small>${newBiome ? '새 지역 발견! · ' : ''}${ev.rare ? '희귀 지역 · ' : ''}파티 전원 회복!</small>`; b.style.display = 'block'; SFX.play('heal'); await wait(1500); b.style.display = 'none'; renderCard(0); }
     else if (ev.t === 'msg') { await say(ev.text); await wait(450); }
@@ -595,7 +723,7 @@ async function nextWave() {
 async function continueRun() {
   const r = savedRun();
   if (!r) { toast('이어할 판이 없어요', true); renderTitle(); return; }
-  run = r; busy = false; SFX.play('select');
+  run = r; run.askLearn = true; busy = false; SFX.play('select');
   show('sBattle');
   await nextWave();
 }
@@ -616,7 +744,9 @@ async function doAction(a) {
   setEnabled(true);
 }
 $('moves').addEventListener('click', e => { const b = e.target.closest('.mv'); if (b && b.dataset.i != null) { SFX.play('select'); doAction({ kind: 'move', i: +b.dataset.i }); } });
-$('bRun').onclick = () => doAction({ kind: 'run' });
+$('bRun').onclick = () => { if (!busy && !E.canSwitch(run, 0)) return toast('묶여 있어서 도망칠 수 없어요', true); doAction({ kind: 'run' }); };
+$('bInfo').onclick = () => { if (!busy) { SFX.play('select'); openInfo(); } };
+$('pCard').onclick = $('eCard').onclick = $('fChip').onclick = () => { if (!busy && !$('ov').classList.contains('on')) { SFX.play('select'); openInfo(); } };
 const renderSpeed = () => { $('bSpeed').textContent = `속도${speed}`; };
 $('bSpeed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; cfg.speed = speed; saveCfg(); renderSpeed(); };
 renderSpeed();
@@ -628,7 +758,7 @@ function partyHtml() {
     return `<button class="pb pm nt ${m.hp <= 0 ? 'dead' : ''} ${i === run.active ? 'act' : ''}" data-i="${i}"><div class="sp"><img class="pix" alt="" src="${spriteURL(f.id, false, m.shiny)}"></div><div>
       <div class="nm"><span>${m.shiny ? '<b class="shy">★</b>' : ''}${esc(f.name)}${m.hp <= 0 ? ' <small style="color:var(--red2)">기절</small>' : statusChip(m)}</span><span>Lv${m.level}</span></div>
       <div class="hp"><b>HP</b><div class="bar"><i class="${hpCls(r)}" style="width:${r * 100}%"></i></div><span style="font-size:11px">${Math.max(0, m.hp)}/${mx}</span></div>
-      <div class="ml">${f.types.map(chip).join('')} ${m.moves.map(id => MOVES[id].name).join(' · ')}</div>
+      <div class="ml">${f.types.map(chip).join('')} ${m.moves.map(id => `<b style="color:${MOVE_GRADES[MOVES[id].grade].color}">${esc(MOVES[id].name)}</b>`).join(' · ')}</div>
       ${Object.keys(m.held).length ? `<div class="hd">${heldIcons(m)}</div>` : ''}
     </div></button>`;
   }).join('');
@@ -640,7 +770,8 @@ function perksHtml() {
   return `<div class="pm perkbox" style="display:flex!important;flex-wrap:wrap;gap:8px;align-items:center;cursor:default;background:#fff6e0;border:2px dashed var(--cr3);padding:6px 8px;font-size:12px"><b>파티 효과</b>${ks.map(k => `<span class="row" style="gap:2px"><img class="ico" alt="" src="${iconURL(k)}">${esc(ITEMS[k].name)}×${P[k]}</span>`).concat(extra).join('')}</div>`;
 }
 function openParty(forced) {
-  openSheet(`<h3>${forced ? '다음 동료를 골라요!' : '누구로 교체할까?'}</h3>${perksHtml()}${partyHtml()}${forced ? '' : '<button class="pb dk nt" id="pClose" style="width:100%">닫기</button>'}`, forced);
+  if (!forced && run && E.enemyMon(run) && !E.canSwitch(run, 0)) return toast('묶여 있어서 교체할 수 없어요', true);
+  openSheet(`<h3>${forced ? (run.needSwitch === 'pivot' ? '교체할 동료를 골라요!' : '다음 동료를 골라요!') : '누구로 교체할까?'}</h3>${perksHtml()}${partyHtml()}${forced ? '' : '<button class="pb dk nt" id="pClose" style="width:100%">닫기</button>'}`, forced);
   if (!forced) $('pClose').onclick = closeSheet;
   $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = () => {
     const i = +b.dataset.i, m = run.party[i];
@@ -662,7 +793,7 @@ $('bBag').onclick = () => {
 function afterCatch() {
   if (run.party.length < E.BAL.party) { E.addCaught(run); return showRewards(); }
   const nf = E.formOf(run.pendingCatch);
-  openSheet(`<h3>파티가 가득 찼어요</h3><p>${esc(nf.name)}와(과) 바꿀 동료를 고르거나 놓아주세요.</p>${partyHtml()}<button class="pb warn nt" id="pRelease" style="width:100%">${esc(nf.name)} 놓아주기</button>`, true);
+  openSheet(`<h3>파티가 가득 찼어요</h3><p>${josa(esc(nf.name), '과', '와')} 바꿀 동료를 고르거나 놓아주세요.</p>${partyHtml()}<button class="pb warn nt" id="pRelease" style="width:100%">${esc(nf.name)} 놓아주기</button>`, true);
   $('pRelease').onclick = () => { E.addCaught(run, -1); showRewards(); };
   $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = () => {
     const i = +b.dataset.i; E.addCaught(run, i);
@@ -700,7 +831,7 @@ function showRewards(regen = true) {
   $('rParty').onclick = () => {
     openSheet(`<h3>파티 <span style="font-size:12px;color:#6b5d44">누르면 다음 전투 선두</span></h3>${perksHtml()}${partyHtml()}<button class="pb dk nt" id="pBack" style="width:100%">돌아가기</button>`, true);
     $('pBack').onclick = () => showRewards(false);
-    $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = () => { const i = +b.dataset.i; if (run.party[i].hp <= 0) return toast('기절한 동료는 선두가 될 수 없어요', true); run.active = i; SFX.play('select'); toast(`${E.formOf(run.party[i]).name}이(가) 선두!`); showRewards(false); });
+    $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = () => { const i = +b.dataset.i; if (run.party[i].hp <= 0) return toast('기절한 동료는 선두가 될 수 없어요', true); run.active = i; SFX.play('select'); toast(`${josa(E.formOf(run.party[i]).name, '이', '가')} 선두!`); showRewards(false); });
   };
   $('rSkip').onclick = () => nextWave();
 }
@@ -905,8 +1036,9 @@ $('bHow').onclick = () => {
     <p>① 코스트 10 안에서 스타터를 골라요. 강한 캐릭터일수록 비싸요.</p>
     <p>② 일반 모드는 200층을 돌파하면 엔딩, 엔드리스는 끝없이 이어져요(50층마다 대형 보스). 지역이 바뀔 때마다 파티 체력과 상태이상이 전부 회복돼요.</p>
     <p>③ 5·15·25…층은 트레이너, 10의 배수 층은 지역 보스(보상에 레전더리 1칸 확정), 일반 모드 200층은 최종보스!</p>
-    <p>③-2 불꽃 기술은 화상, 전기·얼음은 마비, 식물은 잠듦, 그림자는 독을 걸 수 있어요(물·철·노말은 없음). 만능 연고·구급 상자로 고쳐요.</p>
-    <p>③-3 층을 시작할 때마다 16면 주사위를 굴려요. 판마다 좋은 면 8 · 나쁜 면 4 · 필드 4개가 정해지고, 나온 효과는 그 층 동안 이어져요. 화면의 주사위 칩을 누르면 16면을 모두 볼 수 있어요.</p>
+    <p>③-2 기술은 239개예요. 등급이 높을수록 좋고, 레벨이 되어야 배우고 쓸 수 있어요(일반 1 · 고급 15 · 희귀 30 · 영웅 50 · 전설 70, 전설은 전설 캐릭터만). 기술이 4개일 때 새 기술을 배우면 잊을 기술을 골라요.</p>
+    <p>③-3 화상·독·마비·잠듦·부패·동상 같은 상태이상과 출혈·과열·냉기·균열 같은 쌓이는 효과, 장판(비·꽃밭 등)이 있어요. '정보' 버튼이나 캐릭터 카드를 누르면 기술 설명과 지금 걸린 효과를 볼 수 있어요. 상태이상은 만능 연고·구급 상자로 고쳐요.</p>
+    <p>③-4 층을 시작할 때마다 16면 주사위를 굴려요. 판마다 좋은 면 8 · 나쁜 면 4 · 필드 4개가 정해지고, 나온 효과는 그 층 동안 이어져요. 화면의 주사위 칩을 누르면 16면을 모두 볼 수 있어요.</p>
     <p>④ 매 웨이브 뒤 보상 3개 중 1개를 골라요. 리롤할수록 비싸져요. 지닌 도구는 겹쳐서 강해져요. 보상 화면의 상점에서는 돈으로 상처약·부활 같은 회복 도구를 살 수 있어요.</p>
     <p>⑤ 야생 몬스터는 볼로 잡으면 이번 판 동안 동료가 돼요. 일반볼 1배, 에픽볼 2배, 레전더리볼은 99% 확률이에요. 스타터는 뽑기로만 늘어나요.</p>
     <p>⑤-2 보상은 일반 91.7% · 에픽 8% · 레전더리 0.3% 등급으로 나와요(네잎클로버로 레전더리 확률 상승). 뽑기 1회권은 일반, 5회권은 에픽, 10회권은 레전더리 보상이에요. 리롤은 할 때마다 비싸져요.</p>
@@ -919,4 +1051,4 @@ $('bHow').onclick = () => {
 };
 renderTitle();
 fitAll();
-window.__dot = { get run() { return run; }, E, SFX, scene, fx: { fxCast, fxHit, fxStatus, fxBuff, fxHeal, fxFaint, dmgNum, anim, hitStop, shake, fxAdd, now } };
+window.__dot = { get run() { return run; }, E, SFX, scene, openInfo, fx: { fxCast, fxHit, fxStatus, fxBuff, fxHeal, fxFaint, dmgNum, anim, hitStop, shake, fxAdd, now, fxCastStatus, fxDebuff, fxVol, fxGuard, fxField, fxTime } };

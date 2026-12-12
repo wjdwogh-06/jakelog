@@ -4,15 +4,9 @@ const D = require('../src/data.js');
 const E = require('../src/engine.js');
 
 function bestMoveIdx(run) {
-  const p = E.playerMon(run), e = E.enemyMon(run);
-  let bi = 0, bv = -1;
-  p.moves.forEach((id, i) => {
-    const mv = D.MOVES[id];
-    if (mv.buff) return;
-    const v = mv.pow * mv.acc * D.typeMult(mv.type, E.formOf(e).types) * (E.formOf(p).types.includes(mv.type) ? 1.5 : 1);
-    if (v > bv) { bv = v; bi = i; }
-  });
-  return bi;
+  // 엔진의 AI(적과 같은 판단)로 기술을 골라요
+  const id = E.aiChoice(run, 0, true), ms = E.movesOf(E.playerMon(run));
+  return Math.max(0, ms.indexOf(id));
 }
 function bestSwitch(run) {
   const e = E.enemyMon(run);
