@@ -108,16 +108,23 @@ function genGrid(form, frame) {
   return outlineGrid(g);
 }
 const BOSS_RECOLOR = { c: '#3b3a4e', C: '#2a2938', D: '#22212e', w: '#55546c', s: '#1d4fd8', S: '#2f6cf0', g: '#bcd4ff', e: '#ffffff', b: '#1d4fd8', B: '#16379a' };
+// 직접 그린 PNG 캐릭터 (96×96) → 색 격자
+function gridFromChar(key) {
+  const a = CHAR_ART[key];
+  return a.rows.map(r => [...r].map(ch => ch === '.' ? null : a.pal['0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!#$%&()*+,-/:;<=>?@[]^_{|}~'.indexOf(ch)]));
+}
 function gridsFor(formId) {
   const f = FORMS[formId];
+  if (f.img && typeof CHAR_ART !== 'undefined' && CHAR_ART[f.img]) { const g = gridFromChar(f.img); return [g, g]; }
   if (formId === 'boss') return gridFromArt('pc3', BOSS_RECOLOR);
   if (f.art && PC_ART.sprites[f.art]) return gridFromArt(f.art);
   return [genGrid(f, 0), genGrid(f, 1)];
 }
 function toCanvas(grid, mode) {
-  const c = document.createElement('canvas'); c.width = c.height = SP;
+  const N = grid.length;
+  const c = document.createElement('canvas'); c.width = c.height = N;
   const x = c.getContext('2d');
-  for (let y = 0; y < SP; y++) for (let i = 0; i < SP; i++) {
+  for (let y = 0; y < N; y++) for (let i = 0; i < N; i++) {
     const col = grid[y][i]; if (!col) continue;
     x.fillStyle = mode === 'white' ? '#ffffff' : mode === 'black' ? '#1a1622' : col;
     x.fillRect(i, y, 1, 1);
@@ -127,12 +134,22 @@ function toCanvas(grid, mode) {
 function sprite(formId) {
   if (!spriteCache[formId]) {
     const gs = gridsFor(formId);
-    spriteCache[formId] = { frames: gs.map(g => toCanvas(g)), white: toCanvas(gs[0], 'white'), url: null, blackUrl: null };
+    spriteCache[formId] = { frames: gs.map(g => toCanvas(g)), white: toCanvas(gs[0], 'white'), url: null, blackUrl: null, size: gs[0].length };
   }
   return spriteCache[formId];
 }
+// 큰 그림은 내용이 있는 부분만 정사각형으로 잘라서 (목록·카드에서 작아 보이지 않게)
+function cropSquare(c) {
+  if (c.width <= SP) return c;
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const n = Math.max(x1 - x0, y1 - y0) + 3, o = document.createElement('canvas'); o.width = o.height = n;
+  o.getContext('2d').drawImage(c, Math.round((x0 + x1) / 2 - n / 2), y1 + 2 - n, n, n, 0, 0, n, n);
+  return o;
+}
 function spriteURL(formId, black) {
   const s = sprite(formId);
-  if (black) return s.blackUrl || (s.blackUrl = toCanvas(gridsFor(formId)[0], 'black').toDataURL());
-  return s.url || (s.url = s.frames[0].toDataURL());
+  if (black) return s.blackUrl || (s.blackUrl = cropSquare(toCanvas(gridsFor(formId)[0], 'black')).toDataURL());
+  return s.url || (s.url = cropSquare(s.frames[0]).toDataURL());
 }

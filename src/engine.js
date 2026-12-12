@@ -13,7 +13,7 @@ const BAL = {
   money: w => 15 + w * 3,
   rerollCost: (w, n) => (10 + 2 * w) * (1 + n),
   interestCap: w => 60 + w * 12,
-  price: { potion: w => 25 + 2 * w, cube1: w => 10 + w },
+  price: { potion: w => 25 + 2 * w, gpotion: w => 45 + 3 * w, revive: w => 60 + 4 * w, salve: w => 20 + w, firstaid: w => 40 + 2 * w, cube1: w => 10 + w },
   catchBase: [0.6, 0.42, 0.28], catchSingle: 0.32, catchLegend: 0.08,
 };
 
@@ -546,7 +546,7 @@ function genRewards(run) {
 }
 function shopPrice(run, kind) {
   const w = run.wave, disc = 1 - 0.2 * (run.perks.coupon || 0);
-  const base = kind === 'reroll' ? BAL.rerollCost(w, run.rerolls) : kind === 'potion' ? BAL.price.potion(w) : BAL.price.cube1(w);
+  const base = kind === 'reroll' ? BAL.rerollCost(w, run.rerolls) : (BAL.price[kind] || BAL.price.cube1)(w);
   return Math.max(1, Math.round(base * disc));
 }
 // 아이템 적용. 실패하면 사유 문자열 반환

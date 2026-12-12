@@ -58,8 +58,10 @@ function layout(W, H) {
 }
 
 // ---------- 타이틀 ----------
+// 직접 그린 캐릭터는 처음 한 번 선물로 해금
+if (!meta.artGift) { for (const id of ART_LINES) if (!meta.unlocked.includes(id)) meta.unlocked.push(id); meta.artGift = 1; saveMeta(); }
 function renderTitle() {
-  $('metaLine').innerHTML = `<div><b>${meta.best}<small style="font-size:12px">/200</small></b><span>일반 최고 · 무한 ${meta.bestEndless || 0}</span></div><div><b>${meta.unlocked.length}<small style="font-size:12px">/50</small></b><span>보유 스타터</span></div><div><b>${pullsLeft()}</b><span>뽑기 가능 횟수</span></div>`;
+  $('metaLine').innerHTML = `<div><b>${meta.best}<small style="font-size:12px">/200</small></b><span>일반 최고 · 무한 ${meta.bestEndless || 0}</span></div><div><b>${meta.unlocked.length}<small style="font-size:12px">/${LINES.length}</small></b><span>보유 스타터</span></div><div><b>${pullsLeft()}</b><span>뽑기 가능 횟수</span></div>`;
   $('tixBadge').textContent = pullsLeft() ? pullsLeft() : '';
 }
 const tcx = $('titleCv').getContext('2d');
@@ -171,8 +173,8 @@ function drawMon(c, formId, side, t, L) {
   if (alpha <= 0 || scl <= 0) return;
   const bossNow = side === 1 && run && E.enemyMon(run) && E.enemyMon(run).boss;
   const big = bossNow ? (formId === 'boss' ? 3 : 2.5) : p.s;
-  const w = Math.round(32 * big * scl);
-  const art = FORMS[formId].art || formId === 'boss';
+  const w = s.size > SP ? Math.round(s.size * scl * (bossNow ? 1.25 : 1)) : Math.round(32 * big * scl);
+  const art = FORMS[formId].art || FORMS[formId].img || formId === 'boss';
   const frame = s.frames[art ? Math.floor(t / 400) % 2 : ((t + side * 900) % 3400 < 150 ? 1 : 0)];
   c.save(); c.globalAlpha = alpha;
   const x = Math.round(p.x - w / 2 + ox), y = Math.round(p.y - w + 2 + oy);
@@ -635,21 +637,28 @@ function afterCatch() {
 let rewards = [];
 function showRewards(regen = true) {
   if (regen) { rewards = E.genRewards(run); if (rewards.some(id => ITEMS[id].tier >= 2)) setTimeout(() => SFX.play('level'), 200); }
-  const w = run.wave, free = (run.perks.freeroll || 0) + (run.fxFree || 0), rc = free ? 0 : E.shopPrice(run, 'reroll'), pp = E.shopPrice(run, 'potion'), cp = E.shopPrice(run, 'cube1');
+  const w = run.wave, free = (run.perks.freeroll || 0) + (run.fxFree || 0), rc = free ? 0 : E.shopPrice(run, 'reroll');
+  const SHOP = [['potion', '상처약'], ['gpotion', '좋은 상처약'], ['revive', '기상 알람'], ['salve', '만능 연고'], ['firstaid', '구급 상자'], ['cube1', '일반볼']];
+  const hurt = run.party.some(m => m.hp > 0 && m.hp < E.maxHp(m)), dead = run.party.some(m => m.hp <= 0);
   openSheet(`<div class="rwHead"><b>웨이브 ${w} 클리어!</b><span class="row"><img class="ico" alt="" src="${iconURL('coin')}"><b style="font-size:15px">${run.money}</b></span></div>
     <p style="margin:-4px 0 8px;color:#6b5d44">보상 ${rewards.length}개 중 1개를 골라요 · ${E.tierOdds(run).map((v, i) => `${TIER_NAMES[i]} ${+v.toFixed(1)}%`).join(' · ')}${run.wave % 10 === 0 ? ' · <b style="color:#b07a00">보스 보상: 레전더리 1칸 확정</b>' : ''}</p>
     <div class="rw">${rewards.map((id, i) => { const it = ITEMS[id], col = TIER_COLORS[it.tier]; return `<button class="pb rwi nt ${it.tier === 2 ? 'leg' : ''}" data-r="${i}" style="box-shadow:inset 0 var(--p) 0 var(--wh),inset 0 calc(-2*var(--p)) 0 ${col}"><span class="ic" style="background:${mix(col, '#ffffff', 0.55)}"><img class="pix" alt="" src="${iconURL(id)}"></span><span><b>${esc(it.name)}</b><span class="tier" style="background:${col}">${TIER_NAMES[it.tier]}</span><small>${esc(it.desc)}${it.party ? ` (지금 ${run.perks[id] || 0}/${it.party})` : ''}</small></span></button>`; }).join('')}</div>
     <div class="shop">
       <button class="pb nt" id="rReroll" ${run.money < rc ? 'disabled' : ''}>${free ? `<img class="pix" alt="" src="${iconURL('freeroll')}">무료 리롤 ×${free}` : `리롤 ${rc}원`}</button>
       <button class="pb nt" id="rParty">파티 보기</button>
-      <button class="pb nt" id="rPotion" ${run.money < pp ? 'disabled' : ''}><img class="pix" alt="" src="${iconURL('potion')}">상처약 ${pp}</button>
-      <button class="pb nt" id="rCube" ${run.money < cp ? 'disabled' : ''}><img class="pix" alt="" src="${iconURL('cube')}">일반볼 ${cp}</button>
     </div>
+    <div class="shopT">상점 <small>회복·부활은 돈으로 살 수 있어요 · 몇 번이든 구매 가능</small></div>
+    <div class="shopG">${SHOP.map(([id, nm]) => { const pr = E.shopPrice(run, id), need = id === 'revive' ? dead : ['potion', 'gpotion'].includes(id) ? hurt : true; return `<button class="pb nt sbuy ${need ? '' : 'dim'}" data-buy="${id}" ${run.money < pr ? 'disabled' : ''}><img class="pix" alt="" src="${iconURL(id === 'cube1' ? 'cube' : id)}"><span><b>${nm}</b><small>${pr}원</small></span></button>`; }).join('')}</div>
     <button class="pb dk nt" id="rSkip" style="width:100%;margin-top:6px">보상 없이 다음 웨이브</button>`, true);
   $('sheet').querySelectorAll('[data-r]').forEach(b => b.onclick = () => { SFX.play('select'); takeReward(rewards[+b.dataset.r]); });
   $('rReroll').onclick = () => { if (run.fxFree) run.fxFree--; else if (free) run.perks.freeroll--; else { run.money -= rc; run.rerolls++; } renderHud(); SFX.play('reroll'); showRewards(true); };
-  $('rPotion').onclick = () => pickTarget('potion', false, pp);
-  $('rCube').onclick = () => { run.money -= cp; run.bag.cube++; renderHud(); SFX.play('coin'); toast('일반볼 +1'); showRewards(false); };
+  $('sheet').querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
+    const id = b.dataset.buy, pr = E.shopPrice(run, id);
+    if (run.money < pr) return toast('돈이 모자라요', true);
+    if (id === 'cube1') { run.money -= pr; run.bag.cube++; renderHud(); SFX.play('coin'); toast('일반볼 +1'); return showRewards(false); }
+    if (id === 'firstaid') { if (!run.party.some(m => m.status)) return toast('상태이상인 동료가 없어요', true); run.money -= pr; E.applyItem(run, 'firstaid', null); renderHud(); renderCard(0); SFX.play('heal'); toast('파티 전원의 상태이상을 고쳤어요'); return showRewards(false); }
+    pickTarget(id, false, pr);
+  });
   $('rParty').onclick = () => {
     openSheet(`<h3>파티 <span style="font-size:12px;color:#6b5d44">누르면 다음 전투 선두</span></h3>${perksHtml()}${partyHtml()}<button class="pb dk nt" id="pBack" style="width:100%">돌아가기</button>`, true);
     $('pBack').onclick = () => showRewards(false);

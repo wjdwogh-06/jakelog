@@ -1,11 +1,30 @@
 """src/ 의 모듈들을 합쳐서 index.html 한 파일로 만든다.  사용법: python3 build.py"""
-import re, pathlib
+import re, pathlib, json
+from PIL import Image
 ROOT = pathlib.Path(__file__).resolve().parent
 rd = lambda p: (ROOT / p).read_text(encoding='utf-8')
 t = rd('src/template.html')
 # node 테스트용 module.exports 줄은 브라우저 빌드에서 뺀다
 strip = lambda s: re.sub(r"\nif \(typeof module !== 'undefined'\).*\n?$", "\n", s.rstrip() + "\n")
-rep = {'/*DATA*/': strip(rd('src/data.js')), '/*ENGINE*/': strip(rd('src/engine.js')),
+def char_art():
+    # art/characters/*.png → {이름: {w, h, pal: [색...], rows: [문자열...]}} (팔레트 인덱스를 문자 하나로)
+    keys = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!#$%&()*+,-/:;<=>?@[]^_{|}~'
+    out = {}
+    for f in sorted((ROOT / 'art' / 'characters').glob('*.png')):
+        im = Image.open(f).convert('RGBA'); w, h = im.size; px = im.load(); pal = []; rows = []
+        for y in range(h):
+            r = ''
+            for x in range(w):
+                c = px[x, y]
+                if c[3] < 128: r += '.'; continue
+                hx = '#%02x%02x%02x' % c[:3]
+                if hx not in pal: pal.append(hx)
+                r += keys[pal.index(hx)]
+            rows.append(r)
+        assert len(pal) <= len(keys), f.name
+        out[f.stem] = {'w': w, 'h': h, 'pal': pal, 'rows': rows}
+    return json.dumps(out, separators=(',', ':'))
+rep = {'/*CHARART*/': char_art(), '/*DATA*/': strip(rd('src/data.js')), '/*ENGINE*/': strip(rd('src/engine.js')),
        '/*PCART*/': rd('art/pc_sprites.json'), '/*PIXEL*/': rd('src/pixel.js'), '/*AUDIO*/': rd('src/audio.js'),
        '/*SPRITES*/': rd('src/sprites.js'), '/*SCENES*/': rd('src/scenes.js'), '/*UI*/': rd('src/ui.js'), '/*DICE*/': rd('src/dice.js')}
 for k, v in rep.items():

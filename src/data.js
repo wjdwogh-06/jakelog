@@ -51,9 +51,9 @@ const ROLE_W = {
 const LINES_RAW = [
   // --- 3단 진화 15종 ---
   [['삐삐컴', '안테컴', '서버타워'], ['elec'], 3, 'bal', [16, 32], 'pc'],
-  [['불씨톨', '불꽃용사', '화염기사왕'], ['fire'], 3, 'atk', [16, 34]],
+  [['불씨톨', '불꽃전사', '화염기사왕'], ['fire'], 3, 'atk', [16, 34]],
   [['토스트링', '투덜토스트', '버터성기사'], ['sweet'], 3, 'tank', [16, 33]],
-  [['레몬알', '시큼유자', '유자공작'], ['leaf', 'sweet'], 2, 'spd', [15, 31]],
+  [['레몬알', '시큼유자', '유자백작'], ['leaf', 'sweet'], 2, 'spd', [15, 31]],
   [['콘아이스', '녹는마법사', '빙수대마법사'], ['sweet', 'water'], 3, 'atk', [17, 34]],
   [['물방울톡', '주전자군', '보일러장군'], ['water'], 3, 'bulk', [16, 32]],
   [['새싹콩', '콩나물전사', '거목콩왕'], ['leaf'], 3, 'tank', [16, 32]],
@@ -103,7 +103,15 @@ const LINES_RAW = [
   [['태양토스터'], ['fire', 'sweet'], 8, 'atk'],
   [['심연서버'], ['elec', 'shadow'], 8, 'bal'],
   [['세계수'], ['leaf', 'water'], 8, 'bulk'],
+  // --- 직접 그린 도트 캐릭터 (art/characters/*.png, 96×96) — 지금은 단일형, 진화 그림이 생기면 단계 추가 ---
+  [['불꽃용사'], ['fire'], 4, 'atk', [], 'img:flame_knight'],
+  [['양말도적'], ['shadow'], 3, 'spd', [], 'img:sock_rogue'],
+  [['유자공작'], ['leaf', 'sweet'], 4, 'bal', [], 'img:yuzu_duke'],
+  [['망토 뱀파이어'], ['shadow'], 5, 'atk', [], 'img:vampire'],
+  [['초보 모험가'], ['leaf'], 2, 'bal', [], 'img:novice_adventurer'],
 ];
+// 직접 그린 도트 캐릭터 라인 번호
+const ART_LINES = [50, 51, 52, 53, 54];
 // ===== 상태이상 =====
 const STATUS = {
   psn: { name: '독', color: '#9b59d6' }, brn: { name: '화상', color: '#e8603c' },
@@ -129,11 +137,12 @@ const LINES = LINES_RAW.map((r, i) => {
   const [names, types, cost, role, evo = [], art] = r;
   const kind = cost === 8 ? 'L' : names.length === 1 ? '1' : String(names.length);
   return {
-    id: i, kind, types, cost, role, evo, art: art || null,
+    id: i, kind, types, cost, role, evo, art: art && !art.startsWith('img:') ? art : null,
     forms: names.map((name, st) => ({
       id: `${i}-${st}`, line: i, stage: st, name, types,
       base: makeStats(stageBST(kind, cost, st), role),
-      art: art ? `${art}${st + 1}` : null,
+      art: art && !art.startsWith('img:') ? `${art}${st + 1}` : null,
+      img: art && art.startsWith('img:') ? art.slice(4) : null,
     })),
   };
 });
@@ -150,21 +159,21 @@ const START_UNLOCKED = [0, 1, 2, 5, 6, 7, 19, 23, 29];
 // pool: 등장 캐릭터(라인 번호) — c 흔함 / u 가끔 / r 드묾 / s 아주 드묾(전설, 21웨이브부터)
 const BIOMES = [
   { name: '햇살초원', art: 'meadow', types: ['leaf', 'water', 'sweet'], sky: ['#9fd9f2', '#d6f1e0'], ground: '#7cc46a', ground2: '#5aa04e',
-    pos: [50, 120], next: [[1, 1], [3, 0.5], [6, 0.15]], pool: { c: [6, 25, 5, 23, 33], u: [3, 12, 17, 1], r: [38, 43, 45], s: [49] } },
+    pos: [50, 120], next: [[1, 1], [3, 0.5], [6, 0.15]], pool: { c: [6, 25, 5, 23, 33, 54], u: [3, 12, 17, 1], r: [38, 43, 45], s: [49] } },
   { name: '부엌마을', art: 'kitchen', types: ['sweet', 'fire'], sky: ['#f7c9a0', '#fbe6c8'], ground: '#c98f5f', ground2: '#a8714a',
-    pos: [150, 35], next: [[2, 1], [5, 0.5], [6, 0.15]], pool: { c: [2, 9, 16, 31, 21], u: [10, 19, 14, 4], r: [39, 42], s: [47] } },
+    pos: [150, 35], next: [[2, 1], [5, 0.5], [6, 0.15]], pool: { c: [2, 9, 16, 31, 21], u: [10, 19, 14, 4, 52], r: [39, 42], s: [47] } },
   { name: '고물상', art: 'junk', types: ['elec', 'fire'], sky: ['#a9b4c2', '#d9d2c0'], ground: '#8d8574', ground2: '#6d6656',
-    pos: [150, 120], next: [[4, 1], [5, 0.5], [7, 0.15]], pool: { c: [8, 20, 15, 34], u: [0, 24, 26, 10], r: [35, 46], s: [] } },
+    pos: [150, 120], next: [[4, 1], [5, 0.5], [7, 0.15]], pool: { c: [8, 20, 15, 34], u: [0, 24, 26, 10, 51], r: [35, 46], s: [] } },
   { name: '깊은 물가', art: 'sea', types: ['water', 'shadow'], sky: ['#3f6f9e', '#8ec3d6'], ground: '#d9c79a', ground2: '#b8a57d',
     pos: [50, 205], next: [[4, 1], [0, 0.5], [7, 0.2, -40]], pool: { c: [5, 23, 17, 32, 11], u: [28, 14, 4], r: [37, 41, 43], s: [] } },
   { name: '그림자숲', art: 'forest', types: ['shadow', 'leaf'], sky: ['#1e1a33', '#44507a'], ground: '#3e5a3e', ground2: '#2b4030',
-    pos: [150, 205], next: [[3, 1], [2, 0.5], [7, 0.15]], pool: { c: [7, 18, 22, 29], u: [13, 12, 25, 11], r: [40, 45], s: [49] } },
+    pos: [150, 205], next: [[3, 1], [2, 0.5], [7, 0.15]], pool: { c: [7, 18, 22, 29], u: [13, 12, 25, 11, 51], r: [40, 45, 53], s: [49] } },
   { name: '용암계곡', art: 'lava', types: ['fire', 'elec'], sky: ['#2a0f18', '#b8402a'], ground: '#5a2f26', ground2: '#3d1f1a',
-    pos: [250, 35], next: [[2, 1], [1, 0.5], [6, 0.2]], pool: { c: [10, 26, 1, 19], u: [31, 8, 42], r: [36, 46], s: [47] } },
+    pos: [250, 35], next: [[2, 1], [1, 0.5], [6, 0.2]], pool: { c: [10, 26, 1, 19], u: [31, 8, 42, 50], r: [36, 46], s: [47] } },
   { name: '사탕공장', art: 'candy', rare: true, types: ['sweet', 'elec'], sky: ['#f7b8d6', '#fff0f6'], ground: '#e7a3c3', ground2: '#c77fa5',
-    pos: [50, 35], next: [[1, 1], [0, 0.5]], pool: { c: [27, 21, 9, 3], u: [4, 33, 39, 2], r: [44], s: [47] } },
+    pos: [50, 35], next: [[1, 1], [0, 0.5]], pool: { c: [27, 21, 9, 3], u: [4, 33, 39, 2], r: [44, 52], s: [47] } },
   { name: '한밤의 서버룸', art: 'server', rare: true, types: ['shadow', 'elec'], sky: ['#1d1a36', '#3d3570'], ground: '#3a3f5c', ground2: '#2a2e45',
-    pos: [250, 160], next: [[4, 1], [2, 0.5]], pool: { c: [24, 30, 15, 18], u: [0, 28, 13], r: [35, 40], s: [48] } },
+    pos: [250, 160], next: [[4, 1], [2, 0.5]], pool: { c: [24, 30, 15, 18], u: [0, 28, 13], r: [35, 40, 53], s: [48] } },
 ];
 const TRAINERS = ['요리사 민지', '고물장수 철수', '등산가 보람', '낚시꾼 태오', '해커 유나', '마법학도 하린', '경비원 동석', '제빵사 수아'];
 
@@ -265,4 +274,4 @@ for (const t of ['fire', 'water', 'leaf', 'elec', 'sweet', 'shadow'])
 const DICE_MIX = { good: 8, bad: 4, field: 4 };   // 판마다 주사위 16면 구성 (32종 중에서 뽑음)
 const DICE_KIND = { good: { name: '좋음', color: '#2c8a4e' }, bad: { name: '나쁨', color: '#c0392b' }, field: { name: '필드', color: '#1f8a99' } };
 
-if (typeof module !== 'undefined') module.exports = { DICE_FX, DICE_MIX, DICE_KIND, STATUS, STATUS_BY_TYPE, TYPES, STRONG, typeMult, MOVES, LINES, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, lineGrade };
+if (typeof module !== 'undefined') module.exports = { ART_LINES, DICE_FX, DICE_MIX, DICE_KIND, STATUS, STATUS_BY_TYPE, TYPES, STRONG, typeMult, MOVES, LINES, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, lineGrade };
