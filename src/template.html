@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>도트로그 초안</title>
-<meta name="claude:search" content="도트로그는 포켓로그 같은 웨이브식 로그라이트 몬스터 배틀 게임의 플레이 가능한 초안입니다. 코스트 10 안에서 스타터를 골라 50웨이브를 돌파하며, 몬스터를 잡고 아이템을 모아 진화시킵니다. 세로 화면에 맞춘 픽셀 도트 UI와 칩튠 효과음, 50종의 도트 캐릭터가 등장합니다.">
+<meta name="claude:search" content="도트로그는 웨이브식 로그라이트 몬스터 배틀 게임의 플레이 가능한 초안입니다. 코스트 10 안에서 스타터를 골라 200층을 돌파하며, 매 층 16면 주사위 효과 속에서 몬스터를 잡고 아이템을 모아 진화시킵니다. 세로 화면에 맞춘 픽셀 도트 UI와 칩튠 효과음.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri/dist/galmuri.css">
 <style>
 /* VOICE 장난스럽고 레트로한 휴대용 게임기
@@ -70,12 +70,24 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .badge{position:absolute;top:-2px;right:2px;font:10px/1 var(--f);background:var(--red);color:#fff;padding:3px 4px;border:2px solid var(--ink)}
 .badge:empty{display:none}
 .tBtns .pb{font-size:13px;padding-inline:4px}
+.cont{width:100%;min-height:58px;justify-content:flex-start;gap:8px;text-align:left}.cont[hidden]{display:none}
+.cont b{display:block;font:18px/1.1 var(--F)}.cont small{display:block;font-size:12px;opacity:.85;margin-top:2px}
+.cpt{display:flex;flex:none}.cpt img{width:34px;height:34px;margin-right:-6px}
+/* 설정 */
+.setT{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.setR{display:flex;flex-direction:column;gap:4px}.setR>span{font-size:13px}
+.opt3{display:flex;border:2px solid var(--ink)}
+.opt3 button{flex:1;min-height:38px;background:var(--cr);color:var(--ink);border:0;border-left:2px solid var(--ink);font:14px var(--F)}
+.opt3 button:first-child{border-left:0}.opt3 button.on{background:var(--teal);box-shadow:inset 0 -3px 0 var(--teal2)}
+.sNote{font-size:11px;opacity:.75;margin:6px 0}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
 </style>
 <section class="screen on" id="sTitle">
-  <div class="tStage pd nt" id="tStage"><canvas id="titleCv"></canvas><div class="press">▶ 화면을 누르면 시작</div></div>
+  <div class="tStage pd nt" id="tStage"><canvas id="titleCv"></canvas></div>
   <div class="meta pf nt" id="metaLine"></div>
+  <button class="pb go cont nt" id="bCont" hidden></button>
   <div class="tMain"><button class="pb go nt" id="bNew">새 모험 시작</button><button class="pb gold nt" id="bGacha"><img class="ico" alt="" id="icTicket">뽑기<span class="badge" id="tixBadge"></span></button></div>
-  <div class="tBtns"><button class="pb nt" id="bChart">상성표</button><button class="pb nt" id="bMap0">지도</button><button class="pb nt" id="bHow">방법</button><button class="pb dk nt" id="bSnd0">소리</button></div>
+  <div class="tBtns"><button class="pb nt" id="bChart">상성표</button><button class="pb nt" id="bMap0">지도</button><button class="pb nt" id="bHow">방법</button><button class="pb dk nt" id="bSet">⚙ 설정</button></div>
 </section>
 
 <!-- ===== 스타터 선택 ===== -->
@@ -211,7 +223,7 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
     <button class="wv" id="bMap" aria-label="지도 보기"><b id="hWave">1</b><small id="hMax">/200</small><div id="hBiome"></div></button>
     <div class="pips" id="pips"></div>
     <div class="res"><span><img alt="" id="icCoin"><b id="hMoney">0</b></span><span><img alt="" id="icCube"><b id="hCube">0</b></span></div>
-    <button class="ib" id="bSnd" aria-label="소리">♪</button>
+    <button class="ib" id="bSnd" aria-label="설정">⚙</button>
   </div>
   <div class="stage pd nt" id="stage">
     <canvas id="cv"></canvas>

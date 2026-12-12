@@ -19,12 +19,14 @@ const BAL = {
 };
 
 function mulberry32(a) {
-  return function () {
+  const f = function () {
     a |= 0; a = a + 0x6D2B79F5 | 0;
     let t = Math.imul(a ^ a >>> 15, 1 | a);
     t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
     return ((t ^ t >>> 14) >>> 0) / 4294967296;
   };
+  f.state = v => (v === undefined ? a | 0 : (a = v | 0));   // 저장·불러오기용
+  return f;
 }
 const pick = (rng, arr) => arr[Math.floor(rng() * arr.length)];
 function wpick(rng, items, wfn) {
@@ -524,10 +526,17 @@ function rollTier(run) {
   return r < o[2] ? 2 : r < o[2] + o[1] ? 1 : 0;
 }
 function rewardCount(run) { return Math.max(2, 3 + Math.min(3, run.perks.basket || 0) + (fx(run, 'bonus') ? 1 : 0) - (fx(run, 'stingy') ? 1 : 0)); }
+// 지금 쓸 대상이 없는 회복 도구는 보상에 안 나와요 (예: 상태이상이 없는데 만능 연고)
+const NEEDS = {
+  salve: m => m.hp > 0 && m.status, firstaid: m => m.hp > 0 && m.status, revive: m => m.hp <= 0,
+  potion: m => m.hp > 0 && m.hp < maxHp(m), gpotion: m => m.hp > 0 && m.hp < maxHp(m), spotion: m => m.hp > 0 && m.hp < maxHp(m),
+  rest: m => m.hp > 0 && m.hp < maxHp(m), fullheal: m => m.hp > 0 && m.hp < maxHp(m),
+};
 function itemAvailable(run, id) {
   const it = D.ITEMS[id];
   if (it.noPool) return false;
   if (it.party && (run.perks[id] || 0) >= it.party) return false;
+  if (NEEDS[id] && !run.party.some(NEEDS[id])) return false;
   return true;
 }
 function genRewards(run) {
@@ -602,6 +611,25 @@ function applyItem(run, id, idx) {
   return ev;
 }
 
-const ENGINE = { BAL, mulberry32, newMon, maxHp, stat, formOf, learnset, nextForm, newRun, startWave, act, addCaught,
+// ---------- 판 저장 · 불러오기 ----------
+// 층을 시작하기 직전에 저장해요. 불러오면 같은 난수 상태에서 그 층을 다시 시작해요.
+const SAVE_VER = 1;
+function packRun(run) {
+  const o = JSON.parse(JSON.stringify(run));
+  o.rngState = run.rng.state(); o.saveV = SAVE_VER;
+  return JSON.stringify(o);
+}
+function unpackRun(str) {
+  let o;
+  try { o = JSON.parse(str); } catch (e) { return null; }
+  if (!o || o.saveV !== SAVE_VER || !Array.isArray(o.party) || !o.party.length) return null;
+  const mons = [...o.party, ...(o.enemy || [])];
+  if (mons.some(m => !D.FORMS[m.formId]) || !D.BIOMES[o.biome]) return null;   // 캐릭터·지역 목록이 바뀐 옛 저장
+  o.rng = mulberry32(o.rngState); delete o.rngState; delete o.saveV;
+  UID = Math.max(UID, ...mons.map(m => m.uid || 0)) + 1;
+  return o;
+}
+
+const ENGINE = { BAL, packRun, unpackRun, mulberry32, newMon, maxHp, stat, formOf, learnset, nextForm, newRun, startWave, act, addCaught,
   genRewards, applyItem, shopPrice, rewardCount, tierOdds, effMult, rollDie, buildDie, curBiome, biomeOptions, pickBiome, isTransition, waveKind, alive, enemyMon, playerMon, checkEvolutions, typeMult: D.typeMult };
 if (typeof module !== 'undefined') module.exports = ENGINE;

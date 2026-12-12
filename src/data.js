@@ -47,7 +47,7 @@ const MOVES = {
   shadow1: { name: '그림자손톱', type: 'shadow', pow: 40, acc: 100 }, shadow2: { name: '어둠찌르기', type: 'shadow', pow: 70, acc: 95 }, shadow3: { name: '심연', type: 'shadow', pow: 105, acc: 85 },
 };
 
-// ===== 캐릭터 50종 (진화 라인) =====
+// ===== 캐릭터 (진화 라인) =====
 // [형태 이름들, 타입, 코스트, 역할, 진화레벨]
 // 역할: bal 균형 / atk 공격형 / tank 탱커 / spd 스피드 / bulk 체력형
 const ROLE_W = {

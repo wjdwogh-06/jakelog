@@ -128,6 +128,12 @@ const SFX = (() => {
     play(name) { if (mode < 1) return; if (!ensure()) return; try { S[name] && S[name](); } catch (e) {} },
     bgm(name) { wantTrack = name; if (!name) { track = null; return; } if (ctx) startTrack(name); },
     get mode() { return mode; },
+    setMode(m) {
+      mode = Math.max(0, Math.min(2, m | 0));
+      try { localStorage.setItem('dotrogue_sound', mode); } catch (e) {}
+      ensure(); applyMode(); if (wantTrack) startTrack(wantTrack);
+      return mode;
+    },
     cycle() {
       mode = (mode + 2) % 3; // 2 → 1 → 0 → 2
       try { localStorage.setItem('dotrogue_sound', mode); } catch (e) {}

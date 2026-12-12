@@ -3,7 +3,13 @@ const E = ENGINE;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
-let speed = 1;
+// ---------- 설정 (이 기기에 저장) ----------
+const GAME_VER = 'v0.15';
+const CFG_KEY = 'dotrogue_cfg';
+const cfg = Object.assign({ speed: 1, text: 'normal', fx: true, vib: true, dice: 'full' }, (() => { try { return JSON.parse(localStorage.getItem(CFG_KEY)) || {}; } catch (e) { return {}; } })());
+const saveCfg = () => { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {} };
+let speed = [1, 2, 3].includes(cfg.speed) ? cfg.speed : 1;
+const buzz = ms => { if (cfg.vib && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} };
 const wait = ms => new Promise(r => setTimeout(r, ms / speed));
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const hex = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16));
@@ -29,10 +35,9 @@ $('ov').addEventListener('click', e => { if (e.target.id === 'ov' && !sheetLocke
 // ---------- 소리 ----------
 document.addEventListener('pointerdown', () => SFX.unlock(), { passive: true });
 document.addEventListener('click', e => { if (e.target.closest('.pb:not(.mv):not(.rwi), .cell, .ft, .ib')) SFX.play('blip'); });
-const SND_LABEL = ['소리 끔', '효과음만', '소리 켬'], SND_ICON = ['✕', '효', '♪'];
-function renderSnd() { $('bSnd').textContent = SND_ICON[SFX.mode]; $('bSnd0').textContent = SND_LABEL[SFX.mode]; }
-$('bSnd').onclick = $('bSnd0').onclick = () => { SFX.cycle(); renderSnd(); SFX.play('select'); };
-renderSnd();
+// 전투 화면 오른쪽 위 ⚙: 설정 + 타이틀로 나가기
+$('bSnd').onclick = () => { if (busy || $('ov').classList.contains('on')) return; SFX.play('select'); openSettings(true); };
+$('bSet').onclick = () => { SFX.play('select'); openSettings(false); };
 SFX.bgm('title');
 
 // ---------- 정수배 픽셀 캔버스 ----------
@@ -68,7 +73,13 @@ for (const id of ART_LINES) if (!meta.artGot.includes(id)) { meta.artGot.push(id
 function renderTitle() {
   $('metaLine').innerHTML = `<div><b>${meta.best}<small style="font-size:12px">/200</small></b><span>일반 최고 · 무한 ${meta.bestEndless || 0}</span></div><div><b>${meta.unlocked.length}<small style="font-size:12px">/${LINES.length}</small></b><span>보유 스타터</span></div><div><b>${pullsLeft()}</b><span>뽑기 가능 횟수</span></div>`;
   $('tixBadge').textContent = pullsLeft() ? pullsLeft() : '';
+  const sv = savedRun();
+  $('bCont').hidden = !sv;
+  if (sv) $('bCont').innerHTML = `<span class="cpt">${sv.party.slice(0, 3).map(m => `<img class="pix" alt="" src="${spriteURL(m.formId, false, m.shiny)}">`).join('')}</span><span><b>▶ 이어하기</b><small>${sv.wave + 1}층부터 · ${esc(BIOMES[sv.biome].name)} · ${sv.mode === 'classic' ? '일반 모드' : '엔드리스'}</small></span>`;
+  $('bNew').textContent = sv ? '새 모험' : '새 모험 시작';
+  $('bNew').classList.toggle('go', !sv);
 }
+$('bCont').onclick = () => continueRun();
 const tcx = $('titleCv').getContext('2d');
 function drawTitle(t) {
   const { W, H } = titleDim, c = tcx; c.imageSmoothingEnabled = false;
@@ -82,7 +93,6 @@ function drawTitle(t) {
     c.drawImage(s.frames[f], x, y, w, w);
   });
 }
-$('tStage').onclick = () => $('bNew').click();
 
 // ---------- 스타터 선택 ----------
 let picks = [], infoLine = 0, filter = 'all';
@@ -137,12 +147,23 @@ $('startGrid').addEventListener('click', e => {
 const cv = $('cv'), cx = cv.getContext('2d');
 const scene = { enemy: null, player: null, ev: true, pv: true, anims: [], fx: [], floats: [], cube: null, biome: 0, shake: null, flash: null, wipe: null, warn: null };
 let run = null, busy = false;
+// ---------- 판 이어하기: 층을 시작할 때마다 이 기기에 저장 ----------
+const RUN_KEY = 'dotrogue_run';
+const saveRunNow = () => { try { localStorage.setItem(RUN_KEY, E.packRun(run)); } catch (e) {} };
+const clearRunSave = () => { try { localStorage.removeItem(RUN_KEY); } catch (e) {} };
+function savedRun() {
+  let str = null; try { str = localStorage.getItem(RUN_KEY); } catch (e) {}
+  if (!str) return null;
+  const r = E.unpackRun(str);
+  if (!r) clearRunSave();   // 버전이 바뀌어 못 쓰는 저장은 지워요
+  return r;
+}
 const L_ = () => layout(stageDim.W, stageDim.H);
 function anim(side, type, dur) { scene.anims.push({ side, type, t0: performance.now(), dur: dur / speed }); }
 const now = () => performance.now();
 function floatText(side, text, color, dy = 0) { const p = L_()[side]; scene.floats.push({ x: p.x, y: p.y - 32 * p.s - 6 + dy, text, color, t0: now(), dur: 950 / speed }); }
-function shake(mag, dur) { scene.shake = { t0: now(), dur: dur / speed, mag }; }
-function flash(col, dur) { scene.flash = { t0: now(), dur: dur / speed, col }; }
+function shake(mag, dur) { if (!cfg.fx) return; scene.shake = { t0: now(), dur: dur / speed, mag }; }
+function flash(col, dur) { if (!cfg.fx) return; scene.flash = { t0: now(), dur: dur / speed, col }; }
 function target(side) { const p = L_()[side]; return { x: p.x, y: p.y - 16 * p.s }; }
 function fxProjectile(type, from) {
   if (type === 'normal' || type === 'elec') return;
@@ -371,9 +392,9 @@ function say(text) {
     const el = $('logText'); $('dlg').classList.remove('idle');
     if (typing) typing.finish();
     const ch = [...text];
-    if (speed >= 3 || !text) { el.textContent = text; res(); return; }
+    if (speed >= 3 || !text || cfg.text === 'instant') { el.textContent = text; res(); return; }
     let i = 0; el.textContent = '';
-    const id = setInterval(() => { i++; el.textContent = ch.slice(0, i).join(''); if (i % 2 === 0) SFX.play('text'); if (i >= ch.length) done(); }, 22 / speed);
+    const id = setInterval(() => { i++; el.textContent = ch.slice(0, i).join(''); if (i % 2 === 0) SFX.play('text'); if (i >= ch.length) done(); }, 22 / speed / (cfg.text === 'fast' ? 2.5 : 1));
     const done = () => { clearInterval(id); el.textContent = text; typing = null; res(); };
     typing = { finish: done };
   });
@@ -406,13 +427,14 @@ async function playEvents(evs) {
         fxImpact(scene.lastType || 'normal', ev.side, big); anim(ev.side, 'shake', 400);
         SFX.play(ev.eff > 1 ? 'super' : ev.eff < 1 ? 'weak' : 'hit'); if (ev.crit) { SFX.play('crit'); flash('#ffffff', 180); }
         shake(ev.eff > 1 ? 4 : ev.crit ? 3 : 2, ev.eff > 1 ? 360 : 240);
+        if (ev.eff > 1 || ev.crit) buzz(ev.side === 0 ? 45 : 20);
         floatText(ev.side, '-' + ev.dmg, ev.eff > 1 ? '#ffe45c' : ev.eff < 1 ? '#b9b3c6' : '#ffffff');
         if (ev.crit) floatText(ev.side, 'CRIT!', '#ff8a5a', -14);
         await tweenHp(ev.side, ev.hp); await wait(120); break;
       }
       case 'buff': await say(ev.text); SFX.play('buff'); fxSparkleUp(ev.side); floatText(ev.side, 'UP!', '#4fd6c0'); await wait(500); break;
       case 'heal': await say(ev.text); SFX.play('heal'); fxSparkleUp(ev.side); floatText(ev.side, '+', '#5fd38a'); await tweenHp(ev.side, ev.hp); await wait(200); break;
-      case 'faint': await say(ev.text); SFX.play('faint'); anim(ev.side, 'faint', 600); await wait(750); if (ev.side === 1) scene.ev = false; else scene.pv = false; break;
+      case 'faint': if (ev.side === 0) buzz(90); await say(ev.text); SFX.play('faint'); anim(ev.side, 'faint', 600); await wait(750); if (ev.side === 1) scene.ev = false; else scene.pv = false; break;
       case 'level': await say(ev.text); SFX.play('level'); if (E.playerMon(run).uid === ev.uid) { renderCard(0); floatText(0, 'LV UP!', '#f2c230'); } await wait(450); break;
       case 'xp': if (E.playerMon(run).hp > 0) renderCard(0); break;
       case 'send':
@@ -568,6 +590,7 @@ function chooseNextBiome() {
 
 // ---------- 진행 ----------
 async function beginRun() {
+  clearRunSave();
   const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
   run = E.newRun(picks.slice(), seed, meta.mode || 'classic');
   meta.runs++; saveMeta();
@@ -576,6 +599,7 @@ async function beginRun() {
 }
 async function nextWave() {
   closeSheet();
+  saveRunNow();
   if (E.isTransition(run.wave + 1)) await chooseNextBiome();
   if (E.playerMon(run).hp <= 0) run.active = run.party.findIndex(m => m.hp > 0);
   const evs = E.startWave(run);
@@ -603,6 +627,13 @@ async function nextWave() {
   prompt_();
   setEnabled(true);
 }
+async function continueRun() {
+  const r = savedRun();
+  if (!r) { toast('이어할 판이 없어요', true); renderTitle(); return; }
+  run = r; busy = false; SFX.play('select');
+  show('sBattle');
+  await nextWave();
+}
 async function doAction(a) {
   if (busy) return; busy = true; setEnabled(false); closeSheet();
   const evs = E.act(run, a);
@@ -621,7 +652,9 @@ async function doAction(a) {
 }
 $('moves').addEventListener('click', e => { const b = e.target.closest('.mv'); if (b && b.dataset.i != null) { SFX.play('select'); doAction({ kind: 'move', i: +b.dataset.i }); } });
 $('bRun').onclick = () => doAction({ kind: 'run' });
-$('bSpeed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; $('bSpeed').textContent = `속도${speed}`; };
+const renderSpeed = () => { $('bSpeed').textContent = `속도${speed}`; };
+$('bSpeed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; cfg.speed = speed; saveCfg(); renderSpeed(); };
+renderSpeed();
 
 // ---------- 파티 · 볼 ----------
 function partyHtml() {
@@ -734,6 +767,7 @@ function pickTarget(id, isReward, price) {
 
 // ---------- 끝 ----------
 function gameOver(won) {
+  clearRunSave();
   if (run.mode === 'classic') meta.best = Math.max(meta.best, run.wave); else meta.bestEndless = Math.max(meta.bestEndless || 0, run.wave); if (won) meta.wins++; saveMeta();
   SFX.bgm(null); SFX.play(won ? 'victory' : 'lose');
   $('endTitle').textContent = won ? '엔딩!' : run.mode === 'endless' ? `${run.wave}층에서 끝` : '게임 오버';
@@ -850,7 +884,15 @@ $('bBack2').onclick = () => { $('gRes').classList.remove('on'); renderTitle(); s
 { const ro2 = new ResizeObserver(fitGacha); ro2.observe($('gStage')); }
 
 // ---------- 타이틀 버튼 ----------
-$('bNew').onclick = () => { if (!picks.length) picks = [0, 1, 2]; SFX.play('select'); renderModes(); renderFilters(); renderStart(); show('sStart'); };
+function goStart() { if (!picks.length) picks = [0, 1, 2]; SFX.play('select'); renderModes(); renderFilters(); renderStart(); show('sStart'); }
+$('bNew').onclick = () => {
+  const sv = savedRun();
+  if (!sv) return goStart();
+  SFX.play('select');
+  openSheet(`<h3>새 모험을 시작할까요?</h3><p>진행 중인 판(${sv.wave + 1}층부터, ${esc(BIOMES[sv.biome].name)})은 사라져요.</p><div class="row2"><button class="pb dk nt" id="cNo">취소</button><button class="pb nt" id="cYes" style="background:var(--red);color:#fff">새로 시작</button></div>`);
+  $('cNo').onclick = () => { SFX.play('back'); closeSheet(); };
+  $('cYes').onclick = () => { clearRunSave(); closeSheet(); goStart(); };
+};
 $('bBack1').onclick = () => { renderTitle(); show('sTitle'); };
 $('bGo').onclick = () => beginRun();
 $('bChart').onclick = () => {
@@ -860,18 +902,53 @@ $('bChart').onclick = () => {
     <button class="pb dk nt" id="pClose" style="width:100%;margin-top:10px">닫기</button>`);
   $('pClose').onclick = closeSheet;
 };
+// ---------- 설정 ----------
+const seg = (k, opts, cur) => `<div class="opt3" data-k="${k}">${opts.map(([v, l]) => `<button class="nt ${String(v) === String(cur) ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</div>`;
+function openSettings(inBattle) {
+  const rows = [
+    ['소리', seg('snd', [[2, '켬'], [1, '효과음만'], [0, '끔']], SFX.mode)],
+    ['전투 속도', seg('speed', [[1, '1배'], [2, '2배'], [3, '3배']], speed)],
+    ['글자 속도', seg('text', [['normal', '보통'], ['fast', '빠름'], ['instant', '바로']], cfg.text)],
+    ['주사위 연출', seg('dice', [['full', '전부 보기'], ['short', '짧게']], cfg.dice)],
+    ['화면 흔들림·번쩍임', seg('fx', [[1, '켬'], [0, '끔']], cfg.fx ? 1 : 0)],
+    ['진동', seg('vib', [[1, '켬'], [0, '끔']], cfg.vib ? 1 : 0)],
+  ];
+  openSheet(`<h3>설정</h3><div class="setT">${rows.map(([l, h]) => `<div class="setR"><span>${l}</span>${h}</div>`).join('')}</div>
+    ${inBattle ? `<button class="pb nt" id="sOut" style="width:100%;margin-top:10px">타이틀로 나가기</button><p class="sNote">판은 층을 시작할 때 자동 저장돼요. 나갔다가 이어하면 이번 층을 처음부터 다시 해요.</p>`
+      : `<button class="pb dk nt" id="sReset" style="width:100%;margin-top:10px">기록 모두 지우기</button><p class="sNote">스타터·최고 기록·뽑기권·진행 중인 판이 모두 지워져요.</p>`}
+    <p class="sNote">도트로그 ${GAME_VER}</p>
+    <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
+  $('sheet').querySelectorAll('.opt3 button').forEach(b => b.onclick = () => {
+    const k = b.parentNode.dataset.k, v = b.dataset.v;
+    if (k === 'snd') SFX.setMode(+v);
+    else if (k === 'speed') { speed = +v; cfg.speed = speed; renderSpeed(); }
+    else if (k === 'fx' || k === 'vib') cfg[k] = v === '1';
+    else cfg[k] = v;
+    saveCfg(); SFX.play('select'); if (k === 'vib' && cfg.vib) buzz(30);
+    b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  });
+  $('pClose').onclick = () => { SFX.play('back'); closeSheet(); };
+  if (inBattle) $('sOut').onclick = () => { closeSheet(); SFX.bgm('title'); renderTitle(); show('sTitle'); };
+  else $('sReset').onclick = function () {
+    if (!this.dataset.armed) { this.dataset.armed = 1; this.textContent = '한 번 더 누르면 지워져요'; this.classList.remove('dk'); this.style.background = 'var(--red)'; this.style.color = '#fff'; SFX.play('error'); return; }
+    try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(RUN_KEY); } catch (e) {}
+    location.reload();
+  };
+}
 $('bHow').onclick = () => {
   openSheet(`<h3>게임 방법</h3><div class="how">
     <p>① 코스트 10 안에서 스타터를 골라요. 강한 캐릭터일수록 비싸요.</p>
     <p>② 일반 모드는 200층을 돌파하면 엔딩, 엔드리스는 끝없이 이어져요(50층마다 대형 보스). 지역이 바뀔 때마다 파티 체력과 상태이상이 전부 회복돼요.</p>
     <p>③ 5·15·25…층은 트레이너, 10의 배수 층은 지역 보스(보상에 레전더리 1칸 확정), 일반 모드 200층은 최종보스!</p>
-    <p>③-2 불꽃 기술은 화상, 전기·달콤은 마비, 풀은 잠듦, 그림자는 독을 걸 수 있어요. 만능 연고·구급 상자로 고쳐요.</p>
-    <p>④ 매 웨이브 뒤 보상 3개 중 1개를 골라요. 리롤할수록 비싸져요. 지닌 도구는 겹쳐서 강해져요.</p>
+    <p>③-2 불꽃 기술은 화상, 전기·얼음은 마비, 식물은 잠듦, 그림자는 독을 걸 수 있어요(물·철·노말은 없음). 만능 연고·구급 상자로 고쳐요.</p>
+    <p>③-3 층을 시작할 때마다 16면 주사위를 굴려요. 판마다 좋은 면 8 · 나쁜 면 4 · 필드 4개가 정해지고, 나온 효과는 그 층 동안 이어져요. 화면의 주사위 칩을 누르면 16면을 모두 볼 수 있어요.</p>
+    <p>④ 매 웨이브 뒤 보상 3개 중 1개를 골라요. 리롤할수록 비싸져요. 지닌 도구는 겹쳐서 강해져요. 보상 화면의 상점에서는 돈으로 상처약·부활 같은 회복 도구를 살 수 있어요.</p>
     <p>⑤ 야생 몬스터는 볼로 잡으면 이번 판 동안 동료가 돼요. 일반볼 1배, 에픽볼 2배, 레전더리볼은 99% 확률이에요. 스타터는 뽑기로만 늘어나요.</p>
     <p>⑤-2 보상은 일반 91.7% · 에픽 8% · 레전더리 0.3% 등급으로 나와요(네잎클로버로 레전더리 확률 상승). 뽑기 1회권은 일반, 5회권은 에픽, 10회권은 레전더리 보상이에요. 리롤은 할 때마다 비싸져요.</p>
     <p>⑥ 지역은 8곳. 10웨이브마다 열린 길 중 하나로 이동해요. 길마다 열릴 확률이 다르고, ★희귀 지역에서만 나오는 캐릭터가 있어요. 희귀 보상 '지도'가 있으면 갈 곳을 직접 골라요. 웨이브 숫자를 누르면 지도를 볼 수 있어요.</p>
     <p>⑦ 전투 첫 턴의 교체는 공짜. 상성을 보고 선두를 바꾸세요.</p>
-    <p>⑧ 대사창을 누르면 글이 바로 넘어가요. 속도 버튼으로 1~3배속.</p></div>
+    <p>⑧ 대사창을 누르면 글이 바로 넘어가요. 속도 버튼으로 1~3배속. 설정에서 글자 속도·주사위 연출·진동도 바꿀 수 있어요.</p>
+    <p>⑨ 판은 층을 시작할 때마다 자동 저장돼요. 앱을 닫아도 타이틀의 '이어하기'로 계속할 수 있어요.</p></div>
     <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
   $('pClose').onclick = closeSheet;
 };

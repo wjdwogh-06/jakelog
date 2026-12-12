@@ -8,6 +8,7 @@
    고친 뒤에는 `python3 build.py`를 돌리고 `index.html`도 같이 커밋해요.
 2. **캐릭터 그림과 캐릭터 애니메이션은 건드리지 않아요.** 기획자가 직접 교체할 예정이에요. 새 그림은 아래 "캐릭터 그림 규격"대로 `art/characters/`에 넣고 README의 "새 캐릭터 그림 넣는 법"대로 연결해요.
 3. **`src/engine.js`에는 화면 코드를 넣지 않아요.** DOM 없이 node에서 돌아가야 해요.
+   판 상태(`run`)에는 JSON으로 저장할 수 있는 값만 넣어요(함수·Set·Map 금지). 판 이어하기가 `run`을 통째로 저장해요.
 4. **숫자는 한곳에서 관리해요.**
    - 난이도·경험치·돈: `src/engine.js`의 `BAL`
    - 보상 등급 확률: `src/data.js`의 `TIER_ODDS`, 뽑기 확률: `GACHA_ODDS`
@@ -58,9 +59,10 @@ python3 build.py
 node tools/sim.js            # 에러 없이 끝나야 함
 python3 tests/autoplay.py    # "no errors"
 node tests/stats.js          # 종족값 규칙, "no errors"
+node tests/save.js           # 판 저장·불러오기, "no errors"
 ```
 
-아이템이나 보상을 건드렸다면 `tests/items.py`, 뽑기를 건드렸다면 `tests/gacha.py`도 돌려요.
+아이템이나 보상을 건드렸다면 `tests/items.py`, 뽑기를 건드렸다면 `tests/gacha.py`, 타이틀·설정·이어하기를 건드렸다면 `tests/save_settings.py`도 돌려요.
 
 ## 충돌 방지
 

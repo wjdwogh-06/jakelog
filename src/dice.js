@@ -186,7 +186,7 @@ function rollDice(face, fxId) {
     const final = DIE.restPose(face), axis = DIE.randAxis(), spins = (5 + Math.random() * 2) * Math.PI;
     const groundY = Math.round(H * 0.6), sp = () => speed;
     const parts = [];
-    let t0 = now(), skip = false, revealed = false, done = false, lastTick = 0, flyT = 0;
+    let t0 = now(), skip = typeof cfg !== 'undefined' && cfg.dice === 'short', revealed = false, done = false, lastTick = 0, flyT = 0;
     card.className = 'dcard nt'; card.innerHTML = '';
     lay.classList.add('on');
     SFX.play('diceRoll');
@@ -230,7 +230,7 @@ function rollDice(face, fxId) {
         const q = Math.min(1, (now() - flyT) * sp() / 320), e = q * q;
         S = S0 * (1 - 0.8 * e); fx_ = (W - 18 - x) * e; fy_ = (14 - y) * e;
         if (q >= 1) return finish();
-      } else if (revealed && t > DICE_T.rest + DICE_T.hold) flyT = now();
+      } else if (revealed && t > DICE_T.rest + DICE_T.hold * (cfg.dice === 'short' ? 0.55 : 1)) flyT = now();
       // 그림자
       const hgt = Math.max(0, groundY - y), sw = Math.max(4, Math.round(S0 * (1.1 - hgt / H)));
       if (!flyT) { g.fillStyle = 'rgba(0,0,0,0.35)'; for (let dy = -1; dy <= 1; dy++) { const hw = Math.round(sw * Math.sqrt(1 - (dy / 2) ** 2)); g.fillRect(Math.round(x - hw), Math.round(groundY + S0 * 1.05 + dy), hw * 2, 1); } }
