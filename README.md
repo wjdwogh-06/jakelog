@@ -26,6 +26,7 @@
 | `src/dice.js` | 16면 주사위: 3D 도트 렌더, 굴리는 연출, 효과 칩, 면 목록 |
 | `art/characters/*.png` | 직접 그린 캐릭터 도트(96×96, 투명 배경). 빌드할 때 게임 안에 자동으로 들어감 |
 | `art/pc_sprites.py` | 삐삐컴 → 안테컴 → 서버타워 도트 원본. 실행하면 `pc_sprites.json` 생성 |
+| `design/skills.*` | 기술 180개 설계(이름·위력·명중·효과·배우는 시기)와 효과 사전. 아직 게임에 안 들어간 기획 자료 |
 | `tools/sim.js` | 자동 플레이 봇으로 밸런스 확인 |
 | `tools/import_art.py` | AI로 만든 큰 그림을 규격 도트(96/128)로 변환 |
 | `tests/` | 브라우저 테스트(Playwright) |
