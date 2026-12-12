@@ -68,9 +68,18 @@ const LINES_RAW = [
   [['요술사'], ['shadow'], 4, 'spd', [], 'img:sorcerer'],
   [['양산 뱀파이어', '박쥐날개 뱀파이어'], ['shadow'], 4, 'atk', [20], 'img:vampire_girl,vampire_bat'],
   [['얼음 마법사'], ['ice'], 4, 'atk', [], 'img:ice_wizard'],
+  [['빨간망토'], ['normal'], 2, 'spd', [], 'img:red_hood'],
+  [['불꽃공주'], ['fire'], 5, 'atk', [], 'img:ember'],
+  [['뭉치'], ['water', 'ice'], 2, 'bulk', [], 'img:puffin'],
+  [['새싹 모험가'], ['leaf'], 3, 'bal', [], 'img:sprout'],
+  [['초승달 광대'], ['shadow'], 4, 'spd', [], 'img:moon_jester'],
+  [['늑대 할머니'], ['shadow', 'normal'], 3, 'atk', [], 'img:granny_wolf'],
+  [['졸음 기사'], ['metal'], 4, 'tank', [], 'img:sleepy_knight'],
+  [['새싹코 소년'], ['leaf', 'normal'], 2, 'bal', [], 'img:sprout_nose'],
+  [['거위 국왕'], ['water', 'normal'], 4, 'bulk', [], 'img:goose_king'],
 ];
 // 직접 그린 도트 캐릭터 라인 번호
-const ART_LINES = [1, 2, 3, 4, 5, 8, 9, 10];
+const ART_LINES = [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
 // ===== 상태이상 =====
 const STATUS = {
   psn: { name: '독', color: '#9b59d6' }, brn: { name: '화상', color: '#e8603c' },
@@ -142,21 +151,21 @@ const START_UNLOCKED = [0, 2, 5];
 // pool: 등장 캐릭터(라인 번호) — c 흔함 / u 가끔 / r 드묾 / s 아주 드묾(전설, 21웨이브부터) · 캐릭터가 늘면 여기에 추가
 const BIOMES = [
   { name: '새벽 들판', art: 'dawn', types: ['leaf', 'water', 'normal'], sky: ['#4b5a8c', '#efb98c'], ground: '#47663f', ground2: '#3a553a',
-    pos: [50, 120], next: [[1, 1], [3, 0.5], [6, 0.15]], pool: { c: [5, 3], u: [2, 0], r: [1, 10], s: [] } },
+    pos: [50, 120], next: [[1, 1], [3, 0.5], [6, 0.15]], pool: { c: [5, 3, 11], u: [2, 0, 14], r: [1, 10, 18], s: [] } },
   { name: '광산 마을', art: 'mine', types: ['fire', 'metal', 'normal'], sky: ['#1b2138', '#6e5052'], ground: '#463a32', ground2: '#30282a',
-    pos: [150, 35], next: [[2, 1], [5, 0.5], [6, 0.15]], pool: { c: [6, 7], u: [3, 1], r: [4], s: [] } },
+    pos: [150, 35], next: [[2, 1], [5, 0.5], [6, 0.15]], pool: { c: [6, 7, 18], u: [3, 1, 17], r: [4, 12], s: [] } },
   { name: '폐광 갱도', art: 'shaft', types: ['elec', 'metal'], sky: ['#15131b', '#2c2834'], ground: '#302b38', ground2: '#1e1b24',
-    pos: [150, 120], next: [[4, 1], [5, 0.5], [7, 0.15]], pool: { c: [0, 2], u: [6, 1], r: [4], s: [] } },
+    pos: [150, 120], next: [[4, 1], [5, 0.5], [7, 0.15]], pool: { c: [0, 2], u: [6, 1, 17], r: [4, 15], s: [] } },
   { name: '안개 항구', art: 'harbor', types: ['water', 'ice'], sky: ['#101828', '#3a475c'], ground: '#3c3026', ground2: '#2e241c',
-    pos: [50, 205], next: [[4, 1], [0, 0.5], [7, 0.2, -40]], pool: { c: [7, 5, 10], u: [2], r: [3, 9], s: [] } },
+    pos: [50, 205], next: [[4, 1], [0, 0.5], [7, 0.2, -40]], pool: { c: [7, 5, 10, 13], u: [2, 19], r: [3, 9], s: [] } },
   { name: '검은 숲', art: 'darkwood', types: ['shadow', 'leaf'], sky: ['#0c0f18', '#26303c'], ground: '#1c2820', ground2: '#141c18',
-    pos: [150, 205], next: [[3, 1], [2, 0.5], [7, 0.15]], pool: { c: [4, 2], u: [3, 5, 8, 9], r: [7], s: [] } },
+    pos: [150, 205], next: [[3, 1], [2, 0.5], [7, 0.15]], pool: { c: [4, 2, 16], u: [3, 5, 8, 9, 11, 14], r: [7, 15], s: [] } },
   { name: '대장간 협곡', art: 'forge', types: ['fire', 'metal'], sky: ['#1c0b0e', '#7e3018'], ground: '#2a1e1c', ground2: '#221816',
-    pos: [250, 35], next: [[2, 1], [1, 0.5], [6, 0.2]], pool: { c: [1, 6], u: [0], r: [4], s: [] } },
+    pos: [250, 35], next: [[2, 1], [1, 0.5], [6, 0.2]], pool: { c: [1, 6], u: [0, 12], r: [4, 17], s: [] } },
   { name: '얼어붙은 고개', art: 'pass', rare: true, types: ['ice', 'normal'], sky: ['#1a2a4e', '#70809e'], ground: '#c2d0e8', ground2: '#9aaccc',
-    pos: [50, 35], next: [[1, 1], [0, 0.5]], pool: { c: [7, 6], u: [3, 10], r: [2, 8], s: [] } },
+    pos: [50, 35], next: [[1, 1], [0, 0.5]], pool: { c: [7, 6, 13], u: [3, 10], r: [2, 8, 19], s: [] } },
   { name: '폐허 성채', art: 'ruins', rare: true, types: ['elec', 'shadow'], sky: ['#141426', '#2e2e4a'], ground: '#2c2c38', ground2: '#22222c',
-    pos: [250, 160], next: [[4, 1], [2, 0.5]], pool: { c: [0, 4, 9], u: [2, 8], r: [1], s: [] } },
+    pos: [250, 160], next: [[4, 1], [2, 0.5]], pool: { c: [0, 4, 9, 17], u: [2, 8, 15], r: [1, 19], s: [] } },
 ];
 const TRAINERS = ['요리사 민지', '고물장수 철수', '등산가 보람', '낚시꾼 태오', '해커 유나', '마법학도 하린', '경비원 동석', '제빵사 수아'];
 
