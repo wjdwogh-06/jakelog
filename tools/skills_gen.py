@@ -1,4 +1,4 @@
-# 도트로그 기술 180개 + 효과 사전 + 공통 규칙 → JSON / CSV / XLSX
+# 도트로그 기술 180개 + 효과 사전 + 공통 규칙 → design/skills.json · CSV, tests/out/skills.xlsx (레포 맨 위에서 python3 tools/skills_gen.py)
 import json, csv, re, collections
 
 T = {'fire': '불꽃', 'water': '물', 'leaf': '식물', 'elec': '전기', 'metal': '철', 'ice': '얼음', 'shadow': '그림자', 'normal': '노말'}
@@ -358,6 +358,6 @@ sheet(ws2, ['이름', '종류', '규칙', '지속', '메모', '영감(참고만)
       [16, 18, 44, 16, 36, 26], wrap=(3, 5), tname='Glossary')
 ws3 = wb.create_sheet('공통 규칙')
 sheet(ws3, ['항목', '내용'], [list(x) for x in RULES], [18, 70], wrap=(2,), tname='Rules')
-os.makedirs('out', exist_ok=True)
-wb.save('out/skills.xlsx')
+os.makedirs('tests/out', exist_ok=True)
+wb.save('tests/out/skills.xlsx')
 print('xlsx ok', len(d2), len(G), len(RULES))
