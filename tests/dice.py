@@ -13,9 +13,10 @@ async def main():
         errs = []; pg.on('pageerror', lambda e: errs.append('PAGEERR ' + str(e)))
         await pg.goto(GAME); await pg.wait_for_timeout(400)
         # 모양 시트: 16개 결과 자세 + 회전 중 자세
-        url = await pg.evaluate("""()=>{ const D=__dot.DIE, c=document.createElement('canvas'); const DS=56, sc=4; c.width=8*DS*sc; c.height=3*DS*sc; const g=c.getContext('2d'); g.imageSmoothingEnabled=false; g.fillStyle='#2b2640'; g.fillRect(0,0,c.width,c.height);
-          for(let n=1;n<=16;n++){ const im=D.render(D.restPose(n),18,DS,{}); g.drawImage(im,((n-1)%8)*DS*sc,Math.floor((n-1)/8)*DS*sc,DS*sc,DS*sc); }
-          for(let k=0;k<8;k++){ const R=D.mmul(D.restPose(5),D.rot([0.3,1,0.5],k*0.7)); const im=D.render(R,18,DS,{}); g.drawImage(im,k*DS*sc,2*DS*sc,DS*sc,DS*sc); }
+        url = await pg.evaluate("""()=>{ const D=__dot.DIE, c=document.createElement('canvas'); const DS=56, sc=4; c.width=8*DS*sc; c.height=4*DS*sc; const g=c.getContext('2d'); g.imageSmoothingEnabled=false; g.fillStyle='#2b2640'; g.fillRect(0,0,c.width,c.height);
+          for(let n=1;n<=16;n++){ const im=D.render(D.restPose(n),24,DS,{}); g.drawImage(im,((n-1)%8)*DS*sc,Math.floor((n-1)/8)*DS*sc,DS*sc,DS*sc); }
+          for(let k=0;k<8;k++){ const R=D.mmul(D.restPose(5),D.rot([0.3,1,0.5],k*0.7)); const im=D.render(R,24,DS,{}); g.drawImage(im,k*DS*sc,2*DS*sc,DS*sc,DS*sc); }
+          ['red','black','green','blue','white'].forEach((sk,k)=>{ const im=D.render(D.mmul(D.restPose(16),D.rot([1,0.4,0],0.35)),24,DS,{skin:sk}); g.drawImage(im,k*DS*sc,3*DS*sc,DS*sc,DS*sc); });
           return c.toDataURL(); }""")
         import base64
         open(OUT + 'dice_sheet.png', 'wb').write(base64.b64decode(url.split(',')[1]))

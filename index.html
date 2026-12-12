@@ -2885,9 +2885,12 @@ fitAll();
 window.__dot = { get run() { return run; }, E, SFX, scene };
 
 // ===== 16면 주사위 =====
-// 8각 쌍뿔(위 8면 + 아래 8면) 모양을 3D로 돌려서, 한 픽셀씩 직접 칠한다 (안티앨리어싱 없음 → 도트 느낌 유지)
+// 실제 d16처럼 둥글고 통통한 모양: 구 위에 고르게 퍼진 16개 방향(8쌍, 서로 반대편)마다 평면을 세워 깎은 다면체.
+// 면은 대부분 오각형·육각형. 3D로 돌려서 한 픽셀씩 직접 칠한다 (안티앨리어싱 없음 → 도트 느낌)
 const DIE = (() => {
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const addv = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
@@ -2895,85 +2898,136 @@ const DIE = (() => {
   const mvec = (M, v) => [M[0] * v[0] + M[1] * v[1] + M[2] * v[2], M[3] * v[0] + M[4] * v[1] + M[5] * v[2], M[6] * v[0] + M[7] * v[1] + M[8] * v[2]];
   const rot = (u, a) => { const [x, y, z] = norm(u), c = Math.cos(a), s = Math.sin(a), t = 1 - c; return [t * x * x + c, t * x * y - s * z, t * x * z + s * y, t * x * y + s * z, t * y * y + c, t * y * z - s * x, t * x * z - s * y, t * y * z + s * x, t * z * z + c]; };
 
-  // 모양: 허리 8각형 + 위·아래 꼭짓점. 마주 보는 면의 합은 17 (진짜 주사위처럼)
-  const ring = [], H = 1.2;
-  for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; ring.push([Math.cos(a), 0, Math.sin(a)]); }
-  const TOPN = [1, 9, 3, 11, 5, 13, 7, 15];
-  const faces = [];
-  const add = (apex, a, b, num) => {
-    let v = [apex, a, b], n = norm(cross(sub(a, apex), sub(b, apex)));
-    const c = [(apex[0] + a[0] + b[0]) / 3, (apex[1] + a[1] + b[1]) / 3, (apex[2] + a[2] + b[2]) / 3];
-    if (dot(n, c) < 0) { v = [apex, b, a]; n = n.map(x => -x); }
-    faces.push({ v, n, c, apex, num });
-  };
-  for (let k = 0; k < 8; k++) add([0, H, 0], ring[k], ring[(k + 1) % 8], TOPN[k]);
-  for (let k = 0; k < 8; k++) add([0, -H, 0], ring[k], ring[(k + 1) % 8], 17 - TOPN[(k + 4) % 8]);
+  // 1) 방향 16개: 8개를 서로 밀어내며 고르게 퍼뜨리고, 반대편(-p)을 짝으로 둔다 → 마주 보는 면의 합 17
+  let P = [];
+  for (let i = 0; i < 8; i++) { const y = 1 - (i + 0.5) / 8, r = Math.sqrt(1 - y * y), a = i * 2.399963; P.push([r * Math.cos(a), y, r * Math.sin(a)]); }
+  for (let it = 0; it < 500; it++) {
+    const all = P.concat(P.map(p => mul(p, -1)));
+    P = P.map((p, i) => {
+      let f = [0, 0, 0];
+      all.forEach((q, j) => { if (j === i) return; const d = sub(p, q), l = Math.hypot(d[0], d[1], d[2]); if (l > 1e-6) f = addv(f, mul(d, 1 / (l * l * l))); });
+      f = sub(f, mul(p, dot(f, p)));
+      return norm(addv(p, mul(f, 0.012)));
+    });
+  }
+  // 맨 위 방향이 16이 되도록 위에서부터 번호
+  P.sort((a, b) => b[1] - a[1]);
+  const NUM = [16, 8, 11, 13, 2, 14, 5, 10];
+  const N = P.concat(P.map(p => mul(p, -1)));
+  const NUMS = NUM.concat(NUM.map(n => 17 - n));
 
-  // 결과 면이 정면을 보고, 꼭짓점이 위를 향하게 서는 자세 (+살짝 기울여 입체감)
-  const TILT = mmul(rot([0, 1, 0], -0.05), rot([1, 0, 0], -0.4));
+  // 2) 각 방향의 평면(n·x = 1)을 다른 평면들로 잘라 면 다각형을 만든다
+  const faces = N.map((n, i) => {
+    const t = Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+    const u = norm(cross(t, n)), v = cross(n, u);
+    let poly = [[-3, -3], [3, -3], [3, 3], [-3, 3]].map(([a, b]) => addv(n, addv(mul(u, a), mul(v, b))));
+    N.forEach((m, j) => {
+      if (j === i) return;
+      const out = [];
+      for (let k = 0; k < poly.length; k++) {
+        const A = poly[k], B = poly[(k + 1) % poly.length], da = dot(m, A) - 1, db = dot(m, B) - 1;
+        if (da <= 0) out.push(A);
+        if ((da < 0) !== (db < 0)) out.push(addv(A, mul(sub(B, A), da / (da - db))));
+      }
+      poly = out;
+    });
+    const c = poly.reduce((a, p) => addv(a, p), [0, 0, 0]).map(x => x / poly.length);
+    return { v: poly, n, c, num: NUMS[i] };
+  });
+  const R0 = Math.max(...faces.flatMap(f => f.v.map(p => Math.hypot(p[0], p[1], p[2]))));
+
+  // 결과 면이 정면을 보고, 숫자가 똑바로 서는 자세 (+살짝 기울여 입체감)
+  const TILT = mmul(rot([0, 1, 0], 0.13), rot([1, 0, 0], 0.17));
   function restPose(num) {
     const f = faces.find(x => x.num === num) || faces[0];
-    const z = f.n, u = norm(sub(f.apex, f.c));
-    const y = norm(sub(u, z.map(v => v * dot(u, z)))), x = cross(y, z);
+    const z = f.n, ref = Math.abs(z[1]) < 0.85 ? [0, 1, 0] : [0, 0, -1];
+    const y = norm(sub(ref, mul(z, dot(ref, z)))), x = cross(y, z);
     return mmul(TILT, [x[0], x[1], x[2], y[0], y[1], y[2], z[0], z[1], z[2]]);
   }
 
-  // 색 (상아색 주사위)
+  // 색: 빨간 주사위 + 흰 숫자
   const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-  const RAMP = ['#fffbf0', '#f7ebcf', '#e8d3a8', '#cbad7c', '#9c7c52'].map(hex);
-  const EDGE = hex('#a88a5e'), OUT = hex('#1b1726'), INK = hex('#3b2030'), INK2 = hex('#9a7a58');
-  const L = norm([-0.35, 0.5, 0.8]);
+  const SKINS = {
+    red:   { ramp: ['#ff8f7e', '#ec5a4b', '#cf3a30', '#a82a26', '#7a1d1f'], num: '#fff6ee', num2: '#f2b8ad' },
+    black: { ramp: ['#77738a', '#4b475c', '#34313f', '#25222e', '#17151d'], num: '#fff6ee', num2: '#a9a4b8' },
+    green: { ramp: ['#7fd492', '#3fae5e', '#2a8c47', '#1f6b37', '#144a27'], num: '#fff6ee', num2: '#b6e0bf' },
+    blue:  { ramp: ['#8aa8ff', '#4d6fe6', '#3550c4', '#283c98', '#1c2a6a'], num: '#fff6ee', num2: '#b4c0ee' },
+    white: { ramp: ['#ffffff', '#f4f1ea', '#e2ddd2', '#c4bcae', '#958c7e'], num: '#2a2230', num2: '#8a8070' },
+  };
+  let skin = 'red';
+  const OUT = hex('#1b1726');
+  const L = norm([-0.45, 0.6, 0.66]);
 
   const cache = {};
   function surface(DS) {
     if (!cache[DS]) { const c = document.createElement('canvas'); c.width = c.height = DS; const x = c.getContext('2d'); cache[DS] = { c, x, img: x.createImageData(DS, DS) }; }
     return cache[DS];
   }
-  // R: 회전, S: 반지름(픽셀), opts.hi: 강조할 면 번호, opts.hiCol: 그 면 숫자 색
+  // R: 회전, S: 크기(픽셀), opts.hi: 강조할 면 번호, opts.hiCol: 그 면 숫자 색
   function render(R, S, DS, opts = {}) {
+    const sk = SKINS[opts.skin || skin], RAMP = sk.ramp.map(hex), NUM1 = hex(sk.num), NUM2 = hex(sk.num2);
     const sf = surface(DS), d = sf.img.data;
     d.fill(0);
     const set = (x, y, c) => { if (x < 0 || y < 0 || x >= DS || y >= DS) return; const i = (y * DS + x) * 4; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; };
-    const P = v => { const p = mvec(R, v); return [DS / 2 + p[0] * S, DS / 2 - p[1] * S, p[2]]; };
+    const k = S / R0;
+    const Pj = v => { const p = mvec(R, v); return [DS / 2 + p[0] * k, DS / 2 - p[1] * k, p[2]]; };
     const vis = [];
     for (const f of faces) {
       const nw = mvec(R, f.n);
-      if (nw[2] <= 0.02) continue;
-      vis.push({ f, nw, z: mvec(R, f.c)[2], p: f.v.map(P) });
+      if (nw[2] <= 0.03) continue;
+      vis.push({ f, nw, z: mvec(R, f.c)[2], p: f.v.map(Pj), c: Pj(f.c) });
     }
     vis.sort((a, b) => a.z - b.z);
-    for (const o of vis) {
-      const lum = dot(o.nw, L);
-      const tone = lum > 0.9 ? 0 : lum > 0.72 ? 1 : lum > 0.5 ? 2 : lum > 0.25 ? 3 : 4;
-      o.col = RAMP[tone];
-      const [[ax, ay], [bx, by], [cx, cy]] = o.p;
-      const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-      if (Math.abs(area) < 1e-6) continue;
-      const x0 = Math.max(0, Math.floor(Math.min(ax, bx, cx))), x1 = Math.min(DS - 1, Math.ceil(Math.max(ax, bx, cx)));
-      const y0 = Math.max(0, Math.floor(Math.min(ay, by, cy))), y1 = Math.min(DS - 1, Math.ceil(Math.max(ay, by, cy)));
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-        const X = x + 0.5, Y = y + 0.5;
-        const w0 = ((bx - X) * (cy - Y) - (by - Y) * (cx - X)) / area, w1 = ((cx - X) * (ay - Y) - (cy - Y) * (ax - X)) / area;
-        if (w0 >= -1e-3 && w1 >= -1e-3 && 1 - w0 - w1 >= -1e-3) set(x, y, o.col);
-      }
-    }
-    // 모서리 선
     const line = (x0, y0, x1, y1, c) => {
       x0 = Math.round(x0 - 0.5); y0 = Math.round(y0 - 0.5); x1 = Math.round(x1 - 0.5); y1 = Math.round(y1 - 0.5);
       const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
       let e = dx + dy;
       for (;;) { set(x0, y0, c); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
     };
-    for (const o of vis) if (o.nw[2] > 0.12) for (let k = 0; k < 3; k++) { const a = o.p[k], b = o.p[(k + 1) % 3]; line(a[0], a[1], b[0], b[1], EDGE); }
-    // 숫자 (정면에 가까운 면만)
+    for (const o of vis) {
+      const lum = dot(o.nw, L);
+      const tone = lum > 0.9 ? 0 : lum > 0.7 ? 1 : lum > 0.42 ? 2 : lum > 0.15 ? 3 : 4;
+      const col = RAMP[tone];
+      const pts = o.p;
+      let area = 0;
+      for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; area += a[0] * b[1] - b[0] * a[1]; }
+      const sg = area > 0 ? 1 : -1;
+      const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+      const x0 = Math.max(0, Math.floor(Math.min(...xs))), x1 = Math.min(DS - 1, Math.ceil(Math.max(...xs)));
+      const y0 = Math.max(0, Math.floor(Math.min(...ys))), y1 = Math.min(DS - 1, Math.ceil(Math.max(...ys)));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const X = x + 0.5, Y = y + 0.5;
+        let inside = true;
+        for (let i = 0; i < pts.length && inside; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; if (sg * ((b[0] - a[0]) * (Y - a[1]) - (b[1] - a[1]) * (X - a[0])) < -0.01) inside = false; }
+        if (inside) set(x, y, col);
+      }
+      // 둥근 모서리 느낌: 빛을 받는 쪽 모서리는 밝게, 반대쪽은 어둡게
+      if (o.nw[2] > 0.18) for (let i = 0; i < pts.length; i++) {
+        const a = pts[i], b = pts[(i + 1) % pts.length];
+        const mx = (a[0] + b[0]) / 2 - o.c[0], my = (a[1] + b[1]) / 2 - o.c[1];
+        const lit = (-mx * 0.6 - my * 0.8) > 0;
+        line(a[0], a[1], b[0], b[1], lit ? RAMP[Math.max(0, tone - 1)] : RAMP[Math.min(4, tone + 1)]);
+      }
+      o.tone = tone;
+    }
+    // 숫자: 정면에 가까울수록 크고 또렷하게
+    const front = vis.reduce((b, o) => (!b || o.nw[2] > b.nw[2] ? o : b), null);
     for (const o of vis) {
       if (o.nw[2] < 0.5) continue;
-      const s = String(o.f.num), w = s.length * 4 - 1;
-      const cp = P(o.f.c), ap = P(o.f.apex);
-      const ox = Math.round(cp[0] - w / 2 + (cp[0] - ap[0]) * 0.08), oy = Math.round(cp[1] - 2.5 + (cp[1] - ap[1]) * 0.12);
-      const col = opts.hi === o.f.num && opts.hiCol ? hex(opts.hiCol) : o.nw[2] > 0.78 ? INK : INK2;
-      [...s].forEach((ch, i) => FONT35[ch].forEach((r, gy) => [...r].forEach((px, gx) => { if (px === '#') set(ox + i * 4 + gx, oy + gy, col); })));
+      const big = o === front && o.nw[2] > 0.8 && S >= 18, sc = big ? (S >= 27 && String(o.f.num).length === 1 ? 3 : 2) : 1;
+      const str = String(o.f.num), w = (str.length * 4 - 1) * sc, h = 5 * sc;
+      const ox = Math.round(o.c[0] - w / 2), oy = Math.round(o.c[1] - h / 2);
+      const col = opts.hi === o.f.num && opts.hiCol ? hex(opts.hiCol) : o.nw[2] > 0.72 ? NUM1 : NUM2;
+      const sh = RAMP[4];
+      const put = (dx, dy, c) => [...str].forEach((ch, i) => FONT35[ch].forEach((r, gy) => [...r].forEach((px, gx) => {
+        if (px !== '#') return;
+        for (let yy = 0; yy < sc; yy++) for (let xx = 0; xx < sc; xx++) set(ox + dx + (i * 4 + gx) * sc + xx, oy + dy + gy * sc + yy, c);
+      })));
+      put(1, 1, sh); put(0, 0, col);
     }
+    // 하이라이트 반짝임 (가장 밝은 면의 왼쪽 위)
+    const top = vis.reduce((b, o) => (!b || dot(o.nw, L) > dot(b.nw, L) ? o : b), null);
+    if (top && dot(top.nw, L) > 0.8) { const hx = Math.round(top.c[0] - S * 0.22), hy = Math.round(top.c[1] - S * 0.22); set(hx, hy, [255, 255, 255]); set(hx + 1, hy, [255, 255, 255]); set(hx, hy + 1, [255, 255, 255]); }
     // 바깥 테두리
     const a = new Uint8Array(DS * DS);
     for (let i = 0; i < DS * DS; i++) a[i] = d[i * 4 + 3];
@@ -2985,12 +3039,12 @@ const DIE = (() => {
     return sf.c;
   }
   const randAxis = () => norm([Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1]);
-  return { faces, restPose, render, rot, mmul, randAxis };
+  return { faces, restPose, render, rot, mmul, randAxis, SKINS, setSkin: s => { if (SKINS[s]) skin = s; }, get skin() { return skin; } };
 })();
 
 // 작은 아이콘(HUD 칩용)
 function dieIconURL(num) {
-  const c = DIE.render(DIE.restPose(num || 16), 6.2, 18);
+  const c = DIE.render(DIE.restPose(num || 16), 8, 18);
   return c.toDataURL();
 }
 
@@ -3013,7 +3067,7 @@ function rollDice(face, fxId) {
     const { W, H, s } = stageDim;
     cv.width = W; cv.height = H; cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px';
     const g = cv.getContext('2d');
-    const DS = Math.max(40, Math.min(64, Math.round(Math.min(W, H) * 0.34) & ~1)), S0 = DS * 0.33;
+    const DS = Math.max(44, Math.min(72, Math.round(Math.min(W, H) * 0.38) & ~1)), S0 = DS * 0.4;
     const f = DICE_FX[fxId], kc = diceKindCol(fxId);
     const final = DIE.restPose(face), axis = DIE.randAxis(), spins = (5 + Math.random() * 2) * Math.PI;
     const groundY = Math.round(H * 0.6), sp = () => speed;
@@ -3028,7 +3082,7 @@ function rollDice(face, fxId) {
     const reveal = () => {
       revealed = true;
       SFX.play(f.kind === 'good' ? 'diceGood' : f.kind === 'bad' ? 'diceBad' : 'diceField');
-      for (let i = 0; i < 26; i++) { const a = Math.random() * Math.PI * 2, v = 0.8 + Math.random() * 1.8; parts.push({ x: W / 2, y: groundY - S0, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.6, life: 1.4, col: i % 3 ? kc : '#ffffff', sz: i % 4 ? 1 : 2, spark: true }); }
+      for (let i = 0; i < 26; i++) { const a = Math.random() * Math.PI * 2, v = 0.8 + Math.random() * 1.8; parts.push({ x: W / 2, y: groundY, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 0.6, life: 1.4, col: i % 3 ? kc : '#ffffff', sz: i % 4 ? 1 : 2, spark: true }); }
       card.innerHTML = `<div class="dnum" style="background:${kc}">${face}</div><div class="dtx"><b>${esc(f.name)}</b><small>${esc(f.desc)}</small></div><span class="dkind" style="background:${kc}">${DICE_KIND[f.kind].name}</span>`;
       card.classList.add('on');
     };
@@ -3049,7 +3103,7 @@ function rollDice(face, fxId) {
       else if (t < DICE_T.b1) { const k = (t - DICE_T.fall) / (DICE_T.b1 - DICE_T.fall); x = X0 + (X1 - X0) * (0.55 + 0.35 * k); y = groundY - H * 0.2 * 4 * k * (1 - k); }
       else if (t < DICE_T.b2) { const k = (t - DICE_T.b1) / (DICE_T.b2 - DICE_T.b1); x = X0 + (X1 - X0) * (0.9 + 0.1 * k); y = groundY - H * 0.07 * 4 * k * (1 - k); }
       else { x = X1; y = groundY; }
-      while (hitIdx < hits.length && t >= hits[hitIdx]) { SFX.play('diceHit'); dust(x, groundY + S0 * 0.9, 8 - hitIdx * 2, '#d9cfb8'); hitIdx++; }
+      while (hitIdx < hits.length && t >= hits[hitIdx]) { SFX.play('diceHit'); dust(x, groundY + S0 * 0.95, 8 - hitIdx * 2, '#d9cfb8'); hitIdx++; }
       // 회전: 점점 느려지다가 결과 면에서 정확히 멈춤
       const k = Math.min(1, t / DICE_T.rest), ease = 1 - Math.pow(1 - k, 3);
       const R = DIE.mmul(final, DIE.rot(axis, spins * (1 - ease)));
@@ -3072,7 +3126,7 @@ function rollDice(face, fxId) {
         if (r < 1) { g.fillStyle = kc; const rad = S0 * (1.1 + r * 1.3); for (let a = 0; a < 48; a++) { if ((a + Math.floor(r * 10)) % 3 === 0) continue; const an = a / 48 * Math.PI * 2; g.fillRect(Math.round(x + Math.cos(an) * rad), Math.round(y + Math.sin(an) * rad * 0.9), 2, 2); } }
       }
       // 주사위
-      const img = DIE.render(R, S, DS, revealed ? { hi: face, hiCol: kc } : {});
+      const img = DIE.render(R, S, DS, revealed ? { hi: face, hiCol: '#ffd54a' } : {});
       g.drawImage(img, Math.round(x + fx_ - DS / 2), Math.round(y + fy_ - DS / 2));
       // 먼지·반짝이
       for (let i = parts.length - 1; i >= 0; i--) {
