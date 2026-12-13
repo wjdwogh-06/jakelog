@@ -92,6 +92,8 @@ const SFX = (() => {
     sparkle: () => arp([96, 100, 103, 108, 103, 108], 0.035, { type: 'triangle', vol: 0.05 }),
     // 뽑기: 손잡이 딸깍 · 캡슐이 떠오름 · 펑! · 에픽/레전더리 팡파르
     gCrank: () => { noise(0.03, { freq: 3200, hp: true, vol: 0.07 }); tone(180, 0.03, { vol: 0.05 }); },
+    gKey: () => tone(1480, 0.05, { vol: 0.06 }),
+    gDrop: () => { noise(0.14, { freq: 420, vol: 0.24 }); tone(120, 0.12, { type: 'triangle', vol: 0.2, to: 60 }); noise(0.05, { freq: 2200, vol: 0.06, delay: 0.1 }); },
     gRise: () => { tone(220, 0.62, { type: 'triangle', vol: 0.14, to: 1760 }); noise(0.6, { freq: 5000, hp: true, vol: 0.04 }); },
     gPop: () => { noise(0.18, { freq: 5000, hp: true, vol: 0.18 }); tone(1046, 0.06, { vol: 0.08 }); tone(1568, 0.12, { vol: 0.07, delay: 0.05 }); },
     gEpic: () => { arp([72, 76, 79, 83, 88], 0.06, { vol: 0.08 }); arp([84, 88], 0.2, { type: 'triangle', vol: 0.12, delay: 0.3 }); },

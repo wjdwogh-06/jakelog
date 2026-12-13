@@ -293,8 +293,16 @@ const TIER_NAMES = ['일반', '에픽', '레전더리'];
 const TIER_ODDS = [91.7, 8, 0.3];
 const TIER_COLORS = ['#8a8f99', '#9b59d6', '#e8a91c'];
 // 뽑기 캐릭터 등급: 코스트 1~2 일반, 3~5 에픽, 8 레전더리 (확률은 임시)
-const GACHA_ODDS = [77.9, 22, 0.1];   // 뽑기 등급 확률(%): 일반 · 에픽 · 레전더리. 등급은 코스트로 정해요(lineGrade)
-const lineGrade = L => L.cost >= 8 ? 2 : L.cost >= 3 ? 1 : 0;
+// 뽑기 등급: 코스트로 정해요(lineGrade). 이름·색은 기술 등급과 같아요. odds = 뽑기 확률(%), shard = 중복일 때 조각
+const GACHA_GRADES = [
+  { name: '일반', cost: '1~2', odds: 50,  shard: 1,  color: '#8a8f99' },
+  { name: '고급', cost: '3',   odds: 28,  shard: 2,  color: '#2e9b4e' },
+  { name: '희귀', cost: '4',   odds: 15,  shard: 3,  color: '#2f6fd6' },
+  { name: '영웅', cost: '5~7', odds: 6.9, shard: 5,  color: '#8e3ad1' },
+  { name: '전설', cost: '8',   odds: 0.1, shard: 10, color: '#e8731c' },
+];
+const GACHA_ODDS = GACHA_GRADES.map(g => g.odds);
+const lineGrade = L => L.cost >= 8 ? 4 : L.cost >= 5 ? 3 : L.cost === 4 ? 2 : L.cost === 3 ? 1 : 0;
 
 // ===== 16면 주사위 (층을 시작할 때 굴려서 그 층 동안 효과 적용) =====
 // kind: good 좋음 / bad 나쁨 / field 양쪽 모두에 적용
@@ -331,4 +339,4 @@ for (const t of ATK_TYPES)
 const DICE_MIX = { good: 8, bad: 4, field: 4 };   // 판마다 주사위 16면 구성 (32종 중에서 뽑음)
 const DICE_KIND = { good: { name: '좋음', color: '#2c8a4e' }, bad: { name: '나쁨', color: '#c0392b' }, field: { name: '필드', color: '#1f8a99' } };
 
-if (typeof module !== 'undefined') module.exports = { ...MOVE_DATA, ATK_TYPES, BST_RULE, ROLE_W, stageBST, makeStats, ART_LINES, LINE_LIST, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, LINES, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, lineGrade, NOTE_TIER };
+if (typeof module !== 'undefined') module.exports = { ...MOVE_DATA, ATK_TYPES, BST_RULE, ROLE_W, stageBST, makeStats, ART_LINES, LINE_LIST, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, LINES, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, GACHA_GRADES, lineGrade, NOTE_TIER };

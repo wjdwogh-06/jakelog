@@ -1,6 +1,6 @@
 # 브라우저 테스트 (Playwright). 먼저 python3 build.py 로 index.html 을 만든 뒤 실행.
 # 크롬 경로가 다르면 환경변수 CHROME 으로 지정. 스크린샷은 tests/out/ 에 저장됨.
-# 타이틀 버튼, 뽑기 화면(보유 수·확률표), 10회·5회 뽑기 연출과 결과, 중복이면 그 캐릭터 강화석 +1, 화면을 눌러 연출 건너뛰기
+# 타이틀 버튼, 자판기 뽑기 화면(보유 수·확률표 5등급), 10회·5회 뽑기 연출과 결과, 중복이면 그 캐릭터 강화석 +1, 화면을 눌러 연출 건너뛰기
 import os, pathlib
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
 GAME = (_ROOT / 'index.html').as_uri()
@@ -26,12 +26,12 @@ async def main():
         await pg.click('#bGacha'); await pg.wait_for_timeout(700)
         head = await pg.evaluate("()=>[document.getElementById('gOwned').textContent, document.getElementById('gTot').textContent, document.getElementById('gOdds').textContent]")
         print('머리줄', head)
-        if head[1] != '75' or '레전더리 0.1%' not in head[2]: errs.append('뽑기 머리줄 %s' % head)
+        if head[1] != '75' or '전설 0.1%' not in head[2]: errs.append('뽑기 머리줄 %s' % head)
         await pg.screenshot(path=OUT+'q_gacha.png')
         await pg.click('#gOdds'); await pg.wait_for_timeout(300)
         odds = await pg.evaluate("()=>[...document.querySelectorAll('#sheet .gOddT tr')].map(r=>r.textContent.replace(/\\s+/g,' ').trim())")
         print('확률표', odds)
-        if len(odds) != 4: errs.append('확률표 줄 수 %d' % len(odds))
+        if len(odds) != 6: errs.append('확률표 줄 수 %d' % len(odds))   # 머리 + 등급 5개
         await pg.click('#pClose'); await pg.wait_for_timeout(200)
         before = json.loads(await pg.evaluate("localStorage.getItem('dotrogue_v1')"))
         s0, u0 = sum(before.get('stones', {}).values()), len(before['unlocked'])
