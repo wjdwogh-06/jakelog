@@ -9,7 +9,7 @@ from playwright.async_api import async_playwright
 # 아기 불씨 계열(12)은 1·2단만 봄, 뭉치(13)는 강화석만 있음, 위대한 오즈(80)는 처음 보는 캐릭터
 META = {'unlocked': [1, 2, 3, 12], 'seen': ['1-0', '2-0', '3-0', '12-0', '12-1', '30-0'], 'caught': ['12-0', '30-0'],
         'stones': {'12': 321, '13': 40, '30': 999, '1': 5}, 'shinyOpen': [30], 'shinyOn': [30], 'rosterV': 2, 'biomes': [0, 1],
-        'artGot': list(range(1, 81))}   # 그림 선물 해금을 이미 받은 것으로 (안 그러면 그림 있는 캐릭터가 모두 해금돼요)
+        'artGot': list(range(1, 89))}   # 그림 선물 해금을 이미 받은 것으로 (안 그러면 그림 있는 캐릭터가 모두 해금돼요)
 async def main():
     errs = []
     async with async_playwright() as p:
@@ -29,7 +29,7 @@ async def main():
             await pg.click('#bDex'); await pg.wait_for_timeout(300)
             info = await pg.evaluate("()=>({n:document.querySelectorAll('#sheet .dxC').length, unk:document.querySelectorAll('#sheet .dxC.unk').length, sum:document.querySelector('#sheet .dxSum').textContent, bar:document.querySelector('#sheet .dxBar').textContent})")
             print('목록', info)
-            if info['n'] != 75 or info['unk'] != 69: errs.append('도감 칸 수·모르는 칸 이상 %s' % info)
+            if info['n'] != 83 or info["unk"] != 77: errs.append('도감 칸 수·모르는 칸 이상 %s' % info)
             await pg.screenshot(path=OUT + 'dex_list.png')
             # 강화석순
             await pg.click('#sheet .dxSort button[data-s="stone"]'); await pg.wait_for_timeout(200)
