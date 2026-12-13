@@ -61,6 +61,13 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .logo p{margin:8px 0 0;color:var(--teal);font-size:12px}
 .tStage{position:relative;flex:1;min-height:180px;overflow:hidden;padding:0}
 .tStage canvas{position:absolute;left:0;top:0}
+.tCast{position:absolute;inset:0;pointer-events:none}
+.tCast .tc{position:absolute;animation:tbob 1.8s steps(1) infinite}
+.tCast .tc img{width:100%;height:100%;display:block}
+.tCast .tc.an{animation:none}
+.tCast .tc i{display:block;width:100%;height:100%;background-repeat:no-repeat;animation:tstrip var(--dur) steps(var(--nf),jump-none) infinite}
+@keyframes tbob{50%{transform:translateY(-2px)}}
+@keyframes tstrip{from{background-position:0 0}to{background-position:var(--end) 0}}
 .press{position:absolute;left:0;right:0;bottom:10px;text-align:center;font:15px var(--F);color:var(--wh);text-shadow:2px 2px 0 var(--ink);animation:blink 1.1s steps(1) infinite;pointer-events:none}
 .meta{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;padding:6px 4px 8px}
 .meta b{display:block;font:24px/1.1 var(--F);color:var(--ink)}
@@ -551,6 +558,8 @@ const PC_ART = /*PCART*/;
 const CHAR_ART = /*CHARART*/;
 /*PIXEL*/
 /*AUDIO*/
+/*RIGS*/
+/*ANIM*/
 /*SPRITES*/
 /*SCENES*/
 /*PROPS*/

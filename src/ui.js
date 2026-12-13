@@ -63,7 +63,7 @@ function fitCanvas(cv, box, target, hi) {
 let stageDim = { W: 190, H: 240, s: 2, K: 4 }, titleDim = { W: 150, H: 100, s: 3 };
 function fitAll() {
   const a = fitCanvas($('cv'), $('stage'), 190, true); if (a) stageDim = a;
-  const b = fitCanvas($('titleCv'), $('tStage'), 180); if (b) titleDim = b;
+  const b = fitCanvas($('titleCv'), $('tStage'), 180); if (b) { titleDim = b; placeTitleCast(); }
 }
 { const ro = new ResizeObserver(fitAll); ro.observe($('stage')); ro.observe($('tStage')); }
 
@@ -104,7 +104,7 @@ function renderTitle() {
   $('bNew').classList.toggle('go', !sv);
 }
 $('bCont').onclick = () => continueRun();
-const tcx = $('titleCv').getContext('2d');
+const tcx = $('titleCv').getContext('2d', { alpha: false });
 // 타이틀에서 진화 3단을 보여 주는 캐릭터 (아기 불씨 → 불꽃공주 → 불꽃여왕)
 const TITLE_LINE = 12;
 function drawTitle(t) {
@@ -112,12 +112,41 @@ function drawTitle(t) {
   const py = Math.round(H * 0.84);
   const bg = getScene(0, W, H, [{ x: Math.round(W / 2), y: py, rx: Math.round(W * 0.42), ry: 8 }]);
   c.drawImage(bg.c, 0, 0); sceneAnim(c, 0, W, H, t, bg.anim);
-  const sc = W >= 170 ? 2 : 1;
-  LINES[TITLE_LINE].forms.slice().sort((a, b) => a.stage - b.stage).map(x => x.id).forEach((id, i) => {
-    const s = sprite(id), f = Math.floor(t / 400 + i) % s.frames.length, w = s.size > 32 ? s.size * sc / 4 : 32 * sc;   // 큰 그림은 정수배(1/2·1/4)로 줄여요
-    const x = clamp(Math.round(W / 2 + (i - 1) * W * 0.33 - w / 2), 0, W - w), y = Math.round(py - w + 3 + Math.round(Math.sin(t / 300 + i) * 1));
-    c.drawImage(s.frames[f], x, y, w, w);
-  });
+}
+// 타이틀 캐릭터: 배경 캔버스는 작은 도트 캔버스라 캐릭터를 거기 그리면 1/2·1/4로 줄어 뭉개져요.
+// 그래서 캐릭터는 그 위에 실제 화면 픽셀 정수배 그림으로 올리고, 움직임 리그가 있으면 대기 36장을 띠 그림으로 넘겨요(CSS steps, 매 프레임 그리기 없음)
+const titleForms = () => LINES[TITLE_LINE].forms.slice().sort((a, b) => a.stage - b.stage).map(x => x.id);
+function titleStrip(id, n) {      // 대기 36장을 모두 합친 테두리로 잘라 n칸 정사각형 칸에 나란히 (n: 화면 픽셀에 딱 맞게 여백을 늘린 크기)
+  const R = rigFor(id, false); if (!R || R.idle.some(f => !f)) return null;
+  R.strips = R.strips || {};
+  if (!R.box) {
+    const N = R.P.N; let x0 = N, y0 = N, x1 = 0, y1 = 0;
+    for (const f of R.idle) { const d = f.getContext('2d').getImageData(0, 0, N, N).data; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (d[(y * N + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+    R.box = [x0, y0, x1, y1];
+  }
+  const [x0, y0, x1, y1] = R.box, m = n || Math.max(x1 - x0, y1 - y0) + 3;
+  if (R.strips[m]) return R.strips[m];
+  const sx = Math.round((x0 + x1) / 2 - m / 2), sy = y1 + 2 - m, o = document.createElement('canvas'); o.width = m * IDLE_LEN; o.height = m;
+  const c = o.getContext('2d'); R.idle.forEach((f, i) => c.drawImage(f, sx, sy, m, m, i * m, 0, m, m));
+  return (R.strips[m] = { url: o.toDataURL(), n: m, count: IDLE_LEN, ms: IDLE_MS });
+}
+function placeTitleCast() {
+  const box = $('tStage'); if (!box) return;
+  let wrap = $('tCast');
+  if (!wrap) { wrap = document.createElement('div'); wrap.id = 'tCast'; wrap.className = 'tCast'; box.appendChild(wrap); }
+  const { W, H, s } = titleDim, dpr = window.devicePixelRatio || 1, py = Math.round(H * 0.84);
+  wrap.innerHTML = titleForms().map((id, i) => {
+    const sp = sprite(id), ap = Math.max(1, Math.round(s * dpr * Math.min(0.62, W * 0.3 / 96) * 96 / sp.size));   // 그림 한 칸 = 실제 픽셀 ap개 (정수라 도트가 안 뭉개짐)
+    // 여백을 조금 늘려서 CSS 크기(1/64px 단위)가 화면 픽셀과 딱 맞게 — 안 그러면 도트 한 줄이 1px 좁아짐
+    const exact = m => { const v = m * ap / dpr * 64; return Math.abs(v - Math.round(v)) < 1e-6; };
+    let st = titleStrip(id), n = st ? st.n : sp.size > SP ? cropSize(sp) : sp.size, url = null;
+    let m = n; while (m < n + 24 && !exact(m)) m++;
+    if (exact(m) && m !== n) { if (st) st = titleStrip(id, m); else url = sp.size > SP ? spritePadURL(id, m) : null; if (st || url) n = m; }
+    const w = n * ap / dpr, cx = clamp((W / 2 + (i - 1) * W * 0.33) * s, w / 2, W * s - w / 2);
+    const pos = `left:${Math.round(cx - w / 2)}px;top:${Math.round(py * s - w)}px;width:${w}px;height:${w}px`;
+    if (st) return `<span class="tc an" style="${pos}"><i class="pix" style="background-image:url(${st.url});background-size:${st.count * w}px ${w}px;--nf:${st.count};--end:${-(st.count - 1) * w}px;--dur:${st.count * st.ms}ms;animation-delay:${-i * 1.3}s"></i></span>`;
+    return `<span class="tc" style="${pos};animation-delay:${-i * 0.37}s"><img class="pix" alt="" src="${url || spriteURL(id)}"></span>`;
+  }).join('');
 }
 
 // ---------- 스타터 선택 ----------
@@ -303,7 +332,7 @@ $('startGrid').addEventListener('click', e => {
 });
 
 // ---------- 전투 무대 ----------
-const cv = $('cv'), cx = cv.getContext('2d');
+const cv = $('cv'), cx = cv.getContext('2d', { alpha: false });
 const scene = { enemy: null, player: null, ev: true, pv: true, anims: [], fx: [], floats: [], cube: null, biome: 0, shake: null, flash: null, wipe: null, warn: null };
 let run = null, busy = false;
 // ---------- 판 이어하기: 층을 시작할 때마다 이 기기에 저장 ----------
@@ -341,11 +370,32 @@ function fxSparkleUp(side) { const p = target(side); for (let i = 0; i < 10; i++
 // 그림 크기: 직접 그린 96칸 캐릭터는 원본의 약 2/3~4/5 크기로, 실제 픽셀 정수배로만 줄인다
 const ART_SCALE = { 1: 0.68, 0: 0.8 };
 function monShiny(side, formId) { const m = run && (side ? E.enemyMon(run) : E.playerMon(run)); return !!(m && m.formId === formId && m.shiny); }
+// 동작(공격·기술·맞기·쓰러짐·승리)을 그 자리 캐릭터에 걸기. 리그가 없는 그림이면 false (예전처럼 통째로 움직임)
+function playMotion(side, name) {
+  const formId = side ? scene.enemy : scene.player, m = run && (side ? E.enemyMon(run) : E.playerMon(run));
+  const R = formId && rigFor(formId, !!(m && m.formId === formId && m.shiny)), M = R && rigMotion(R, name);
+  if (!M) return false;
+  scene.motion = scene.motion || {};
+  scene.motion[side] = { name, form: formId, t0: now(), ms: M.ms, n: M.frames.length };
+  return true;
+}
+// 싸울 캐릭터가 나오면 쉬는 틈에 대기·공격·맞기 프레임을 미리 만들어 둠 (처음 때릴 때 멈칫 없게)
+function warmMotion(formId, shiny) {
+  const R = rigFor(formId, shiny); if (!R) return;
+  const jobs = [];
+  for (let i = 0; i < IDLE_LEN; i++) jobs.push(() => rigIdle(R, i));
+  for (const n of ['attack', 'hit', 'cast', 'faint']) jobs.push(() => rigMotion(R, n));
+  warm(jobs);
+}
 function drawMon(c, formId, side, t, L) {
-  const p = L[side], s = sprite(formId, monShiny(side, formId));
-  let ox = 0, oy = Math.round(Math.sin(t / 320 + side * 2) * 1), alpha = 1, white = false, scl = 1;
+  const p = L[side], s = sprite(formId, monShiny(side, formId)), R = rigFor(formId, monShiny(side, formId));
+  let mo = R && scene.motion && scene.motion[side];
+  if (mo && (mo.form !== formId || (t - mo.t0) / (mo.ms / speed) >= mo.n)) { if (mo.name === 'faint' && mo.form === formId) return; scene.motion[side] = null; mo = null; }
+  if (mo && scene.anims.some(a => a.side === side && (a.type === 'appear' || a.type === 'shrink'))) mo = null;
+  let ox = 0, oy = R ? 0 : Math.round(Math.sin(t / 320 + side * 2) * 1), alpha = 1, white = false, scl = 1;   // 리그가 있으면 숨쉬기가 따로 있어서 통째로 들썩이지 않음
   for (const a of scene.anims) {
     if (a.side !== side) continue;
+    if (mo && a.type !== 'appear' && a.type !== 'shrink') continue;      // 동작 중에는 통째 이동 대신 동작 프레임
     const k = Math.min(1, (t - a.t0) / a.dur);
     if (k < 0) continue;
     if (a.type === 'lunge') { const d = side === 0 ? 1 : -1; ox += Math.round(d * (k < 0.25 ? -4 * (k / 0.25) : k < 0.5 ? -4 + 20 * ((k - 0.25) / 0.25) : 16 * (1 - (k - 0.5) / 0.5) ** 2)); }
@@ -364,14 +414,16 @@ function drawMon(c, formId, side, t, L) {
   const ap = Math.max(1, Math.round(K * per * scl));                            // 그림 한 칸 = 실제 픽셀 ap개
   const wd = s.size * ap, w = wd / K;
   const art = FORMS[formId].art || FORMS[formId].img || formId === 'boss';
-  const frame = s.frames[art ? Math.floor(t / 400) % 2 : ((t + side * 900) % 3400 < 150 ? 1 : 0)];
+  const frame = R ? rigIdle(R, Math.floor((t + side * 1700) / IDLE_MS) % IDLE_LEN) : s.frames[art ? Math.floor(t / 400) % 2 : ((t + side * 900) % 3400 < 150 ? 1 : 0)];
+  const mf = mo && rigMotion(R, mo.name).frames[Math.min(mo.n - 1, Math.floor((t - mo.t0) / (mo.ms / speed)))];
   const x = p.x - w / 2 + ox, y = p.y - w + 2 + oy;
   const m = c.getTransform();
   c.save(); c.globalAlpha = alpha;
   c.setTransform(1, 0, 0, 1, m.e, m.f);
   const X = Math.round(x * K), Y = Math.round(y * K);
-  if (side === 0) { c.translate(X + wd, Y); c.scale(-1, 1); c.drawImage(white ? s.white : frame, 0, 0, wd, wd); }
-  else c.drawImage(white ? s.white : frame, X, Y, wd, wd);
+  if (side === 0) { c.translate(X + wd, Y); c.scale(-1, 1); } else c.translate(X, Y);
+  if (mf && !white) c.drawImage(mf, -MOT.OX * ap, -MOT.OY * ap, MOT.W * ap, MOT.H * ap);    // 동작 무대는 원본 그림보다 넓음 (돌진·점프·쓰러짐 자리)
+  else c.drawImage(white ? s.white : frame, 0, 0, wd, wd);
   c.restore();
   scene.monBox = scene.monBox || {}; scene.monBox[side] = { x: x + w / 2, y: y + w * 0.45, w };
 }
@@ -440,14 +492,42 @@ function drawScene(t) {
   }
   scene.anims = scene.anims.filter(a => t - a.t0 < a.dur + 30 || a.type === 'shrink');
 }
+// 그리기 횟수: 연출이 없을 땐 초당 30번, 연출·날씨가 있을 땐 60번까지만 (120Hz 폰에서 최대 4배 덜 그림. 캐릭터 대기 움직임은 100ms 단위라 충분)
+const FAST_BG = { ruins: 1, pass: 1, ashtown: 1 }, lastDraw = {};
+function due(key, t, full) {
+  const gap = full ? 15.5 : 31;
+  if (lastDraw[key] != null && t - lastDraw[key] < gap && t >= lastDraw[key]) return false;
+  lastDraw[key] = t; return true;
+}
+function battleBusy() {
+  return scene.anims.length || scene.fx.length || scene.floats.length || scene.shake || scene.flash || scene.wipe || scene.warn || scene.cube || scene.shinyFx ||
+    (scene.motion && (scene.motion[0] || scene.motion[1])) || (run && (run.field || run.warp)) || FAST_BG[BIOMES[scene.biome].art];
+}
 function loop(t) {
-  if ($('sTitle').classList.contains('on')) drawTitle(t);
-  if ($('sBattle').classList.contains('on')) drawScene(now());   // 전투는 타격 정지 시계로
-  if ($('evo').classList.contains('on')) drawEvoBg(t);
-  if ($('sGacha').classList.contains('on')) drawGacha(t);
+  const evoOn = $('evo').classList.contains('on');   // 진화 연출은 화면 전체를 덮어서 뒤의 전투는 안 그려요
+  if ($('sTitle').classList.contains('on') && due('title', t, false)) drawTitle(t);
+  if ($('sBattle').classList.contains('on') && !evoOn && due('battle', t, battleBusy())) drawScene(now());   // 전투는 타격 정지 시계로
+  if (evoOn && due('evo', t, true)) drawEvoBg(t);
+  if ($('sGacha').classList.contains('on') && due('gacha', t, !!gAnim)) drawGacha(t);
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+// 쉬는 틈에 조금씩(한 번에 12ms 이하) 미리 만들기: 캐릭터 목록 그림·아이콘, 타이틀 캐릭터 움직임
+const idleRun = window.requestIdleCallback ? f => requestIdleCallback(f) : f => setTimeout(f, 120);
+function warm(jobs) {
+  const step = () => { const t0 = performance.now(); while (jobs.length && performance.now() - t0 < 12) jobs.shift()(); if (jobs.length) idleRun(step); };
+  idleRun(step);
+}
+function warmStart() {
+  const jobs = [];
+  for (const id of titleForms()) { const R = rigFor(id, false); if (!R) continue; for (let i = 0; i < IDLE_LEN; i++) jobs.push(() => rigIdle(R, i)); }
+  jobs.push(() => placeTitleCast());
+  for (const L of LINES) for (const f of (L && L.forms) || []) { jobs.push(() => spriteURL(f.id)); jobs.push(() => spriteURL(f.id, true)); }
+  for (const t of Object.keys(TYPES)) jobs.push(() => typeIconURL(t));
+  for (const k of Object.keys(ITEMS)) jobs.push(() => iconURL(k));
+  warm(jobs);
+}
+setTimeout(warmStart, 400);
 
 // ---------- 전투 UI ----------
 const disp = { 0: 0, 1: 0 }, hpRaf = {};
@@ -662,8 +742,8 @@ async function playEvents(evs) {
         const mv = MOVES[ev.move], tier = Math.max(1, moveTier(ev.move));
         if (ev.text && !ev.silent) await say(ev.text);
         SFX.play('move');
-        if (mv.cat === 'atk') { if (!ev.silent) anim(ev.side, 'lunge', 320); scene.lastType = mv.type; scene.lastTier = tier; fxCast(mv.type, ev.side, tier); }
-        else fxCastStatus(mv.type, ev.side, mv.tgt === 'foe');
+        if (mv.cat === 'atk') { if (!ev.silent && !playMotion(ev.side, 'attack')) anim(ev.side, 'lunge', 320); scene.lastType = mv.type; scene.lastTier = tier; fxCast(mv.type, ev.side, tier); }
+        else { playMotion(ev.side, 'cast'); fxCastStatus(mv.type, ev.side, mv.tgt === 'foe'); }
         await wait(mv.cat === 'atk' ? 350 : 280);
         break;
       }
@@ -678,7 +758,7 @@ async function playEvents(evs) {
         if (!ev.dmg) { floatText(ev.side, '막음!', '#8fd0ff'); SFX.play('miss'); renderCard(ev.side); await wait(220); break; }
         const big = ev.eff > 1 || ev.crit, type = scene.lastType || 'normal', tier = ev.multi ? 1 : scene.lastTier || 1;
         fxHit(type, ev.side, tier, big, ev.crit);
-        anim(ev.side, 'flash', 120); anim(ev.side, 'knock', 420); anim(ev.side, 'shake', 420);
+        if (!playMotion(ev.side, 'hit')) { anim(ev.side, 'flash', 120); anim(ev.side, 'knock', 420); anim(ev.side, 'shake', 420); }
         SFX.play(ev.eff > 1 ? 'super' : ev.eff < 1 ? 'weak' : 'hit'); SFX.play(HIT_SFX[type] || 'hitNormal');
         if (tier === 3 || ev.crit) SFX.play('heavy');
         if (ev.crit) { SFX.play('crit'); flash('#ffffff', 160); }
@@ -723,20 +803,21 @@ async function playEvents(evs) {
       case 'heal':
         if (ev.text) await say(ev.text);
         SFX.play('heal'); if (ev.time) fxTime(ev.side); else fxHeal(ev.side); floatText(ev.side, '+', '#5fd38a'); await tweenHp(ev.side, ev.hp); renderCard(ev.side); await wait(200); break;
-      case 'faint': if (ev.side === 0) buzz(90); await say(ev.text); SFX.play('faint'); anim(ev.side, 'faint', 600); fxFaint(ev.side); shake(2, 300); await wait(750); if (ev.side === 1) scene.ev = false; else scene.pv = false; break;
+      case 'faint': if (ev.side === 0) buzz(90); await say(ev.text); SFX.play('faint'); if (!playMotion(ev.side, 'faint')) anim(ev.side, 'faint', 600); fxFaint(ev.side); shake(2, 300); await wait(750); if (ev.side === 1) scene.ev = false; else scene.pv = false; break;
       case 'level': await say(ev.text); SFX.play('level'); if (E.playerMon(run).uid === ev.uid) { renderCard(0); floatText(0, 'LV UP!', '#f2c230'); } await wait(450); break;
       case 'xp': if (E.playerMon(run).hp > 0) renderCard(0); break;
       case 'send':
         if (ev.rushLast) { scene.warn = { t0: now(), dur: 1500 }; SFX.play('boss'); shake(3, 600); flash('#fff4c8', 200); }   // 백 층의 관문 마지막 상대
         await say(ev.text); SFX.play('send');
-        if (ev.side === 1) { scene.enemy = E.enemyMon(run).formId; scene.ev = true; noteSeen(scene.enemy); renderCard(1); }
-        else { scene.player = E.playerMon(run).formId; scene.pv = true; renderCard(0); renderMoves(); }
+        if (ev.side === 1) { scene.enemy = E.enemyMon(run).formId; scene.ev = true; noteSeen(scene.enemy); renderCard(1); warmMotion(scene.enemy, E.enemyMon(run).shiny); }
+        else { scene.player = E.playerMon(run).formId; scene.pv = true; renderCard(0); renderMoves(); warmMotion(scene.player, E.playerMon(run).shiny); }
+        if (scene.motion) scene.motion[ev.side] = null;
         scene.anims = scene.anims.filter(a => a.side !== ev.side); anim(ev.side, 'appear', 380); await wait(520);
         if ((ev.side ? E.enemyMon(run) : E.playerMon(run)).shiny) { shinyFx(ev.side); await wait(500); }
         break;
       case 'needSwitch': end = end || 'switch'; break;
       case 'lose': end = 'lose'; await wait(500); break;
-      case 'win': SFX.play('win'); await say(ev.text); if (ev.money) SFX.play('coin'); end = end === 'victory' ? end : 'win'; renderHud(); await wait(700); break;
+      case 'win': SFX.play('win'); if (scene.pv && E.playerMon(run) && E.playerMon(run).hp > 0) playMotion(0, 'win'); await say(ev.text); if (ev.money) SFX.play('coin'); end = end === 'victory' ? end : 'win'; renderHud(); await wait(700); break;
       case 'victory': end = 'victory'; break;
       case 'fled': end = 'fled'; break;
       case 'throw':
@@ -1065,6 +1146,7 @@ async function nextWave() {
   scene.special = null; $('eCard').style.visibility = '';
   if (run.kind === 'shop' || run.kind === 'chest') return specialFloor(evs, newBiome);
   scene.enemy = E.enemyMon(run).formId; scene.player = E.playerMon(run).formId; scene.ev = scene.pv = true;
+  scene.motion = null; warmMotion(scene.player, E.playerMon(run).shiny); warmMotion(scene.enemy, E.enemyMon(run).shiny);
   scene.anims = []; scene.cube = null; scene.fx = [];
   noteSeen(scene.enemy);
   if (run.mode === 'classic') meta.best = Math.max(meta.best, run.wave); else meta.bestEndless = Math.max(meta.bestEndless || 0, run.wave); saveMeta();

@@ -185,12 +185,12 @@ function sprite(formId, shiny) {
   return spriteCache[key];
 }
 // 큰 그림은 내용이 있는 부분만 정사각형으로 잘라서 (목록·카드에서 작아 보이지 않게)
-function cropSquare(c) {
+function cropSquare(c, size) {
   if (c.width <= SP) return c;
   const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
   let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
   for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  const n = Math.max(x1 - x0, y1 - y0) + 3, o = document.createElement('canvas'); o.width = o.height = n;
+  const n = size || Math.max(x1 - x0, y1 - y0) + 3, o = document.createElement('canvas'); o.width = o.height = n;   // size: 여백만 늘린 크기
   o.getContext('2d').drawImage(c, Math.round((x0 + x1) / 2 - n / 2), y1 + 2 - n, n, n, 0, 0, n, n);
   return o;
 }
@@ -199,3 +199,41 @@ function spriteURL(formId, black, shiny) {
   if (black) return s.blackUrl || (s.blackUrl = cropSquare(toCanvas(gridsFor(formId)[0], 'black')).toDataURL());
   return s.url || (s.url = cropSquare(s.frames[0]).toDataURL());
 }
+
+// ---------- 움직임 프레임 (src/anim.js · src/rigs.js) ----------
+// 리그가 있는 그림은 대기 36장과 동작(공격·기술·맞기·쓰러짐·승리)을 처음 쓸 때 한 장씩 만들어 둬요
+const rigCache = {}, RIG_FX = new Set(['#ffffff', '#ffe28a', '#ffb347', '#fff3b0', '#8a8070', '#c8bca4']);   // 이펙트 색은 이로치여도 그대로
+function rigFor(formId, shiny) {
+  const f = FORMS[formId];
+  if (!f || !f.img || typeof RIGS === 'undefined' || !RIGS[f.img] || typeof CHAR_ART === 'undefined' || !CHAR_ART[f.img]) return null;
+  const key = formId + (shiny ? '*' : '');
+  if (!rigCache[key]) {
+    const g = gridFromChar(f.img);
+    rigCache[key] = { P: rigPrep(RIGS[f.img], g), line: f.line, keep: shiny ? shinyKeep(g) : null, rgb: [], idle: new Array(IDLE_LEN).fill(null), mot: {} };
+  }
+  return rigCache[key];
+}
+function rigRGB(R, v) {
+  if (R.rgb[v]) return R.rgb[v];
+  let h = R.P.pal[v];
+  if (R.keep && !RIG_FX.has(h)) h = shinyGrid([[h]], R.line, R.keep)[0][0];
+  return (R.rgb[v] = hexRGB(h));
+}
+function rigCanvas(R, fr, w, h) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'), img = x.createImageData(w, h), d = img.data;
+  for (let i = 0; i < fr.length; i++) { const v = fr[i]; if (!v) continue; const q = rigRGB(R, v), o = i * 4; d[o] = q[0]; d[o + 1] = q[1]; d[o + 2] = q[2]; d[o + 3] = 255; }
+  x.putImageData(img, 0, 0);
+  return c;
+}
+function rigIdle(R, i) { return R.idle[i] || (R.idle[i] = rigCanvas(R, idleFrame(R.P, i), R.P.N, R.P.N)); }
+function rigMotion(R, name) {
+  if (R.mot[name] !== undefined) return R.mot[name];
+  const M = motionFrames(R.P, name);
+  return (R.mot[name] = M && { ms: M.ms, hit: M.hit, frames: M.frames.map(fr => rigCanvas(R, fr, MOT.W, MOT.H)) });
+}
+const rgbMemo = {};
+function hexRGB(h) { return rgbMemo[h] || (rgbMemo[h] = [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]); }
+// 목록용으로 잘라낸 그림의 한 변 길이 (그림 칸 수), 여백을 size 칸으로 늘려 자른 그림
+function cropSize(s) { if (!s.cropN) s.cropN = cropSquare(s.frames[0]).width; return s.cropN; }
+function spritePadURL(formId, size) { const s = sprite(formId); s.pads = s.pads || {}; return s.pads[size] || (s.pads[size] = cropSquare(s.frames[0], size).toDataURL()); }
