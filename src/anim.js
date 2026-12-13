@@ -11,7 +11,7 @@ const animPat = (v, f) => (Array.isArray(v) ? v[f % v.length] : v || 0);
 const animIn = (a, x, y) => x >= a[0] && x <= a[2] && y >= a[1] && y <= a[3];
 const lerp = (a, b, k) => a + (b - a) * k;
 // 공격 방식 / 기술 방식 (rigs.js 의 atk / cast)
-const ATK_STYLES = ['swing', 'thrust', 'claw', 'bite', 'punch', 'kick', 'whip', 'tongue', 'throw', 'bolt', 'spray', 'ram', 'rear', 'pounce', 'flip', 'slap', 'peck', 'slam', 'lunge', 'roar', 'breath', 'gaze'];
+const ATK_STYLES = ['swing', 'thrust', 'claw', 'bite', 'punch', 'kick', 'whip', 'tongue', 'throw', 'bolt', 'spray', 'ram', 'rear', 'pounce', 'flip', 'slap', 'peck', 'slam', 'lunge', 'hop', 'stomp', 'charge', 'roar', 'breath', 'gaze'];
 const CAST_STYLES = ['hand', 'aura', 'roar', 'sing', 'gaze', 'breath', 'vanish', 'lure', 'sleep', 'flap', 'guard', 'rain'];
 // 속성별 효과 색 [가장 밝은 심, 밝은, 보통, 어두운] — 게임의 속성 색과 맞춤
 const MANA = {
@@ -382,6 +382,7 @@ function motFx(P, out, list, mk, fi) {
   };
   for (const e of list) {
     const t = e[0];
+    if (e.some(v => typeof v === 'number' && !isFinite(v))) continue;   // 좌표가 잘못되면 그리지 않음
     if (t === 'star') {                                       // 맞는 순간 별: [x, y, 크기]
       const [, x, y, r] = e;
       for (let d = -r; d <= r; d++) for (const [u, v] of [[x + d, y], [x, y + d], [x + Math.round(d * 0.7), y + Math.round(d * 0.7)], [x + Math.round(d * 0.7), y - Math.round(d * 0.7)]]) put(u, v, Math.abs(d) <= r / 2 ? m[0] : m[1]);
@@ -649,6 +650,18 @@ function motionPoses(P, name) {
       const f = [{ rot: 8, rp: 'b' }, { rot: 14, rp: 'b', g: [1, 0] }, { rot: -14, rp: 'b', g: [-4, 0] }, { rot: -28, rp: 'b', g: [-6, 0], star: 4 }, { rot: -30, rp: 'b', g: [-6, 0], star: 6 }, { rot: -16, rp: 'b', g: [-4, 0] }, { rot: -6, rp: 'b', g: [-2, 0] }, {}];
       return { ms: 70, hit: 4, f: fxOn(f, q => { if (!q.star) return; const s = q.star; delete q.star; return [['star', MOT.OX + B[0] + G(q)[0] - 16, MOT.OY + B[1] + G(q)[1] + 22, s]]; }) };
     }
+    if (st === 'hop') {                                      // 통통 뛰어 부딪치기 (작은 캐릭터)
+      const f = [{ p: DOWN(2) }, { g: [-3, -6], p: { 1: [0, 2] } }, { g: [-8, -10], p: { 1: [0, 1] } }, { g: [-12, -4] , star: 4 }, { g: [-12, 0], p: DOWN(2), star: 2, dust: 0 }, { g: [-8, -4] }, { g: [-4, -3] }, { g: [-1, 0], p: DOWN(1) }, {}];
+      return { ms: 70, hit: 3, f: fxOn(f, q => { if (!q.star) return; const c = front(q, -4), s2 = q.star; delete q.star; return [['star', c[0] - 2, c[1], s2]]; }) };
+    }
+    if (st === 'stomp') {                                    // 제자리에서 들썩였다 쿵 (앉아 있거나 덩치 큰 캐릭터)
+      const f = [{ p: DOWN(2) }, { g: [0, -3], p: { 1: [0, 3] } }, { g: [0, -6], p: { 1: [0, 4] } }, { g: [-2, 0], p: DOWN(3), dust: 1, R: 12 }, { g: [-2, 0], p: DOWN(2), dust: 2, R: 22 }, { g: [-1, 0], p: DOWN(1), dust: 3, R: 30 }, { g: [0, -1] }, {}];
+      return { ms: 70, hit: 3, f: fxOn(f, q => { if (!q.R) return; const s2 = q.R; delete q.R; const y = MOT.OY + B[3] + G(q)[1]; return [['ring', MOT.OX + B[0] + G(q)[0] - 4, y, s2, 150, 210, 1.4], ['ring', MOT.OX + B[0] + G(q)[0] - 4, y, Math.max(4, s2 - 8), 155, 205, 1.2]]; }) };
+    }
+    if (st === 'charge') {                                   // 몸을 뒤로 모았다가 크게 들이받기 (덩치 큰 최종 단계)
+      const f = [{ g: [2, 0], p: { ...DOWN(2), 3: [2, 2] } }, { g: [4, 0], p: { ...DOWN(3), 3: [3, 3] }, dust: 0 }, { g: [-4, 0], p: lean(2), sp: 1 }, { g: [-14, 0], p: lean(4), sp: 1 }, { g: [-18, 0], p: lean(4), star: 7, dust: 1 }, { g: [-16, 0], p: lean(3), star: 4 }, { g: [-10, 0], p: lean(1) }, { g: [-4, 0] }, {}];
+      return { ms: 70, hit: 4, f: fxOn(f, q => { const fx = []; if (q.sp) fx.push(speed(q)); if (q.star) fx.push(['star', MOT.OX + B[0] + G(q)[0] - 6, MOT.OY + Math.round(lerp(B[1], B[3], 0.45)) + G(q)[1], q.star]); delete q.sp; delete q.star; return fx; }) };
+    }
     if (st === 'thrust') {
       const Lm = partOf(A || 'arm'), k = Lm && Lm.id !== 4 ? Lm.name : 4;
       const sx = MOT.OX + B[0] - 12, sy = MOT.OY + Math.round((B[1] + B[3]) / 2);
@@ -694,8 +707,8 @@ function motionPoses(P, name) {
     if (st === 'hand') {
       const Lm = limbOf(C || 'hand') || limbOf('arm');
       if (Lm) {
-        const up = r.castStill ? 0 : r.raise != null ? turn(Lm, r.raise, r.raiseLim || 40) : turn(Lm, -110, r.raiseLim || 40), lift = Lm.id !== 4, still = !!r.castStill;
-        const R = d => (lift || still ? undefined : rr(Lm, d)), Lp = (k, base) => (lift && !still ? { ...(base || {}), [Lm.name]: [Math.round(-1 * k), Math.round(-3 * k)] } : base);
+        const up = r.castStill ? 0 : r.raise != null ? turn(Lm, r.raise, r.raiseLim || 40) : turn(Lm, -110, r.raiseLim || 40), lift = true, still = !!r.castStill;
+        const key = Lm.id === 4 ? 4 : Lm.name, R = () => undefined, Lp = (k, base) => (still ? base : { ...(base || {}), [key]: [Math.round(-1 * k), Math.round(-3 * k)] });
         const f = [{ p: Lp(0.3, DOWN(1)), r: R(up * 0.3) }, { p: Lp(0.7), r: R(up * 0.75) }, { g: [0, -1], p: Lp(1), r: R(up) }, { g: [0, -1], p: Lp(1), r: R(up), bright: 1 }, { g: [0, -2], p: Lp(1), r: R(up), bright: 1 }, { g: [0, -2], p: Lp(1), r: R(up), bright: 2 }, { g: [0, -1], p: Lp(1), r: R(up), bright: 1 }, { p: Lp(0.4), r: R(up * 0.5) }, {}];
         for (const q of f) { if (!q.p) delete q.p; if (!q.r) delete q.r; }
         return { ms: 80, hit: 5, f: fxOn(f, (q, i) => {
@@ -768,45 +781,28 @@ function motionPoses(P, name) {
     const f = [{ p: DOWN(1) }, { p: DOWN(2) }, { g: [0, -2], p: { 1: [0, 2] }, bright: 1 }, { g: [0, -2], p: { 1: [0, 2] }, bright: 2 }, { g: [0, -2], p: { 1: [0, 2] }, bright: 2 }, { g: [0, -1], p: { 1: [0, 1] }, bright: 1 }, {}, {}];
     return { ms: 80, hit: 3, f: fxOn(f, (q, i) => { const fx = []; if (i >= 2 && i <= 5) fx.push(['aura', i === 3 || i === 4 ? 2 : 1]); if (i >= 2 && i <= 6) fx.push(rise(q, 4, i * 4)); return fx; }) };
   }
-  const canSwing = P.pivot && P.tip;
+  // 맞기·쓰러짐·승리: 통째로 돌리지 않음 (돌리면 도트가 깨짐). 쓰러질 땐 땅으로 가라앉으며 어두워짐
   if (name === 'hit') {
-    const a = canSwing ? 15 : 0;
     return { ms: 60, f: [
-      { white: 1, g: [3, 0], p: { 3: [2, 0] }, arm: a }, { g: [5, 0], p: { 3: [3, 0], 2: [1, 0] }, arm: a + 5 },
-      { white: 1, g: [4, 0], p: { 3: [3, 0], 2: [1, 0] }, arm: a + 5 }, { g: [3, 0], p: { 3: [2, 0] }, arm: a },
-      { g: [2, 0], p: { 3: [1, 0] }, arm: Math.round(a * 0.6) }, { g: [1, 0] }, {}] };
+      { white: 1, g: [3, 0], p: { 3: [2, 0] } }, { g: [5, 0], p: { 3: [3, 0], 2: [1, 0] } },
+      { white: 1, g: [4, 0], p: { 3: [3, 0], 2: [1, 0] } }, { g: [3, 0], p: { 3: [2, 0] } },
+      { g: [2, 0], p: { 3: [1, 0] } }, { g: [1, 0] }, {}] };
   }
   if (name === 'faint') {
-    const a = canSwing ? 30 : 0;
     if (kind === 'float') return { ms: 70, f: [
       { white: 1, g: [3, 0], p: { 3: [2, 0] } }, { g: [5, 1], p: { 3: [3, 1] }, dim: 1 }, { g: [6, 4], p: { 3: [3, 2] }, dim: 1 },
       { g: [6, 8], dim: 2, fade: 3 }, { g: [6, 12], dim: 2, fade: 6 }, { g: [6, 16], dim: 3, fade: 10 }, { g: [6, 19], dim: 3, fade: 14 }, { g: [6, 21], dim: 3, fade: 16 }] };
-    if (kind === 'quad') {                                      // 네 발 짐승: 다리가 풀리며 주저앉고 옆으로 기울어짐
-      const s = n => ({ 3: [2, n + 1], 2: [1, n], 4: [0, n], 5: [0, n], 1: [0, 2] });
-      return { ms: 70, f: [
-        { white: 1, g: [3, 0], p: { 3: [2, 0] } }, { g: [5, 0], p: { 3: [3, 1], 2: [1, 1] }, dim: 1 },
-        { g: [6, 0], p: { 3: [3, 3], 2: [1, 3], 4: [0, 3], 5: [0, 3] }, dim: 1 }, { g: [6, 0], p: { ...s(6), 1: [0, 1] }, dim: 2, rot: 8 },
-        { g: [6, 0], p: s(7), dim: 2, rot: 14 }, { g: [6, 0], p: s(8), dim: 3, rot: 16 },
-        { g: [6, 0], p: s(8), dim: 3, rot: 16, fade: 5 }, { g: [6, 0], p: s(8), dim: 3, rot: 16, fade: 10 },
-        { g: [6, 0], p: s(8), dim: 3, rot: 16, fade: 14 }, { g: [6, 0], dim: 3, rot: 16, fade: 16 }] };
-    }
-    const st = { 3: [2, 3], 2: [1, 3], 4: [0, 2], 5: [0, 1] };
-    return { ms: 70, f: [
-      { white: 1, g: [3, 0], p: { 3: [2, 0] }, arm: a / 2 }, { g: [5, 0], p: { 3: [3, 1], 2: [1, 1] }, arm: a, dim: 1 },
-      { g: [6, 0], p: st, arm: a, dim: 1, rot: 25 }, { g: [6, 0], p: st, arm: a, dim: 2, rot: 55 }, { g: [6, 0], p: st, arm: a, dim: 2, rot: 80 },
-      { g: [6, -2], p: st, arm: a, dim: 3, rot: 90 }, { g: [6, 0], p: st, arm: a, dim: 3, rot: 90, fade: 5 }, { g: [6, 0], p: st, arm: a, dim: 3, rot: 90, fade: 10 },
-      { g: [6, 0], p: st, arm: a, dim: 3, rot: 90, fade: 14 }, { g: [6, 0], p: st, arm: a, dim: 3, rot: 90, fade: 16 }] };
+    const h = B[3] - B[1] + 2, sk = [0, 0, 0, 3, 8, 16, 28, 44, 64, h];
+    return { ms: 70, f: sk.map((v, i) => ({ white: i === 0 ? 1 : 0, g: [[3, 5, 4, 3, 3, 3, 3, 3, 3, 3][i], 0], p: i >= 1 && i <= 2 ? { 3: [1, i], 2: [0, i] } : undefined, sink: Math.min(v, h), dim: Math.min(3, Math.ceil(i / 2)) })) };
   }
   if (name === 'win') {
-    const sw = r.swing || [35, -100], a = canSwing ? Math.max(15, Math.round(sw[0] * 0.8)) : 0, fr = canSwing ? 1 : 0;
     const f = [
-      { p: DOWN(2) }, { g: [0, -6], p: { 1: [0, 2] }, arm: Math.round(a / 2), front: fr }, { g: [0, -9], p: { 1: [0, -1] }, arm: a, front: fr, bright: 1 },
-      { g: [0, -6], p: { 1: [0, 1] }, arm: a, front: fr, bright: 1 }, { p: DOWN(2), arm: a, front: fr },
-      { arm: a, front: fr, G: 3 }, { arm: a, front: fr, G: 5 }, { arm: a, front: fr, G: 2 }, { arm: a, front: fr },
-      { arm: Math.round(a * 0.6), front: fr }, { arm: Math.round(a * 0.2), front: fr }, {}];
+      { p: DOWN(2) }, { g: [0, -6], p: { 1: [0, 2] } }, { g: [0, -9], p: { 1: [0, -1] }, bright: 1 },
+      { g: [0, -6], p: { 1: [0, 1] }, bright: 1 }, { p: DOWN(2) },
+      { G: 3 }, { G: 5 }, { G: 2 }, {}, { g: [0, -3] }, { p: DOWN(1) }, {}];
     return { ms: 80, f: fxOn(f, q => {
       if (!q.G) return; const s = q.G; delete q.G;
-      const tp = canSwing ? tipAt(P.armL, q.arm || 0, q) : [MOT.OX + G(q)[0] + cx, MOT.OY + G(q)[1] + B[1] + 2];
+      const tp = P.armL ? ptOf(P.armL, P.tip, q) : [MOT.OX + G(q)[0] + P.top[0], MOT.OY + G(q)[1] + P.top[1] - 2];
       return [['glint', tp[0], tp[1], s]];
     }) };
   }
@@ -830,6 +826,11 @@ function motionPlan(P, name, mana) {
       img = rotAll(P, img, q.rot, piv, big[key] || (big[key] = {}));
       const sl = !q.rp && q.rot > 0 ? Math.round(slide * Math.sin(q.rot * Math.PI / 180)) : 0;
       if (sl > 0) { const o = new Int16Array(img.length); for (let y = 0; y < MOT.H; y++) for (let x = sl; x < MOT.W; x++) o[y * MOT.W + x - sl] = img[y * MOT.W + x]; img = o; }
+    }
+    if (q.sink) {                                             // 땅 밑으로 가라앉기: 아래로 밀고 발밑 줄 아래는 지움
+      const gy = MOT.OY + P.box[3] + 1, o = new Int16Array(img.length);
+      for (let y = 0; y + q.sink < gy; y++) for (let x = 0; x < MOT.W; x++) o[(y + q.sink) * MOT.W + x] = img[y * MOT.W + x];
+      img = o;
     }
     if (q.dim) recolor(P, img, 1 - 0.16 * q.dim, 0);
     if (q.fade) fadeOut(img, q.fade);
