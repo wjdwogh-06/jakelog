@@ -4,11 +4,11 @@ const E = require('../src/engine');
 const fs = require('node:fs');
 const path = require('node:path');
 
-// 기존 단일형 저장은 종족값과 체력을 유지한 채 최종형으로 이어진다.
+// 기존 단일형 저장 번호(id-0)는 최종형으로 이어진다. 최종형 종족값은 2단 진화 규칙(단일형 + 20)
 for (const id of [24, 25]) {
   const form = D.FORMS[id + '-0'];
   assert.equal(form.stage, 1);
-  assert.deepEqual(form.base, D.makeStats(D.stageBST('1', D.LINES[id].cost, 0), D.LINES[id].role));
+  assert.deepEqual(form.base, D.makeStats(D.stageBST('2', D.LINES[id].cost, 1), D.LINES[id].role));
 }
 let transitions = 0;
 for (let id = 24; id <= 70; id++) {

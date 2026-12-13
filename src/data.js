@@ -126,21 +126,21 @@ for (const k of ['psn', 'brn', 'par', 'slp', 'rot', 'fbt']) STATUS[k] = { name: 
 const FINAL_BOSS = { name: '블루스크린', types: ['elec', 'shadow'], role: 'bal' };
 
 // ===== 종족값 규칙 (AGENTS.md "종족값 규칙"과 같은 숫자 — 검사: node tests/stats.js) =====
-// 합계는 코스트로 정하고, 진화 전 단계는 최종 합계에서 줄여서 만들어요.
+// 기준은 코스트별 단일형(진화 없음) 합계. 진화할수록 최종이 높아요: 2단 진화 최종 +20, 3단 진화 최종 +40.
+// 진화 전 단계는 최종 합계의 비율로 만들어요(3단: 58% → 80% → 100%, 2단: 62% → 100%).
+// 그래서 단일형은 Lv1부터 세지만 고점이 가장 낮고, 3단 진화는 초반이 약한 대신 고점이 가장 높아요.
 const BST_RULE = {
   stat: [20, 180], share: 0.4,                 // 능력치 하나: 최소·최대, 합계에서 차지하는 최대 비율
-  final: { 1: 440, 2: 455, 3: 480, 4: 505, 5: 535, 6: 545, 7: 555 }, // 코스트별 최종(진화 끝·단일형) 합계
-  costBand: [[1, 2, 440, 460], [3, 4, 461, 520], [5, 7, 521, 560]], // [코스트 a~b, 합계 최소, 최대]
-  first: [250, 330], mid: [360, 450],          // 진화 전(1단), 중간(2단) 합계 범위
-  legend: 590, legendBand: [580, 600], boss: 640,
+  final: { 1: 440, 2: 455, 3: 480, 4: 505, 5: 535, 6: 545, 7: 555 }, // 코스트별 단일형 합계(= 진화 계열 최종의 기준)
+  evoBonus: { 1: 0, 2: 20, 3: 40 },            // 진화 단계 수에 따른 최종 합계 보너스
+  ratio: { 1: [1], 2: [0.62, 1], 3: [0.58, 0.8, 1] }, // 단계별 합계 = 최종 × 비율 (5 단위로 반올림)
+  legend: 600, boss: 640,                      // 전설(코스트 8)은 어떤 3단 최종(최대 595)보다 높게
 };
 const r5 = x => Math.round(x / 5) * 5;
 function stageBST(kind, cost, stage) {
   if (kind === 'L') return BST_RULE.legend;
-  const F = BST_RULE.final[Math.min(7, Math.max(1, cost))], t = (F - 440) / 120; // 440~560 → 0~1
-  if (kind === '1') return F;
-  if (kind === '2') return stage === 0 ? r5(280 + 50 * t) : F;
-  return [r5(250 + 80 * t), r5(360 + 90 * t), F][stage];
+  const top = BST_RULE.final[Math.min(7, Math.max(1, cost))] + BST_RULE.evoBonus[kind];
+  return r5(top * BST_RULE.ratio[kind][stage]);
 }
 // 역할 비율대로 나누고, 규칙(최소·최대·40%)을 넘친 만큼 다른 능력치로 옮겨요. 합계는 정확히 bst.
 function makeStats(bst, role) {
