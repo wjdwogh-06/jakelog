@@ -6,7 +6,7 @@
 
 ## 진행 중
 
-- 없음
+- Claude: 종족값 개편(진화할수록 최종 합계 높게: 2단 +20, 3단 +40, 전설 600) — `src/data.js` `BST_RULE`, AGENTS.md 표, `tests/stats.js`
 
 ## 다음 할 일
 
