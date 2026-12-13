@@ -6,7 +6,7 @@
 
 ## 진행 중
 
-- 없음
+- Claude: 로비 버튼 정리(강화석·상성표 삭제), 뽑기 화면 손보기·연출 강화·중복 강화석·레전더리 0.1% — `src/ui.js`, `src/template.html`, `src/data.js`, `src/audio.js`, `tests/gacha.py`
 
 ## 다음 할 일
 
