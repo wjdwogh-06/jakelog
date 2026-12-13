@@ -3,6 +3,7 @@
 const D = require('../src/data.js');
 const E = require('../src/engine.js');
 const errs = [];
+const SCENE_KEYS = [...require('fs').readFileSync(__dirname + '/../src/scenes.js', 'utf8').matchAll(/^  ([a-z]+)\(R, F, W, H, L, rng, A\) \{/gm)].map(m => m[1]);
 const fail = m => errs.push(m);
 
 // 1) 특별 층·무리가 정해진 확률 근처로 나오고, 상태가 올바른지
@@ -270,6 +271,70 @@ for (let w = 1; w <= 150; w++) { E.startWave(re2); if (w % 50 === 0 && (re2.kind
   let nn = 0, tot = 0;
   for (let sd = 1; sd <= 300; sd++) { const r = E.newRun([1, 2, 3], sd); for (const tier of [0, 1]) { const id = E.pickNote(r, tier); if (id) { tot++; if (D.MOVES[id].type === 'normal') nn++; } } }
   if (nn / tot > 0.4) fail(`노트에 노말이 너무 많음 ${nn}/${tot}`);
+}
+
+// 14) 지역: 길·난이도·캐릭터 분배·전설 출현·비밀 지역·기믹
+{
+  const B = D.BIOMES, N = B.length, sec = B.findIndex(b => b.secret);
+  for (const [i, b] of B.entries()) {
+    for (const [j, pr] of b.next) if (!B[j] || j === i || !(pr > 0 && pr <= 1)) fail(`${b.name}: 길 이상 ${j} ${pr}`);
+    if (!b.next.some(([, pr]) => pr >= 1)) fail(`${b.name}: 항상 열린 길이 없음`);
+    if (!SCENE_KEYS.includes(b.art)) fail(`${b.name}: 배경 ${b.art}이 없음`);
+    if (b.gim && !D.GIMMICKS[b.gim]) fail(`${b.name}: 기믹 ${b.gim}이 없음`);
+    if (!(b.tier >= 0 && b.tier <= 3)) fail(`${b.name}: 난이도 단계 없음`);
+    for (const [k, ids] of Object.entries(b.pool)) for (const id of ids) {
+      const L = D.LINES[id]; if (!L) continue;
+      if (L.kind === 'L') fail(`${b.name}: 전설 ${id}이 pool에 있음 (legend로만)`);
+      const single = L.kind === '1'; let ok = true;
+      if (b.tier === 0) ok = single ? L.cost <= 2 : L.cost <= 4;
+      else if (b.tier === 1) ok = k === 'r' ? (single ? L.cost <= 4 : L.cost <= 6) : (single ? L.cost <= 3 : L.cost <= 5);
+      else if (b.tier === 2) ok = k === 'r' || (single ? L.cost <= 4 : L.cost <= 6);
+      if (!ok) fail(`${b.name}(단계 ${b.tier}): ${L.forms[0].name}(코스트 ${L.cost})는 이 단계에 너무 셈`);
+    }
+    for (const id of b.legend || []) if (!D.LINES[id] || D.LINES[id].kind !== 'L') fail(`${b.name}: legend ${id}가 전설이 아님`);
+  }
+  if (B[0].tier !== 0) fail('시작 지역 난이도가 0이 아님');
+  // 시작에서 모든 지역(비밀 빼고)에 닿을 수 있어요
+  const seen = new Set([0]), q = [0];
+  while (q.length) { const i = q.shift(); for (const [j] of B[i].next) if (!seen.has(j)) { seen.add(j); q.push(j); } }
+  B.forEach((b, i) => { if (i !== sec && !seen.has(i)) fail(`${b.name}: 시작에서 갈 수 없음`); });
+  // 캐릭터: 전설이 아니면 일반 지역 2곳 이상, 전설은 자기 지역 1곳 이상
+  for (const L of D.LINE_LIST) {
+    const n = B.filter((b, i) => i !== sec && Object.values(b.pool).some(ids => ids.includes(L.id))).length;
+    const h = B.filter((b, i) => i !== sec && (b.legend || []).includes(L.id)).length;
+    if (L.kind === 'L' ? h < 1 : n < 2) fail(`${L.forms[0].name}: 나오는 지역 ${L.kind === 'L' ? h : n}곳`);
+  }
+  // 전설: 자기 지역에서만, 야생 단독, 정해진 층부터
+  const legHome = B.findIndex(b => (b.legend || []).length && !b.rare), noHome = B.findIndex(b => !(b.legend || []).length && !b.rare && b.tier >= 2);
+  let wildLeg = 0, n = 0;
+  for (let sd = 1; sd <= 40000; sd++) {
+    const r = E.newRun([1, 2, 3], sd); r.biome = legHome; r.wave = 31 + (sd % 7); r.nextBiome = legHome;
+    E.startWave(r); if (r.kind !== 'wild') continue; n++;
+    const isL = r.enemy.some(m => D.LINES[D.FORMS[m.formId].line].kind === 'L');
+    if (isL) { wildLeg++; if (r.enemy.length !== 1 || r.group) fail('전설이 무리에 섞여 나옴'); if (!B[legHome].legend.includes(D.FORMS[r.enemy[0].formId].line)) fail('다른 지역 전설이 나옴'); }
+  }
+  if (wildLeg < n * 0.0003 || wildLeg > n * 0.0025) fail(`야생 전설 ${wildLeg}/${n} (0.1% 기대)`);
+  for (let sd = 1; sd <= 3000; sd++) {
+    for (const [bi, w] of [[noHome, 31], [legHome, 9], [legHome, 15]]) {
+      const r = E.newRun([1, 2, 3], sd); r.biome = bi; r.wave = w; r.nextBiome = bi; E.startWave(r);
+      if (r.enemy.some(m => D.LINES[D.FORMS[m.formId].line].kind === 'L')) fail(`전설이 ${B[bi].name} ${r.wave}층에 나옴`);
+    }
+  }
+  let bossLeg = 0;
+  for (let sd = 1; sd <= 4000; sd++) { const r = E.newRun([1, 2, 3], sd); r.biome = legHome; r.wave = 29; E.startWave(r); if (r.legendBoss) { bossLeg++; if (D.LINES[D.FORMS[r.enemy[0].formId].line].kind !== 'L' || !r.enemy[0].boss) fail('전설 보스 이상'); if (E.genRewards(r).some(id => D.ITEMS[id].tier !== 2)) fail('전설 보스 보상이 전부 레전더리가 아님'); } }
+  if (bossLeg < 60 || bossLeg > 190) fail(`보스 전설 ${bossLeg}/4000 (3% 기대)`);
+  // 비밀 지역: 21층부터 지역을 옮길 때 2% 정도
+  let secN = 0;
+  for (let sd = 1; sd <= 20000; sd++) { const r = E.newRun([1, 2, 3], sd); r.biome = 4; r.wave = sd % 2 ? 30 : 10; const o = E.biomeOptions(r); if (o.includes(sec)) { secN++; if (r.wave < 20) fail('20층 전에 비밀 지역 길'); } }
+  if (secN < 100 || secN > 320) fail(`비밀 지역 길 ${secN}/10000 (2% 기대)`);
+  // 기믹
+  const at = (gim, w = 32, sd = 7) => { const bi = B.findIndex(b => b.gim === gim); const r = E.newRun([1, 2, 3], sd); r.biome = bi; r.nextBiome = bi; r.wave = w - 1; r.party.forEach(m => { m.level = 40; m.hp = E.maxHp(m); }); E.startWave(r); return r; };
+  for (const [g, f] of [['heat', 'hot'], ['rust', 'rain']]) { const r = at(g); if (r.kind === 'wild' && (!r.field || r.field.id !== f || !r.field.map)) fail(`${g}: 지역 장판이 없음`); }
+  { const r = at('strings'); if (!E.slowFirst(r)) fail('꼭두각시 줄: 느린 쪽이 먼저가 아님'); r.warp = 5; if (E.slowFirst(r)) fail('꼭두각시 줄 + 뒤틀린 시간이 원래대로가 아님'); }
+  { let bolts = 0; for (let sd = 1; sd <= 60; sd++) { const r = at('bolt', 32, sd); if (r.kind !== 'wild') continue; for (let k = 0; k < 6 && !r.battleOver; k++) { const ev = E.act(r, { kind: 'move', i: 0 }); bolts += ev.filter(e => e.t === 'bolt').length; if (r.needSwitch) break; } } if (!bolts) fail('낙뢰가 안 떨어짐'); }
+  { const r = at('books'); const base = at('heat'); if (E.rewardCount(r) !== E.rewardCount(base) + 1) fail('오래된 책장: 보상 칸 +1이 아님'); for (let k = 0; k < 30; k++) { const rw = E.genRewards(r); if (!rw[rw.length - 1].startsWith('tm_')) fail('오래된 책장: 마지막 칸이 기술 노트가 아님 ' + rw); } }
+  { const r = at('star'); const rw = E.genRewards(r); if (rw.some(id => D.ITEMS[id].tier !== 2)) fail('별똥별 정원 보상이 전부 레전더리가 아님'); if (E.shinyRate(r) !== E.BAL.shinyRate * E.BAL.star.shiny) fail('별똥별 정원 이로치 확률'); }
+  { let fish = 0; for (let sd = 1; sd <= 200; sd++) { const r = at('fish', 32, sd); if (r.kind !== 'wild') continue; r.enemy.forEach(m => m.hp = 1); for (let k = 0; k < 8 && !r.battleOver; k++) { const ev = E.act(r, { kind: 'move', i: 0 }); fish += ev.filter(e => e.t === 'money' && /낚/.test(e.text)).length; if (r.needSwitch || r.over) break; } } if (fish < 20) fail(`새벽 낚시 ${fish}번 (30% 기대)`); }
 }
 
 if (errs.length) { console.log(errs.join('\n')); process.exit(1); }

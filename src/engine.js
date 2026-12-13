@@ -1,6 +1,6 @@
 // ===== 도트로그 엔진 (화면과 분리된 게임 규칙) =====
 const ENGINE_DATA = (typeof module !== 'undefined') ? require('./data.js') : null;
-const D = ENGINE_DATA || { ATK_TYPES, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, MOVES, MOVE_GRADES, GRADE_ORDER, EFFECTS, FIELDS, WARP, LINES, LINE_LIST, FORMS, START_UNLOCKED, BIOMES, ITEMS, TIER_ODDS, NOTE_TIER };
+const D = ENGINE_DATA || { ATK_TYPES, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, MOVES, MOVE_GRADES, GRADE_ORDER, EFFECTS, FIELDS, WARP, LINES, LINE_LIST, FORMS, START_UNLOCKED, BIOMES, GIMMICKS, ITEMS, TIER_ODDS, NOTE_TIER };
 
 const BAL = {
   maxWave: 200, startLevel: 5, budget: 10, party: 7, levelCap: 999,   // party: 파티 최대 마릿수
@@ -34,6 +34,12 @@ const BAL = {
   // stat: 공격반지·방어망토·신속깃털 1개당 · coin: 황금동전 1개당 승리 돈(파티 합쳐 coinMax개까지)
   // boss: 용사의 방패 1개당 보스에게 받는 피해 감소 · knuckle: 황금 너클 1개당 입힌 피해 → 돈
   held: { stat: 0.05, coin: 0.15, coinMax: 3, boss: 0.05, knuckle: 0.5 },
+  // 전설: 자기 지역(BIOMES legend)에서만. 야생 층 wild 확률로 단독 등장(21층부터), 보스 층은 boss 확률로 전설이 지역의 주인(20층부터)
+  legend: { wild: 0.001, boss: 0.03, wildFrom: 21, bossFrom: 20 },
+  // ★★ 별똥별 정원: 지역을 옮길 때마다 secret 확률로 길이 열려요(21층부터). 이로치 ×shiny, 전설 wild 확률, 보상 전부 레전더리 + extra칸
+  secret: 0.02, star: { shiny: 10, legend: 0.005, extra: 1 },
+  // 지역 기믹 수치 (설명은 src/data.js GIMMICKS와 같게)
+  gim: { fish: [0.3, 0.5], nest: 1.5, bolt: [0.25, 1 / 8, 0.3], books: 1.2, rust: 0.8 },
 };
 
 function mulberry32(a) {
@@ -335,6 +341,9 @@ function biomeOptions(run) {
   const B = D.BIOMES[run.biome], out = [];
   for (const [id, p] of B.next) if (p >= 1 || run.rng() < p) out.push(id);
   if (!out.length) out.push(B.next[0][0]);
+  // ★★ 비밀 지역: 어느 지역에서든 아주 가끔 길이 하나 더 열려요 (21층부터)
+  const sec = D.BIOMES.findIndex(b => b.secret);
+  if (sec >= 0 && run.biome !== sec && !out.includes(sec) && run.wave + 1 >= 21 && run.rng() < BAL.secret) out.push(sec);
   return out;
 }
 const pickBiome = (run, opts) => opts[Math.floor(run.rng() * opts.length)];
@@ -342,17 +351,21 @@ const isTransition = w => w > 1 && (w - 1) % 10 === 0;
 const waveKind = (w, mode = 'classic') => (mode === 'classic' ? w === BAL.maxWave : w % 50 === 0) ? 'final' : w % 10 === 0 ? 'boss' : w % 10 === 5 ? 'trainer' : 'wild';
 const alive = run => run.party.filter(m => m.hp > 0);
 
-const TIER_W = { c: 10, u: 4, r: 1.5, s: 0.3 };
-function biomeEntries(biome, w, tiers = 'curs') {
+const TIER_W = { c: 10, u: 4, r: 1.5 };
+function biomeEntries(biome, w, tiers = 'cur') {
   const out = [];
   for (const t of tiers) for (const id of biome.pool[t] || []) {
-    let wt = TIER_W[t];
-    if (t === 's') wt = w >= 21 ? (biome.rare ? 0.8 : 0.3) : 0;
-    if (wt > 0 && D.LINES[id]) out.push({ id, wt });   // 지운 캐릭터 번호는 건너뛰어요
+    const wt = TIER_W[t];
+    if (wt > 0 && D.LINES[id] && D.LINES[id].kind !== 'L') out.push({ id, wt });   // 지운 캐릭터 번호·전설은 건너뛰어요(전설은 legend로만)
   }
   return out;
 }
-function chooseLine(rng, biome, w, tiers, filter) {
+// 지역 기믹 (지금 지역). 싸우지 않는 층에도 그대로
+const mapGim = run => (D.BIOMES[run.biome] && D.BIOMES[run.biome].gim) || null;
+const shinyRate = run => BAL.shinyRate * (mapGim(run) === 'star' ? BAL.star.shiny : 1);
+// 이 지역에서 나올 수 있는 전설
+const legendsHere = biome => (biome.legend || []).map(id => D.LINES[id]).filter(L => L && L.kind === 'L');
+function chooseLine(rng, biome, w, tiers = 'cur', filter) {
   let pool = biomeEntries(biome, w, tiers).filter(e => !filter || filter(D.LINES[e.id]));
   if (!pool.length) pool = biomeEntries(biome, w, 'cur');
   return D.LINES[wpick(rng, pool, e => e.wt).id];
@@ -367,7 +380,8 @@ function startWave(run) {
     if (run.nextBiome == null) run.nextBiome = pickBiome(run, biomeOptions(run));
     run.biome = run.nextBiome; run.nextBiome = null; run.path.push(run.biome);
     for (const m of run.party) { m.hp = maxHp(m); m.status = null; m.sleep = 0; }
-    ev.push({ t: 'biome', id: run.biome, name: D.BIOMES[run.biome].name, rare: !!D.BIOMES[run.biome].rare });
+    const B = D.BIOMES[run.biome];
+    ev.push({ t: 'biome', id: run.biome, name: B.name, rare: !!B.rare, secret: !!B.secret, gim: B.gim || null });
   }
   const biome = curBiome(run);
   run.kind = waveKind(w, run.mode);
@@ -385,7 +399,8 @@ function startWave(run) {
   run.ei = 0;
   run.berryUsed = {}; run.bandUsed = {}; run.transUsed = {}; run.turn = 0;
   run.needSwitch = false; run.pivot = null; run.queue = null;
-  run.field = null; run.warp = 0; run.fuse = [null, null]; run.turret = [null, null]; run.btl = {};
+  run.field = null; run.warp = 0; run.fuse = [null, null]; run.turret = [null, null]; run.btl = {}; run.legendBoss = false;
+  mapField(run);
   for (const m of run.party) { m.bt = {}; m.bp = {}; if (!m.grow) m.grow = {}; }
   if (playerMon(run).hp <= 0) run.active = Math.max(0, run.party.findIndex(m => m.hp > 0));
   const L = Math.max(2, BAL.wildLevel(w) + (fx(run, 'weak') ? -3 : fx(run, 'strong') ? 3 : 0));
@@ -405,6 +420,13 @@ function startWave(run) {
     return ev;
   }
   if (run.kind === 'wild') {
+    // 전설: 자기 지역에서만, 아주 낮은 확률로 단독 등장 (무리에는 안 섞여요)
+    const legs = legendsHere(biome), lr = mapGim(run) === 'star' ? BAL.star.legend : BAL.legend.wild;
+    if (legs.length && w >= BAL.legend.wildFrom && rng() < lr) {
+      const LL = pick(rng, legs), lv = L + 2;
+      run.enemy = [newMon(LL.forms[0].id, lv, { shiny: rng() < shinyRate(run), seed: rng(), wild: true })];
+      ev.push({ t: 'legend', line: LL.id, text: `땅이 울린다… 전설의 ${josa(LL.forms[0].name, '이', '가')} 모습을 드러냈다!` });
+    } else {
     let n = 1;
     if (w >= BAL.group.from && rng() < BAL.group.rate) n = wpick(rng, BAL.group.sizes, x => x[1])[0];
     const lead = chooseLine(rng, biome, w).id;
@@ -412,18 +434,19 @@ function startWave(run) {
     for (let i = 0; i < n; i++) {
       const lineId = i === 0 || rng() < 0.5 ? lead : chooseLine(rng, biome, w).id;   // 무리는 절반쯤 같은 종류
       const lv = L + Math.floor(rng() * 3) - 1 - (n >= 4 ? 1 : 0);
-      run.enemy.push(newMon(wildForm(lineId, lv), lv, { shiny: rng() < BAL.shinyRate, seed: rng(), wild: true }));
+      run.enemy.push(newMon(wildForm(lineId, lv), lv, { shiny: rng() < shinyRate(run), seed: rng(), wild: true }));
     }
     run.group = n > 1 ? n : 0;
     if (n > 1) ev.push({ t: 'msg', text: `야생 무리다! ${josa(formOf(run.enemy[0]).name, '이', '가')} 앞장선 ${n}마리가 나타났다!` });
     else ev.push({ t: 'msg', text: `야생 ${josa(formOf(run.enemy[0]).name, '이', '가')} 나타났다!` });
+    }
   } else if (run.kind === 'trainer') {
     // 패거리 전투(5·15·25…층): 사람 트레이너 대신 그 지역 캐릭터들이 무리를 지어 덤벼요. 마지막에 나오는 대장은 레벨 +2
     const n = w < 15 ? 2 : 3;
     run.enemy = [];
     for (let i = 0; i < n; i++) {
       const lv = L + Math.floor(rng() * 3) - 1;
-      const tl = lv + (w >= 15 ? 1 : 0) + (i === n - 1 ? 2 : 0), tm = newMon(wildForm(chooseLine(rng, biome, w, i === n - 1 ? 'ur' : 'cu').id, tl), tl, { shiny: rng() < BAL.shinyRate, seed: rng() }); tm.trained = true; tm.hp = maxHp(tm);
+      const tl = lv + (w >= 15 ? 1 : 0) + (i === n - 1 ? 2 : 0), tm = newMon(wildForm(chooseLine(rng, biome, w, i === n - 1 ? 'ur' : 'cu').id, tl), tl, { shiny: rng() < shinyRate(run), seed: rng() }); tm.trained = true; tm.hp = maxHp(tm);
       run.enemy.push(tm);
     }
     run.trainer = formOf(run.enemy[n - 1]).name + ' 패거리';
@@ -433,20 +456,28 @@ function startWave(run) {
     const R = BAL.rush, past = [...new Set(run.path.slice(0, -1))].filter(b => b !== run.biome);
     const from = [];
     while (from.length < 2) { const opts = past.filter(b => !from.includes(b)); from.push(opts.length ? pick(rng, opts) : run.biome); }
-    const legends = D.LINE_LIST.filter(x => x.kind === 'L'), home = legends.filter(x => (biome.pool.s || []).includes(x.id));
-    const lines = from.map(b => chooseLine(rng, D.BIOMES[b], w, 'curs', x => x.kind === '3' || x.kind === '1'));
-    lines.push(legends.length ? pick(rng, home.length ? home : legends) : chooseLine(rng, biome, w, 'curs', x => x.kind === '3' || x.kind === '1'));
-    run.enemy = lines.map((line, i) => { const lv = L + R.lv[i]; return newMon(line.forms[line.forms.length - 1].id, lv, { hpMul: R.hp[i], boss: true, shiny: rng() < BAL.shinyRate, seed: rng() }); });
+    const legends = D.LINE_LIST.filter(x => x.kind === 'L'), home = legendsHere(biome);
+    const lines = from.map(b => chooseLine(rng, D.BIOMES[b], w, 'cur', x => x.kind === '3' || x.kind === '1'));
+    lines.push(legends.length ? pick(rng, home.length ? home : legends) : chooseLine(rng, biome, w, 'cur', x => x.kind === '3' || x.kind === '1'));
+    run.enemy = lines.map((line, i) => { const lv = L + R.lv[i]; return newMon(line.forms[line.forms.length - 1].id, lv, { hpMul: R.hp[i], boss: true, shiny: rng() < shinyRate(run), seed: rng() }); });
     run.rush = true;
     ev.push({ t: 'msg', text: `${w}층 · 백 층의 관문! 지나온 지역의 주인들과 전설이 길을 막는다!` });
     ev.push({ t: 'msg', text: `첫 번째로 ${josa(formOf(run.enemy[0]).name, '이', '가')} 나섰다! (모두 ${run.enemy.length}마리)` });
   } else if (run.kind === 'boss') {
-    const line = chooseLine(rng, biome, w, 'curs', x => x.kind === '3' || x.kind === '1' || (x.kind === 'L' && biome.rare && w >= 30));
+    const legs = legendsHere(biome);
+    if (legs.length && w >= BAL.legend.bossFrom && rng() < BAL.legend.boss) {   // 낮은 확률로 전설이 이 지역의 주인. 이기면 보상이 전부 레전더리
+      const LL = pick(rng, legs), lv = L + 2;
+      run.enemy = [newMon(LL.forms[0].id, lv, { hpMul: BAL.bossHp(w), boss: true, shiny: rng() < shinyRate(run), seed: rng() })];
+      run.legendBoss = true;
+      ev.push({ t: 'legend', line: LL.id, boss: true, text: `하늘이 어두워진다… 전설의 ${josa(LL.forms[0].name, '이', '가')} ${biome.name}의 주인으로 나타났다!` });
+    } else {
+    const line = chooseLine(rng, biome, w, 'cur', x => x.kind === '3' || x.kind === '1');
     const lv = L + 2;
     const nat = D.FORMS[wildForm(line.id, lv)].stage;
     const f = line.forms[Math.min(line.forms.length - 1, nat + (w >= 20 ? 1 : 0))];
-    run.enemy = [newMon(f.id, lv, { hpMul: BAL.bossHp(w), boss: true, shiny: rng() < BAL.shinyRate, seed: rng() })];
+    run.enemy = [newMon(f.id, lv, { hpMul: BAL.bossHp(w), boss: true, shiny: rng() < shinyRate(run), seed: rng() })];
     ev.push({ t: 'msg', text: `${biome.name}의 주인 ${josa(f.name, '이', '가')} 길을 막는다!` });
+    }
   } else {
     const fl = L + 6;
     run.enemy = [newMon('boss', fl, { hpMul: run.mode === 'classic' ? BAL.finalHp : BAL.endlessBossHp(w), boss: true, moves: FINAL_MOVES.filter(id => fl >= gradeLv(id)).concat(['elec3', 'shadow3', 'slam']).filter((x, i, a) => a.indexOf(x) === i).slice(0, 4) })];
@@ -535,6 +566,7 @@ function speedOf(run, s) {
   const m = sideMon(run, s);
   let v = stat(m, 'spd', run.stages[s]);
   if (run.field && run.field.id === 'snow' && !typesOf(m).includes('ice')) v *= 0.8;
+  if (mapGim(run) === 'rust' && typesOf(m).includes('metal')) v *= BAL.gim.rust;
   return v;
 }
 
@@ -717,6 +749,15 @@ function afterDamaged(run, s, m, ev, by) {
     }
   }
 }
+const MAP_FIELD = { heat: 'hot', rust: 'rain' };
+function mapField(run, ev) {
+  const id = MAP_FIELD[mapGim(run)];
+  if (!id || run.field) return;
+  run.field = { id, turns: 0, map: 1 };
+  if (ev) ev.push({ t: 'field', id, text: `다시 ${josa(D.FIELDS[id].name, '이', '가')} 이 땅을 덮었다! (지역 효과)` });
+}
+// 꼭두각시 줄(인형 극장): 늘 느린 쪽이 먼저. 뒤틀린 시간을 쓰면 그동안 원래대로
+const slowFirst = run => !!run.warp !== (mapGim(run) === 'strings');
 function setField(run, id, ev) {
   if (run.field && run.field.id === id) { msg(ev, `이미 ${josa(D.FIELDS[id].name, '이', '가')} 펼쳐져 있다.`); return false; }
   run.field = { id, turns: 5 };
@@ -1282,8 +1323,9 @@ function statusMove(run, s, me, foe, mv, ev, opt) {
       if (me.hp > 0) { bp(me).pact = 1; ev.push({ t: 'guard', side: s, key: 'pact', text: '그림자 기술 위력이 1.5배가 되었다!' }); }
       return 'ok';
     case 'trickRoom':
-      if (run.warp) { run.warp = 0; ev.push({ t: 'field', id: 'warp', end: 1, text: '뒤틀린 시간이 원래대로 돌아왔다!' }); }
-      else { run.warp = 5; ev.push({ t: 'field', id: 'warp', text: '시간이 뒤틀렸다! 느린 쪽이 먼저 움직인다! (5턴)' }); }
+      const str = mapGim(run) === 'strings';
+      if (run.warp) { run.warp = 0; ev.push({ t: 'field', id: 'warp', end: 1, text: str ? '꼭두각시 줄이 다시 당겨졌다! 느린 쪽이 먼저 움직인다!' : '뒤틀린 시간이 원래대로 돌아왔다!' }); }
+      else { run.warp = 5; ev.push({ t: 'field', id: 'warp', text: str ? '시간이 뒤틀려 꼭두각시 줄이 풀렸다! 빠른 쪽이 먼저 움직인다! (5턴)' : '시간이 뒤틀렸다! 느린 쪽이 먼저 움직인다! (5턴)' }); }
       return 'ok';
     case 'painSplit': {
       const fm = maxHp(foe), avg = Math.floor((me.hp + foe.hp) / 2);
@@ -1422,8 +1464,9 @@ function endOfTurn(run, ev) {
       if (--tr.n <= 0) { run.turret[s] = null; ev.push({ t: 'guard', side: s, key: 'turret', end: 1, text: '쇠 수호상이 무너졌다.' }); }
     }
   }
-  if (run.field && --run.field.turns <= 0) { ev.push({ t: 'field', id: run.field.id, end: 1, text: `${josa(D.FIELDS[run.field.id].name, '이', '가')} 사라졌다.` }); run.field = null; }
-  if (run.warp && --run.warp <= 0) { run.warp = 0; ev.push({ t: 'field', id: 'warp', end: 1, text: '뒤틀린 시간이 원래대로 돌아왔다!' }); }
+  if (run.field && !run.field.map && --run.field.turns <= 0) { ev.push({ t: 'field', id: run.field.id, end: 1, text: `${josa(D.FIELDS[run.field.id].name, '이', '가')} 사라졌다.` }); run.field = null; mapField(run, ev); }
+  if (run.warp && --run.warp <= 0) { run.warp = 0; ev.push({ t: 'field', id: 'warp', end: 1, text: mapGim(run) === 'strings' ? '꼭두각시 줄이 다시 당겨졌다! 느린 쪽이 먼저 움직인다!' : '뒤틀린 시간이 원래대로 돌아왔다!' }); }
+  if (mapGim(run) === 'bolt') thunderStrike(run, ev);
   for (const [s, on, txt] of [[0, fx(run, 'spring'), '회복의 샘'], [1, fx(run, 'regen'), '적 재생']]) {
     const m = sideMon(run, s);
     if (!on || !m || m.hp <= 0 || m.hp >= maxHp(m)) continue;
@@ -1432,6 +1475,16 @@ function endOfTurn(run, ev) {
   checkFaints(run, ev);
 }
 const findMon = (run, uid) => run.party.find(m => m.uid === uid) || run.enemy.find(m => m.uid === uid);
+// 낙뢰(천둥 고원): 턴 끝마다 확률로 전기 속성이 아닌 쪽에 벼락
+function thunderStrike(run, ev) {
+  const [ch, dmg, par] = BAL.gim.bolt;
+  const sides = [0, 1].filter(s => { const m = sideMon(run, s); return m && m.hp > 0 && !typesOf(m).includes('elec'); });
+  if (!sides.length || run.rng() >= ch) return;
+  const s = pick(run.rng, sides), m = sideMon(run, s);
+  ev.push({ t: 'bolt', side: s });
+  hurt(run, s, m, Math.max(1, maxHp(m) * dmg), ev, 'bolt', `하늘에서 벼락이 떨어졌다! ${josa(nameOf(run, s, m), '이', '가')} 맞았다!`);
+  if (m.hp > 0 && !m.status && run.rng() < par) inflict(run, m, s, 'par', ev);
+}
 
 // ----- AI (적, 그리고 봇) -----
 function estDamage(run, s, me, foe, id) {
@@ -1506,7 +1559,7 @@ function aiValue(run, s, me, foe, id) {
     case 'psychoShift': v = me.status && !foe.status ? 35 : -20; break;
     case 'therapy': v = me.status === 'par' || me.status === 'fbt' || b.chill || b.frozen ? 35 : 3; break;
     case 'cleanse': v = me.status || hasBad(me) ? 35 : -10; break;
-    case 'trickRoom': v = !run.warp && speedOf(run, s) < speedOf(run, 1 - s) ? 30 : -10; break;
+    case 'trickRoom': v = !slowFirst(run) && speedOf(run, s) < speedOf(run, 1 - s) ? 30 : slowFirst(run) && speedOf(run, s) > speedOf(run, 1 - s) ? 30 : -10; break;
     case 'magicCoat': case 'snatch': v = 8; break;
     case 'imprison': v = fb.lockBy ? -10 : 10; break;
     case 'turret': v = run.turret[s] ? -10 : 28; break;
@@ -1572,7 +1625,7 @@ function playerFirst(run, pid, eid) {
   if (sneak && run.rng() < 0.2 * sneak) return true;
   const ps = speedOf(run, 0), es = speedOf(run, 1);
   if (ps === es) return run.rng() < 0.5;
-  return run.warp ? ps < es : ps > es;
+  return slowFirst(run) ? ps < es : ps > es;
 }
 function checkFaints(run, ev) {
   let f = false;
@@ -1654,7 +1707,7 @@ function act(run, action) {
     const f = formOf(e), L = D.LINES[f.line];
     let base = L.kind === 'L' ? BAL.catchLegend : L.kind === '1' ? BAL.catchSingle : BAL.catchBase[f.stage];
     const stB = e.status === 'slp' || e.status === 'par' || e.status === 'fbt' ? 1.5 : e.status ? 1.2 : 1;
-    const chance = b === 'mcube' ? 0.99 : Math.min(1, base * (1 - 0.75 * e.hp / maxHp(e)) * (b === 'gcube' ? 2 : 1) * stB * (fx(run, 'catch') ? 2 : 1) * (run.btl && run.btl.feed ? 1.5 : 1) + 0.03);
+    const chance = b === 'mcube' ? 0.99 : Math.min(1, base * (1 - 0.75 * e.hp / maxHp(e)) * (b === 'gcube' ? 2 : 1) * stB * (fx(run, 'catch') ? 2 : 1) * (run.btl && run.btl.feed ? 1.5 : 1) * (mapGim(run) === 'nest' ? BAL.gim.nest : 1) + 0.03);
     const ok = run.rng() < chance;
     const shakes = ok ? 3 : Math.min(2, Math.floor(run.rng() * 3 * chance + chance * 2));
     ev.push({ t: 'shake', n: shakes, ok });
@@ -1710,7 +1763,7 @@ function onEnemyFaint(run, ev) {
   const base = expValue(e) * (e.level + 4) / 5 * mult * (run.btl && run.btl.dare ? 2 : 1);
   for (const m of run.party) {
     if (m.hp <= 0) continue;
-    let x = base * (m === playerMon(run) ? 1 : BAL.benchShare + BAL.benchUp * (run.perks.cheer || 0)) * (1 + 0.1 * (run.perks.expboost || 0)) * (fx(run, 'xp') ? 2 : 1) * (m.bp && m.bp.train ? 1.5 : 1);
+    let x = base * (m === playerMon(run) ? 1 : BAL.benchShare + BAL.benchUp * (run.perks.cheer || 0)) * (1 + 0.1 * (run.perks.expboost || 0)) * (fx(run, 'xp') ? 2 : 1) * (m.bp && m.bp.train ? 1.5 : 1) * (mapGim(run) === 'books' ? BAL.gim.books : 1);
     if (m.level < e.level) x *= Math.min(2.5, 1 + 0.12 * (e.level - m.level));
     if (m.level > e.level + 4) x = 0;
     else if (m.level > e.level + 2) x *= 0.25;
@@ -1741,6 +1794,10 @@ function winBattle(run, ev) {
   run.money += money;
   ev.push({ t: 'win', money, text: `승리! ${money}원을 얻었다.` });
   if (run.btl && run.btl.loot) { msg(ev, `황금 너클로 이번 전투에서 ${run.btl.loot}원을 벌었다!`); run.btl.loot = 0; }
+  if (mapGim(run) === 'fish' && run.rng() < BAL.gim.fish[0]) {   // 새벽 낚시
+    const fish = Math.floor(BAL.money(run.wave) * mult * BAL.gim.fish[1]);
+    if (fish > 0) { run.money += fish; ev.push({ t: 'money', amount: fish, text: `낚싯대가 휘었다! 금화 꾸러미를 낚아 올렸다! +${fish}원` }); }
+  }
   battleEndPerks(run, ev);
   checkEvolutions(run, ev);
   run.battleOver = true;
@@ -1816,7 +1873,9 @@ function rollTier(run) {
   const r = run.rng() * 100, o = tierOdds(run);
   return r < o[2] ? 2 : r < o[2] + o[1] ? 1 : 0;
 }
-function rewardCount(run) { return Math.max(2, 3 + Math.min(3, run.perks.basket || 0) + (fx(run, 'bonus') ? 1 : 0) - (fx(run, 'stingy') ? 1 : 0) + (run.btl && run.btl.sniff ? 1 : 0) + (run.group >= BAL.group.bonusAt ? 1 : 0) + (run.rush ? BAL.rush.extra : 0)); }
+function rewardCount(run) { return Math.max(2, 3 + Math.min(3, run.perks.basket || 0) + (fx(run, 'bonus') ? 1 : 0) - (fx(run, 'stingy') ? 1 : 0) + (run.btl && run.btl.sniff ? 1 : 0) + (run.group >= BAL.group.bonusAt ? 1 : 0) + (run.rush ? BAL.rush.extra : 0) + (mapGim(run) === 'books' ? 1 : 0) + (mapGim(run) === 'star' ? BAL.star.extra : 0)); }
+// 보상이 전부 레전더리인 층: 백 층의 관문 · 전설 보스 · 별똥별 정원
+const allLegendReward = run => !!(run.rush || run.legendBoss || (mapGim(run) === 'star' && run.kind !== 'shop'));
 // 지금 쓸 대상이 없는 회복 도구는 보상에 안 나와요 (예: 상태이상이 없는데 만능 연고)
 const NEEDS = {
   salve: m => m.hp > 0 && m.status, firstaid: m => m.hp > 0 && m.status, revive: m => m.hp <= 0,
@@ -1840,8 +1899,13 @@ function genRewards(run) {
   const TS = D.ATK_TYPES;
   for (let i = 0; i < n; i++) {
     const ct = i === 0 && run.kind === 'chest' && run.chest ? run.chest.grade : 0;   // 은 상자 = 첫 칸 에픽 이상, 황금 상자 = 첫 칸 레전더리
-    const tier = (i === 0 && run.wave % 10 === 0) || run.rush ? 2 : Math.max(ct, rollTier(run));   // 백 층의 관문은 전부 레전더리
+    const tier = (i === 0 && run.wave % 10 === 0) || allLegendReward(run) ? 2 : Math.max(ct, rollTier(run));   // 백 층의 관문·전설 보스·별똥별 정원은 전부 레전더리
     const taken = id => out.includes(id) || (id === 'tstone' && out.some(o => o.startsWith('ts_')));
+    if (mapGim(run) === 'books' && i === n - 1) {   // 오래된 책장: 마지막 칸은 기술 노트 (그 등급에 배울 게 없으면 아래 등급)
+      let nid = null;
+      for (let t = tier; t >= (allLegendReward(run) ? 2 : 0) && !nid; t--) nid = pickNote(run, t, out);   // 전부 레전더리인 층이면 전설 노트만
+      if (nid) { out.push('tm_' + nid); continue; }
+    }
     let pool = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === tier && itemAvailable(run, id, out) && !taken(id));
     if (!pool.length) pool = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === 0 && itemAvailable(run, id, out) && !taken(id));
     let id = wpick(run.rng, pool, id => (['potion', 'gpotion', 'spotion'].includes(id)) && hurt_ ? 2 : id === 'revive' && dead ? 3 : D.ITEMS[id].note != null ? D.ITEMS[id].w : 1);
@@ -2025,5 +2089,5 @@ function unpackRun(str) {
 const ENGINE = { BAL, packRun, unpackRun, mulberry32, newMon, maxHp, stat, formOf, learnset, pickMoves, nextForm, newRun, startWave, act, addCaught,
   genRewards, applyItem, shopPrice, rewardCount, tierOdds, effMult, rollDie, buildDie, curBiome, biomeOptions, pickBiome, isTransition, waveKind, alive, enemyMon, playerMon, checkEvolutions, typeMult: D.typeMult,
   movesOf, moveBlock, usableList, forcedMove, canSwitch, aiChoice, botAction, chooseLearn, setControl, gradeOK, typesOf, speedOf, effectsOf, estDamage, learnMove, recallMoves, moveKind, harmOf, josa, ro,
-  nextCatch, noteWhy, noteCompat, noteCands, pickNote, learnTypes, wagonPrice, wagonLeft, wagonCap, wagonBuy, wagonStock, itemAvailable, openChest, stoneYield, CHEST_NAMES };
+  nextCatch, noteWhy, noteCompat, noteCands, pickNote, learnTypes, mapGim, slowFirst, legendsHere, allLegendReward, shinyRate, wagonPrice, wagonLeft, wagonCap, wagonBuy, wagonStock, itemAvailable, openChest, stoneYield, CHEST_NAMES };
 if (typeof module !== 'undefined') module.exports = ENGINE;

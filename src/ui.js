@@ -209,7 +209,7 @@ function shinyReveal(line, back) {
 // 만난 적 있는 캐릭터만 자세히 보여요(스타터로 가진 것·강화석이 있는 것도). 진화 모습은 본 적 있는 것만 공개
 const ROLE_NAMES = { bal: '균형형', atk: '공격형', tank: '탱커', spd: '스피드형', bulk: '체력형' };
 const KIND_NAMES = { '3': '3단 진화', '2': '2단 진화', '1': '단일형', 'L': '전설' };
-const POOL_NAMES = { c: '자주', u: '가끔', r: '드물게', s: '아주 드물게' };
+const POOL_NAMES = { c: '자주', u: '가끔', r: '드물게' };
 const STAT_NAMES = [['체력', 'hp'], ['공격', 'atk'], ['방어', 'def'], ['속도', 'spd']];
 const formSeen = f => meta.seen.includes(f.id) || meta.caught.includes(f.id) || (f.stage === 0 && lineUnlocked(f.line));
 const lineKnown = L => lineUnlocked(L.id) || (meta.stones[L.id] || 0) > 0 || L.forms.some(formSeen);
@@ -240,7 +240,10 @@ function dexEvoHtml(L, e, stage) {
 }
 function dexWhereHtml(L) {
   const at = [], hidden = [];
-  BIOMES.forEach((B, i) => { for (const t of ['c', 'u', 'r', 's']) if ((B.pool[t] || []).includes(L.id)) (biomeKnown(i) ? at : hidden).push(biomeKnown(i) ? `${esc(B.name)} <small>${POOL_NAMES[t]}${t === 's' ? '(21층부터)' : ''}</small>` : 1); });
+  BIOMES.forEach((B, i) => {
+    for (const t of ['c', 'u', 'r']) if ((B.pool[t] || []).includes(L.id)) (biomeKnown(i) ? at : hidden).push(biomeKnown(i) ? `${esc(B.name)} <small>${POOL_NAMES[t]}</small>` : 1);
+    if ((B.legend || []).includes(L.id)) (biomeKnown(i) ? at : hidden).push(biomeKnown(i) ? `${esc(B.name)} <small>${B.gim === 'star' ? '0.5%' : '야생 0.1% · 보스 3% (21층부터)'}</small>` : 1);
+  });
   const g = lineGrade(L);
   return `<div class="dxWhere">${at.length ? at.join(' · ') : hidden.length ? '' : '야생에서는 안 나와요'}${hidden.length ? `${at.length ? ' · ' : ''}아직 못 가 본 지역 ${hidden.length}곳` : ''}</div>
     <div class="dxWhere">뽑기: <b style="color:${GACHA_GRADES[g].color}">${GACHA_GRADES[g].name}</b> 등급</div>`;
@@ -466,8 +469,10 @@ function fxChips(side) {
 function renderField() {
   const el = $('fChip'); if (!el) return;
   const parts = [];
-  if (run && run.field) { const F = FIELDS[run.field.id]; parts.push(`<span style="background:${F.color}"></span>${esc(F.name)} ${run.field.turns}`); }
-  if (run && run.warp) parts.push(`<span style="background:${WARP.color}"></span>${esc(WARP.name)} ${run.warp}`);
+  if (run && run.field) { const F = FIELDS[run.field.id]; parts.push(`<span style="background:${F.color}"></span>${esc(F.name)} ${run.field.map ? '지역' : run.field.turns}`); }
+  const str = run && E.mapGim(run) === 'strings';
+  if (run && run.warp) parts.push(`<span style="background:${WARP.color}"></span>${str ? '줄 풀림' : esc(WARP.name)} ${run.warp}`);
+  else if (str && run.enemy && run.enemy.length) parts.push(`<span style="background:${WARP.color}"></span>꼭두각시 줄 지역`);
   el.innerHTML = parts.join('<i></i>'); el.style.display = parts.length ? 'flex' : 'none';
 }
 function renderCard(side) {
@@ -581,11 +586,13 @@ function openInfo() {
   if (!run || !E.enemyMon(run)) return;
   const p = E.playerMon(run), e = E.enemyMon(run);
   const used = Object.keys((e.bp && e.bp.used) || {}).filter(id => MOVES[id] && !MOVES[id].hidden);
-  const fld = (run.field ? `<div class="efr"><span class="ec" style="background:${FIELDS[run.field.id].color};color:#fff">${esc(FIELDS[run.field.id].name)} ${run.field.turns}턴</span><span>${esc(FIELDS[run.field.id].desc)}</span></div>` : '') +
-    (run.warp ? `<div class="efr"><span class="ec" style="background:${WARP.color};color:#fff">${esc(WARP.name)} ${run.warp}턴</span><span>${esc(WARP.desc)}</span></div>` : '');
+  const G = GIMMICKS[E.mapGim(run)];
+  const fld = (run.field ? `<div class="efr"><span class="ec" style="background:${FIELDS[run.field.id].color};color:#fff">${esc(FIELDS[run.field.id].name)} ${run.field.map ? '지역 효과' : run.field.turns + '턴'}</span><span>${esc(FIELDS[run.field.id].desc)}</span></div>` : '') +
+    (run.warp ? `<div class="efr"><span class="ec" style="background:${WARP.color};color:#fff">${esc(WARP.name)} ${run.warp}턴</span><span>${esc(WARP.desc)}</span></div>` : '') +
+    (G ? `<div class="efr"><span class="ec" style="background:#f2c230;color:#1b1726">${esc(G.name)}</span><span>지역 기믹 · ${esc(G.desc)}</span></div>` : '');
   openSheet(`<h3>기술 · 효과</h3>
     <div class="ist">내 기술 <small>${esc(E.formOf(p).name)} Lv${p.level}</small></div>${E.movesOf(p).map(id => moveCard(id, p, 0)).join('')}
-    ${fld ? `<div class="ist">장판</div>${fld}` : ''}
+    ${fld ? `<div class="ist">장판 · 지역</div>${fld}` : ''}
     <div class="ist">${esc(E.formOf(p).name)}</div>${effList(0) || '<p class="dim">걸린 효과 없음</p>'}
     <div class="ist">상대 ${esc(E.formOf(e).name)} <small>Lv${e.level}</small></div>${effList(1) || '<p class="dim">걸린 효과 없음</p>'}
     ${used.length ? `<div class="ist">상대가 쓴 기술</div>${used.map(id => moveCard(id)).join('')}` : ''}
@@ -702,6 +709,7 @@ async function playEvents(evs) {
         if (ev.formId) { flash('#ffffff', 200); anim(ev.side, 'appear', 380); SFX.play('appear'); }
         if (ev.text) await say(ev.text); await wait(300); break;
       case 'money': if (ev.text) await say(ev.text); SFX.play('coin'); renderHud(); await wait(300); break;
+      case 'bolt': flash('#fffbe0', 160); shake(3, 260); SFX.play('thunder'); await wait(120); break;
       case 'learned': SFX.play('buff'); if (ev.text) await say(ev.text); await wait(350); break;
       case 'gamble': await gambleReveal(ev); break;
       case 'learn': await askLearn(ev); break;
@@ -806,8 +814,16 @@ function playEvolution(ev) {
 function noteSeen(id) { if (id && id !== 'boss') addUniq(meta.seen, id); }
 const bgmFor = () => run && (run.kind === 'boss' || run.kind === 'final') ? 'boss' : run && run.kind === 'shop' ? 'shop' : 'battle';
 async function biomeBanner(ev, newBiome) {
-  const b = $('banner'); b.innerHTML = `${ev.rare ? '★ ' : ''}${esc(ev.name)}${ev.rare ? ' ★' : ''}<small>${newBiome ? '새 지역 발견! · ' : ''}${ev.rare ? '희귀 지역 · ' : ''}파티 전원 회복!</small>`;
-  b.style.display = 'block'; SFX.play('heal'); await wait(1500); b.style.display = 'none'; renderCard(0);
+  const st = ev.secret ? '★★' : ev.rare ? '★' : '', G = GIMMICKS[ev.gim];
+  const b = $('banner'); b.innerHTML = `${st ? st + ' ' : ''}${esc(ev.name)}${st ? ' ' + st : ''}<small>${newBiome ? '새 지역 발견! · ' : ''}${ev.secret ? '비밀 지역 · ' : ev.rare ? '희귀 지역 · ' : ''}파티 전원 회복!</small>${G ? `<small class="bGim">지역 기믹 [${esc(G.name)}] ${esc(G.desc)}</small>` : ''}`;
+  b.style.display = 'block'; SFX.play(ev.secret ? 'gLegend' : 'heal'); await wait(G ? 2600 : 1500); b.style.display = 'none'; renderCard(0);
+}
+// 전설 등장: 화면이 번쩍이고 배너
+async function legendBanner(ev) {
+  const b = $('banner'); b.innerHTML = `전설 출현!<small>${ev.boss ? '전설이 이 지역의 주인으로 나타났어요 · 이기면 보상이 모두 레전더리' : '0.1%의 만남 · 레전더리볼이면 거의 확실해요'}</small>`;
+  b.classList.add('lg'); b.style.display = 'block'; flash('#fff2c0', 260); shake(4, 600); SFX.play('gLegend'); buzz(150);
+  await wait(1700); b.style.display = 'none'; b.classList.remove('lg');
+  await say(ev.text); await wait(500);
 }
 
 // ---------- 특별 층: 돼지마차 상점 · 보물상자 ----------
@@ -961,26 +977,29 @@ function mapSvg(cur, path) {
     const [ax, ay] = at(0.62), [bx, by] = at(0.66), an = Math.atan2(by - ay, bx - ax);
     const tri = [[7, 0], [-4, -5], [-4, 5]].map(([u, v]) => `${(bx + u * Math.cos(an) - v * Math.sin(an)).toFixed(1)},${(by + u * Math.sin(an) + v * Math.cos(an)).toFixed(1)}`).join(' ');
     edges += `<polygon points="${tri}" fill="${col}" stroke="#1b1726" stroke-width="1"/>`;
-    if (p < 1) { const [lx, ly] = at(0.4); labels += `<text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="middle" font-size="11" fill="${col}" stroke="#1b1726" stroke-width="3" paint-order="stroke">${Math.round(p * 100)}%</text>`; }
+    if (p < 0.5) { const [lx, ly] = at(0.5); labels += `<text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="middle" font-size="10" fill="${col}" stroke="#1b1726" stroke-width="3" paint-order="stroke">${Math.round(p * 100)}%</text>`; }   // 50%는 파란 점선이라 숫자 생략
   }));
   BIOMES.forEach((B, i) => {
     const [x, y] = B.pos, known = biomeKnown(i), isCur = i === cur, vis = path && path.includes(i);
     nodes += `<g>${isCur ? `<rect class="curNode" x="${x - NW / 2 - 4}" y="${y - NH / 2 - 4}" width="${NW + 8}" height="${NH + 8}" fill="none" stroke="#f2c230" stroke-width="2" stroke-dasharray="4 2"/>` : ''}<rect x="${x - NW / 2}" y="${y - NH / 2}" width="${NW}" height="${NH}" fill="${known ? B.ground2 : '#2b2640'}" stroke="${isCur ? '#f2c230' : vis ? '#4fd6c0' : '#1b1726'}" stroke-width="${isCur || vis ? 3 : 2}"/>`
       + (known ? `<rect x="${x - NW / 2 + 2}" y="${y - NH / 2 + 2}" width="${NW - 4}" height="${NH / 2 - 2}" fill="${B.sky[0]}"/><rect x="${x - NW / 2 + 2}" y="${y}" width="${NW - 4}" height="${NH / 2 - 2}" fill="${B.ground}"/>` : '')
       + `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="12" fill="#fffaf0" stroke="#1b1726" stroke-width="3" paint-order="stroke">${known ? esc(B.name) : '???'}</text>`
-      + (B.rare ? `<text x="${x + NW / 2 - 2}" y="${y - NH / 2 - 2}" text-anchor="end" font-size="10" fill="#f2c230">★희귀</text>` : '')
-      + (i === 0 ? `<text x="${x - NW / 2}" y="${y + NH / 2 + 12}" font-size="10" fill="#4fd6c0">START</text>` : '') + '</g>';
+      + (B.rare ? `<text x="${x + NW / 2 - 2}" y="${y - NH / 2 - 2}" text-anchor="end" font-size="10" fill="#f2c230">${B.secret ? '★★비밀' : '★희귀'}</text>` : '')
+      + (B.gim && known ? `<circle cx="${x - NW / 2 + 6}" cy="${y + NH / 2 - 6}" r="3.5" fill="#f2c230" stroke="#1b1726"/>` : '')
+      + (i === 0 ? `<text x="${x - NW / 2}" y="${y - NH / 2 - 3}" font-size="10" fill="#4fd6c0">START</text>` : '') + '</g>';
   });
-  return `<svg viewBox="0 0 300 295" font-family="Galmuri11, sans-serif" role="img" aria-label="지역 지도"><style>.curNode{animation:blink .8s steps(1) infinite}</style>${edges}${nodes}${labels}</svg>`;
+  return `<svg viewBox="0 -8 300 418" font-family="Galmuri11, sans-serif" role="img" aria-label="지역 지도"><style>.curNode{animation:blink .8s steps(1) infinite}</style>${edges}${nodes}${labels}</svg>`;
 }
 function openMap() {
   const inRun = run && $('sBattle').classList.contains('on');
   const path = inRun ? run.path : null;
   openSheet(`<h3><img class="ico" alt="" src="${iconURL('map')}">지역 지도</h3>
-    <div class="legend"><span><i style="background:#f4e9cf"></i>항상 열린 길</span><span><i style="background:#5aa8f0"></i>50% 확률로 열림</span><span><i style="background:#f2c230"></i>잘 안 열리는 길</span></div>
+    <div class="legend"><span><i style="background:#f4e9cf"></i>항상 열린 길</span><span><i style="background:#5aa8f0"></i>50% 확률로 열림</span><span><i style="background:#f2c230"></i>잘 안 열리는 길</span><span><i style="background:#f2c230;border-radius:50%"></i>기믹 있는 지역</span></div>
     <div class="mapbox nt">${mapSvg(inRun ? run.biome : -1, path)}</div>
     ${inRun ? `<p>지나온 길: ${run.path.map(b => esc(BIOMES[b].name)).join(' → ')}</p><p>지도 아이템 ×${run.bag.map} · 10웨이브마다 열린 길 중 하나로 이동해요. 지도 아이템이 있으면 직접 고를 수 있어요.</p>`
       : `<p>매 판 새벽 들판에서 시작해 10웨이브마다 이동해요. ★희귀 지역에서만 나오는 캐릭터도 있어요.</p>`}
+    <p class="dim">★★ 비밀 지역은 정해진 길이 없어요. 21층부터 지역을 옮길 때마다 어디서든 아주 가끔(2%) 길이 열려요.</p>
+    <div class="ist">지역 기믹</div>${BIOMES.map((B, i) => B.gim && biomeKnown(i) ? `<div class="efr"><span class="ec" style="background:#f2c230;color:#1b1726">${esc(GIMMICKS[B.gim].name)}</span><span><b>${esc(B.name)}</b> · ${esc(GIMMICKS[B.gim].desc)}</span></div>` : '').join('') || '<p class="dim">아직 기믹이 있는 지역에 가 보지 않았어요</p>'}
     <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
   $('pClose').onclick = closeSheet;
 }
@@ -989,7 +1008,8 @@ $('bMap0').onclick = () => openMap();
 $('bDex').onclick = () => { SFX.play('select'); openDex(); };
 function biomeOptHtml(id) {
   const B = BIOMES[id], known = biomeKnown(id);
-  return `<button class="pb opt nt" data-b="${id}"><span class="sw" style="background:linear-gradient(${B.sky[0]} 50%,${B.ground} 50%)"></span><span><b>${known ? esc(B.name) : '???'}</b><small>${known ? B.types.map(t => TYPES[t].name).join('·') + ' 타입이 많이 나와요' : '처음 가보는 곳'}</small></span>${B.rare ? '<span class="rareTag">희귀</span>' : ''}</button>`;
+  const G = GIMMICKS[B.gim];
+  return `<button class="pb opt nt" data-b="${id}"><span class="sw" style="background:linear-gradient(${B.sky[0]} 50%,${B.ground} 50%)"></span><span><b>${known ? esc(B.name) : '???'}</b><small>${known ? (B.secret ? '잘 안 나오는 캐릭터가 나와요' : B.types.map(t => TYPES[t].name).join('·') + ' 타입이 많이 나와요') : B.secret ? '별빛이 길을 비춘다…' : '처음 가보는 곳'}${known && G ? `<br>기믹 [${esc(G.name)}]` : ''}</small></span>${B.secret ? '<span class="rareTag">비밀</span>' : B.rare ? '<span class="rareTag">희귀</span>' : ''}</button>`;
 }
 function chooseNextBiome() {
   return new Promise(res => {
@@ -1050,6 +1070,7 @@ async function nextWave() {
   if (E.enemyMon(run).shiny) { await wait(450); shinyFx(1); await say(`반짝! 색이 다른 ${josa(E.formOf(E.enemyMon(run)).name, '이', '가')} 나타났다!`); await wait(500); }
   for (const ev of evs) {
     if (ev.t === 'biome') await biomeBanner(ev, newBiome);
+    else if (ev.t === 'legend') await legendBanner(ev);
     else if (ev.t === 'msg') { await say(ev.text); await wait(450); }
     else if (ev.t === 'dice') { $('bDice').style.display = 'none'; await say('주사위를 굴린다!'); await rollDice(ev.face, ev.fx); await say(`주사위 ${ev.face} · [${DICE_FX[ev.fx].name}] ${DICE_FX[ev.fx].desc}`); await wait(350); }
     else if (ev.t === 'heal') { renderCard(0); SFX.play('heal'); await say(ev.text); await wait(350); }

@@ -246,31 +246,62 @@ FORMS['boss'] = { id: 'boss', line: -1, stage: 2, name: FINAL_BOSS.name, types: 
 // 처음부터 해금된 스타터 (라인 번호)
 const START_UNLOCKED = [1, 2, 3];
 
-// ===== 바이옴 8개 (10웨이브마다 이동) =====
-// next: [도착 바이옴, 등장 확률] — 1 = 항상 길이 열림, 0.5 = 반반, 0.15~0.2 = 잘 안 열리는 희귀 길
-// pool: 등장 캐릭터(라인 번호) — c 흔함 / u 가끔 / r 드묾 / s 아주 드묾(전설, 21웨이브부터) · 캐릭터가 늘면 여기에 추가
+// ===== 지역 18곳 (10층마다 이동) =====
+// next: [도착 지역, 길이 열릴 확률] — 1 = 항상 열림, 0.5 = 반반, 0.15~0.35 = 잘 안 열리는 길. pos: 지도 위 자리
+// pool: 등장 캐릭터(라인 번호) — c 흔함 / u 가끔 / r 드묾
+// tier: 난이도 단계 0~3 (시작에서 몇 번 이동해야 닿는지). 낮은 단계에는 종족값이 높은 단일형이 안 나와요(features.js 검사)
+// legend: 이 지역에만 나오는 전설 (야생 0.1% 단독 · 보스 층 3%, BAL.legend) · gim: 지역 기믹(GIMMICKS)
+// rare: ★희귀 지역(잘 안 열리는 길) · secret: ★★비밀 지역(어느 지역에서든 아주 가끔 길이 열림, BAL.secret)
 const BIOMES = [
-  { name: '새벽 들판', art: 'dawn', types: ['leaf', 'water', 'normal'], sky: ['#4b5a8c', '#efb98c'], ground: '#47663f', ground2: '#3a553a',
-    pos: [50, 120], next: [[1, 1], [3, 0.5], [6, 0.15]], pool: { c: [3, 11, 39, 57], u: [2, 14, 28, 29, 32, 33, 49, 60, 64, 65, 75, 78], r: [1, 18, 42], s: [84] } },
-  { name: '광산 마을', art: 'mine', types: ['fire', 'metal', 'normal'], sky: ['#1b2138', '#6e5052'], ground: '#463a32', ground2: '#30282a',
-    pos: [150, 35], next: [[2, 1], [5, 0.5], [6, 0.15]], pool: { c: [6, 7, 18, 66], u: [3, 1, 17, 22, 35, 36, 48, 59, 75], r: [12, 21, 56, 61], s: [87] } },
-  { name: '폐광 갱도', art: 'shaft', types: ['elec', 'metal'], sky: ['#15131b', '#2c2834'], ground: '#302b38', ground2: '#1e1b24',
-    pos: [150, 120], next: [[4, 1], [5, 0.5], [7, 0.15]], pool: { c: [2, 47, 21], u: [6, 1, 17, 25, 41, 60], r: [15, 31, 55, 70, 79], s: [88] } },
-  { name: '안개 항구', art: 'harbor', types: ['water', 'ice'], sky: ['#101828', '#3a475c'], ground: '#3c3026', ground2: '#2e241c',
-    pos: [50, 205], next: [[4, 1], [0, 0.5], [8, 0.35], [7, 0.2, -40]], pool: { c: [7, 13, 57], u: [2, 19, 23, 27, 28, 38, 49, 55, 74], r: [3, 22, 54, 56], s: [83] } },
-  { name: '검은 숲', art: 'darkwood', types: ['shadow', 'leaf'], sky: ['#0c0f18', '#26303c'], ground: '#1c2820', ground2: '#141c18',
-    pos: [150, 205], next: [[3, 1], [2, 0.5], [8, 0.5], [7, 0.15]], pool: { c: [2, 16, 23, 47, 65], u: [3, 11, 14, 40, 68, 74, 78], r: [7, 15, 24, 34, 37, 45, 52, 58, 71, 76], s: [86] } },
-  { name: '대장간 협곡', art: 'forge', types: ['fire', 'metal'], sky: ['#1c0b0e', '#7e3018'], ground: '#2a1e1c', ground2: '#221816',
-    pos: [250, 35], next: [[2, 1], [1, 0.5], [6, 0.2]], pool: { c: [1, 6], u: [12, 66, 79], r: [17, 20, 30, 31, 45, 50], s: [81] } },
-  { name: '얼어붙은 고개', art: 'pass', rare: true, types: ['ice', 'normal'], sky: ['#1a2a4e', '#70809e'], ground: '#c2d0e8', ground2: '#9aaccc',
-    pos: [50, 35], next: [[1, 1], [0, 0.5]], pool: { c: [7, 6, 13], u: [3, 26, 35, 59, 61, 63], r: [2, 19, 38, 42, 51, 72], s: [85] } },
-  { name: '폐허 성채', art: 'ruins', rare: true, types: ['elec', 'shadow'], sky: ['#141426', '#2e2e4a'], ground: '#2c2c38', ground2: '#22222c',
-    pos: [250, 160], next: [[4, 1], [2, 0.5]], pool: { c: [17, 53, 15], u: [2, 20, 44, 46, 62, 63, 77], r: [1, 19, 30, 34, 37, 43, 67, 69, 80], s: [82] } },
-  { name: '잿빛 마을', art: 'ashtown', types: ['shadow', 'normal', 'fire'], sky: ['#0b0917', '#43354c'], ground: '#3b3743', ground2: '#2f2c36',
-    pos: [150, 275], next: [[9, 1], [7, 0.15]], pool: { c: [16, 11, 23, 22, 48, 62], u: [27, 15, 32, 29, 39, 51, 52, 73], r: [34, 20, 21, 40, 43, 67, 76], s: [84] } },
-  { name: '지하 미궁', art: 'dungeon', types: ['metal', 'shadow', 'fire'], sky: ['#0d0b12', '#2e2a34'], ground: '#322e38', ground2: '#2c2832',
-    pos: [250, 240], next: [[2, 1], [7, 0.2]], pool: { c: [31, 36, 35, 25, 53], u: [17, 24, 20, 6, 37, 41, 46, 70, 77], r: [30, 34, 1, 44, 69, 71], s: [87] } },
+  { name: '새벽 들판', art: 'dawn', tier: 0, types: ['leaf', 'normal', 'water'], sky: ['#4b5a8c', '#efb98c'], ground: '#47663f', ground2: '#3a553a',
+    pos: [50, 170], next: [[1, 1], [10, 0.5]], pool: { c: [39, 57, 11, 75], u: [2, 18, 23, 28, 29, 32, 60, 65], r: [33, 64, 52, 68] } },
+  { name: '광산 마을', art: 'mine', tier: 1, types: ['normal', 'metal', 'fire'], sky: ['#1b2138', '#6e5052'], ground: '#463a32', ground2: '#30282a',
+    pos: [50, 100], next: [[16, 1], [2, 0.5], [6, 0.15]], pool: { c: [6, 36, 48, 66], u: [35, 59, 75, 22, 29, 2], r: [12, 21, 56, 1] } },
+  { name: '폐광 갱도', art: 'shaft', tier: 2, types: ['metal', 'elec', 'normal'], sky: ['#15131b', '#2c2834'], ground: '#302b38', ground2: '#1e1b24',
+    pos: [150, 170], next: [[9, 1], [11, 0.5], [12, 0.35]], pool: { c: [47, 21, 25, 35], u: [70, 41, 17, 60, 49], r: [31, 79, 55, 50] } },
+  { name: '안개 항구', art: 'harbor', tier: 2, types: ['water', 'ice', 'shadow'], sky: ['#101828', '#3a475c'], ground: '#3c3026', ground2: '#2e241c',
+    pos: [50, 310], next: [[4, 1], [8, 0.5], [10, 0.35]], pool: { c: [57, 13, 23], u: [27, 38, 55, 56, 49, 22], r: [54, 19, 7] } },
+  { name: '검은 숲', art: 'darkwood', tier: 3, types: ['shadow', 'leaf'], sky: ['#0c0f18', '#26303c'], ground: '#1c2820', ground2: '#141c18',
+    pos: [150, 310], next: [[8, 1], [14, 0.5], [3, 0.35]], pool: { c: [16, 47, 23, 65], u: [11, 40, 68, 74, 52, 78], r: [37, 45, 58, 71, 76] } },
+  { name: '대장간 협곡', art: 'forge', tier: 3, types: ['fire', 'metal'], sky: ['#1c0b0e', '#7e3018'], ground: '#2a1e1c', ground2: '#221816',
+    pos: [250, 30], next: [[13, 1], [12, 0.35]], pool: { c: [1, 12, 79], u: [45, 50, 35, 6, 36], r: [30, 20, 31, 17] } },
+  { name: '얼어붙은 고개', art: 'pass', tier: 3, rare: true, types: ['ice', 'normal'], sky: ['#1a2a4e', '#70809e'], ground: '#c2d0e8', ground2: '#9aaccc',
+    pos: [50, 30], next: [[13, 1], [1, 0.5]], pool: { c: [7, 13, 26], u: [35, 61, 63, 42, 51], r: [72, 19, 38] }, legend: [85] },
+  { name: '폐허 성채', art: 'ruins', tier: 3, rare: true, types: ['shadow', 'normal'], sky: ['#141426', '#2e2e4a'], ground: '#2c2c38', ground2: '#22222c',
+    pos: [250, 380], next: [[14, 1], [4, 0.5]], pool: { c: [17, 53, 15], u: [46, 77, 62, 44, 63, 33], r: [69, 80, 43, 37, 30, 20, 34, 67] }, legend: [82] },
+  { name: '잿빛 마을', art: 'ashtown', tier: 3, types: ['shadow', 'normal', 'fire'], sky: ['#0b0917', '#43354c'], ground: '#3b3743', ground2: '#2f2c36',
+    pos: [150, 380], next: [[14, 1], [7, 0.2]], pool: { c: [22, 48, 62, 16], u: [27, 34, 51, 52, 67, 73, 40, 2], r: [20, 43, 76, 77, 54] } },
+  { name: '지하 미궁', art: 'dungeon', tier: 3, types: ['shadow', 'metal', 'normal'], sky: ['#0d0b12', '#2e2a34'], ground: '#322e38', ground2: '#2c2832',
+    pos: [250, 170], next: [[12, 1], [15, 0.5]], pool: { c: [31, 25, 53, 70], u: [46, 77, 36, 37, 34, 62], r: [71, 69, 20, 17] } },
+  // ── 새 지역 (기믹이 있어요) ──
+  { name: '새벽 호수', art: 'lake', tier: 1, gim: 'fish', types: ['water', 'leaf', 'ice'], sky: ['#2c3a6e', '#f0b090'], ground: '#5a7a9a', ground2: '#3c5a7a',
+    pos: [50, 240], next: [[11, 1], [3, 0.5]], pool: { c: [28, 57, 74, 13], u: [3, 14, 38, 26, 65], r: [19, 76, 72, 56] }, legend: [83] },
+  { name: '둥지 거목', art: 'nesttree', tier: 2, gim: 'nest', types: ['leaf', 'normal'], sky: ['#8ec8e8', '#e8f0c0'], ground: '#7a5a38', ground2: '#5a4028',
+    pos: [150, 240], next: [[4, 1], [2, 0.35], [10, 0.35]], pool: { c: [14, 60, 68, 24], u: [33, 64, 78, 19, 3, 73], r: [42, 58, 30] }, legend: [86] },
+  { name: '해 잠든 사막', art: 'desert', tier: 3, gim: 'heat', types: ['fire', 'metal', 'shadow'], sky: ['#5a2a4a', '#f0a050'], ground: '#d8a060', ground2: '#a87040',
+    pos: [250, 100], next: [[5, 1], [9, 0.35], [16, 0.35]], pool: { c: [50, 63, 25, 79], u: [12, 37, 70, 31, 45, 20], r: [30, 1, 69] }, legend: [81] },
+  { name: '천둥 고원', art: 'plateau', tier: 3, gim: 'bolt', types: ['elec', 'ice', 'normal'], sky: ['#3a3a5e', '#9aa8c0'], ground: '#6a6e7a', ground2: '#4a4e5a',
+    pos: [150, 30], next: [[16, 1], [5, 0.35], [6, 0.3]], pool: { c: [49, 42, 75, 59], u: [21, 26, 61, 13, 79, 32], r: [72, 80] }, legend: [88] },
+  { name: '인형 극장', art: 'theater', tier: 3, gim: 'strings', types: ['shadow', 'normal'], sky: ['#2a0e18', '#7a1e2a'], ground: '#6a4428', ground2: '#4a2e1c',
+    pos: [250, 310], next: [[15, 1], [8, 0.35], [7, 0.3]], pool: { c: [22, 62, 53, 46], u: [15, 27, 51, 66, 18, 67, 64, 29], r: [80, 43, 20] }, legend: [82] },
+  { name: '끝없는 서고', art: 'library', tier: 3, gim: 'books', types: ['normal', 'elec', 'shadow'], sky: ['#1e1626', '#5a3a2a'], ground: '#6a4a30', ground2: '#4a3220',
+    pos: [250, 240], next: [[11, 1], [9, 0.5], [14, 0.35]], pool: { c: [59, 61, 32, 47], u: [69, 7, 21, 40, 63, 56, 67], r: [34, 80, 73, 44] }, legend: [84] },
+  { name: '녹슨 벌목장', art: 'sawmill', tier: 2, gim: 'rust', types: ['metal', 'leaf', 'normal'], sky: ['#3a4448', '#7a8478'], ground: '#4a3a2c', ground2: '#3a2c20',
+    pos: [150, 100], next: [[2, 1], [13, 0.5], [12, 0.35]], pool: { c: [41, 66, 24, 39], u: [6, 18, 17, 36, 65, 55], r: [44, 77, 1] }, legend: [87] },
+  { name: '별똥별 정원', art: 'starfall', tier: 3, gim: 'star', rare: true, secret: true, types: [], sky: ['#120a30', '#4a2a7a'], ground: '#1e3a4a', ground2: '#142a38',
+    pos: [50, 380], next: [[3, 1], [4, 0.5], [8, 0.5]], pool: { c: [30, 42, 72, 80], u: [58, 54, 71, 76, 43, 44, 69, 50, 73, 20, 45, 37] }, legend: [81, 82, 83, 84, 85, 86, 87, 88] },
 ];
+// 지역 기믹: 그 지역의 모든 전투(또는 보상)에 늘 걸려 있어요. 동작은 engine.js의 mapGim
+const GIMMICKS = {
+  fish:    { name: '새벽 낚시',   desc: '전투에서 이기면 30% 확률로 금화 꾸러미를 낚아 올려요 (그 층 돈의 절반 더).' },
+  nest:    { name: '둥지의 손님', desc: '볼 포획률 1.5배.' },
+  heat:    { name: '한낮의 열기', desc: '늘 뜨거운 땅 — 불꽃 기술 ×1.3, 턴마다 불꽃 속성이 아닌 쪽이 체력 1/16 피해.' },
+  bolt:    { name: '낙뢰',       desc: '턴이 끝날 때마다 25% 확률로 벼락이 떨어져요. 전기 속성이 아닌 쪽이 체력 1/8 피해, 30% 확률로 마비.' },
+  strings: { name: '꼭두각시 줄', desc: '늘 느린 쪽이 먼저 움직여요 (선공 기술은 그대로 먼저). 뒤틀린 시간을 쓰면 5턴 동안 원래대로.' },
+  books:   { name: '오래된 책장', desc: '경험치 1.2배, 보상 칸 +1 (그 칸은 기술 노트).' },
+  rust:    { name: '녹슨 비',     desc: '늘 비가 와요 — 물 기술 ×1.3, 불꽃 기술 ×0.7. 철 속성은 녹슬어 속도 ×0.8.' },
+  star:    { name: '별똥별 소원', desc: '보상이 모두 레전더리 + 1칸, 색이 다른 개체 10배, 전설 출현 0.5% (전설 8종 모두).' },
+};
 
 // ===== 아이템 =====
 // tier: 0 일반, 1 에픽, 2 레전더리 / target: 파티원 하나를 골라야 하는지
@@ -388,4 +419,4 @@ for (const t of ATK_TYPES)
 const DICE_MIX = { good: 8, bad: 4, field: 4 };   // 판마다 주사위 16면 구성 (32종 중에서 뽑음)
 const DICE_KIND = { good: { name: '좋음', color: '#2c8a4e' }, bad: { name: '나쁨', color: '#c0392b' }, field: { name: '필드', color: '#1f8a99' } };
 
-if (typeof module !== 'undefined') module.exports = { ...MOVE_DATA, ATK_TYPES, BST_RULE, ROLE_W, LINE_LEARN, LINE_W, stageBST, makeStats, ART_LINES, LINE_LIST, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, LINES, FORMS, START_UNLOCKED, BIOMES, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, GACHA_GRADES, lineGrade, NOTE_TIER };
+if (typeof module !== 'undefined') module.exports = { ...MOVE_DATA, ATK_TYPES, BST_RULE, ROLE_W, LINE_LEARN, LINE_W, stageBST, makeStats, ART_LINES, LINE_LIST, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, LINES, FORMS, START_UNLOCKED, BIOMES, GIMMICKS, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, GACHA_GRADES, lineGrade, NOTE_TIER };

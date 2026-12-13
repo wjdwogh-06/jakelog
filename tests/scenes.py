@@ -16,7 +16,7 @@ async def main():
         await pg.goto(GAME); await pg.wait_for_timeout(600)
         await pg.screenshot(path=OUT+'s_title.png')
         await pg.click('#bNew'); await pg.click('#bGo'); await pg.wait_for_timeout(2500)
-        for k in range(8):
+        for k in range(18):   # 지역 18곳
             await pg.evaluate(f"__dot.scene.biome={k}")
             await pg.wait_for_timeout(700)
             el = await pg.query_selector('#stage')

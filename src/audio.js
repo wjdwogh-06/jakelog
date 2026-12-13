@@ -86,6 +86,7 @@ const SFX = (() => {
     evolve: () => { arp([60, 64, 67, 72, 76, 79, 84], 0.07, { vol: 0.08 }); arp([84], 0.5, { vol: 0.08, delay: 0.5 }); arp([48, 55, 60], 0.18, { type: 'triangle', vol: 0.18 }); },
     victory: () => { arp([67, 72, 76, 79, null, 76, 79, null, 84], 0.12, { vol: 0.09 }); arp([48, null, 52, null, 55, null, 60], 0.15, { type: 'triangle', vol: 0.18 }); },
     debuff: () => arp([76, 72, 67, 63], 0.045, { type: 'triangle', vol: 0.12 }),
+    thunder: () => { noise(0.08, { freq: 7000, hp: true, vol: 0.22 }); noise(0.9, { freq: 160, vol: 0.3, delay: 0.05 }); tone(60, 0.6, { type: 'triangle', vol: 0.2, to: 35, delay: 0.04 }); },   // 낙뢰
     // 돼지마차 · 보물상자
     bell: () => { for (let k = 0; k < 3; k++) { tone(1568, 0.22, { type: 'triangle', vol: 0.08, delay: k * 0.28 }); tone(2093, 0.16, { type: 'sine', vol: 0.05, delay: k * 0.28 + 0.01 }); } },
     oink: () => { tone(330, 0.09, { type: 'square', vol: 0.07, to: 200 }); tone(300, 0.12, { type: 'square', vol: 0.07, to: 160, delay: 0.13 }); noise(0.05, { freq: 900, vol: 0.05, delay: 0.13 }); },
