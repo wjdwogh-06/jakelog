@@ -121,7 +121,7 @@ function titleStrip(id, n) {      // 대기 36장을 모두 합친 테두리로 
   R.strips = R.strips || {};
   if (!R.box) {
     const N = R.P.N; let x0 = N, y0 = N, x1 = 0, y1 = 0;
-    for (const f of R.idle) { const d = f.getContext('2d').getImageData(0, 0, N, N).data; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (d[(y * N + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+    for (const f of R.idle) { const b = f.bb; if (b[0] < x0) x0 = b[0]; if (b[1] < y0) y0 = b[1]; if (b[2] > x1) x1 = b[2]; if (b[3] > y1) y1 = b[3]; }   // 프레임을 만들 때 기억한 범위 (캔버스를 다시 읽지 않음)
     R.box = [x0, y0, x1, y1];
   }
   const [x0, y0, x1, y1] = R.box, m = n || Math.max(x1 - x0, y1 - y0) + 3;
@@ -423,7 +423,7 @@ function drawMon(c, formId, side, t, L) {
   c.setTransform(1, 0, 0, 1, m.e, m.f);
   const X = Math.round(x * K), Y = Math.round(y * K);
   if (side === 0) { c.translate(X + wd, Y); c.scale(-1, 1); } else c.translate(X, Y);
-  if (mf && !white) c.drawImage(mf, -MOT.OX * ap, -MOT.OY * ap, MOT.W * ap, MOT.H * ap);    // 동작 무대는 원본 그림보다 넓음 (돌진·점프·쓰러짐 자리)
+  if (mf && !white) c.drawImage(mf, (mf.ox - MOT.OX) * ap, (mf.oy - MOT.OY) * ap, mf.width * ap, mf.height * ap);    // 동작 무대는 원본 그림보다 넓음 (돌진·점프·쓰러짐 자리). 프레임은 그림 있는 부분만 잘라 둠
   else c.drawImage(white ? s.white : frame, 0, 0, wd, wd);
   c.restore();
   scene.monBox = scene.monBox || {}; scene.monBox[side] = { x: x + w / 2, y: y + w * 0.45, w };

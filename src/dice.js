@@ -157,9 +157,10 @@ const DIE = (() => {
 })();
 
 // 작은 아이콘(HUD 칩용)
+const dieIconMemo = {};   // 면 숫자·주사위 무늬별로 한 번만 그림 (HUD가 바뀔 때마다 다시 그리고 PNG로 만들던 것)
 function dieIconURL(num) {
-  const c = DIE.render(DIE.restPose(num || 16), 8, 18);
-  return c.toDataURL();
+  const k = (num || 16) + ':' + DIE.skin;
+  return dieIconMemo[k] || (dieIconMemo[k] = DIE.render(DIE.restPose(num || 16), 8, 18).toDataURL());
 }
 
 // ---------- 굴리는 연출 ----------

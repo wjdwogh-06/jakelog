@@ -29,6 +29,12 @@ const SFX = (() => {
     bgmBus.gain.value = mode === 2 ? 0.55 : 0;
   }
   const mtof = n => 440 * Math.pow(2, (n - 69) / 12);
+  // 다른 앱으로 가거나 화면을 끄면 소리를 멈추고(배터리), 돌아오면 이어서. 멈춘 동안 시계가 서서 배경음 박자도 그대로 이어져요
+  document.addEventListener('visibilitychange', () => {
+    if (!ctx) return;
+    if (document.hidden) { if (ctx.state === 'running') ctx.suspend().catch(() => {}); }
+    else if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  });
 
   function tone(freq, dur, o = {}) {
     if (!ctx) return;
