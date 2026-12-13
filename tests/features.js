@@ -176,5 +176,18 @@ function benchGain(cheer) {
 const g0 = benchGain(0), g3 = benchGain(3);
 if (!(g0 > 0) || Math.abs(g3 / g0 - 1.9) > 0.15) fail(`응원 깃발 3개 경험치 비율 이상 (${g0} → ${g3})`);
 
+// 9) 도감 패시브 글: 캐릭터마다 첫 번째·두 번째 패시브, 이름은 서로·기술·아이템과 안 겹침, 진화 단계별 값은 모습 수만큼
+const { PASSIVES } = require('../src/passives.js');
+const pNames = {}, mvNames = new Set(Object.values(D.MOVES).map(m => m.name)), itNames = new Set(Object.values(D.ITEMS).map(i => i.name));
+for (const L of D.LINE_LIST) {
+  const P = PASSIVES[L.id];
+  if (!P || !P.p1 || !P.p2 || P.p1.length !== 3 || P.p2.length !== 2 || [...P.p1.slice(0, 2), ...P.p2].some(x => !x)) { fail(`${L.id}번 패시브 글이 빠짐`); continue; }
+  for (const n of [P.p1[0], P.p2[0]]) { if (pNames[n]) fail(`패시브 이름 겹침: ${n} (${pNames[n]}번·${L.id}번)`); pNames[n] = L.id; if (mvNames.has(n) || itNames.has(n)) fail(`패시브 이름이 기술·아이템과 같음: ${n}`); }
+  const ev = P.p1[2];
+  if ((L.forms.length > 1) !== !!ev) fail(`${L.id}번 진화하면 칸이 ${ev ? '단일형에 있음' : '비어 있음'}`);
+  if (ev.includes('→') && ev.split('→').length !== L.forms.length) fail(`${L.id}번 진화 단계별 값 ${ev.split('→').length}개, 모습은 ${L.forms.length}개`);
+}
+for (const k of Object.keys(PASSIVES)) if (!D.LINES[k]) fail(`없는 캐릭터 ${k}번의 패시브`);
+
 if (errs.length) { console.log(errs.join('\n')); process.exit(1); }
 console.log(`특별 층 돼지마차 ${cnt.shop} · 보물상자 ${cnt.chest} · 무리 ${(gr * 100).toFixed(1)}% ${JSON.stringify(cnt.sizes)} — no errors`);

@@ -65,7 +65,7 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .meta{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;padding:6px 4px 8px}
 .meta b{display:block;font:24px/1.1 var(--F);color:var(--ink)}
 .meta span{font-size:12px;color:#6b5d44}
-.tBtns{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.tBtns{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
 .tTip{font:11px/1.4 var(--f);color:#cfc6e8;text-align:center;min-height:16px;margin:-2px 0 2px;animation:tipIn .4s steps(3) both}
 @keyframes tipIn{from{opacity:0}to{opacity:1}}
 /* 강화석 · 이로치 해방 */
@@ -113,7 +113,56 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .pb.gold{background:var(--gold);box-shadow:inset 0 var(--p) 0 #fff0a0,inset 0 calc(-2*var(--p)) 0 var(--gold2);position:relative}
 .badge{position:absolute;top:-2px;right:2px;font:10px/1 var(--f);background:var(--red);color:#fff;padding:3px 4px;border:2px solid var(--ink)}
 .badge:empty{display:none}
-.tBtns .pb{font-size:13px;padding-inline:4px}
+.tBtns .pb{font-size:13px;padding-inline:2px;white-space:nowrap}
+/* 도감 */
+.dxSum{font:11px var(--f);color:#6b5d44}
+.dxBar{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:-2px 0 6px;font:11px var(--f);color:#6b5d44}
+.dxBar span{display:flex;align-items:center;gap:3px}.dxBar img{width:14px;height:14px}.dxBar b{color:var(--ink)}
+.dxSort{flex:none}.dxSort.opt3 button{min-height:28px;font-size:12px;padding:0 8px;white-space:nowrap}
+.dxGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:5px;margin-bottom:8px}
+.dxC{position:relative;background:#fff6e0;border:2px solid var(--ink);padding:2px 2px 3px;text-align:center;font:11px/1.15 var(--f);color:var(--ink);box-shadow:inset 0 -3px 0 #e8d9b4;display:flex;flex-direction:column;align-items:center}
+.dxC img{width:100%;aspect-ratio:1;display:block}
+.dxC .no{position:absolute;top:2px;left:2px;font:9px/1 var(--f);background:var(--ink);color:var(--gold);padding:1px 2px}
+.dxC .shyc{position:absolute;right:2px;top:1px;color:#f2c230;font-size:12px;text-shadow:1px 1px 0 var(--ink)}
+.dxC .nm{display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dxC small{display:flex;align-items:center;gap:1px;font:10px/1 var(--f);color:#2a7ab0;margin-top:2px}.dxC small img{width:10px;height:10px;aspect-ratio:auto}
+.dxC.unk{background:#b9ac8c;box-shadow:inset 0 -3px 0 #a39676}.dxC.unk .nm{color:#6b5d44}.dxC.unk small{color:#6b5d44}
+.dxHead{display:grid;grid-template-columns:88px minmax(0,1fr);gap:8px;align-items:start}
+.dxT{margin:0!important;font:16px/1.3 var(--F)!important;flex-wrap:wrap}
+.dxShy{color:#e8a91c}
+.dxTags{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}
+.dxOwn{font:10px/1 var(--f);padding:2px 4px;border:2px solid var(--ink);background:#c8fff4}.dxOwn.c{background:#fff0a0}
+.dxSub{font:11px/1.35 var(--f);color:#6b5d44}
+.dxForms{display:flex;gap:5px;margin:8px 0 2px}
+.dxForms button{display:flex;flex-direction:column;align-items:center;padding:2px 4px 3px;background:#fff6e0;border:2px solid var(--ink);font:10px/1 var(--f);color:#6b5d44}
+.dxForms button.on{background:#fff0a0;color:var(--ink);box-shadow:inset 0 0 0 2px var(--gold2)}
+.dxForms img{width:44px;height:44px}
+.dxStats{display:grid;gap:2px;color:var(--ink)}
+.dxStats .st{grid-template-columns:30px minmax(0,1fr) 28px;font-size:12px}
+.dxP{background:#fff6e0;border:2px solid var(--ink);padding:5px 7px;margin-bottom:5px;color:var(--ink)}
+.dxP.lk{border-style:dashed;background:#f6efff}
+.dxPh{display:flex;align-items:center;gap:5px;font:14px/1.2 var(--F)}
+.dxN{font:10px/1 var(--f);background:var(--ink);color:var(--gold);padding:2px 4px;flex:none}
+.dxKey{margin-left:auto;font:10px/1 var(--f);color:#7a4fb0;border:2px solid #7a4fb0;padding:1px 3px;white-space:nowrap}
+.dxPd{font:12px/1.4 var(--f);margin-top:3px}
+.dxEvo{display:flex;flex-wrap:wrap;align-items:center;gap:3px;margin-top:4px;font:11px/1.2 var(--f);color:#6b5d44}
+.dxEvo em{font-style:normal;margin-right:2px}
+.dxEvo span{border:2px solid var(--cr3);padding:1px 4px;background:#f2ead8}
+.dxEvo span.on{border-color:var(--ink);background:#fff0a0;color:var(--ink)}
+.dxEvo i{font-style:normal;color:var(--cr3)}
+.dxMoves{display:grid;gap:3px}
+.dxMv{display:grid;grid-template-columns:38px 20px minmax(0,1fr);gap:5px;align-items:center;text-align:left;padding:4px 6px;background:#fff6e0;border:2px solid var(--cr3);color:var(--ink)}
+.dxMv .lv{font:11px/1 var(--f);color:#6b5d44}
+.dxMv .ti{width:20px;height:20px;display:grid;place-items:center;border:2px solid var(--ink)}.dxMv .ti img{width:14px;height:14px;image-rendering:pixelated}
+.dxMv .t{display:flex;flex-wrap:wrap;align-items:center;gap:2px 5px;font:13px/1.2 var(--F)}
+.dxMv .t b{font-weight:400}
+.dxMv .gt{font-size:9px;padding:1px 3px}
+.dxMv small{flex-basis:100%;font:10px/1.2 var(--f);color:#6b5d44}
+.dxMv .mvd{display:none;grid-column:1/-1;font:12px/1.4 var(--f);border-top:2px dashed var(--cr3);padding-top:3px;margin-top:2px}
+.dxMv.on{border-color:var(--ink);background:#fffbe6}.dxMv.on .mvd{display:block}
+.dxStone small{font:11px var(--f);color:#6b5d44;white-space:nowrap}
+.dxWhere{font:12px/1.5 var(--f);color:var(--ink)}.dxWhere small{color:#6b5d44}
+.dxInfo{font-size:11px!important;min-height:24px!important;padding:1px 6px 3px!important;margin-left:auto}
 .cont{width:100%;min-height:58px;justify-content:flex-start;gap:8px;text-align:left}.cont[hidden]{display:none}
 .cont b{display:block;font:18px/1.1 var(--F)}.cont small{display:block;font-size:12px;opacity:.85;margin-top:2px}
 .cpt{display:flex;flex:none}.cpt img{width:34px;height:34px;margin-right:-6px}
@@ -132,7 +181,7 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
   <div class="meta pf nt" id="metaLine"></div>
   <button class="pb go cont nt" id="bCont" hidden></button>
   <div class="tMain"><button class="pb go nt" id="bNew">새 모험 시작</button><button class="pb gold nt" id="bGacha"><img class="ico" alt="" id="icTicket">뽑기<span class="badge" id="tixBadge"></span></button></div>
-  <div class="tBtns"><button class="pb nt" id="bStones">강화석</button><button class="pb nt" id="bChart">상성표</button><button class="pb nt" id="bMap0">지도</button><button class="pb nt" id="bHow">방법</button><button class="pb dk nt" id="bSet">⚙ 설정</button></div>
+  <div class="tBtns"><button class="pb nt" id="bDex">도감</button><button class="pb nt" id="bStones">강화석</button><button class="pb nt" id="bChart">상성표</button><button class="pb nt" id="bMap0">지도</button><button class="pb nt" id="bHow">방법</button><button class="pb dk nt" id="bSet">⚙ 설정</button></div>
 </section>
 
 <!-- ===== 스타터 선택 ===== -->
@@ -442,6 +491,7 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 <script>
 {
 /*MOVES*/
+/*PASSIVES*/
 /*DATA*/
 /*ENGINE*/
 const PC_ART = /*PCART*/;

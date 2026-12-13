@@ -141,20 +141,22 @@ function renderStart() {
   $('slots').innerHTML = Array.from({ length: E.BAL.party }, (_, i) => picks[i] != null ? `<div class="f"><img class="pix" alt="" src="${spriteURL(LINES[picks[i]].forms[0].id, false, shinyOn(picks[i]))}"></div>` : '<div></div>').join('');
   $('bGo').disabled = !picks.length;
 }
+const dexBtn = '<button class="pb nt dxInfo" id="bDexInfo">도감</button>';
+const bindDexBtn = line => { $('bDexInfo').onclick = e => { e.stopPropagation(); SFX.play('select'); openDexLine(line); }; };
 function renderInfo() {
   const L = LINES[infoLine], un = lineUnlocked(L.id), f = L.forms[L.forms.length - 1];
-  if (!un) { $('startInfo').innerHTML = `<div class="portrait"><img class="pix" alt="" src="${spriteURL(L.forms[0].id, true)}"></div><div><h3>??? <span class="cbadge">코스트 ${L.cost}</span></h3><p style="margin:6px 0 0">${['일반', '에픽', '레전더리'][lineGrade(L)]} 등급 · 타이틀의 뽑기에서 나와요.</p>${stoneRow(L.id)}</div>`; bindStoneRow(L.id); return; }
+  if (!un) { $('startInfo').innerHTML = `<div class="portrait"><img class="pix" alt="" src="${spriteURL(L.forms[0].id, true)}"></div><div><h3>??? <span class="cbadge">코스트 ${L.cost}</span>${dexBtn}</h3><p style="margin:6px 0 0">${['일반', '에픽', '레전더리'][lineGrade(L)]} 등급 · 타이틀의 뽑기에서 나와요.</p>${stoneRow(L.id)}</div>`; bindStoneRow(L.id); bindDexBtn(L.id); return; }
   const b = L.forms[0].base;
   const kinds = { '3': '3단 진화', '2': '2단 진화', '1': '단일형', 'L': '전설' };
   const sum = Object.values(f.base).reduce((a, v) => a + v, 0);
   $('startInfo').innerHTML = `<div class="portrait ${shinyOn(L.id) ? 'shy' : ''}"><img class="pix" alt="" src="${spriteURL(L.forms[0].id, false, shinyOn(L.id))}"></div><div>
-    <h3>${esc(L.forms[0].name)} <span class="cbadge">코스트 ${L.cost}</span></h3>
+    <h3>${esc(L.forms[0].name)} <span class="cbadge">코스트 ${L.cost}</span>${dexBtn}</h3>
     <div style="margin:3px 0">${L.types.map(chip).join('')}<span class="mut" style="color:#6b5d44">${kinds[L.kind]}${L.evo.length ? ' · Lv' + L.evo.join('/') : ''}</span></div>
     ${[['체력', 'hp'], ['공격', 'atk'], ['방어', 'def'], ['속도', 'spd']].map(([n, k]) => `<div class="st"><span>${n}</span><div class="seg"><i style="width:${Math.min(100, b[k] / 130 * 100)}%"></i></div><span>${b[k]}</span></div>`).join('')}
     <div class="chain">${L.forms.map((x, i) => `${i ? '▸' : ''}<img class="pix" alt="${esc(x.name)}" title="${esc(x.name)}" src="${spriteURL(x.id, !meta.seen.includes(x.id) && x.stage > 0)}">`).join('')}<span class="grow" style="text-align:right;color:#6b5d44">최종 합계 ${sum}</span></div>
     ${stoneRow(L.id)}
   </div>`;
-  bindStoneRow(L.id);
+  bindStoneRow(L.id); bindDexBtn(L.id);
 }
 // ---------- 강화석 · 해방 ----------
 const SHINY_COST = 999;
@@ -176,7 +178,7 @@ function stoneHowHtml() {
   const S = E.BAL.stones;
   return `<div class="stHow"><b>얻는 법</b> 야생에서 그 캐릭터를 잡으면 쌓여요 (판이 끝나도 남아요)<br>1단 ${S.stage[0]}개 · 2단 ${S.stage[1]}개 · 최종 ${S.stage[2]}개 · 단일형 ${S.single}개 · 전설 ${S.legend}개<br>+ ${S.perFloors}층마다 1개 더 · 색이 다른 개체는 ×${S.shiny} · 처음 잡는 모습은 +${S.first}</div>`;
 }
-function openStoneSheet(line, back) {
+function openStoneSheet(line, back, backLabel) {
   const L = LINES[line], n = meta.stones[line] || 0, open = meta.shinyOpen.includes(line), f0 = L.forms[0].id;
   openSheet(`<h3><img class="ico" alt="" src="${stoneIcon(line)}">${esc(stoneName(line))} <span style="font-size:13px;color:#2a7ab0">${n}개</span></h3>
     <div class="ul">
@@ -185,7 +187,7 @@ function openStoneSheet(line, back) {
         ${open ? '<span class="ulc ok">해방함</span>' : `<button class="pb gold nt" id="bUnShy" ${n < SHINY_COST ? 'disabled' : ''}>강화석 ${SHINY_COST}</button>`}</div>
     </div>
     ${stoneHowHtml()}
-    <button class="pb dk nt" id="pClose" style="width:100%">${back ? '목록으로' : '닫기'}</button>`);
+    <button class="pb dk nt" id="pClose" style="width:100%">${back ? backLabel || '목록으로' : '닫기'}</button>`);
   $('pClose').onclick = () => { if (back) back(); else closeSheet(); };
   if ($('bUnShy')) $('bUnShy').onclick = () => {
     if ((meta.stones[line] || 0) < SHINY_COST) return toast('강화석이 모자라요', true);
@@ -213,6 +215,83 @@ function openStones() {
     <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
   $('pClose').onclick = closeSheet;
   $('sheet').querySelectorAll('[data-l]').forEach(b => b.onclick = () => { SFX.play('select'); openStoneSheet(+b.dataset.l, openStones); });
+}
+// ---------- 도감 (타이틀 → 도감, 동료 고르기 → 자세히) ----------
+// 만난 적 있는 캐릭터만 자세히 보여요(스타터로 가진 것·강화석이 있는 것도). 진화 모습은 본 적 있는 것만 공개
+const ROLE_NAMES = { bal: '균형형', atk: '공격형', tank: '탱커', spd: '스피드형', bulk: '체력형' };
+const KIND_NAMES = { '3': '3단 진화', '2': '2단 진화', '1': '단일형', 'L': '전설' };
+const POOL_NAMES = { c: '자주', u: '가끔', r: '드물게', s: '아주 드물게' };
+const STAT_NAMES = [['체력', 'hp'], ['공격', 'atk'], ['방어', 'def'], ['속도', 'spd']];
+const formSeen = f => meta.seen.includes(f.id) || meta.caught.includes(f.id) || (f.stage === 0 && lineUnlocked(f.line));
+const lineKnown = L => lineUnlocked(L.id) || (meta.stones[L.id] || 0) > 0 || L.forms.some(formSeen);
+const lineCaught = L => L.forms.some(f => meta.caught.includes(f.id));
+let dexSort = 'no', dexScroll = 0;
+function openDex(keepScroll) {
+  const all = LINE_LIST, total = all.reduce((a, L) => a + (meta.stones[L.id] || 0), 0);
+  const rows = dexSort === 'stone' ? all.slice().sort((a, b) => (meta.stones[b.id] || 0) - (meta.stones[a.id] || 0) || a.id - b.id) : all;
+  openSheet(`<h3>도감 <span class="dxSum">만남 ${all.filter(lineKnown).length}/${all.length} · 잡음 ${all.filter(lineCaught).length}</span></h3>
+    <div class="dxBar"><span><img class="pix" alt="" src="${iconURL('cs_elec')}">강화석 모두 <b>${total}</b> · 이로치 ${meta.shinyOpen.length}</span>
+      <div class="opt3 dxSort">${[['no', '번호순'], ['stone', '강화석순']].map(([k, t]) => `<button class="${dexSort === k ? 'on' : ''}" data-s="${k}">${t}</button>`).join('')}</div></div>
+    <div class="dxGrid">${rows.map(L => {
+      const k = lineKnown(L), n = meta.stones[L.id] || 0;
+      return `<button class="dxC nt ${k ? '' : 'unk'}" data-l="${L.id}"><span class="no">${L.id}</span>${meta.shinyOpen.includes(L.id) ? '<b class="shyc">★</b>' : ''}<img class="pix" alt="" src="${spriteURL(L.forms[0].id, !k, k && shinyOn(L.id))}"><span class="nm">${k ? esc(L.forms[0].name) : '???'}</span><small><img class="pix" alt="강화석" src="${stoneIcon(L.id)}">${n}</small></button>`;
+    }).join('')}</div>
+    <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
+  if (keepScroll) $('sheet').scrollTop = dexScroll;
+  $('pClose').onclick = closeSheet;
+  $('sheet').querySelectorAll('.dxSort button').forEach(b => b.onclick = () => { dexSort = b.dataset.s; SFX.play('select'); openDex(); });
+  $('sheet').querySelectorAll('.dxC').forEach(b => b.onclick = () => { dexScroll = $('sheet').scrollTop; SFX.play('select'); openDexLine(+b.dataset.l, () => openDex(true)); });
+}
+// 첫 번째 패시브의 진화 단계별 값: 'A → B → C'가 모습 수와 같으면 지금 보는 모습의 값을 칠해요
+function dexEvoHtml(L, e, stage) {
+  if (!e) return '';
+  const parts = e.split('→').map(s => s.trim());
+  if (parts.length === L.forms.length) return `<div class="dxEvo"><em>진화 단계별</em>${parts.map((p, i) => `<span class="${i === stage ? 'on' : ''}">${esc(p)}</span>`).join('<i>▸</i>')}</div>`;
+  return `<div class="dxEvo"><em>진화하면</em><span class="${stage > 0 ? 'on' : ''}">${esc(e)}</span></div>`;
+}
+function dexWhereHtml(L) {
+  const at = [], hidden = [];
+  BIOMES.forEach((B, i) => { for (const t of ['c', 'u', 'r', 's']) if ((B.pool[t] || []).includes(L.id)) (biomeKnown(i) ? at : hidden).push(biomeKnown(i) ? `${esc(B.name)} <small>${POOL_NAMES[t]}${t === 's' ? '(21층부터)' : ''}</small>` : 1); });
+  const g = lineGrade(L);
+  return `<div class="dxWhere">${at.length ? at.join(' · ') : hidden.length ? '' : '야생에서는 안 나와요'}${hidden.length ? `${at.length ? ' · ' : ''}아직 못 가 본 지역 ${hidden.length}곳` : ''}</div>
+    <div class="dxWhere">뽑기: <b style="color:${g ? TIER_COLORS[g] : '#6b5d44'}">${['일반', '에픽', '레전더리'][g]}</b> 등급</div>`;
+}
+function openDexLine(line, back, stage) {
+  const L = LINES[line], known = lineKnown(L), n = meta.stones[line] || 0, open = meta.shinyOpen.includes(line);
+  const seenF = L.forms.filter(formSeen);
+  if (stage == null || !L.forms[stage]) stage = (seenF.length ? seenF[seenF.length - 1] : L.forms[0]).stage;
+  const f = L.forms[stage], fk = known && formSeen(f), P = PASSIVES[line];
+  const again = st => openDexLine(line, back, st);
+  const head = `<div class="dxHead"><div class="portrait ${fk && shinyOn(line) ? 'shy' : ''}"><img class="pix" alt="" src="${spriteURL(f.id, !fk, fk && shinyOn(line))}"></div><div>
+      <h3 class="dxT"><span class="cbadge">No.${line}</span>${fk ? esc(f.name) : '???'}${open ? ' <b class="dxShy">★</b>' : ''}</h3>
+      <div class="dxTags"><span class="cbadge">코스트 ${L.cost}</span>${lineUnlocked(line) ? '<span class="dxOwn">스타터 보유</span>' : ''}${lineCaught(L) ? '<span class="dxOwn c">잡은 적 있음</span>' : ''}</div>
+      ${known ? `<div style="margin:4px 0 2px">${L.types.map(chip).join('')}</div><div class="dxSub">${KIND_NAMES[L.kind]}${L.evo.length ? ' · Lv' + L.evo.join('/') + '에 진화' : ''} · ${ROLE_NAMES[L.role] || ''}</div>` : '<div class="dxSub">아직 만나지 못했어요</div>'}
+    </div></div>`;
+  const forms = known && L.forms.length > 1 ? `<div class="dxForms">${L.forms.map(x => `<button class="nt ${x.stage === stage ? 'on' : ''}" data-st="${x.stage}"><img class="pix" alt="" src="${spriteURL(x.id, !formSeen(x), formSeen(x) && shinyOn(line))}"><small>${x.stage === L.forms.length - 1 ? '최종' : x.stage + 1 + '단'}</small></button>`).join('')}</div>` : '';
+  let body = '';
+  if (known) {
+    const b = f.base, sum = Object.values(b).reduce((a, v) => a + v, 0);
+    body += `<div class="ist">능력치 <small>${fk ? esc(f.name) + ' · 합계 ' + sum : '아직 못 본 모습'}</small></div>
+      <div class="dxStats">${STAT_NAMES.map(([nm, k]) => `<div class="st"><span>${nm}</span><div class="seg"><i style="width:${fk ? Math.min(100, b[k] / BST_RULE.stat[1] * 100) : 0}%"></i></div><span>${fk ? b[k] : '?'}</span></div>`).join('')}</div>
+      <div class="ist">패시브 <small>전투 효과는 곧 들어가요</small></div>
+      <div class="dxP"><div class="dxPh"><span class="dxN">1</span><b>${esc(P.p1[0])}</b></div><div class="dxPd">${esc(P.p1[1])}</div>${dexEvoHtml(L, P.p1[2], stage)}</div>
+      <div class="dxP lk"><div class="dxPh"><span class="dxN">2</span><b>${esc(P.p2[0])}</b><span class="dxKey">각성의 열쇠로 깨움</span></div><div class="dxPd">${esc(P.p2[1])}</div></div>`;
+    const ls = E.learnset(f), have = new Set(ls.map(([, id]) => id));
+    const notes = Object.keys(MOVES).filter(id => { const mv = MOVES[id]; return !mv.hidden && !have.has(id) && L.types.includes(mv.type) && (mv.grade !== 'legend' || L.kind === 'L'); }).length;
+    body += `<div class="ist">기술 <small>레벨 업으로 ${ls.length}개 · 눌러서 설명 보기</small></div>
+      <div class="dxMoves">${ls.map(([lv, id]) => { const mv = MOVES[id], G = MOVE_GRADES[mv.grade]; return `<button class="dxMv nt" data-mv="${id}"><span class="lv">Lv${lv}</span><span class="ti" style="background:${TYPES[mv.type].color}"><img alt="" src="${typeIconURL(mv.type)}"></span><span class="t"><b>${esc(mv.name)}</b><span class="gt" style="background:${G.color}">${G.name}</span><small>${moveSub(mv)}</small></span><span class="mvd">${esc(mv.desc)}</span></button>`; }).join('')}</div>
+      <p class="dim" style="margin:4px 0 0">기술 노트로 ${L.types.map(t => TYPES[t].name).join('·')} 속성 기술 ${notes}개를 더 배울 수 있어요.</p>`;
+  }
+  body += `<div class="ist">강화석</div>
+    <div class="stRow dxStone"><img class="pix" alt="" src="${stoneIcon(line)}"><b>${n}개</b>${open ? '<span class="ulc ok">★ 이로치 해방함</span>' : `<span class="stBar" title="이로치 해방까지"><i style="width:${Math.min(100, n / SHINY_COST * 100)}%"></i></span><small>${n}/${SHINY_COST}</small>`}<button class="pb nt" id="bDexStone">해방</button></div>
+    <div class="ist">나오는 곳</div>${dexWhereHtml(L)}`;
+  openSheet(`${head}${forms}${body}
+    <div class="row2">${back ? '<button class="pb nt" id="pBack">◀ 도감</button>' : ''}<button class="pb dk nt" id="pClose" ${back ? '' : 'style="grid-column:span 2"'}>닫기</button></div>`);
+  $('pClose').onclick = closeSheet;
+  if (back) $('pBack').onclick = () => { SFX.play('back'); back(); };
+  $('bDexStone').onclick = () => { SFX.play('select'); openStoneSheet(line, () => again(stage), '돌아가기'); };
+  $('sheet').querySelectorAll('.dxForms button').forEach(x => x.onclick = () => { SFX.play('select'); again(+x.dataset.st); });
+  $('sheet').querySelectorAll('.dxMv').forEach(x => x.onclick = () => x.classList.toggle('on'));
 }
 $('startGrid').addEventListener('click', e => {
   const b = e.target.closest('.cell'); if (!b) return;
@@ -898,6 +977,7 @@ function openMap() {
 $('bMap').onclick = () => { if (!busy) openMap(); };
 $('bMap0').onclick = () => openMap();
 $('bStones').onclick = () => { SFX.play('select'); openStones(); };
+$('bDex').onclick = () => { SFX.play('select'); openDex(); };
 function biomeOptHtml(id) {
   const B = BIOMES[id], known = biomeKnown(id);
   return `<button class="pb opt nt" data-b="${id}"><span class="sw" style="background:linear-gradient(${B.sky[0]} 50%,${B.ground} 50%)"></span><span><b>${known ? esc(B.name) : '???'}</b><small>${known ? B.types.map(t => TYPES[t].name).join('·') + ' 타입이 많이 나와요' : '처음 가보는 곳'}</small></span>${B.rare ? '<span class="rareTag">희귀</span>' : ''}</button>`;
@@ -1359,6 +1439,7 @@ $('bHow').onclick = () => {
     <p>⑥-3 아주 드물게 싸우지 않는 층이 나와요. 돼지마차 상점(0.1%): 모든 물건을 돈으로 팔지만 아주 비싸요(물건마다 한 번에 9개까지). 보물상자(0.5%): 나무·은·황금 상자에서 돈이 쏟아지고, 은·황금 상자는 그 층 보상도 좋아져요.</p>
     <p>⑥-4 보상에 '기술 노트'가 나와요. 어떤 기술인지는 무작위지만 보상 칸에 바로 보여요. 일반·고급 기술은 일반 보상, 희귀·영웅은 에픽, 전설은 레전더리 보상이에요. 자기 속성 기술이나 그 캐릭터가 원래 배우는 기술만 배울 수 있고, 파티가 지금 배울 수 있는 기술만 나와요. 기술이 4개면 잊을 기술을 골라요.</p>
     <p>⑥-5 야생에서 잡을 때마다 그 캐릭터의 강화석이 쌓여요(판이 끝나도 남아요). 타이틀의 '강화석'에서 확인하고, 999개로 이로치(색이 다른 모습)를 해방하면 시작할 때 켜고 끌 수 있어요. 고유 패시브 해방은 곧 열려요.</p>
+    <p>⑥-6 타이틀의 '도감'에서 캐릭터를 누르면 진화 모습별 능력치, 패시브 2개(전투 효과는 곧 들어가요), 배우는 기술, 모은 강화석, 나오는 지역을 볼 수 있어요. 동료 고르기 화면의 '도감' 버튼도 같아요.</p>
     <p>⑦ 전투 첫 턴의 교체는 공짜. 상성을 보고 선두를 바꾸세요.</p>
     <p>⑧ 대사창을 누르면 글이 바로 넘어가요. 속도 버튼으로 1~3배속. 설정에서 글자 속도·주사위 연출·진동도 바꿀 수 있어요.</p>
     <p>⑨ 판은 층을 시작할 때마다 자동 저장돼요. 앱을 닫아도 타이틀의 '이어하기'로 계속할 수 있어요.</p></div>

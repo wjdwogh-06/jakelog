@@ -24,7 +24,7 @@ def char_art():
         assert len(pal) <= len(keys), f.name
         out[f.stem] = {'w': w, 'h': h, 'pal': pal, 'rows': rows}
     return json.dumps(out, separators=(',', ':'))
-rep = {'/*CHARART*/': char_art(), '/*MOVES*/': strip(rd('src/moves.js')), '/*DATA*/': strip(rd('src/data.js')), '/*ENGINE*/': strip(rd('src/engine.js')),
+rep = {'/*CHARART*/': char_art(), '/*MOVES*/': strip(rd('src/moves.js')), '/*PASSIVES*/': strip(rd('src/passives.js')), '/*DATA*/': strip(rd('src/data.js')), '/*ENGINE*/': strip(rd('src/engine.js')),
        '/*PCART*/': rd('art/pc_sprites.json'), '/*PIXEL*/': rd('src/pixel.js'), '/*AUDIO*/': rd('src/audio.js'),
        '/*SPRITES*/': rd('src/sprites.js'), '/*SCENES*/': rd('src/scenes.js'), '/*PROPS*/': rd('src/props.js'), '/*UI*/': rd('src/ui.js'), '/*DICE*/': rd('src/dice.js'), '/*FX*/': rd('src/fx.js')}
 for k, v in rep.items():

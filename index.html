@@ -65,7 +65,7 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .meta{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;padding:6px 4px 8px}
 .meta b{display:block;font:24px/1.1 var(--F);color:var(--ink)}
 .meta span{font-size:12px;color:#6b5d44}
-.tBtns{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.tBtns{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
 .tTip{font:11px/1.4 var(--f);color:#cfc6e8;text-align:center;min-height:16px;margin:-2px 0 2px;animation:tipIn .4s steps(3) both}
 @keyframes tipIn{from{opacity:0}to{opacity:1}}
 /* 강화석 · 이로치 해방 */
@@ -113,7 +113,56 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .pb.gold{background:var(--gold);box-shadow:inset 0 var(--p) 0 #fff0a0,inset 0 calc(-2*var(--p)) 0 var(--gold2);position:relative}
 .badge{position:absolute;top:-2px;right:2px;font:10px/1 var(--f);background:var(--red);color:#fff;padding:3px 4px;border:2px solid var(--ink)}
 .badge:empty{display:none}
-.tBtns .pb{font-size:13px;padding-inline:4px}
+.tBtns .pb{font-size:13px;padding-inline:2px;white-space:nowrap}
+/* 도감 */
+.dxSum{font:11px var(--f);color:#6b5d44}
+.dxBar{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:-2px 0 6px;font:11px var(--f);color:#6b5d44}
+.dxBar span{display:flex;align-items:center;gap:3px}.dxBar img{width:14px;height:14px}.dxBar b{color:var(--ink)}
+.dxSort{flex:none}.dxSort.opt3 button{min-height:28px;font-size:12px;padding:0 8px;white-space:nowrap}
+.dxGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:5px;margin-bottom:8px}
+.dxC{position:relative;background:#fff6e0;border:2px solid var(--ink);padding:2px 2px 3px;text-align:center;font:11px/1.15 var(--f);color:var(--ink);box-shadow:inset 0 -3px 0 #e8d9b4;display:flex;flex-direction:column;align-items:center}
+.dxC img{width:100%;aspect-ratio:1;display:block}
+.dxC .no{position:absolute;top:2px;left:2px;font:9px/1 var(--f);background:var(--ink);color:var(--gold);padding:1px 2px}
+.dxC .shyc{position:absolute;right:2px;top:1px;color:#f2c230;font-size:12px;text-shadow:1px 1px 0 var(--ink)}
+.dxC .nm{display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dxC small{display:flex;align-items:center;gap:1px;font:10px/1 var(--f);color:#2a7ab0;margin-top:2px}.dxC small img{width:10px;height:10px;aspect-ratio:auto}
+.dxC.unk{background:#b9ac8c;box-shadow:inset 0 -3px 0 #a39676}.dxC.unk .nm{color:#6b5d44}.dxC.unk small{color:#6b5d44}
+.dxHead{display:grid;grid-template-columns:88px minmax(0,1fr);gap:8px;align-items:start}
+.dxT{margin:0!important;font:16px/1.3 var(--F)!important;flex-wrap:wrap}
+.dxShy{color:#e8a91c}
+.dxTags{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}
+.dxOwn{font:10px/1 var(--f);padding:2px 4px;border:2px solid var(--ink);background:#c8fff4}.dxOwn.c{background:#fff0a0}
+.dxSub{font:11px/1.35 var(--f);color:#6b5d44}
+.dxForms{display:flex;gap:5px;margin:8px 0 2px}
+.dxForms button{display:flex;flex-direction:column;align-items:center;padding:2px 4px 3px;background:#fff6e0;border:2px solid var(--ink);font:10px/1 var(--f);color:#6b5d44}
+.dxForms button.on{background:#fff0a0;color:var(--ink);box-shadow:inset 0 0 0 2px var(--gold2)}
+.dxForms img{width:44px;height:44px}
+.dxStats{display:grid;gap:2px;color:var(--ink)}
+.dxStats .st{grid-template-columns:30px minmax(0,1fr) 28px;font-size:12px}
+.dxP{background:#fff6e0;border:2px solid var(--ink);padding:5px 7px;margin-bottom:5px;color:var(--ink)}
+.dxP.lk{border-style:dashed;background:#f6efff}
+.dxPh{display:flex;align-items:center;gap:5px;font:14px/1.2 var(--F)}
+.dxN{font:10px/1 var(--f);background:var(--ink);color:var(--gold);padding:2px 4px;flex:none}
+.dxKey{margin-left:auto;font:10px/1 var(--f);color:#7a4fb0;border:2px solid #7a4fb0;padding:1px 3px;white-space:nowrap}
+.dxPd{font:12px/1.4 var(--f);margin-top:3px}
+.dxEvo{display:flex;flex-wrap:wrap;align-items:center;gap:3px;margin-top:4px;font:11px/1.2 var(--f);color:#6b5d44}
+.dxEvo em{font-style:normal;margin-right:2px}
+.dxEvo span{border:2px solid var(--cr3);padding:1px 4px;background:#f2ead8}
+.dxEvo span.on{border-color:var(--ink);background:#fff0a0;color:var(--ink)}
+.dxEvo i{font-style:normal;color:var(--cr3)}
+.dxMoves{display:grid;gap:3px}
+.dxMv{display:grid;grid-template-columns:38px 20px minmax(0,1fr);gap:5px;align-items:center;text-align:left;padding:4px 6px;background:#fff6e0;border:2px solid var(--cr3);color:var(--ink)}
+.dxMv .lv{font:11px/1 var(--f);color:#6b5d44}
+.dxMv .ti{width:20px;height:20px;display:grid;place-items:center;border:2px solid var(--ink)}.dxMv .ti img{width:14px;height:14px;image-rendering:pixelated}
+.dxMv .t{display:flex;flex-wrap:wrap;align-items:center;gap:2px 5px;font:13px/1.2 var(--F)}
+.dxMv .t b{font-weight:400}
+.dxMv .gt{font-size:9px;padding:1px 3px}
+.dxMv small{flex-basis:100%;font:10px/1.2 var(--f);color:#6b5d44}
+.dxMv .mvd{display:none;grid-column:1/-1;font:12px/1.4 var(--f);border-top:2px dashed var(--cr3);padding-top:3px;margin-top:2px}
+.dxMv.on{border-color:var(--ink);background:#fffbe6}.dxMv.on .mvd{display:block}
+.dxStone small{font:11px var(--f);color:#6b5d44;white-space:nowrap}
+.dxWhere{font:12px/1.5 var(--f);color:var(--ink)}.dxWhere small{color:#6b5d44}
+.dxInfo{font-size:11px!important;min-height:24px!important;padding:1px 6px 3px!important;margin-left:auto}
 .cont{width:100%;min-height:58px;justify-content:flex-start;gap:8px;text-align:left}.cont[hidden]{display:none}
 .cont b{display:block;font:18px/1.1 var(--F)}.cont small{display:block;font-size:12px;opacity:.85;margin-top:2px}
 .cpt{display:flex;flex:none}.cpt img{width:34px;height:34px;margin-right:-6px}
@@ -132,7 +181,7 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
   <div class="meta pf nt" id="metaLine"></div>
   <button class="pb go cont nt" id="bCont" hidden></button>
   <div class="tMain"><button class="pb go nt" id="bNew">새 모험 시작</button><button class="pb gold nt" id="bGacha"><img class="ico" alt="" id="icTicket">뽑기<span class="badge" id="tixBadge"></span></button></div>
-  <div class="tBtns"><button class="pb nt" id="bStones">강화석</button><button class="pb nt" id="bChart">상성표</button><button class="pb nt" id="bMap0">지도</button><button class="pb nt" id="bHow">방법</button><button class="pb dk nt" id="bSet">⚙ 설정</button></div>
+  <div class="tBtns"><button class="pb nt" id="bDex">도감</button><button class="pb nt" id="bStones">강화석</button><button class="pb nt" id="bChart">상성표</button><button class="pb nt" id="bMap0">지도</button><button class="pb nt" id="bHow">방법</button><button class="pb dk nt" id="bSet">⚙ 설정</button></div>
 </section>
 
 <!-- ===== 스타터 선택 ===== -->
@@ -803,6 +852,91 @@ const MOVES = {
   blank: { name: '멍때리기', type: 'normal', grade: 'common', cat: 'sta', tgt: 'self', acc: null, sp: 'nothing', hidden: true, tag: '숨은 기술', desc: '아무 효과 없음. 기억 씻어내기로 바뀐 기술 칸이에요.' },
   _rest: { name: '숨 고르기', type: 'normal', grade: 'common', cat: 'sta', tgt: 'self', acc: null, hidden: true, tag: '숨은 기술', desc: '큰 기술을 쓴 뒤라 숨을 골라요.' },
   _cower: { name: '떨기', type: 'normal', grade: 'common', cat: 'sta', tgt: 'self', acc: null, hidden: true, tag: '숨은 기술', desc: '겁에 질려 아무것도 못 해요.' },
+};
+
+
+// ===== 캐릭터 패시브 (기획 시트 '도트로그 캐릭터 패시브'에서 옮겨 온 글) =====
+// 지금은 도감에 보여 주기만 해요. 전투 효과는 아직 붙지 않았어요.
+// 키 = 캐릭터 번호(LINES_RAW 순서). 지운 캐릭터 번호는 없어요.
+// p1: 첫 번째 패시브 [이름, 효과, 진화하면] — 진화하면이 'A → B → C'면 진화 단계별 값(모습 수와 같아야 해요). 단일형은 ''
+// p2: 두 번째 패시브 [이름, 효과] — 레전더리 보상 '각성의 열쇠'로 그 판 동안 깨워요
+// 이름은 서로 겹치지 않게, 포켓몬·포케로그 이름은 쓰지 않아요 (AGENTS.md 7번)
+const PASSIVES = {
+  1: { p1: ['꺼지지 않는 불꽃', '체력이 1/3 이하면 공격 기술 위력 ×1.3', ''], p2: ['약점 간파', '효과가 굉장한 공격(상성 유리)의 피해 ×1.25'] },   // 불꽃용사
+  2: { p1: ['한 짝 슬쩍', '이 동료가 싸운 전투에서 이기면 10% 확률로 일반 보상 하나를 덤으로 받는다', ''], p2: ['기습의 달인', '선공 기술(먼저 움직이는 기술)의 위력 ×1.5'] },   // 양말도적
+  3: { p1: ['유자청 한 잔', '회복 기술·회복 아이템·흡수로 받는 회복량 +30%', ''], p2: ['넘치는 상큼함', '체력이 가득 찬 뒤 넘친 회복량은 보호막이 된다 (최대 체력의 25%까지)'] },   // 유자공작
+  6: { p1: ['투덜투덜 반골', '상대가 내 능력을 떨어뜨리면 오히려 공격 +1', ''], p2: ['버터 바른 방패', '막기·방패 세우기·반사 장갑·이 악물기를 연달아 써도 성공률이 떨어지지 않는다'] },   // 토스트 성기사
+  7: { p1: ['녹아내리는 중', '매 턴 끝 최대 체력 1/16을 잃는 대신 얼음·물 기술 위력 ×1.3', ''], p2: ['다시 얼리기', '함박눈 장판에서는 녹지 않고(체력을 안 잃음) 얼음 기술 위력이 한 번 더 ×1.3'] },   // 아이스크림 마법사
+  11: { p1: ['할머니께 심부름', '전투가 끝나면 체력이 가장 낮은 동료가 최대 체력 10% 회복', ''], p2: ['늑대 사냥꾼', '그림자 속성 상대에게 주는 피해 +30%, 받는 피해 −15%'] },   // 빨간망토
+  12: { p1: ['타오르는 왕관', '불꽃 기술을 쓸 때마다 이 전투 동안 불꽃 기술 위력 +5%', '최대 +15% → +25% → +40%'], p2: ['불씨 남기기', '불꽃 기술이 맞을 때마다 상대에게 과열 1개 (3개면 터짐)'] },   // 아기 불씨 계열
+  13: { p1: ['포동포동 지방', '한 번의 공격으로 최대 체력의 50%보다 많이 잃지 않는다', ''], p2: ['쏙 들어가기', '교체로 나갈 때 최대 체력 1/3 회복'] },   // 뭉치
+  14: { p1: ['지름길 감각', '지역을 옮길 때 지도가 없어도 50% 확률로 갈 곳을 직접 고를 수 있다', ''], p2: ['꺾이지 않는 새싹', '상태이상에 걸려 있으면 속도 ×1.5 (마비에 걸려도 느려지지 않는다)'] },   // 새싹 모험가
+  15: { p1: ['차오르는 달', '나와 있는 동안 2턴마다 속도 +1 (최대 +3)', ''], p2: ['달빛 곡예', '속도 단계 1개마다 공격 기술 위력 +8%'] },   // 초승달 광대
+  16: { p1: ['할머니 분장', '처음 나올 때 상대가 방심해 상대 공격 −1. 체력이 절반 이하가 되면 정체를 드러내 공격 +2 (전투당 1번)', ''], p2: ['이빨 자국', '공격이 맞으면 상대가 3턴 동안 받는 회복량이 절반'] },   // 늑대 할머니
+  17: { p1: ['선잠 경계', '잠든 동안 받는 피해 −30%, 매 턴 끝 최대 체력 1/8 회복', ''], p2: ['깊은 잠', '잠들면 내려간 능력 단계가 모두 지워지고, 깨어날 때 공격·방어 +1'] },   // 졸음 기사
+  18: { p1: ['자라는 코', '변화 기술을 쓸 때마다 코가 자라서 공격 +1 (전투당 최대 2번)', ''], p2: ['거짓말 탐지기', '나를 노린 상대 변화 기술(상태이상·능력 내리기)이 30% 확률로 상대에게 되돌아간다'] },   // 새싹코 소년
+  19: { p1: ['황금알', '전투에서 이기면 10% 확률로 금구슬만큼 골드를 더 받는다', ''], p2: ['왕의 위엄', '파티 첫 칸(대장)이면 다른 동료들 최대 체력 +10%'] },   // 거위 국왕
+  20: { p1: ['피의 계약서', '전투에 처음 나올 때 최대 체력 1/10을 바치고 공격 +1', '공격 +1 → +2'], p2: ['영혼 회수', '상대를 쓰러뜨릴 때마다 이 전투 동안 공격 +1'] },   // 견습 악마 계열
+  21: { p1: ['실험 정신', '전투마다 처음 쓰는 기술의 위력이 무작위로 ×0.5~×2', '×0.5~×2 → ×0.8~×2.2'], p2: ['광기의 처방', '이 동료에게 상처약 계열을 쓰면 공격 +1·방어 +1·속도 +1·상태이상 치료 중 하나가 무작위로 같이 붙는다'] },   // 천재 연구원 계열
+  22: { p1: ['눈물 연기', '공격을 맞으면 30% 확률로 상대가 마음이 약해져 공격 −1', '30% → 50%'], p2: ['웃음 뒤의 눈물', '체력이 처음으로 절반 아래가 될 때 파티 전원 체력 1/8 회복 (전투당 1번)'] },   // 꼬마 피에로 계열
+  23: { p1: ['반짝이 수집', '보물상자에서 얻는 골드 +50%. 상자를 열 때 20% 확률로 한 등급 높은 상자로 바뀐다', ''], p2: ['만능 열쇠', '돼지마차에서 처음 사는 물건 하나는 공짜'] },   // 열쇠 도둑 까마귀
+  24: { p1: ['광합성 이끼', '매 턴 끝 최대 체력 회복', '1/16 → 1/10'], p2: ['이끼 담요', '방어 단계가 오를 때마다 최대 체력 1/10 회복'] },   // 이끼 골렘 계열
+  25: { p1: ['보석 감정사', '파티에 있으면 전투 승리 골드 증가', '+15% → +30%'], p2: ['보석 갑옷', '가진 골드 1000원마다 받는 피해 −3% (최대 −15%)'] },   // 보석광 고블린 계열
+  26: { p1: ['겁쟁이 몸집', '겁먹음에 걸리지 않고, 체력이 절반 이하면 받는 피해 감소', '−20% → −35%'], p2: ['굴러가는 눈덩이', '연달아 쓸수록 세지는 기술(눈덩이 굴리기·메아리 외침)이 끊겨도 처음으로 안 돌아가고 한 단계만 내려간다'] },   // 겁쟁이 설인 계열
+  27: { p1: ['홀리는 가락', '이 동료가 싸우는 중이면 야생 상대 포획률 증가', '×1.3 → ×1.6'], p2: ['엇박자', '상대보다 느리면 공격 기술 위력 +20%'] },   // 피리 부는 사나이 계열
+  28: { p1: ['비 오는 날', '비 장판이면 속도 ×2', '진화 후 비 장판에서 매 턴 1/16 회복도'], p2: ['혀로 낚아채기', '상대가 회복 기술이나 능력 올리기를 쓰면 25% 확률로 그 효과를 내가 대신 받는다'] },   // 개구리 왕자 계열
+  29: { p1: ['허풍 협상', '보상 리롤 값 할인', '−10% → −20% → −30%'], p2: ['카라바 후작의 허세', '트레이너 전투에서 이기면 보상 선택지 +1'] },   // 장화 신은 아기 고양이 계열
+  30: { p1: ['꼬리 무는 순환', '상대를 쓰러뜨릴 때마다 최대 체력 회복', '1/8 → 1/6 → 1/5'], p2: ['용의 위압', '나보다 레벨이 낮은 상대에게 주는 피해 +15%'] },   // 꼬리 먹는 아기용 계열
+  31: { p1: ['외곬 돌진', '같은 공격 기술을 연달아 쓰면 위력이 쌓여 오른다 (최대 3번)', '한 번에 +10% → +15% → +20%'], p2: ['멈추지 않는 돌진', '같은 공격 기술을 연달아 쓰는 동안 받는 피해 −20%'] },   // 길 잃은 송아지 계열
+  32: { p1: ['늦었다 늦었어', '전투에 나온 첫 턴에는 무조건 먼저 움직인다', '첫 1턴 → 2턴 → 3턴'], p2: ['늦잠 금지', '잠듦·꾸벅꾸벅에 걸리지 않는다'] },   // 알람 토끼 계열
+  33: { p1: ['머리카락 밧줄', '이 동료와 교체해 들어오는 동료는 그 턴 받는 피해 감소', '−30% → −40% → −50%'], p2: ['긴 머리 채찍', '공격이 맞으면 20% 확률로 상대를 휘감김 상태로 (4턴 동안 매 턴 1/12 피해, 교체 불가)'] },   // 탑 속 소녀 계열
+  34: { p1: ['영혼 등불', '전투 중 적이 쓰러질 때마다 영혼 1개. 영혼 1개당 그림자·불꽃 기술 위력 +4%', '최대 5개 → 8개 → 10개'], p2: ['길 밝히는 등불', '효과가 별로인 공격(상성 불리)도 피해가 줄지 않고 보통으로 들어간다'] },   // 촛불 사신 계열
+  35: { p1: ['금강석 피부', '효과가 굉장한 공격의 피해 감소', '−25% → −35% → −50%'], p2: ['균열 세공', '내가 거는 균열이 2개씩 쌓이고, 균열 최대 5개 → 8개'] },   // 견습 광부 계열
+  36: { p1: ['작지만 단단', '나보다 레벨이 높은 상대에게 받는 피해 감소', '−15% → −20% → −25%'], p2: ['작은 영웅', '파티에서 레벨이 가장 낮으면 전투에 나올 때 공격·방어 +1'] },   // 단추 견습생 계열
+  37: { p1: ['석화의 눈', '처음 나올 때 상대 속도 −1, 그리고 일정 확률로 상대가 1턴 굳는다(보스 제외)', '굳을 확률 10% → 20% → 30%'], p2: ['굳어 가는 먹잇감', '속도가 떨어진(속도 단계 −1 이하) 상대에게 주는 피해 +25%'] },   // 꼬마 메두사 계열
+  38: { p1: ['덥석 물기', '체력이 절반 이하인 상대에게 주는 피해 증가', '+15% → +25% → +35%'], p2: ['등불 아래 모여라', '야생 무리 전투에서 남은 적 한 마리당 공격 기술 위력 +10%'] },   // 심해어 계열
+  39: { p1: ['가을걷이', '10층을 지날 때마다 이번 판 동안 최대 체력이 오른다 (최대 +20%)', '10층마다 +1% → +2% → +3%'], p2: ['까마귀 쫓기', '상대의 선공 기술이 이 동료에게는 통하지 않는다'] },   // 허수아비 계열
+  40: { p1: ['모자 속 눈', '눈부심·명중 하락에 걸리지 않고, 내 기술 명중 증가', '+10 → +15 → +20'], p2: ['마녀의 솥', '상대에게 큰 상태이상을 걸면 표식·과열·냉기 중 하나를 무작위로 같이 건다'] },   // 왕모자 꼬마 마녀 계열
+  41: { p1: ['머리 둘', '잠듦·어지러움 중에도 일정 확률로 다른 머리가 대신 움직인다', '30% → 40% → 50%'], p2: ['천하장사의 힘', '상대가 올린 방어 단계를 무시하고 때린다'] },   // 쌍둥이 트롤 계열
+  42: { p1: ['상승 기류', '상대보다 빠르면 공격 기술 위력 증가', '+10% → +15% → +20%'], p2: ['높이 날기', '장판의 나쁜 효과(뜨거운 땅 피해, 함박눈 감속, 쇳가루 명중 하락)를 받지 않는다'] },   // 아기 그리핀 계열
+  43: { p1: ['검역', '전투가 끝나면 상태이상을 고친다', '이 동료만 → 체력이 가장 낮은 동료도 → 파티 전원'], p2: ['역병 확산', '내가 건 독은 2턴 뒤 부패로 악화된다'] },   // 영혼 수집가 계열
+  44: { p1: ['낮의 석상', '나온 뒤 2턴 동안 돌이 되어 방어 +2. 3턴째 깨어나며 방어 +2가 풀리고 공격 +1', '깨어날 때 공격 +1 → 공격 +1·속도 +1 → 공격 +2'], p2: ['석상의 기억', '석상(처음 2턴)일 때 받은 피해를 기억했다가 깨어날 때 그 절반을 상대에게 돌려준다'] },   // 분수 가고일 계열
+  45: { p1: ['피 냄새', '상대 체력이 줄어들수록 속도가 오른다', '1/4 이하 +1 → 1/2 이하 +1 → 1/2 이하 +1·1/4 이하 +2'], p2: ['피의 추격', '출혈 상태인 상대를 때리면 출혈 1개를 더 쌓고, 출혈 최대 5개 → 8개'] },   // 검은 사냥개 계열
+  46: { p1: ['감시하는 눈', '상대가 능력 단계를 올리면 그중 1단계를 지운다', '진화 후 지운 1단계를 내가 가져온다'], p2: ['판결', '상대 능력 단계 합이 우리 편보다 높으면 내 공격은 반드시 급소'] },   // 감시자의 장갑 계열
+  47: { p1: ['끈끈한 털', '나를 공격한 상대의 속도를 일정 확률로 −1', '30% → 50%'], p2: ['거미줄 감옥', '내가 거는 휘감김·교체 불가·불길 감옥이 2배 오래가고, 묶인 상대에게 주는 피해 +25%'] },   // 털보 거미 계열
+  48: { p1: ['셋이 한 몸', '쓰러질 피해를 받으면 쥐 하나가 떨어져 나가 체력 1로 버틴다 (이번 판 동안 횟수 제한)', '2번 → 3번'], p2: ['세 번째 망치', '공격 기술 3번째마다 위력 ×2'] },   // 코트 속 쥐 삼형제 계열
+  49: { p1: ['먹구름 타기', '처음 나올 때 비 장판을 깐다', '3턴 → 5턴'], p2: ['젖은 땅에 벼락', '비 장판에서 내 전기 기술이 맞으면 상대를 흠뻑 젖게 한다'] },   // 비구름 장수 계열
+  50: { p1: ['낙하 충격', '전투에 나와서 처음 쓰는 공격 기술 위력 증가', '×1.5 → ×2'], p2: ['연쇄 충돌', '첫 공격 보너스(낙하 충격)로 상대를 쓰러뜨리면 다음 상대에게도 첫 공격 보너스가 다시 붙는다'] },   // 불시착한 별똥별 계열
+  51: { p1: ['죽음의 울음', '내가 쓰러지면 상대에게 파멸 예고 (3턴 뒤 최대 체력 1/3, 보스 1/6)', '진화 후 상대 공격 −1도'], p2: ['곡소리', '상대 체력이 1/3 아래로 떨어지면 상대가 겁먹는다 (다음 1턴 공격 기술 못 씀, 전투당 1번)'] },   // 통곡의 밴시 계열
+  52: { p1: ['속 빈 호박등', '불꽃 기술에 맞으면 피해 대신 체력 회복', '1/8 → 1/4'], p2: ['호박등 불꽃', '첫 패시브로 불꽃을 흡수하면 다음 불꽃·식물 기술 위력 ×1.5'] },   // 호박 남작 계열
+  53: { p1: ['그림자 가위', '공격이 상대 보호막을 무시하고 바로 들어간다', '진화 후 분신도 잘라낸다'], p2: ['어둠 속 재단', '상대가 눈부심·어지러움·겁먹음 중 하나라도 걸려 있으면 공격 위력 +30%'] },   // 도망친 그림자 계열
+  54: { p1: ['유령 선원', '내가 쓰러지면 다음에 나오는 동료가 힘을 받는다', '공격 +1 → 공격 +1·속도 +1'], p2: ['선장의 호령', '이 동료가 쓰러지지 않고 전투에서 이기면 다음 전투를 공격 +1로 시작한다'] },   // 난파선 선장 계열
+  55: { p1: ['압력 적응', '상대가 내 방어를 떨어뜨리지 못한다', '진화 후 모든 능력 하락을 막는다'], p2: ['산소 탱크', '독·화상·동상·부패의 매 턴 피해를 받지 않는다 (다른 효과는 그대로)'] },   // 심해 잠수부 계열
+  56: { p1: ['째깍째깍', '나와 있는 동안 3턴째마다 시계가 울려 상대가 최대 체력 피해', '1/10 → 1/6'], p2: ['삼킨 시계', '내가 건 시간 효과(시한 화약·파멸 예고·마지막 종소리·상처 얼리기)가 1턴 빨리 터진다'] },   // 시계 삼킨 악어 계열
+  57: { p1: ['부지런한 물 긷기', '싸우지 않아도 경험치를 받는다 (기본은 50%)', '75% → 100%'], p2: ['물 나르기', '대기 중일 때, 싸우는 동료의 화상과 과열을 매 턴 끝 하나씩 식혀 준다'] },   // 물동이 견습생 계열
+  58: { p1: ['숲의 가호', '파티에 있으면 싸우는 식물 속성 동료가 매 턴 끝 최대 체력 회복', '1/16 → 1/12'], p2: ['고대신의 가호', '파티에 있으면 식물 속성 동료는 큰 상태이상에 걸리지 않는다'] },   // 흰가면 숲지기 계열
+  59: { p1: ['별자리 계산', '우리 편이 깐 장판이 더 오래 간다', '+2턴 → +3턴'], p2: ['별빛 장판', '장판이 깔려 있으면(누가 깔든) 내 기술 명중 +15, 공격 위력 +10%'] },   // 왕실 측량사 계열
+  60: { p1: ['꽃다발 선물', '처음 나올 때 꽃밭 장판을 깐다', '3턴 → 5턴'], p2: ['온화한 거인', '체력이 가득할 때 받는 피해 −40%'] },   // 꽃을 든 외눈거인 계열
+  61: { p1: ['타는 수염', '화상에 걸리지 않는다', '진화 후 과열도 쌓이지 않는다'], p2: ['번갈아 주문', '지난번과 다른 속성의 기술을 쓰면 위력 +25%'] },   // 매듭수염 마법사 계열
+  62: { p1: ['위로의 노래', '지역마다 한 번, 전투가 끝날 때 기절한 동료 하나를 깨운다', '체력 1/10 → 1/5로'], p2: ['진혼곡', '적이 쓰러질 때마다 파티 전원(대기 포함) 체력 1/20 회복'] },   // 해골 음유시인 계열
+  63: { p1: ['잠의 모래', '공격이 일정 확률로 상대를 꾸벅꾸벅 상태로 (다음 턴 끝에 잠듦)', '10% → 20%'], p2: ['잠든 틈에', '잠든 상대에게 주는 피해 ×1.5, 준 피해의 1/4 회복'] },   // 모래 요정 계열
+  64: { p1: ['무도회 스텝', '처음 나오거나 교체로 들어올 때 속도가 오른다', '+1 → +2'], p2: ['춤추는 갑옷', '속도 단계 1개마다 받는 피해 −5%'] },   // 켄타우로스 계열
+  65: { p1: ['움직이는 여관', '지역을 옮길 때 파티 전원 체력 25% 회복', '진화 후 상태이상도 고친다'], p2: ['단골손님', '파티에 있으면 낮잠·풀회복약·따뜻한 도시락 보상이 2배 자주 나온다'] },   // 버섯 짐꾼 계열
+  66: { p1: ['행진 북소리', '대기 중일 때 싸우는 동료 속도 증가', '+10% → +15%'], p2: ['호두 깨기', '지금 방어가 공격보다 높은 단단한 상대에게 주는 피해 +25%'] },   // 호두까기 병정 계열
+  67: { p1: ['보이지 않는 신사', '나온 첫 턴에는 상대 공격이 50% 확률로 빗나간다', '진화 후 그 뒤에도 10% 확률로 빗나간다'], p2: ['스쳐 지나가기', '상대 공격이 빗나갈 때마다 방어 +1 (최대 +3)'] },   // 투명 신사 계열
+  68: { p1: ['뽑히면 비명', '처음 나올 때 상대를 어지러움 상태로 만든다 (보스 제외)', ''], p2: ['비명의 메아리', '어지러운 상대가 자기를 때리면 피해 2배'] },   // 맨드레이크
+  69: { p1: ['금서 탐독', '자기 속성이 아닌 기술도 기술 노트로 배울 수 있다', ''], p2: ['금서의 힘', '자기 속성이 아닌 기술의 위력 ×1.3'] },   // 외눈 마도서
+  70: { p1: ['보물인 척', '파티에 있으면 보물상자 층이 나올 확률 2배', ''], p2: ['보물 삼키기', '보상 화면에서 고르지 않은 칸 하나를 삼켜 두었다가 다음 보상 화면에 그대로 다시 내놓는다'] },   // 미믹
+  71: { p1: ['말도 안 되는 시', '매 턴 끝 공격·방어·속도 중 무작위 하나 +1 (전투당 횟수 제한)', '2번 → 3번 → 4번'], p2: ['성난 비늘', '급소에 맞으면 오히려 공격 +2'] },   // 아기 재버워크 계열
+  72: { p1: ['영원한 겨울', '처음 나올 때 함박눈 장판을 깐다', '2턴 → 3턴 → 5턴'], p2: ['얼음 심장', '냉기 1개만 쌓여도 바로 얼어붙는다 (얼음 속성 제외)'] },   // 눈꽃 공주 계열
+  73: { p1: ['요정의 소원', '파티에 있으면 보상에서 에픽이 나올 확률 증가', '×1.2 → ×1.35 → ×1.5'], p2: ['요정 대부의 선물', '성장 젤리 효과 2배 (레벨 +2, 봉지는 +6)'] },   // 수습 대부 계열
+  74: { p1: ['홀리는 불빛', '처음 나올 때 상대를 눈부심 상태로 (명중 −30)', '2턴 → 3턴'], p2: ['늪 가스 폭발', '가스 중독·과열이 불꽃 기술에 터질 때 폭발 피해 2배'] },   // 늪불 길잡이 계열
+  75: { p1: ['딸랑 방울', '파티에 있으면 우리 편은 잠들어도 1턴 만에 깬다', '진화 후 꾸벅꾸벅도 막는다'], p2: ['찌릿찌릿 수염', '공격 기술에 맞으면 20% 확률로 상대를 마비시킨다 (전기 속성 상대는 안 걸린다)'] },   // 방울수염 고양이 계열
+  76: { p1: ['악몽 질주', '잠든 상대는 매 턴 끝 최대 체력 피해', '1/8 → 1/6'], p2: ['악몽의 기수', '상대를 쓰러뜨리면 다음 상대는 꾸벅꾸벅 상태로 나온다'] },   // 웃는 흑마 푸카 계열
+  77: { p1: ['닫힌 철문', '연속 기술(2~5번 때리는 기술)은 첫 타격만 들어온다', '진화 후 그 첫 타격도 −30%'], p2: ['열린 묘지', '우리 편 동료가 쓰러질 때마다 이 동료 공격·방어 +1 (전투 동안, 대기 중이어도)'] },   // 묘지 철문 괴물 계열
+  78: { p1: ['보호색 변신', '나와서 처음 쓰는 기술의 속성으로 내 속성이 바뀐다 (교체하면 원래대로)', ''], p2: ['주변 색 맞추기', '상대와 같은 속성을 하나라도 가지고 있으면 받는 피해 −20%'] },   // 위장술사 카멜레온
+  79: { p1: ['흑요석 부리', '급소 피해 1.5배 → 2배, 급소 확률 +5%', ''], p2: ['급소 출혈', '급소에 맞히면 상대에게 출혈 1개'] },   // 흑요석 부리새
+  80: { p1: ['위대한 사기꾼', '파티에 있으면 층마다 주사위를 한 번 더 굴릴 수 있다', ''], p2: ['커튼 뒤의 마법사', '주사위에서 나쁜 면이 나온 층에서는 싸우는 동료가 방어 +1로 시작한다'] },   // 위대한 오즈
 };
 
 
@@ -4864,20 +4998,22 @@ function renderStart() {
   $('slots').innerHTML = Array.from({ length: E.BAL.party }, (_, i) => picks[i] != null ? `<div class="f"><img class="pix" alt="" src="${spriteURL(LINES[picks[i]].forms[0].id, false, shinyOn(picks[i]))}"></div>` : '<div></div>').join('');
   $('bGo').disabled = !picks.length;
 }
+const dexBtn = '<button class="pb nt dxInfo" id="bDexInfo">도감</button>';
+const bindDexBtn = line => { $('bDexInfo').onclick = e => { e.stopPropagation(); SFX.play('select'); openDexLine(line); }; };
 function renderInfo() {
   const L = LINES[infoLine], un = lineUnlocked(L.id), f = L.forms[L.forms.length - 1];
-  if (!un) { $('startInfo').innerHTML = `<div class="portrait"><img class="pix" alt="" src="${spriteURL(L.forms[0].id, true)}"></div><div><h3>??? <span class="cbadge">코스트 ${L.cost}</span></h3><p style="margin:6px 0 0">${['일반', '에픽', '레전더리'][lineGrade(L)]} 등급 · 타이틀의 뽑기에서 나와요.</p>${stoneRow(L.id)}</div>`; bindStoneRow(L.id); return; }
+  if (!un) { $('startInfo').innerHTML = `<div class="portrait"><img class="pix" alt="" src="${spriteURL(L.forms[0].id, true)}"></div><div><h3>??? <span class="cbadge">코스트 ${L.cost}</span>${dexBtn}</h3><p style="margin:6px 0 0">${['일반', '에픽', '레전더리'][lineGrade(L)]} 등급 · 타이틀의 뽑기에서 나와요.</p>${stoneRow(L.id)}</div>`; bindStoneRow(L.id); bindDexBtn(L.id); return; }
   const b = L.forms[0].base;
   const kinds = { '3': '3단 진화', '2': '2단 진화', '1': '단일형', 'L': '전설' };
   const sum = Object.values(f.base).reduce((a, v) => a + v, 0);
   $('startInfo').innerHTML = `<div class="portrait ${shinyOn(L.id) ? 'shy' : ''}"><img class="pix" alt="" src="${spriteURL(L.forms[0].id, false, shinyOn(L.id))}"></div><div>
-    <h3>${esc(L.forms[0].name)} <span class="cbadge">코스트 ${L.cost}</span></h3>
+    <h3>${esc(L.forms[0].name)} <span class="cbadge">코스트 ${L.cost}</span>${dexBtn}</h3>
     <div style="margin:3px 0">${L.types.map(chip).join('')}<span class="mut" style="color:#6b5d44">${kinds[L.kind]}${L.evo.length ? ' · Lv' + L.evo.join('/') : ''}</span></div>
     ${[['체력', 'hp'], ['공격', 'atk'], ['방어', 'def'], ['속도', 'spd']].map(([n, k]) => `<div class="st"><span>${n}</span><div class="seg"><i style="width:${Math.min(100, b[k] / 130 * 100)}%"></i></div><span>${b[k]}</span></div>`).join('')}
     <div class="chain">${L.forms.map((x, i) => `${i ? '▸' : ''}<img class="pix" alt="${esc(x.name)}" title="${esc(x.name)}" src="${spriteURL(x.id, !meta.seen.includes(x.id) && x.stage > 0)}">`).join('')}<span class="grow" style="text-align:right;color:#6b5d44">최종 합계 ${sum}</span></div>
     ${stoneRow(L.id)}
   </div>`;
-  bindStoneRow(L.id);
+  bindStoneRow(L.id); bindDexBtn(L.id);
 }
 // ---------- 강화석 · 해방 ----------
 const SHINY_COST = 999;
@@ -4899,7 +5035,7 @@ function stoneHowHtml() {
   const S = E.BAL.stones;
   return `<div class="stHow"><b>얻는 법</b> 야생에서 그 캐릭터를 잡으면 쌓여요 (판이 끝나도 남아요)<br>1단 ${S.stage[0]}개 · 2단 ${S.stage[1]}개 · 최종 ${S.stage[2]}개 · 단일형 ${S.single}개 · 전설 ${S.legend}개<br>+ ${S.perFloors}층마다 1개 더 · 색이 다른 개체는 ×${S.shiny} · 처음 잡는 모습은 +${S.first}</div>`;
 }
-function openStoneSheet(line, back) {
+function openStoneSheet(line, back, backLabel) {
   const L = LINES[line], n = meta.stones[line] || 0, open = meta.shinyOpen.includes(line), f0 = L.forms[0].id;
   openSheet(`<h3><img class="ico" alt="" src="${stoneIcon(line)}">${esc(stoneName(line))} <span style="font-size:13px;color:#2a7ab0">${n}개</span></h3>
     <div class="ul">
@@ -4908,7 +5044,7 @@ function openStoneSheet(line, back) {
         ${open ? '<span class="ulc ok">해방함</span>' : `<button class="pb gold nt" id="bUnShy" ${n < SHINY_COST ? 'disabled' : ''}>강화석 ${SHINY_COST}</button>`}</div>
     </div>
     ${stoneHowHtml()}
-    <button class="pb dk nt" id="pClose" style="width:100%">${back ? '목록으로' : '닫기'}</button>`);
+    <button class="pb dk nt" id="pClose" style="width:100%">${back ? backLabel || '목록으로' : '닫기'}</button>`);
   $('pClose').onclick = () => { if (back) back(); else closeSheet(); };
   if ($('bUnShy')) $('bUnShy').onclick = () => {
     if ((meta.stones[line] || 0) < SHINY_COST) return toast('강화석이 모자라요', true);
@@ -4936,6 +5072,83 @@ function openStones() {
     <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
   $('pClose').onclick = closeSheet;
   $('sheet').querySelectorAll('[data-l]').forEach(b => b.onclick = () => { SFX.play('select'); openStoneSheet(+b.dataset.l, openStones); });
+}
+// ---------- 도감 (타이틀 → 도감, 동료 고르기 → 자세히) ----------
+// 만난 적 있는 캐릭터만 자세히 보여요(스타터로 가진 것·강화석이 있는 것도). 진화 모습은 본 적 있는 것만 공개
+const ROLE_NAMES = { bal: '균형형', atk: '공격형', tank: '탱커', spd: '스피드형', bulk: '체력형' };
+const KIND_NAMES = { '3': '3단 진화', '2': '2단 진화', '1': '단일형', 'L': '전설' };
+const POOL_NAMES = { c: '자주', u: '가끔', r: '드물게', s: '아주 드물게' };
+const STAT_NAMES = [['체력', 'hp'], ['공격', 'atk'], ['방어', 'def'], ['속도', 'spd']];
+const formSeen = f => meta.seen.includes(f.id) || meta.caught.includes(f.id) || (f.stage === 0 && lineUnlocked(f.line));
+const lineKnown = L => lineUnlocked(L.id) || (meta.stones[L.id] || 0) > 0 || L.forms.some(formSeen);
+const lineCaught = L => L.forms.some(f => meta.caught.includes(f.id));
+let dexSort = 'no', dexScroll = 0;
+function openDex(keepScroll) {
+  const all = LINE_LIST, total = all.reduce((a, L) => a + (meta.stones[L.id] || 0), 0);
+  const rows = dexSort === 'stone' ? all.slice().sort((a, b) => (meta.stones[b.id] || 0) - (meta.stones[a.id] || 0) || a.id - b.id) : all;
+  openSheet(`<h3>도감 <span class="dxSum">만남 ${all.filter(lineKnown).length}/${all.length} · 잡음 ${all.filter(lineCaught).length}</span></h3>
+    <div class="dxBar"><span><img class="pix" alt="" src="${iconURL('cs_elec')}">강화석 모두 <b>${total}</b> · 이로치 ${meta.shinyOpen.length}</span>
+      <div class="opt3 dxSort">${[['no', '번호순'], ['stone', '강화석순']].map(([k, t]) => `<button class="${dexSort === k ? 'on' : ''}" data-s="${k}">${t}</button>`).join('')}</div></div>
+    <div class="dxGrid">${rows.map(L => {
+      const k = lineKnown(L), n = meta.stones[L.id] || 0;
+      return `<button class="dxC nt ${k ? '' : 'unk'}" data-l="${L.id}"><span class="no">${L.id}</span>${meta.shinyOpen.includes(L.id) ? '<b class="shyc">★</b>' : ''}<img class="pix" alt="" src="${spriteURL(L.forms[0].id, !k, k && shinyOn(L.id))}"><span class="nm">${k ? esc(L.forms[0].name) : '???'}</span><small><img class="pix" alt="강화석" src="${stoneIcon(L.id)}">${n}</small></button>`;
+    }).join('')}</div>
+    <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
+  if (keepScroll) $('sheet').scrollTop = dexScroll;
+  $('pClose').onclick = closeSheet;
+  $('sheet').querySelectorAll('.dxSort button').forEach(b => b.onclick = () => { dexSort = b.dataset.s; SFX.play('select'); openDex(); });
+  $('sheet').querySelectorAll('.dxC').forEach(b => b.onclick = () => { dexScroll = $('sheet').scrollTop; SFX.play('select'); openDexLine(+b.dataset.l, () => openDex(true)); });
+}
+// 첫 번째 패시브의 진화 단계별 값: 'A → B → C'가 모습 수와 같으면 지금 보는 모습의 값을 칠해요
+function dexEvoHtml(L, e, stage) {
+  if (!e) return '';
+  const parts = e.split('→').map(s => s.trim());
+  if (parts.length === L.forms.length) return `<div class="dxEvo"><em>진화 단계별</em>${parts.map((p, i) => `<span class="${i === stage ? 'on' : ''}">${esc(p)}</span>`).join('<i>▸</i>')}</div>`;
+  return `<div class="dxEvo"><em>진화하면</em><span class="${stage > 0 ? 'on' : ''}">${esc(e)}</span></div>`;
+}
+function dexWhereHtml(L) {
+  const at = [], hidden = [];
+  BIOMES.forEach((B, i) => { for (const t of ['c', 'u', 'r', 's']) if ((B.pool[t] || []).includes(L.id)) (biomeKnown(i) ? at : hidden).push(biomeKnown(i) ? `${esc(B.name)} <small>${POOL_NAMES[t]}${t === 's' ? '(21층부터)' : ''}</small>` : 1); });
+  const g = lineGrade(L);
+  return `<div class="dxWhere">${at.length ? at.join(' · ') : hidden.length ? '' : '야생에서는 안 나와요'}${hidden.length ? `${at.length ? ' · ' : ''}아직 못 가 본 지역 ${hidden.length}곳` : ''}</div>
+    <div class="dxWhere">뽑기: <b style="color:${g ? TIER_COLORS[g] : '#6b5d44'}">${['일반', '에픽', '레전더리'][g]}</b> 등급</div>`;
+}
+function openDexLine(line, back, stage) {
+  const L = LINES[line], known = lineKnown(L), n = meta.stones[line] || 0, open = meta.shinyOpen.includes(line);
+  const seenF = L.forms.filter(formSeen);
+  if (stage == null || !L.forms[stage]) stage = (seenF.length ? seenF[seenF.length - 1] : L.forms[0]).stage;
+  const f = L.forms[stage], fk = known && formSeen(f), P = PASSIVES[line];
+  const again = st => openDexLine(line, back, st);
+  const head = `<div class="dxHead"><div class="portrait ${fk && shinyOn(line) ? 'shy' : ''}"><img class="pix" alt="" src="${spriteURL(f.id, !fk, fk && shinyOn(line))}"></div><div>
+      <h3 class="dxT"><span class="cbadge">No.${line}</span>${fk ? esc(f.name) : '???'}${open ? ' <b class="dxShy">★</b>' : ''}</h3>
+      <div class="dxTags"><span class="cbadge">코스트 ${L.cost}</span>${lineUnlocked(line) ? '<span class="dxOwn">스타터 보유</span>' : ''}${lineCaught(L) ? '<span class="dxOwn c">잡은 적 있음</span>' : ''}</div>
+      ${known ? `<div style="margin:4px 0 2px">${L.types.map(chip).join('')}</div><div class="dxSub">${KIND_NAMES[L.kind]}${L.evo.length ? ' · Lv' + L.evo.join('/') + '에 진화' : ''} · ${ROLE_NAMES[L.role] || ''}</div>` : '<div class="dxSub">아직 만나지 못했어요</div>'}
+    </div></div>`;
+  const forms = known && L.forms.length > 1 ? `<div class="dxForms">${L.forms.map(x => `<button class="nt ${x.stage === stage ? 'on' : ''}" data-st="${x.stage}"><img class="pix" alt="" src="${spriteURL(x.id, !formSeen(x), formSeen(x) && shinyOn(line))}"><small>${x.stage === L.forms.length - 1 ? '최종' : x.stage + 1 + '단'}</small></button>`).join('')}</div>` : '';
+  let body = '';
+  if (known) {
+    const b = f.base, sum = Object.values(b).reduce((a, v) => a + v, 0);
+    body += `<div class="ist">능력치 <small>${fk ? esc(f.name) + ' · 합계 ' + sum : '아직 못 본 모습'}</small></div>
+      <div class="dxStats">${STAT_NAMES.map(([nm, k]) => `<div class="st"><span>${nm}</span><div class="seg"><i style="width:${fk ? Math.min(100, b[k] / BST_RULE.stat[1] * 100) : 0}%"></i></div><span>${fk ? b[k] : '?'}</span></div>`).join('')}</div>
+      <div class="ist">패시브 <small>전투 효과는 곧 들어가요</small></div>
+      <div class="dxP"><div class="dxPh"><span class="dxN">1</span><b>${esc(P.p1[0])}</b></div><div class="dxPd">${esc(P.p1[1])}</div>${dexEvoHtml(L, P.p1[2], stage)}</div>
+      <div class="dxP lk"><div class="dxPh"><span class="dxN">2</span><b>${esc(P.p2[0])}</b><span class="dxKey">각성의 열쇠로 깨움</span></div><div class="dxPd">${esc(P.p2[1])}</div></div>`;
+    const ls = E.learnset(f), have = new Set(ls.map(([, id]) => id));
+    const notes = Object.keys(MOVES).filter(id => { const mv = MOVES[id]; return !mv.hidden && !have.has(id) && L.types.includes(mv.type) && (mv.grade !== 'legend' || L.kind === 'L'); }).length;
+    body += `<div class="ist">기술 <small>레벨 업으로 ${ls.length}개 · 눌러서 설명 보기</small></div>
+      <div class="dxMoves">${ls.map(([lv, id]) => { const mv = MOVES[id], G = MOVE_GRADES[mv.grade]; return `<button class="dxMv nt" data-mv="${id}"><span class="lv">Lv${lv}</span><span class="ti" style="background:${TYPES[mv.type].color}"><img alt="" src="${typeIconURL(mv.type)}"></span><span class="t"><b>${esc(mv.name)}</b><span class="gt" style="background:${G.color}">${G.name}</span><small>${moveSub(mv)}</small></span><span class="mvd">${esc(mv.desc)}</span></button>`; }).join('')}</div>
+      <p class="dim" style="margin:4px 0 0">기술 노트로 ${L.types.map(t => TYPES[t].name).join('·')} 속성 기술 ${notes}개를 더 배울 수 있어요.</p>`;
+  }
+  body += `<div class="ist">강화석</div>
+    <div class="stRow dxStone"><img class="pix" alt="" src="${stoneIcon(line)}"><b>${n}개</b>${open ? '<span class="ulc ok">★ 이로치 해방함</span>' : `<span class="stBar" title="이로치 해방까지"><i style="width:${Math.min(100, n / SHINY_COST * 100)}%"></i></span><small>${n}/${SHINY_COST}</small>`}<button class="pb nt" id="bDexStone">해방</button></div>
+    <div class="ist">나오는 곳</div>${dexWhereHtml(L)}`;
+  openSheet(`${head}${forms}${body}
+    <div class="row2">${back ? '<button class="pb nt" id="pBack">◀ 도감</button>' : ''}<button class="pb dk nt" id="pClose" ${back ? '' : 'style="grid-column:span 2"'}>닫기</button></div>`);
+  $('pClose').onclick = closeSheet;
+  if (back) $('pBack').onclick = () => { SFX.play('back'); back(); };
+  $('bDexStone').onclick = () => { SFX.play('select'); openStoneSheet(line, () => again(stage), '돌아가기'); };
+  $('sheet').querySelectorAll('.dxForms button').forEach(x => x.onclick = () => { SFX.play('select'); again(+x.dataset.st); });
+  $('sheet').querySelectorAll('.dxMv').forEach(x => x.onclick = () => x.classList.toggle('on'));
 }
 $('startGrid').addEventListener('click', e => {
   const b = e.target.closest('.cell'); if (!b) return;
@@ -5621,6 +5834,7 @@ function openMap() {
 $('bMap').onclick = () => { if (!busy) openMap(); };
 $('bMap0').onclick = () => openMap();
 $('bStones').onclick = () => { SFX.play('select'); openStones(); };
+$('bDex').onclick = () => { SFX.play('select'); openDex(); };
 function biomeOptHtml(id) {
   const B = BIOMES[id], known = biomeKnown(id);
   return `<button class="pb opt nt" data-b="${id}"><span class="sw" style="background:linear-gradient(${B.sky[0]} 50%,${B.ground} 50%)"></span><span><b>${known ? esc(B.name) : '???'}</b><small>${known ? B.types.map(t => TYPES[t].name).join('·') + ' 타입이 많이 나와요' : '처음 가보는 곳'}</small></span>${B.rare ? '<span class="rareTag">희귀</span>' : ''}</button>`;
@@ -6082,6 +6296,7 @@ $('bHow').onclick = () => {
     <p>⑥-3 아주 드물게 싸우지 않는 층이 나와요. 돼지마차 상점(0.1%): 모든 물건을 돈으로 팔지만 아주 비싸요(물건마다 한 번에 9개까지). 보물상자(0.5%): 나무·은·황금 상자에서 돈이 쏟아지고, 은·황금 상자는 그 층 보상도 좋아져요.</p>
     <p>⑥-4 보상에 '기술 노트'가 나와요. 어떤 기술인지는 무작위지만 보상 칸에 바로 보여요. 일반·고급 기술은 일반 보상, 희귀·영웅은 에픽, 전설은 레전더리 보상이에요. 자기 속성 기술이나 그 캐릭터가 원래 배우는 기술만 배울 수 있고, 파티가 지금 배울 수 있는 기술만 나와요. 기술이 4개면 잊을 기술을 골라요.</p>
     <p>⑥-5 야생에서 잡을 때마다 그 캐릭터의 강화석이 쌓여요(판이 끝나도 남아요). 타이틀의 '강화석'에서 확인하고, 999개로 이로치(색이 다른 모습)를 해방하면 시작할 때 켜고 끌 수 있어요. 고유 패시브 해방은 곧 열려요.</p>
+    <p>⑥-6 타이틀의 '도감'에서 캐릭터를 누르면 진화 모습별 능력치, 패시브 2개(전투 효과는 곧 들어가요), 배우는 기술, 모은 강화석, 나오는 지역을 볼 수 있어요. 동료 고르기 화면의 '도감' 버튼도 같아요.</p>
     <p>⑦ 전투 첫 턴의 교체는 공짜. 상성을 보고 선두를 바꾸세요.</p>
     <p>⑧ 대사창을 누르면 글이 바로 넘어가요. 속도 버튼으로 1~3배속. 설정에서 글자 속도·주사위 연출·진동도 바꿀 수 있어요.</p>
     <p>⑨ 판은 층을 시작할 때마다 자동 저장돼요. 앱을 닫아도 타이틀의 '이어하기'로 계속할 수 있어요.</p></div>
