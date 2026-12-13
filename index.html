@@ -750,7 +750,7 @@ const MOVES = {
   elec_field: { name: '자기 폭풍', type: 'elec', grade: 'rare', cat: 'sta', pow: null, acc: null, tgt: 'self', field: 'storm', tag: '장판', desc: '장판 5턴: 전기 기술 위력 ×1.3, 모든 기술 명중 +10.' },
   elec_surge: { name: '과전류', type: 'elec', grade: 'rare', cat: 'atk', pow: 100, acc: 100, boost: { spd: -1 }, tag: '강타', desc: '쓴 뒤 내 속도 −1.' },
   elec_invert: { name: '극성 반전', type: 'elec', grade: 'rare', cat: 'sta', pow: null, acc: 100, tgt: 'foe', sp: 'invert', tag: '능력 장난', desc: '상대의 능력 단계 변화를 뒤집는다(+2는 −2, −1은 +1).' },
-  elec_pierce: { name: '관통 번개', type: 'elec', grade: 'rare', cat: 'atk', pow: 90, acc: 100, sp: 'trample', tag: '로그라이크(넘친 피해)', desc: '상대를 쓰러뜨리고 남은 피해의 절반이 다음에 나오는 적에게 들어간다(무리·트레이너 전투).' },
+  elec_pierce: { name: '관통 번개', type: 'elec', grade: 'rare', cat: 'atk', pow: 90, acc: 100, sp: 'trample', tag: '로그라이크(넘친 피해)', desc: '상대를 쓰러뜨리고 남은 피해의 절반이 다음에 나오는 적에게 들어간다(야생 무리·패거리·관문처럼 상대가 이어 나오는 전투).' },
   elec_snatch: { name: '신호 낚아채기', type: 'elec', grade: 'rare', cat: 'sta', pow: null, acc: null, pri: 4, tgt: 'self', sp: 'snatch', tag: '반격', desc: '이번 턴 상대가 쓰는 능력 올리기·회복·보호막 기술의 효과를 내가 대신 받는다. 연달아 쓰면 실패.' },
   elec_bolt: { name: '벼락', type: 'elec', grade: 'epic', cat: 'atk', pow: 130, acc: 75, st: ['par', 30], sp: 'thunder', tag: '강타', desc: '30% 확률로 마비. 비 장판이면 반드시 맞는다.' },
   elec_max: { name: '최대 출력', type: 'elec', grade: 'epic', cat: 'atk', pow: 150, acc: 90, cool: 2, tag: '강타', desc: '쿨타임 2턴(쓴 뒤 2턴 동안 이 기술을 못 고름).' },
@@ -780,7 +780,7 @@ const MOVES = {
   metal_lock: { name: '자물쇠 채우기', type: 'metal', grade: 'rare', cat: 'sta', pow: null, acc: null, tgt: 'self', sp: 'imprison', tag: '방해', desc: '이 전투 동안 내가 가진 기술을 상대가 쓸 수 없다. 내가 교체되면 풀린다.' },
   metal_reap: { name: '피 먹는 칼날', type: 'metal', grade: 'rare', cat: 'atk', pow: 70, acc: 100, sp: 'reap', tag: '로그라이크(성장)', desc: '이 기술로 적을 쓰러뜨릴 때마다 이번 판 동안 위력 +5(70에서 시작, 최대 150).' },
   metal_turret: { name: '쇠 수호상 세우기', type: 'metal', grade: 'rare', cat: 'sta', pow: null, acc: null, tgt: 'self', sp: 'turret', tag: '소환', desc: '쇠 수호상을 세운다. 3턴 동안 매 턴 끝 수호상이 상대를 위력 30 철 공격으로 때린다(내 공격으로 계산). 다시 쓰면 3턴으로 갱신.' },
-  metal_execute: { name: '마무리 칼날', type: 'metal', grade: 'rare', cat: 'atk', pow: 60, acc: 100, sp: 'execute', tag: '처형', desc: '상대 체력이 1/4 이하면 바로 쓰러뜨린다. 보스·트레이너 대장에게는 대신 위력 2배(120).' },
+  metal_execute: { name: '마무리 칼날', type: 'metal', grade: 'rare', cat: 'atk', pow: 60, acc: 100, sp: 'execute', tag: '처형', desc: '상대 체력이 1/4 이하면 바로 쓰러뜨린다. 보스에게는 대신 위력 2배(120).' },
   metal_cannon: { name: '철포 발사', type: 'metal', grade: 'epic', cat: 'atk', pow: 200, acc: 90, sp: 'recharge', rest: 1, koFree: true, tag: '강타', desc: '빗나가거나 상대를 쓰러뜨리지 못하면 다음 턴은 쉰다(행동 못 함). 쓰러뜨리면 쉬지 않는다.' },
   metal_charge: { name: '중장갑 돌격', type: 'metal', grade: 'epic', cat: 'atk', pow: 110, acc: 100, boost: { def: 1 }, tag: '기본', desc: '쓴 뒤 내 방어 +1.' },
   metal_shed: { name: '갑옷 벗어던지기', type: 'metal', grade: 'epic', cat: 'sta', pow: null, acc: null, tgt: 'self', boost: { def: -1, atk: 2, spd: 2 }, tag: '능력', desc: '방어 −1, 공격 +2, 속도 +2.' },
@@ -807,7 +807,7 @@ const MOVES = {
   ice_flash: { name: '급속 냉동', type: 'ice', grade: 'rare', cat: 'atk', pow: 60, acc: 100, sp: 'freezeDry', tag: '조건부', desc: '상대가 흠뻑 젖음이면 위력 2배(120)이고 냉기 2개(바로 얼어붙음). 물 기술과 이어 쓰는 기술.' },
   ice_echo: { name: '상처 얼리기', type: 'ice', grade: 'rare', cat: 'sta', pow: null, acc: 100, tgt: 'foe', vol: [['etch', 100, 3]], tag: '지연', desc: '3턴 동안 상대가 받는 피해를 얼음에 새겼다가, 3턴째 끝에 그 절반이 깨지며 한 번 더 들어간다(보스는 1/4).' },
   ice_deepfreeze: { name: '혹한의 일격', type: 'ice', grade: 'epic', cat: 'atk', pow: 120, acc: 85, vol: [['chill', 100, 1]], tag: '강타', desc: '맞히면 반드시 냉기 1개.' },
-  ice_coffin: { name: '얼음 관', type: 'ice', grade: 'epic', cat: 'atk', pow: 'fix', acc: 30, cool: 3, sp: 'ohko', tag: '도박', desc: '맞히면 상대가 바로 쓰러진다. 상대 레벨이 나보다 높으면 실패. 보스·트레이너 대장에게는 최대 체력 1/4 피해. 쿨타임 3턴.' },
+  ice_coffin: { name: '얼음 관', type: 'ice', grade: 'epic', cat: 'atk', pow: 'fix', acc: 30, cool: 3, sp: 'ohko', tag: '도박', desc: '맞히면 상대가 바로 쓰러진다. 상대 레벨이 나보다 높으면 실패. 보스에게는 최대 체력 1/4 피해. 쿨타임 3턴.' },
   ice_glacier: { name: '빙하 낙하', type: 'ice', grade: 'epic', cat: 'atk', pow: 180, acc: 90, sp: 'charge2', vol: [['chill', 100, 1]], tag: '2턴 기술', desc: '1턴째 머리 위에 빙하를 만들며 방어 +1, 2턴째 떨어뜨린다. 맞히면 냉기 1개.' },
   ice_rewind: { name: '시간 되감기', type: 'ice', grade: 'epic', cat: 'sta', pow: null, acc: null, tgt: 'self', once: true, sp: 'rewind', tag: '회복', desc: '내 체력·큰 상태이상·나쁜 효과를 2턴 전 내 차례 때로 되돌린다(능력 단계는 그대로). 나온 지 2턴이 안 됐으면 실패. 한 전투에 한 번.' },
   ice_timestop: { name: '시간 정지', type: 'ice', grade: 'legend', cat: 'sta', pow: null, acc: true, tgt: 'foe', once: true, sp: 'timestop', tag: '방해', desc: '상대의 다음 2번 행동을 멈춘다(보스는 1번). 한 전투에 한 번.' },
@@ -2642,7 +2642,7 @@ function attackMove(run, s, me, foe, mv, ev, opt) {
   if (sp === 'vine') { me.grow = me.grow || {}; me.grow.leaf_vine = Math.min(40, (me.grow.leaf_vine || 0) + 1); }
   if (sp === 'reap' && foe.hp <= 0) { me.grow = me.grow || {}; if ((me.grow.metal_reap || 0) < 20) { me.grow.metal_reap = (me.grow.metal_reap || 0) + 1; msg(ev, `피 먹는 칼날이 강해졌다! (위력 ${Math.min(140, 40 + 5 * me.grow.metal_reap)})`); } }
   if (sp === 'spitUp') { addStages(run, s, { def: -(b.stockDef || 0) }, ev, true); b.stock = 0; b.stockDef = 0; }
-  if (sp === 'trample' && foe.hp <= 0 && over > 0 && run.kind !== 'wild' && run.ei + 1 < run.enemy.length && s === 0) run.btl.trample = Math.floor(over / 2);
+  if (sp === 'trample' && foe.hp <= 0 && over > 0 && run.ei + 1 < run.enemy.length && s === 0) run.btl.trample = Math.floor(over / 2);
   if (sp === 'pivot' && s === 0 && me.hp > 0 && hasAlly(run)) run.pivot = { rider: mv.rider };
   return hits ? 'hit' : 'fail';
 }

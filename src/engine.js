@@ -1214,7 +1214,7 @@ function attackMove(run, s, me, foe, mv, ev, opt) {
   if (sp === 'vine') { me.grow = me.grow || {}; me.grow.leaf_vine = Math.min(40, (me.grow.leaf_vine || 0) + 1); }
   if (sp === 'reap' && foe.hp <= 0) { me.grow = me.grow || {}; if ((me.grow.metal_reap || 0) < 20) { me.grow.metal_reap = (me.grow.metal_reap || 0) + 1; msg(ev, `피 먹는 칼날이 강해졌다! (위력 ${Math.min(140, 40 + 5 * me.grow.metal_reap)})`); } }
   if (sp === 'spitUp') { addStages(run, s, { def: -(b.stockDef || 0) }, ev, true); b.stock = 0; b.stockDef = 0; }
-  if (sp === 'trample' && foe.hp <= 0 && over > 0 && run.kind !== 'wild' && run.ei + 1 < run.enemy.length && s === 0) run.btl.trample = Math.floor(over / 2);
+  if (sp === 'trample' && foe.hp <= 0 && over > 0 && run.ei + 1 < run.enemy.length && s === 0) run.btl.trample = Math.floor(over / 2);
   if (sp === 'pivot' && s === 0 && me.hp > 0 && hasAlly(run)) run.pivot = { rider: mv.rider };
   return hits ? 'hit' : 'fail';
 }
