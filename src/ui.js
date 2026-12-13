@@ -346,6 +346,8 @@ $('startGrid').addEventListener('click', e => {
 const cv = $('cv'), cx = cv.getContext('2d', { alpha: false });
 const scene = { enemy: null, player: null, ev: true, pv: true, anims: [], fx: [], floats: [], cube: null, biome: 0, shake: null, flash: null, wipe: null, warn: null };
 let run = null, busy = false;
+// 오류 창·정보 창의 '판 기록'이 지금 하고 있는 판을 쓰게 (저장 전 행동까지 담겨서 버그 재현에 좋아요)
+DotSafe.setLive(() => (run && Array.isArray(run.rec) && run.recStart ? { start: run.recStart, rec: run.rec, wave: run.wave, state: E.packRun(run) } : null));
 // ---------- 판 이어하기: 층을 시작할 때마다 이 기기에 저장 ----------
 const RUN_KEY = 'dotrogue_run';
 // 새로 저장할 때 바로 전 층 저장은 한 칸 남겨 둬요(이어하기 직후 오류가 나면 오류 창에서 되돌릴 수 있게)
@@ -407,6 +409,7 @@ function playMotion(side, name, mana) {
   if (!M) return false;
   scene.motion = scene.motion || {};
   scene.motion[side] = { name, mana, form: formId, t0: now(), ms: M.ms, n: M.frames.length };
+  if (window.__dot) { const k = formId + ':' + name; window.__dot.motionSeen[k] = (window.__dot.motionSeen[k] || 0) + 1; }   // 자동 테스트: 실제 전투에서 나온 동작 세기
   return true;
 }
 // 싸울 캐릭터가 나오면 쉬는 틈에 대기·공격·맞기 프레임을 미리 만들어 둠 (처음 때릴 때 멈칫 없게)
@@ -1137,7 +1140,7 @@ function chooseNextBiome() {
       SFX.play('select');
       openSheet(scout ? `<h3>지름길 감각! 어디로 갈까?</h3><p>새싹 모험가가 지름길을 찾았어요. 지도 없이 다음 지역을 직접 골라요.</p><div class="opts">${opts.map(biomeOptHtml).join('')}</div>`
         : `<h3><img class="ico" alt="" src="${iconURL('map')}">지도를 펼쳤다! 어디로 갈까?</h3><p>지도 1장을 써서 다음 지역을 직접 골라요. (남은 지도 ${run.bag.map})</p><div class="opts">${opts.map(biomeOptHtml).join('')}</div>`, true);
-      $('sheet').querySelectorAll('.opt').forEach(b => b.onclick = () => { if (!scout) run.bag.map--; run.nextBiome = +b.dataset.b; SFX.play('select'); closeSheet(); res(); });
+      $('sheet').querySelectorAll('.opt').forEach(b => b.onclick = () => { E.chooseBiome(run, +b.dataset.b, !scout); SFX.play('select'); closeSheet(); res(); });
       return;
     }
     const chosen = E.pickBiome(run, opts), idx = opts.indexOf(chosen);
@@ -1149,7 +1152,7 @@ function chooseNextBiome() {
     const tick = () => {
       btns.forEach((b, i) => b.classList.toggle('hl', i === k % opts.length));
       SFX.play('blip');
-      if (k >= total) { btns[idx].classList.remove('hl'); btns[idx].classList.add('win'); SFX.play(BIOMES[chosen].rare ? 'catch' : 'select'); run.nextBiome = chosen; setTimeout(() => { closeSheet(); res(); }, 800 / speed); return; }
+      if (k >= total) { btns[idx].classList.remove('hl'); btns[idx].classList.add('win'); SFX.play(BIOMES[chosen].rare ? 'catch' : 'select'); E.chooseBiome(run, chosen, false); setTimeout(() => { closeSheet(); res(); }, 800 / speed); return; }
       k++; setTimeout(tick, (70 + (k / Math.max(1, total)) ** 2 * 260) / speed);
     };
     setTimeout(tick, 300 / speed);
@@ -1160,8 +1163,8 @@ function chooseNextBiome() {
 async function beginRun() {
   clearRunSave();
   const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
-  run = E.newRun(picks.slice(), seed, meta.mode || 'classic', { shiny: picks.filter(shinyOn) });
-  run.askLearn = true;
+  run = E.newRun(picks.slice(), seed, meta.mode || 'classic', { shiny: picks.filter(shinyOn), askLearn: true });
+  run.recStart.ver = GAME_VER;   // 행동 기록: 어느 버전 규칙으로 한 판인지
   meta.runs++; saveMeta();
   show('sBattle'); SFX.play('select');
   await nextWave();
@@ -1171,7 +1174,7 @@ async function nextWave() {
   guardRun();
   saveRunNow();
   if (E.isTransition(run.wave + 1)) await chooseNextBiome();
-  if (E.playerMon(run).hp <= 0) run.active = run.party.findIndex(m => m.hp > 0);
+  if (E.playerMon(run).hp <= 0) E.setLead(run, run.party.findIndex(m => m.hp > 0));
   const evs = E.startWave(run);
   const newBiome = !meta.biomes.includes(run.biome);
   scene.biome = run.biome; addUniq(meta.biomes, run.biome);
@@ -1284,7 +1287,7 @@ function placeCatches(done) {
   $('pRelease').onclick = () => { E.addCaught(run, -1); placeCatches(done); };
   $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = () => {
     const i = +b.dataset.i; E.addCaught(run, i);
-    if (run.party[run.active].hp <= 0) run.active = run.party.findIndex(m => m.hp > 0);
+    if (run.party[run.active].hp <= 0) E.setLead(run, run.party.findIndex(m => m.hp > 0));
     placeCatches(done);
   });
 }
@@ -1307,18 +1310,18 @@ function showRewards(regen = true) {
     <div class="shopG">${SHOP.map(([id, nm]) => { const pr = E.shopPrice(run, id), need = id === 'revive' ? dead : ['potion', 'gpotion'].includes(id) ? hurt : true; return `<button class="pb nt sbuy ${need ? '' : 'dim'}" data-buy="${id}" ${run.money < pr ? 'disabled' : ''}><img class="pix" alt="" src="${iconURL(id === 'cube1' ? 'cube' : id)}"><span><b>${nm}</b><small>${pr}원</small></span></button>`; }).join('')}</div>
     <button class="pb dk nt" id="rSkip" style="width:100%;margin-top:6px">보상 없이 다음 웨이브</button>`, true);
   $('sheet').querySelectorAll('[data-r]').forEach(b => b.onclick = () => { SFX.play('select'); takeReward(rewards[+b.dataset.r]); });
-  $('rReroll').onclick = () => { if (free) run.fxFree--; else { run.money -= rc; run.rerolls++; } renderHud(); SFX.play('reroll'); showRewards(true); };
+  $('rReroll').onclick = () => { if (!E.reroll(run)) return toast('돈이 모자라요', true); renderHud(); SFX.play('reroll'); showRewards(true); };
   $('sheet').querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
     const id = b.dataset.buy, pr = E.shopPrice(run, id);
     if (run.money < pr) return toast('돈이 모자라요', true);
-    if (id === 'cube1') { run.money -= pr; run.bag.cube++; renderHud(); SFX.play('coin'); toast('일반볼 +1'); return showRewards(false); }
-    if (id === 'firstaid') { if (!run.party.some(m => m.status)) return toast('상태이상인 동료가 없어요', true); run.money -= pr; E.applyItem(run, 'firstaid', null); renderHud(); renderCard(0); SFX.play('heal'); toast('파티 전원의 상태이상을 고쳤어요'); return showRewards(false); }
+    if (id === 'cube1') { const r = E.buy(run, 'cube1'); if (typeof r === 'string') return toast(r, true); renderHud(); SFX.play('coin'); toast('일반볼 +1'); return showRewards(false); }
+    if (id === 'firstaid') { const r = E.buy(run, 'firstaid'); if (typeof r === 'string') return toast(r, true); renderHud(); renderCard(0); SFX.play('heal'); toast('파티 전원의 상태이상을 고쳤어요'); return showRewards(false); }
     pickTarget(id, false, pr);
   });
   $('rParty').onclick = () => {
     openSheet(`<h3>파티 <span style="font-size:12px;color:#6b5d44">누르면 다음 전투 선두</span></h3>${perksHtml()}${partyHtml()}<button class="pb dk nt" id="pBack" style="width:100%">돌아가기</button>`, true);
     $('pBack').onclick = () => showRewards(false);
-    $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = () => { const i = +b.dataset.i; if (run.party[i].hp <= 0) return toast('기절한 동료는 선두가 될 수 없어요', true); run.active = i; SFX.play('select'); toast(`${josa(E.formOf(run.party[i]).name, '이', '가')} 선두!`); showRewards(false); });
+    $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = () => { const i = +b.dataset.i; if (run.party[i].hp <= 0) return toast('기절한 동료는 선두가 될 수 없어요', true); E.setLead(run, i); SFX.play('select'); toast(`${josa(E.formOf(run.party[i]).name, '이', '가')} 선두!`); showRewards(false); });
   };
   $('rSkip').onclick = () => { afterReward(null); nextWave(); };
 }
@@ -1399,9 +1402,8 @@ function pickTarget(id, isReward, price) {
   $('pBack').onclick = () => { SFX.play('back'); showRewards(false); };
   $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = async () => {
     const i = +b.dataset.i;
-    const r = E.applyItem(run, id, i);
+    const r = price ? E.buy(run, id, i) : E.applyItem(run, id, i);   // 상점에서 산 것은 돈까지 엔진이 (행동 기록에 남게)
     if (typeof r === 'string') return toast(r, true);
-    if (price) run.money -= price;
     SFX.play(['potion', 'gpotion', 'spotion', 'revive'].includes(id) ? 'heal' : ITEMS[id].held ? 'buff' : 'select');
     renderHud(); closeSheet();
     if (r.length) await playEvents(r);
@@ -1825,12 +1827,18 @@ function openAbout() {
     <div class="bkSum"><b>도트로그</b> ${GAME_VER}<br>만든 곳: ${esc(STORE_INFO.dev)}<br>이 게임은 인터넷 없이 이 기기 안에서만 돌아가고, 개인정보를 모으거나 보내지 않아요.</div>
     <p class="sNote" style="opacity:1">문제가 생기면 아래 '버그 신고 내용 복사'를 눌러 보내 주세요. 기기 정보와 최근 오류 기록만 담겨요 (이 기기에 남은 기록: 오류 ${n.error} · 값 고침 ${n.bug} · 조작 감지 ${n.tamper}).</p>
     <div class="bkRow"><button class="pb nt" id="abCopy">버그 신고 내용 복사</button>${STORE_INFO.mail ? '<button class="pb nt" id="abMail">메일 보내기</button>' : ''}</div>
+    <button class="pb nt" id="abRec" style="width:100%;margin-top:8px">판 행동 기록 복사 (버그 재현용)</button>
     <div class="bkRow" style="margin-top:8px"><button class="pb nt" id="abPriv">개인정보 처리방침</button><button class="pb nt" id="abLic">글꼴·라이선스</button></div>
     <div id="abMore"></div>
     <button class="pb dk nt" id="pClose" style="width:100%;margin-top:8px">닫기</button>`);
   $('pClose').onclick = () => { SFX.play('back'); openSettings(false); };
   $('abCopy').onclick = async () => toast((await DotSafe.copyText(bugReport())) ? '복사했어요. 메일이나 메시지에 붙여 보내 주세요' : '복사하지 못했어요', false);
   if (STORE_INFO.mail) $('abMail').onclick = () => { location.href = `mailto:${STORE_INFO.mail}?subject=${encodeURIComponent('도트로그 ' + GAME_VER + ' 문의')}&body=${encodeURIComponent(bugReport().slice(0, 1800))}`; };
+  $('abRec').onclick = async () => {
+    let c = null; try { c = await DotSafe.replayCode(); } catch (e) {}
+    if (!c) return toast('기록된 판이 없어요 (이번 버전부터 시작한 판만 기록돼요)', true);
+    toast((await DotSafe.copyText(c)) ? '판 기록을 복사했어요. 버그 신고와 같이 보내 주세요' : '복사하지 못했어요', false);
+  };
   $('abPriv').onclick = () => { window.open(STORE_INFO.privacy, '_blank', 'noopener'); };
   $('abLic').onclick = () => {
     $('abMore').innerHTML = `<div class="bkSum">글꼴 <b>Galmuri</b> © 이민서(quiple) — SIL Open Font License 1.1<br>(https://github.com/quiple/galmuri)<br>그림·소리·코드: ${esc(STORE_INFO.dev)}. 소리는 게임 안에서 바로 만들어요(외부 음원 없음).</div>`;
@@ -1862,4 +1870,4 @@ $('bHow').onclick = () => {
 };
 renderTitle();
 fitAll();
-if (DotSafe.testMode) window.__dot = { get run() { return run; }, gacha: { get anim() { return gAnim; }, finish: () => finishPull(), GT }, E, SFX, scene, openInfo, FORMS, LINES, fx: { fxCast, fxHit, fxStatus, fxBuff, fxHeal, fxFaint, dmgNum, anim, hitStop, shake, fxAdd, now, fxCastStatus, fxDebuff, fxVol, fxGuard, fxField, fxTime } };
+if (DotSafe.testMode) window.__dot = { get run() { return run; }, motion: { rigFor, rigMotion, rigIdle, playMotion, drawScene, IDLE_LEN, MOT, get stage() { return stageDim; }, now }, motionSeen: {}, gacha: { get anim() { return gAnim; }, finish: () => finishPull(), GT }, E, SFX, scene, openInfo, FORMS, LINES, fx: { fxCast, fxHit, fxStatus, fxBuff, fxHeal, fxFaint, dmgNum, anim, hitStop, shake, fxAdd, now, fxCastStatus, fxDebuff, fxVol, fxGuard, fxField, fxTime } };

@@ -58,17 +58,15 @@ const DotSafe = (() => {
   // 기록 모두 지우기: 백업 키·서명·사본까지 (오류 기록은 남김)
   function wipe() { try { const s = ls(), ks = []; for (let i = 0; i < s.length; i++) { const k = s.key(i); if (k && (k.startsWith(PRE) || k.startsWith('dotrogue-')) && k !== LOG) ks.push(k); } ks.forEach(k => s.removeItem(k)); } catch (e) {} }
 
-  // 지금 저장된 것 → 백업 코드
-  async function exportCode(ver) {
-    const d = {}; for (const k of keys()) d[k] = get(k);
-    const b = JSON.stringify({ v: 1, ver: ver || '', at: Date.now(), d }), raw = new TextEncoder().encode(JSON.stringify({ h: hash(b), b }));
-    if (typeof CompressionStream === 'function') { try { return MARK + '1.' + b64(await pipe(raw, new CompressionStream('deflate-raw'))); } catch (e) {} }
-    return MARK + '0.' + b64(raw);
+  // 값 → 글자 코드 ('표시1.' 압축 / '표시0.' 압축 못 하는 브라우저). 안에 확인값(h)이 있어서 잘리거나 바뀌면 못 풀어요
+  async function encode(mark, obj) {
+    const b = JSON.stringify(obj), raw = new TextEncoder().encode(JSON.stringify({ h: hash(b), b }));
+    if (typeof CompressionStream === 'function') { try { return mark + '1.' + b64(await pipe(raw, new CompressionStream('deflate-raw'))); } catch (e) {} }
+    return mark + '0.' + b64(raw);
   }
-  // 백업 코드 → { v, ver, at, d } (틀리면 한국어 설명이 담긴 오류)
-  async function readCode(code) {
-    const c = String(code || '').replace(/\s+/g, ''), m = /^DOTROGUE([01])\.([A-Za-z0-9_-]+)$/.exec(c);
-    if (!m) throw new Error(c ? '도트로그 백업 코드가 아니에요. DOTROGUE로 시작하는 코드를 통째로 붙여 넣어 주세요.' : '백업 코드를 붙여 넣어 주세요.');
+  async function decode(mark, code) {
+    const c = String(code || '').replace(/\s+/g, ''), m = new RegExp('^' + mark + '([01])\\.([A-Za-z0-9_-]+)$').exec(c);
+    if (!m) throw new Error(c ? `${mark}로 시작하는 코드를 통째로 붙여 넣어 주세요.` : '코드를 붙여 넣어 주세요.');
     let u; try { u = unb64(m[2]); } catch (e) { throw new Error(BAD); }
     if (m[1] === '1') {
       if (typeof DecompressionStream !== 'function') throw new Error('이 브라우저는 이 코드를 풀 수 없어요. 최신 크롬이나 사파리에서 불러와 주세요.');
@@ -76,7 +74,18 @@ const DotSafe = (() => {
     }
     let o; try { o = JSON.parse(new TextDecoder().decode(u)); } catch (e) { throw new Error(BAD); }
     if (!o || typeof o.b !== 'string' || hash(o.b) !== o.h) throw new Error(BAD);
-    const p = JSON.parse(o.b);
+    return JSON.parse(o.b);
+  }
+  // 지금 저장된 것 → 백업 코드
+  async function exportCode(ver) {
+    const d = {}; for (const k of keys()) d[k] = get(k);
+    return encode(MARK, { v: 1, ver: ver || '', at: Date.now(), d });
+  }
+  // 백업 코드 → { v, ver, at, d } (틀리면 한국어 설명이 담긴 오류)
+  async function readCode(code) {
+    const c = String(code || '').replace(/\s+/g, '');
+    if (!/^DOTROGUE[01]\./.test(c)) throw new Error(c ? '도트로그 백업 코드가 아니에요. DOTROGUE로 시작하는 코드를 통째로 붙여 넣어 주세요.' : '백업 코드를 붙여 넣어 주세요.');
+    const p = await decode(MARK, c);
     if (!p || p.v !== 1 || !p.d || typeof p.d !== 'object') throw new Error('알 수 없는 백업 형식이에요.');
     for (const k of Object.keys(p.d)) if (!k.startsWith(PRE) || typeof p.d[k] !== 'string') throw new Error('알 수 없는 백업 형식이에요.');
     return p;
@@ -90,6 +99,15 @@ const DotSafe = (() => {
   }
   const undoInfo = () => { try { const u = JSON.parse(get(UNDO)); return u && u.d ? u : null; } catch (e) { return null; } };
   function undo() { const u = undoInfo(); if (!u) return false; applyBackup({ d: u.d }); try { ls().removeItem(UNDO); } catch (e) {} return true; }
+
+  // 판 행동 기록 코드 (버그 재현·나중에 멀티 검증). 지금 하고 있는 판(S.live, 화면이 알려 줌)이 있으면 그것, 없으면 저장된 판
+  async function replayCode() {
+    let r = null; try { r = S.live && S.live(); } catch (e) {}
+    if (!r) { try { const o = JSON.parse(get(RUN) || 'null'); if (o && o.rec && o.recStart) r = { start: o.recStart, rec: o.rec, wave: o.wave, state: get(RUN) }; } catch (e) {} }
+    if (!r || !r.rec) return null;
+    return encode('DOTREPLAY', { v: 1, ver: S.ver, at: Date.now(), ...r });
+  }
+  const readReplay = code => decode('DOTREPLAY', code);
 
   // ---------- 오류 기록 · 오류 창 ----------
   const S = { ready: false, contAt: 0, shown: 0, count: 0, ver: '' };
@@ -135,7 +153,7 @@ const DotSafe = (() => {
       else if (a === 'prev') { try { put(RUN, get(PREV)); drop(PREV); } catch (e2) {} location.reload(); }
       else if (a === 'aside') { try { ls().setItem(ASIDE, get(RUN)); drop(RUN); } catch (e2) {} location.reload(); }
       else if (a === 'code') say((await copyText(await exportCode(S.ver))) ? '복사했어요' : '복사 못 했어요');
-      else if (a === 'log') say((await copyText(logText())) ? '복사했어요' : '복사 못 했어요');
+      else if (a === 'log') { let rc = null; try { rc = await replayCode(); } catch (e2) {} say((await copyText(logText() + (rc ? '\n\n[판 기록]\n' + rc : ''))) ? '복사했어요' : '복사 못 했어요'); }
     };
     document.body.appendChild(box);
   }
@@ -153,7 +171,7 @@ const DotSafe = (() => {
     window.addEventListener('error', ev => { if (ev.error || ev.message) onError(ev.message || ev.error, ev.error && ev.error.stack, ev.filename); });
     window.addEventListener('unhandledrejection', ev => { const r = ev.reason; if (r && /AbortError|NotAllowedError/.test(r.name || '')) return; onError(r && r.message ? r.message : r, r && r.stack); });
   }
-  return { exportCode, readCode, applyBackup, undoInfo, undo, copyText, logText, log, hash, S, put, drop, wipe, verify, note, sign, testMode, SIGNED,
-    set ready(v) { S.ready = !!v; }, get ready() { return S.ready; }, setVer: v => { S.ver = v; }, markContinue: () => { S.contAt = Date.now(); }, keys: { PREV, ASIDE, UNDO, LOG } };
+  return { encode, decode, replayCode, readReplay, exportCode, readCode, applyBackup, undoInfo, undo, copyText, logText, log, hash, S, put, drop, wipe, verify, note, sign, testMode, SIGNED,
+    set ready(v) { S.ready = !!v; }, get ready() { return S.ready; }, setVer: v => { S.ver = v; }, setLive: f => { S.live = f; }, markContinue: () => { S.contAt = Date.now(); }, keys: { PREV, ASIDE, UNDO, LOG } };
 })();
 if (typeof module !== 'undefined') module.exports = DotSafe;

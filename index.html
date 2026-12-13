@@ -634,17 +634,15 @@ const DotSafe = (() => {
   // 기록 모두 지우기: 백업 키·서명·사본까지 (오류 기록은 남김)
   function wipe() { try { const s = ls(), ks = []; for (let i = 0; i < s.length; i++) { const k = s.key(i); if (k && (k.startsWith(PRE) || k.startsWith('dotrogue-')) && k !== LOG) ks.push(k); } ks.forEach(k => s.removeItem(k)); } catch (e) {} }
 
-  // 지금 저장된 것 → 백업 코드
-  async function exportCode(ver) {
-    const d = {}; for (const k of keys()) d[k] = get(k);
-    const b = JSON.stringify({ v: 1, ver: ver || '', at: Date.now(), d }), raw = new TextEncoder().encode(JSON.stringify({ h: hash(b), b }));
-    if (typeof CompressionStream === 'function') { try { return MARK + '1.' + b64(await pipe(raw, new CompressionStream('deflate-raw'))); } catch (e) {} }
-    return MARK + '0.' + b64(raw);
+  // 값 → 글자 코드 ('표시1.' 압축 / '표시0.' 압축 못 하는 브라우저). 안에 확인값(h)이 있어서 잘리거나 바뀌면 못 풀어요
+  async function encode(mark, obj) {
+    const b = JSON.stringify(obj), raw = new TextEncoder().encode(JSON.stringify({ h: hash(b), b }));
+    if (typeof CompressionStream === 'function') { try { return mark + '1.' + b64(await pipe(raw, new CompressionStream('deflate-raw'))); } catch (e) {} }
+    return mark + '0.' + b64(raw);
   }
-  // 백업 코드 → { v, ver, at, d } (틀리면 한국어 설명이 담긴 오류)
-  async function readCode(code) {
-    const c = String(code || '').replace(/\s+/g, ''), m = /^DOTROGUE([01])\.([A-Za-z0-9_-]+)$/.exec(c);
-    if (!m) throw new Error(c ? '도트로그 백업 코드가 아니에요. DOTROGUE로 시작하는 코드를 통째로 붙여 넣어 주세요.' : '백업 코드를 붙여 넣어 주세요.');
+  async function decode(mark, code) {
+    const c = String(code || '').replace(/\s+/g, ''), m = new RegExp('^' + mark + '([01])\\.([A-Za-z0-9_-]+)$').exec(c);
+    if (!m) throw new Error(c ? `${mark}로 시작하는 코드를 통째로 붙여 넣어 주세요.` : '코드를 붙여 넣어 주세요.');
     let u; try { u = unb64(m[2]); } catch (e) { throw new Error(BAD); }
     if (m[1] === '1') {
       if (typeof DecompressionStream !== 'function') throw new Error('이 브라우저는 이 코드를 풀 수 없어요. 최신 크롬이나 사파리에서 불러와 주세요.');
@@ -652,7 +650,18 @@ const DotSafe = (() => {
     }
     let o; try { o = JSON.parse(new TextDecoder().decode(u)); } catch (e) { throw new Error(BAD); }
     if (!o || typeof o.b !== 'string' || hash(o.b) !== o.h) throw new Error(BAD);
-    const p = JSON.parse(o.b);
+    return JSON.parse(o.b);
+  }
+  // 지금 저장된 것 → 백업 코드
+  async function exportCode(ver) {
+    const d = {}; for (const k of keys()) d[k] = get(k);
+    return encode(MARK, { v: 1, ver: ver || '', at: Date.now(), d });
+  }
+  // 백업 코드 → { v, ver, at, d } (틀리면 한국어 설명이 담긴 오류)
+  async function readCode(code) {
+    const c = String(code || '').replace(/\s+/g, '');
+    if (!/^DOTROGUE[01]\./.test(c)) throw new Error(c ? '도트로그 백업 코드가 아니에요. DOTROGUE로 시작하는 코드를 통째로 붙여 넣어 주세요.' : '백업 코드를 붙여 넣어 주세요.');
+    const p = await decode(MARK, c);
     if (!p || p.v !== 1 || !p.d || typeof p.d !== 'object') throw new Error('알 수 없는 백업 형식이에요.');
     for (const k of Object.keys(p.d)) if (!k.startsWith(PRE) || typeof p.d[k] !== 'string') throw new Error('알 수 없는 백업 형식이에요.');
     return p;
@@ -666,6 +675,15 @@ const DotSafe = (() => {
   }
   const undoInfo = () => { try { const u = JSON.parse(get(UNDO)); return u && u.d ? u : null; } catch (e) { return null; } };
   function undo() { const u = undoInfo(); if (!u) return false; applyBackup({ d: u.d }); try { ls().removeItem(UNDO); } catch (e) {} return true; }
+
+  // 판 행동 기록 코드 (버그 재현·나중에 멀티 검증). 지금 하고 있는 판(S.live, 화면이 알려 줌)이 있으면 그것, 없으면 저장된 판
+  async function replayCode() {
+    let r = null; try { r = S.live && S.live(); } catch (e) {}
+    if (!r) { try { const o = JSON.parse(get(RUN) || 'null'); if (o && o.rec && o.recStart) r = { start: o.recStart, rec: o.rec, wave: o.wave, state: get(RUN) }; } catch (e) {} }
+    if (!r || !r.rec) return null;
+    return encode('DOTREPLAY', { v: 1, ver: S.ver, at: Date.now(), ...r });
+  }
+  const readReplay = code => decode('DOTREPLAY', code);
 
   // ---------- 오류 기록 · 오류 창 ----------
   const S = { ready: false, contAt: 0, shown: 0, count: 0, ver: '' };
@@ -711,7 +729,7 @@ const DotSafe = (() => {
       else if (a === 'prev') { try { put(RUN, get(PREV)); drop(PREV); } catch (e2) {} location.reload(); }
       else if (a === 'aside') { try { ls().setItem(ASIDE, get(RUN)); drop(RUN); } catch (e2) {} location.reload(); }
       else if (a === 'code') say((await copyText(await exportCode(S.ver))) ? '복사했어요' : '복사 못 했어요');
-      else if (a === 'log') say((await copyText(logText())) ? '복사했어요' : '복사 못 했어요');
+      else if (a === 'log') { let rc = null; try { rc = await replayCode(); } catch (e2) {} say((await copyText(logText() + (rc ? '\n\n[판 기록]\n' + rc : ''))) ? '복사했어요' : '복사 못 했어요'); }
     };
     document.body.appendChild(box);
   }
@@ -729,8 +747,8 @@ const DotSafe = (() => {
     window.addEventListener('error', ev => { if (ev.error || ev.message) onError(ev.message || ev.error, ev.error && ev.error.stack, ev.filename); });
     window.addEventListener('unhandledrejection', ev => { const r = ev.reason; if (r && /AbortError|NotAllowedError/.test(r.name || '')) return; onError(r && r.message ? r.message : r, r && r.stack); });
   }
-  return { exportCode, readCode, applyBackup, undoInfo, undo, copyText, logText, log, hash, S, put, drop, wipe, verify, note, sign, testMode, SIGNED,
-    set ready(v) { S.ready = !!v; }, get ready() { return S.ready; }, setVer: v => { S.ver = v; }, markContinue: () => { S.contAt = Date.now(); }, keys: { PREV, ASIDE, UNDO, LOG } };
+  return { encode, decode, replayCode, readReplay, exportCode, readCode, applyBackup, undoInfo, undo, copyText, logText, log, hash, S, put, drop, wipe, verify, note, sign, testMode, SIGNED,
+    set ready(v) { S.ready = !!v; }, get ready() { return S.ready; }, setVer: v => { S.ver = v; }, setLive: f => { S.live = f; }, markContinue: () => { S.contAt = Date.now(); }, keys: { PREV, ASIDE, UNDO, LOG } };
 })();
 
 </script>
@@ -1943,12 +1961,15 @@ function wildForm(line, level) {
 
 // ---------- 런 ----------
 function newRun(lineIds, seed, mode = 'classic', opts = {}) {
-  const rng = mulberry32(seed || (Date.now() & 0xffffffff)), shinyPick = opts.shiny || [];   // shinyPick: 강화석으로 해방한 이로치를 켠 캐릭터
+  const sd = seed || (Date.now() & 0xffffffff), rng = mulberry32(sd), shinyPick = opts.shiny || [];
+  UID = 1;   // 캐릭터 번호(uid)는 판마다 1부터 (기술을 고를 때 씨앗으로도 써서, 다시 돌려도 같게)   // shinyPick: 강화석으로 해방한 이로치를 켠 캐릭터
   // 스타터는 진화가 있어도 늘 1단(stage 0) 모습으로 시작해요 (저장 번호가 바뀐 캐릭터는 '-0'이 1단이 아닐 수 있어서 stage로 찾아요)
   const party = lineIds.map(id => { const lucky = rng() < BAL.shinyRate; const m = newMon(D.LINES[id].forms.find(f => f.stage === 0).id, BAL.startLevel, { shiny: lucky || shinyPick.includes(id), seed: rng() }); m.trained = true; m.hp = maxHp(m); return m; });
   return { rng, seed, mode, wave: 0, party, active: 0, money: 100, bag: { cube: 5, gcube: 0, mcube: 0, map: 0 }, perks: {}, biome: 0, path: [0], nextBiome: null,
     rerolls: 0, enemy: [], ei: 0, kind: 'wild', stages: [{}, {}], log: [], over: false, won: false, caughtLines: [],
-    die: buildDie(rng), face: 0, fx: null, fxFree: 0, caughtQ: [], group: 0, chest: null, wagon: null };
+    die: buildDie(rng), face: 0, fx: null, fxFree: 0, caughtQ: [], group: 0, chest: null, wagon: null,
+    askLearn: !!opts.askLearn,   // 기술이 4개일 때 새 기술을 물어볼지 (화면은 늘 true, 봇은 자동)
+    recStart: { lineIds: lineIds.slice(), seed: sd, mode, opts: JSON.parse(JSON.stringify(opts)) }, rec: [], uidNext: UID };
 }
 // ---------- 16면 주사위 ----------
 // 판마다 32종 효과 중 좋음 8·나쁨 4·필드 4를 뽑아 1~16번 면에 배치
@@ -4025,6 +4046,75 @@ function applyItem(run, id, idx, slot, pick) {   // pick: 추억의 일기장으
   return ev;
 }
 
+// ---------- 화면에서 하던 판 바꾸기 (행동 기록에 남게 엔진으로 옮김) ----------
+// 다음 지역 정하기: 지도를 쓰면 1장 줄어요 (지름길 감각·자동 룰렛은 useMap=false)
+function chooseBiome(run, b, useMap) { if (useMap) run.bag.map = Math.max(0, run.bag.map - 1); run.nextBiome = b; }
+// 보상 다시 뽑기: 무료 리롤이 있으면 그걸, 없으면 돈. 다음에 genRewards 를 부르면 새 보상
+function reroll(run) {
+  if (run.fxFree > 0) { run.fxFree--; return true; }
+  const c = shopPrice(run, 'reroll'); if (run.money < c) return false;
+  run.money -= c; run.rerolls++; return true;
+}
+// 상점(보상 화면) 사기: 일반볼·구급 상자는 바로, 나머지는 대상(idx)에게. 못 쓰면 돈을 안 받아요
+function buy(run, id, idx) {
+  const pr = shopPrice(run, id);
+  if (run.money < pr) return '돈이 모자라요';
+  let r;
+  if (id === 'cube1') { run.bag.cube++; r = []; }
+  else if (id === 'firstaid') { if (!run.party.some(m => m.status)) return '상태이상인 동료가 없어요'; r = applyItem(run, 'firstaid', null); }
+  else r = applyItem(run, id, idx);
+  if (typeof r === 'string') return r;
+  run.money -= pr; return r;
+}
+// 다음 전투 선두 (기절한 동료는 안 됨)
+function setLead(run, i) { if (run.party[i] && run.party[i].hp > 0) run.active = i; }
+
+// ---------- 판 행동 기록 (다시 돌려 보기 · 버그 재현 · 나중에 멀티 서버 검증) ----------
+// 엔진은 판 주사위(run.rng)만 써서, 시작 정보(recStart)와 같은 순서의 호출이면 결과가 똑같아요.
+// 밖(화면·봇)에서 부르는 함수 중 판을 바꾸거나 주사위를 쓰는 것은 부를 때마다 run.rec 에 [이름, ...인자] 를 남겨요.
+// 화면은 판 값을 직접 고치지 말고 이 함수들만 불러야 기록이 맞아요 (화면 표시용 diceShown 은 예외, askLearn 은 시작 정보 opts 에 들어 있어요).
+const REC_FNS = ['startWave', 'act', 'addCaught', 'nextCatch', 'genRewards', 'applyItem', 'biomeOptions', 'pickBiome', 'scoutPick', 'chooseLearn', 'setControl',
+  'rewardDone', 'wagonBuy', 'openChest', 'chooseBiome', 'reroll', 'buy', 'setLead'];
+const REC_SKIP = new Set(['askLearn', 'diceShown', 'rec', 'recStart', 'log']);   // 같은지 비교할 때 빼는 것 (화면용·기록 자체·글 기록)
+let recDepth = 0;
+// 캐릭터 번호 세기는 판마다 따로 (여러 판을 번갈아 불러도 각 판 번호가 이어지게)
+function withUid(run, f) {
+  if (!run || run.uidNext == null || recDepth) return f();
+  UID = run.uidNext;
+  try { return f(); } finally { run.uidNext = UID; }
+}
+function recorded(name, fn) {
+  return function (run, ...args) {
+    if (run && Array.isArray(run.rec) && !recDepth) {
+      while (args.length && args[args.length - 1] === undefined) args.pop();
+      run.rec.push([name, ...JSON.parse(JSON.stringify(args.map(a => (a === undefined ? null : a))))]);
+    }
+    return withUid(run, () => { recDepth++; try { return fn(run, ...args); } finally { recDepth--; } });
+  };
+}
+// 시작 정보와 기록으로 판을 처음부터 다시 돌려요. upto: 앞에서 몇 개까지만
+function replayRun(start, rec, upto) {
+  const run = newRun(start.lineIds, start.seed, start.mode, start.opts);
+  run.rec = null;
+  const list = rec.slice(0, upto == null ? rec.length : upto);
+  list.forEach((r, i) => {
+    const f = REC_RAW[r[0]];
+    if (!f) throw new Error(`기록 ${i}: 모르는 행동 ${r[0]}`);
+    try { withUid(run, () => f(run, ...r.slice(1))); } catch (e) { e.message = `기록 ${i} (${r[0]}) 에서 오류: ${e.message}`; throw e; }
+  });
+  run.rec = list.slice(); run.recStart = start;
+  return run;
+}
+// 두 판이 같은지 (저장 모양으로 비교). 다르면 처음 다른 곳 이름
+function runDiff(a, b) {
+  const pa = JSON.parse(packRun(a)), pb = JSON.parse(packRun(b));
+  for (const k of new Set([...Object.keys(pa), ...Object.keys(pb)])) {
+    if (REC_SKIP.has(k)) continue;
+    if (JSON.stringify(pa[k]) !== JSON.stringify(pb[k])) return k;
+  }
+  return null;
+}
+
 // ---------- 판 저장 · 불러오기 ----------
 // 층을 시작하기 직전에 저장해요. 불러오면 같은 난수 상태에서 그 층을 다시 시작해요.
 const SAVE_VER = 2;
@@ -4070,15 +4160,20 @@ function unpackRun(str) {
   if (o.field === undefined) o.field = null; if (!o.warp) o.warp = 0;
   if (!o.fuse) o.fuse = [null, null]; if (!o.turret) o.turret = [null, null]; if (!o.btl) o.btl = {};
   if (o.pivot === undefined) o.pivot = null; if (o.queue === undefined) o.queue = null;
+  if (!Array.isArray(o.rec) || !o.recStart) { o.rec = null; o.recStart = null; }   // 기록이 생기기 전 저장: 기록 없이 이어가요
   o.rng = mulberry32(o.rngState); delete o.rngState; delete o.saveV;
   UID = Math.max(UID, ...mons.map(m => m.uid || 0)) + 1;
+  if (o.uidNext == null) o.uidNext = Math.max(0, ...mons.map(m => m.uid || 0)) + 1;
   return o;
 }
 
 const ENGINE = { BAL, packRun, unpackRun, mulberry32, newMon, maxHp, stat, formOf, learnset, pickMoves, nextForm, newRun, startWave, act, addCaught,
   genRewards, applyItem, shopPrice, rewardCount, tierOdds, effMult, rollDie, buildDie, curBiome, biomeOptions, pickBiome, isTransition, waveKind, alive, enemyMon, playerMon, checkEvolutions, typeMult: D.typeMult,
   movesOf, moveBlock, usableList, forcedMove, canSwitch, aiChoice, botAction, chooseLearn, setControl, gradeOK, typesOf, speedOf, effectsOf, estDamage, learnMove, recallMoves, moveKind, harmOf, josa, ro,
-  nextCatch, noteWhy, noteCompat, noteCands, pickNote, learnTypes, rewardDone, scoutPick, P1, P2, lineOf, onEnter, calcDamage, addStages, addVol, inflict, mapGim, slowFirst, legendsHere, allLegendReward, shinyRate, wagonPrice, wagonLeft, wagonCap, wagonBuy, wagonStock, itemAvailable, openChest, stoneYield, CHEST_NAMES };
+  nextCatch, noteWhy, noteCompat, noteCands, pickNote, learnTypes, rewardDone, scoutPick, P1, P2, lineOf, onEnter, calcDamage, addStages, addVol, inflict, mapGim, slowFirst, legendsHere, allLegendReward, shinyRate, wagonPrice, wagonLeft, wagonCap, wagonBuy, wagonStock, itemAvailable, openChest, stoneYield, CHEST_NAMES,
+  chooseBiome, reroll, buy, setLead, replayRun, runDiff, REC_FNS };
+const REC_RAW = {};
+for (const n of REC_FNS) { REC_RAW[n] = ENGINE[n]; ENGINE[n] = recorded(n, ENGINE[n]); }
 
 // ===== 값 검사: 버그·치트 감지와 자동 복구 =====
 // 저장된 기록(meta)과 판(run)에 있을 수 없는 값이 있으면 고치고, 무엇을 고쳤는지 돌려줘요.
@@ -7927,6 +8022,8 @@ $('startGrid').addEventListener('click', e => {
 const cv = $('cv'), cx = cv.getContext('2d', { alpha: false });
 const scene = { enemy: null, player: null, ev: true, pv: true, anims: [], fx: [], floats: [], cube: null, biome: 0, shake: null, flash: null, wipe: null, warn: null };
 let run = null, busy = false;
+// 오류 창·정보 창의 '판 기록'이 지금 하고 있는 판을 쓰게 (저장 전 행동까지 담겨서 버그 재현에 좋아요)
+DotSafe.setLive(() => (run && Array.isArray(run.rec) && run.recStart ? { start: run.recStart, rec: run.rec, wave: run.wave, state: E.packRun(run) } : null));
 // ---------- 판 이어하기: 층을 시작할 때마다 이 기기에 저장 ----------
 const RUN_KEY = 'dotrogue_run';
 // 새로 저장할 때 바로 전 층 저장은 한 칸 남겨 둬요(이어하기 직후 오류가 나면 오류 창에서 되돌릴 수 있게)
@@ -7988,6 +8085,7 @@ function playMotion(side, name, mana) {
   if (!M) return false;
   scene.motion = scene.motion || {};
   scene.motion[side] = { name, mana, form: formId, t0: now(), ms: M.ms, n: M.frames.length };
+  if (window.__dot) { const k = formId + ':' + name; window.__dot.motionSeen[k] = (window.__dot.motionSeen[k] || 0) + 1; }   // 자동 테스트: 실제 전투에서 나온 동작 세기
   return true;
 }
 // 싸울 캐릭터가 나오면 쉬는 틈에 대기·공격·맞기 프레임을 미리 만들어 둠 (처음 때릴 때 멈칫 없게)
@@ -8718,7 +8816,7 @@ function chooseNextBiome() {
       SFX.play('select');
       openSheet(scout ? `<h3>지름길 감각! 어디로 갈까?</h3><p>새싹 모험가가 지름길을 찾았어요. 지도 없이 다음 지역을 직접 골라요.</p><div class="opts">${opts.map(biomeOptHtml).join('')}</div>`
         : `<h3><img class="ico" alt="" src="${iconURL('map')}">지도를 펼쳤다! 어디로 갈까?</h3><p>지도 1장을 써서 다음 지역을 직접 골라요. (남은 지도 ${run.bag.map})</p><div class="opts">${opts.map(biomeOptHtml).join('')}</div>`, true);
-      $('sheet').querySelectorAll('.opt').forEach(b => b.onclick = () => { if (!scout) run.bag.map--; run.nextBiome = +b.dataset.b; SFX.play('select'); closeSheet(); res(); });
+      $('sheet').querySelectorAll('.opt').forEach(b => b.onclick = () => { E.chooseBiome(run, +b.dataset.b, !scout); SFX.play('select'); closeSheet(); res(); });
       return;
     }
     const chosen = E.pickBiome(run, opts), idx = opts.indexOf(chosen);
@@ -8730,7 +8828,7 @@ function chooseNextBiome() {
     const tick = () => {
       btns.forEach((b, i) => b.classList.toggle('hl', i === k % opts.length));
       SFX.play('blip');
-      if (k >= total) { btns[idx].classList.remove('hl'); btns[idx].classList.add('win'); SFX.play(BIOMES[chosen].rare ? 'catch' : 'select'); run.nextBiome = chosen; setTimeout(() => { closeSheet(); res(); }, 800 / speed); return; }
+      if (k >= total) { btns[idx].classList.remove('hl'); btns[idx].classList.add('win'); SFX.play(BIOMES[chosen].rare ? 'catch' : 'select'); E.chooseBiome(run, chosen, false); setTimeout(() => { closeSheet(); res(); }, 800 / speed); return; }
       k++; setTimeout(tick, (70 + (k / Math.max(1, total)) ** 2 * 260) / speed);
     };
     setTimeout(tick, 300 / speed);
@@ -8741,8 +8839,8 @@ function chooseNextBiome() {
 async function beginRun() {
   clearRunSave();
   const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
-  run = E.newRun(picks.slice(), seed, meta.mode || 'classic', { shiny: picks.filter(shinyOn) });
-  run.askLearn = true;
+  run = E.newRun(picks.slice(), seed, meta.mode || 'classic', { shiny: picks.filter(shinyOn), askLearn: true });
+  run.recStart.ver = GAME_VER;   // 행동 기록: 어느 버전 규칙으로 한 판인지
   meta.runs++; saveMeta();
   show('sBattle'); SFX.play('select');
   await nextWave();
@@ -8752,7 +8850,7 @@ async function nextWave() {
   guardRun();
   saveRunNow();
   if (E.isTransition(run.wave + 1)) await chooseNextBiome();
-  if (E.playerMon(run).hp <= 0) run.active = run.party.findIndex(m => m.hp > 0);
+  if (E.playerMon(run).hp <= 0) E.setLead(run, run.party.findIndex(m => m.hp > 0));
   const evs = E.startWave(run);
   const newBiome = !meta.biomes.includes(run.biome);
   scene.biome = run.biome; addUniq(meta.biomes, run.biome);
@@ -8865,7 +8963,7 @@ function placeCatches(done) {
   $('pRelease').onclick = () => { E.addCaught(run, -1); placeCatches(done); };
   $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = () => {
     const i = +b.dataset.i; E.addCaught(run, i);
-    if (run.party[run.active].hp <= 0) run.active = run.party.findIndex(m => m.hp > 0);
+    if (run.party[run.active].hp <= 0) E.setLead(run, run.party.findIndex(m => m.hp > 0));
     placeCatches(done);
   });
 }
@@ -8888,18 +8986,18 @@ function showRewards(regen = true) {
     <div class="shopG">${SHOP.map(([id, nm]) => { const pr = E.shopPrice(run, id), need = id === 'revive' ? dead : ['potion', 'gpotion'].includes(id) ? hurt : true; return `<button class="pb nt sbuy ${need ? '' : 'dim'}" data-buy="${id}" ${run.money < pr ? 'disabled' : ''}><img class="pix" alt="" src="${iconURL(id === 'cube1' ? 'cube' : id)}"><span><b>${nm}</b><small>${pr}원</small></span></button>`; }).join('')}</div>
     <button class="pb dk nt" id="rSkip" style="width:100%;margin-top:6px">보상 없이 다음 웨이브</button>`, true);
   $('sheet').querySelectorAll('[data-r]').forEach(b => b.onclick = () => { SFX.play('select'); takeReward(rewards[+b.dataset.r]); });
-  $('rReroll').onclick = () => { if (free) run.fxFree--; else { run.money -= rc; run.rerolls++; } renderHud(); SFX.play('reroll'); showRewards(true); };
+  $('rReroll').onclick = () => { if (!E.reroll(run)) return toast('돈이 모자라요', true); renderHud(); SFX.play('reroll'); showRewards(true); };
   $('sheet').querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
     const id = b.dataset.buy, pr = E.shopPrice(run, id);
     if (run.money < pr) return toast('돈이 모자라요', true);
-    if (id === 'cube1') { run.money -= pr; run.bag.cube++; renderHud(); SFX.play('coin'); toast('일반볼 +1'); return showRewards(false); }
-    if (id === 'firstaid') { if (!run.party.some(m => m.status)) return toast('상태이상인 동료가 없어요', true); run.money -= pr; E.applyItem(run, 'firstaid', null); renderHud(); renderCard(0); SFX.play('heal'); toast('파티 전원의 상태이상을 고쳤어요'); return showRewards(false); }
+    if (id === 'cube1') { const r = E.buy(run, 'cube1'); if (typeof r === 'string') return toast(r, true); renderHud(); SFX.play('coin'); toast('일반볼 +1'); return showRewards(false); }
+    if (id === 'firstaid') { const r = E.buy(run, 'firstaid'); if (typeof r === 'string') return toast(r, true); renderHud(); renderCard(0); SFX.play('heal'); toast('파티 전원의 상태이상을 고쳤어요'); return showRewards(false); }
     pickTarget(id, false, pr);
   });
   $('rParty').onclick = () => {
     openSheet(`<h3>파티 <span style="font-size:12px;color:#6b5d44">누르면 다음 전투 선두</span></h3>${perksHtml()}${partyHtml()}<button class="pb dk nt" id="pBack" style="width:100%">돌아가기</button>`, true);
     $('pBack').onclick = () => showRewards(false);
-    $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = () => { const i = +b.dataset.i; if (run.party[i].hp <= 0) return toast('기절한 동료는 선두가 될 수 없어요', true); run.active = i; SFX.play('select'); toast(`${josa(E.formOf(run.party[i]).name, '이', '가')} 선두!`); showRewards(false); });
+    $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = () => { const i = +b.dataset.i; if (run.party[i].hp <= 0) return toast('기절한 동료는 선두가 될 수 없어요', true); E.setLead(run, i); SFX.play('select'); toast(`${josa(E.formOf(run.party[i]).name, '이', '가')} 선두!`); showRewards(false); });
   };
   $('rSkip').onclick = () => { afterReward(null); nextWave(); };
 }
@@ -8980,9 +9078,8 @@ function pickTarget(id, isReward, price) {
   $('pBack').onclick = () => { SFX.play('back'); showRewards(false); };
   $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = async () => {
     const i = +b.dataset.i;
-    const r = E.applyItem(run, id, i);
+    const r = price ? E.buy(run, id, i) : E.applyItem(run, id, i);   // 상점에서 산 것은 돈까지 엔진이 (행동 기록에 남게)
     if (typeof r === 'string') return toast(r, true);
-    if (price) run.money -= price;
     SFX.play(['potion', 'gpotion', 'spotion', 'revive'].includes(id) ? 'heal' : ITEMS[id].held ? 'buff' : 'select');
     renderHud(); closeSheet();
     if (r.length) await playEvents(r);
@@ -9406,12 +9503,18 @@ function openAbout() {
     <div class="bkSum"><b>도트로그</b> ${GAME_VER}<br>만든 곳: ${esc(STORE_INFO.dev)}<br>이 게임은 인터넷 없이 이 기기 안에서만 돌아가고, 개인정보를 모으거나 보내지 않아요.</div>
     <p class="sNote" style="opacity:1">문제가 생기면 아래 '버그 신고 내용 복사'를 눌러 보내 주세요. 기기 정보와 최근 오류 기록만 담겨요 (이 기기에 남은 기록: 오류 ${n.error} · 값 고침 ${n.bug} · 조작 감지 ${n.tamper}).</p>
     <div class="bkRow"><button class="pb nt" id="abCopy">버그 신고 내용 복사</button>${STORE_INFO.mail ? '<button class="pb nt" id="abMail">메일 보내기</button>' : ''}</div>
+    <button class="pb nt" id="abRec" style="width:100%;margin-top:8px">판 행동 기록 복사 (버그 재현용)</button>
     <div class="bkRow" style="margin-top:8px"><button class="pb nt" id="abPriv">개인정보 처리방침</button><button class="pb nt" id="abLic">글꼴·라이선스</button></div>
     <div id="abMore"></div>
     <button class="pb dk nt" id="pClose" style="width:100%;margin-top:8px">닫기</button>`);
   $('pClose').onclick = () => { SFX.play('back'); openSettings(false); };
   $('abCopy').onclick = async () => toast((await DotSafe.copyText(bugReport())) ? '복사했어요. 메일이나 메시지에 붙여 보내 주세요' : '복사하지 못했어요', false);
   if (STORE_INFO.mail) $('abMail').onclick = () => { location.href = `mailto:${STORE_INFO.mail}?subject=${encodeURIComponent('도트로그 ' + GAME_VER + ' 문의')}&body=${encodeURIComponent(bugReport().slice(0, 1800))}`; };
+  $('abRec').onclick = async () => {
+    let c = null; try { c = await DotSafe.replayCode(); } catch (e) {}
+    if (!c) return toast('기록된 판이 없어요 (이번 버전부터 시작한 판만 기록돼요)', true);
+    toast((await DotSafe.copyText(c)) ? '판 기록을 복사했어요. 버그 신고와 같이 보내 주세요' : '복사하지 못했어요', false);
+  };
   $('abPriv').onclick = () => { window.open(STORE_INFO.privacy, '_blank', 'noopener'); };
   $('abLic').onclick = () => {
     $('abMore').innerHTML = `<div class="bkSum">글꼴 <b>Galmuri</b> © 이민서(quiple) — SIL Open Font License 1.1<br>(https://github.com/quiple/galmuri)<br>그림·소리·코드: ${esc(STORE_INFO.dev)}. 소리는 게임 안에서 바로 만들어요(외부 음원 없음).</div>`;
@@ -9443,7 +9546,7 @@ $('bHow').onclick = () => {
 };
 renderTitle();
 fitAll();
-if (DotSafe.testMode) window.__dot = { get run() { return run; }, gacha: { get anim() { return gAnim; }, finish: () => finishPull(), GT }, E, SFX, scene, openInfo, FORMS, LINES, fx: { fxCast, fxHit, fxStatus, fxBuff, fxHeal, fxFaint, dmgNum, anim, hitStop, shake, fxAdd, now, fxCastStatus, fxDebuff, fxVol, fxGuard, fxField, fxTime } };
+if (DotSafe.testMode) window.__dot = { get run() { return run; }, motion: { rigFor, rigMotion, rigIdle, playMotion, drawScene, IDLE_LEN, MOT, get stage() { return stageDim; }, now }, motionSeen: {}, gacha: { get anim() { return gAnim; }, finish: () => finishPull(), GT }, E, SFX, scene, openInfo, FORMS, LINES, fx: { fxCast, fxHit, fxStatus, fxBuff, fxHeal, fxFaint, dmgNum, anim, hitStop, shake, fxAdd, now, fxCastStatus, fxDebuff, fxVol, fxGuard, fxField, fxTime } };
 
 // ===== 16면 주사위 =====
 // 실제 d16처럼 둥글고 통통한 모양: 구 위에 고르게 퍼진 16개 방향(8쌍, 서로 반대편)마다 평면을 세워 깎은 다면체.

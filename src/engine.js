@@ -321,12 +321,15 @@ function wildForm(line, level) {
 
 // ---------- 런 ----------
 function newRun(lineIds, seed, mode = 'classic', opts = {}) {
-  const rng = mulberry32(seed || (Date.now() & 0xffffffff)), shinyPick = opts.shiny || [];   // shinyPick: 강화석으로 해방한 이로치를 켠 캐릭터
+  const sd = seed || (Date.now() & 0xffffffff), rng = mulberry32(sd), shinyPick = opts.shiny || [];
+  UID = 1;   // 캐릭터 번호(uid)는 판마다 1부터 (기술을 고를 때 씨앗으로도 써서, 다시 돌려도 같게)   // shinyPick: 강화석으로 해방한 이로치를 켠 캐릭터
   // 스타터는 진화가 있어도 늘 1단(stage 0) 모습으로 시작해요 (저장 번호가 바뀐 캐릭터는 '-0'이 1단이 아닐 수 있어서 stage로 찾아요)
   const party = lineIds.map(id => { const lucky = rng() < BAL.shinyRate; const m = newMon(D.LINES[id].forms.find(f => f.stage === 0).id, BAL.startLevel, { shiny: lucky || shinyPick.includes(id), seed: rng() }); m.trained = true; m.hp = maxHp(m); return m; });
   return { rng, seed, mode, wave: 0, party, active: 0, money: 100, bag: { cube: 5, gcube: 0, mcube: 0, map: 0 }, perks: {}, biome: 0, path: [0], nextBiome: null,
     rerolls: 0, enemy: [], ei: 0, kind: 'wild', stages: [{}, {}], log: [], over: false, won: false, caughtLines: [],
-    die: buildDie(rng), face: 0, fx: null, fxFree: 0, caughtQ: [], group: 0, chest: null, wagon: null };
+    die: buildDie(rng), face: 0, fx: null, fxFree: 0, caughtQ: [], group: 0, chest: null, wagon: null,
+    askLearn: !!opts.askLearn,   // 기술이 4개일 때 새 기술을 물어볼지 (화면은 늘 true, 봇은 자동)
+    recStart: { lineIds: lineIds.slice(), seed: sd, mode, opts: JSON.parse(JSON.stringify(opts)) }, rec: [], uidNext: UID };
 }
 // ---------- 16면 주사위 ----------
 // 판마다 32종 효과 중 좋음 8·나쁨 4·필드 4를 뽑아 1~16번 면에 배치
@@ -2403,6 +2406,75 @@ function applyItem(run, id, idx, slot, pick) {   // pick: 추억의 일기장으
   return ev;
 }
 
+// ---------- 화면에서 하던 판 바꾸기 (행동 기록에 남게 엔진으로 옮김) ----------
+// 다음 지역 정하기: 지도를 쓰면 1장 줄어요 (지름길 감각·자동 룰렛은 useMap=false)
+function chooseBiome(run, b, useMap) { if (useMap) run.bag.map = Math.max(0, run.bag.map - 1); run.nextBiome = b; }
+// 보상 다시 뽑기: 무료 리롤이 있으면 그걸, 없으면 돈. 다음에 genRewards 를 부르면 새 보상
+function reroll(run) {
+  if (run.fxFree > 0) { run.fxFree--; return true; }
+  const c = shopPrice(run, 'reroll'); if (run.money < c) return false;
+  run.money -= c; run.rerolls++; return true;
+}
+// 상점(보상 화면) 사기: 일반볼·구급 상자는 바로, 나머지는 대상(idx)에게. 못 쓰면 돈을 안 받아요
+function buy(run, id, idx) {
+  const pr = shopPrice(run, id);
+  if (run.money < pr) return '돈이 모자라요';
+  let r;
+  if (id === 'cube1') { run.bag.cube++; r = []; }
+  else if (id === 'firstaid') { if (!run.party.some(m => m.status)) return '상태이상인 동료가 없어요'; r = applyItem(run, 'firstaid', null); }
+  else r = applyItem(run, id, idx);
+  if (typeof r === 'string') return r;
+  run.money -= pr; return r;
+}
+// 다음 전투 선두 (기절한 동료는 안 됨)
+function setLead(run, i) { if (run.party[i] && run.party[i].hp > 0) run.active = i; }
+
+// ---------- 판 행동 기록 (다시 돌려 보기 · 버그 재현 · 나중에 멀티 서버 검증) ----------
+// 엔진은 판 주사위(run.rng)만 써서, 시작 정보(recStart)와 같은 순서의 호출이면 결과가 똑같아요.
+// 밖(화면·봇)에서 부르는 함수 중 판을 바꾸거나 주사위를 쓰는 것은 부를 때마다 run.rec 에 [이름, ...인자] 를 남겨요.
+// 화면은 판 값을 직접 고치지 말고 이 함수들만 불러야 기록이 맞아요 (화면 표시용 diceShown 은 예외, askLearn 은 시작 정보 opts 에 들어 있어요).
+const REC_FNS = ['startWave', 'act', 'addCaught', 'nextCatch', 'genRewards', 'applyItem', 'biomeOptions', 'pickBiome', 'scoutPick', 'chooseLearn', 'setControl',
+  'rewardDone', 'wagonBuy', 'openChest', 'chooseBiome', 'reroll', 'buy', 'setLead'];
+const REC_SKIP = new Set(['askLearn', 'diceShown', 'rec', 'recStart', 'log']);   // 같은지 비교할 때 빼는 것 (화면용·기록 자체·글 기록)
+let recDepth = 0;
+// 캐릭터 번호 세기는 판마다 따로 (여러 판을 번갈아 불러도 각 판 번호가 이어지게)
+function withUid(run, f) {
+  if (!run || run.uidNext == null || recDepth) return f();
+  UID = run.uidNext;
+  try { return f(); } finally { run.uidNext = UID; }
+}
+function recorded(name, fn) {
+  return function (run, ...args) {
+    if (run && Array.isArray(run.rec) && !recDepth) {
+      while (args.length && args[args.length - 1] === undefined) args.pop();
+      run.rec.push([name, ...JSON.parse(JSON.stringify(args.map(a => (a === undefined ? null : a))))]);
+    }
+    return withUid(run, () => { recDepth++; try { return fn(run, ...args); } finally { recDepth--; } });
+  };
+}
+// 시작 정보와 기록으로 판을 처음부터 다시 돌려요. upto: 앞에서 몇 개까지만
+function replayRun(start, rec, upto) {
+  const run = newRun(start.lineIds, start.seed, start.mode, start.opts);
+  run.rec = null;
+  const list = rec.slice(0, upto == null ? rec.length : upto);
+  list.forEach((r, i) => {
+    const f = REC_RAW[r[0]];
+    if (!f) throw new Error(`기록 ${i}: 모르는 행동 ${r[0]}`);
+    try { withUid(run, () => f(run, ...r.slice(1))); } catch (e) { e.message = `기록 ${i} (${r[0]}) 에서 오류: ${e.message}`; throw e; }
+  });
+  run.rec = list.slice(); run.recStart = start;
+  return run;
+}
+// 두 판이 같은지 (저장 모양으로 비교). 다르면 처음 다른 곳 이름
+function runDiff(a, b) {
+  const pa = JSON.parse(packRun(a)), pb = JSON.parse(packRun(b));
+  for (const k of new Set([...Object.keys(pa), ...Object.keys(pb)])) {
+    if (REC_SKIP.has(k)) continue;
+    if (JSON.stringify(pa[k]) !== JSON.stringify(pb[k])) return k;
+  }
+  return null;
+}
+
 // ---------- 판 저장 · 불러오기 ----------
 // 층을 시작하기 직전에 저장해요. 불러오면 같은 난수 상태에서 그 층을 다시 시작해요.
 const SAVE_VER = 2;
@@ -2448,13 +2520,18 @@ function unpackRun(str) {
   if (o.field === undefined) o.field = null; if (!o.warp) o.warp = 0;
   if (!o.fuse) o.fuse = [null, null]; if (!o.turret) o.turret = [null, null]; if (!o.btl) o.btl = {};
   if (o.pivot === undefined) o.pivot = null; if (o.queue === undefined) o.queue = null;
+  if (!Array.isArray(o.rec) || !o.recStart) { o.rec = null; o.recStart = null; }   // 기록이 생기기 전 저장: 기록 없이 이어가요
   o.rng = mulberry32(o.rngState); delete o.rngState; delete o.saveV;
   UID = Math.max(UID, ...mons.map(m => m.uid || 0)) + 1;
+  if (o.uidNext == null) o.uidNext = Math.max(0, ...mons.map(m => m.uid || 0)) + 1;
   return o;
 }
 
 const ENGINE = { BAL, packRun, unpackRun, mulberry32, newMon, maxHp, stat, formOf, learnset, pickMoves, nextForm, newRun, startWave, act, addCaught,
   genRewards, applyItem, shopPrice, rewardCount, tierOdds, effMult, rollDie, buildDie, curBiome, biomeOptions, pickBiome, isTransition, waveKind, alive, enemyMon, playerMon, checkEvolutions, typeMult: D.typeMult,
   movesOf, moveBlock, usableList, forcedMove, canSwitch, aiChoice, botAction, chooseLearn, setControl, gradeOK, typesOf, speedOf, effectsOf, estDamage, learnMove, recallMoves, moveKind, harmOf, josa, ro,
-  nextCatch, noteWhy, noteCompat, noteCands, pickNote, learnTypes, rewardDone, scoutPick, P1, P2, lineOf, onEnter, calcDamage, addStages, addVol, inflict, mapGim, slowFirst, legendsHere, allLegendReward, shinyRate, wagonPrice, wagonLeft, wagonCap, wagonBuy, wagonStock, itemAvailable, openChest, stoneYield, CHEST_NAMES };
+  nextCatch, noteWhy, noteCompat, noteCands, pickNote, learnTypes, rewardDone, scoutPick, P1, P2, lineOf, onEnter, calcDamage, addStages, addVol, inflict, mapGim, slowFirst, legendsHere, allLegendReward, shinyRate, wagonPrice, wagonLeft, wagonCap, wagonBuy, wagonStock, itemAvailable, openChest, stoneYield, CHEST_NAMES,
+  chooseBiome, reroll, buy, setLead, replayRun, runDiff, REC_FNS };
+const REC_RAW = {};
+for (const n of REC_FNS) { REC_RAW[n] = ENGINE[n]; ENGINE[n] = recorded(n, ENGINE[n]); }
 if (typeof module !== 'undefined') module.exports = ENGINE;

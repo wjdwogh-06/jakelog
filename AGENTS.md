@@ -75,7 +75,10 @@ node tests/moves.js          # 기술 243개 전투 검사, "no errors"
 node tests/features.js       # 특별 층·무리·기술 노트·강화석, "no errors"
 node tests/passives.js       # 패시브 166개 동작·전투, "no errors"
 node tests/safety.js         # 백업 코드·조작 감지·값 검사·무작위 판, "no errors"
+node tests/replay.js         # 판 행동 기록으로 다시 돌린 판이 똑같은지, "no errors"
 ```
+
+화면 코드(`src/ui.js` 등)는 **판(`run`) 값을 직접 바꾸지 말고 엔진 함수를 불러요.** 엔진의 `REC_FNS`에 든 함수 호출이 판 행동 기록으로 남고, 그 기록으로 판을 다시 돌릴 수 있어야 해요(버그 재현·멀티 검증). 새로 판을 바꾸는 기능을 넣으면 엔진에 함수를 만들고 `REC_FNS`에 이름을 넣어요. 전투 화면·동작을 건드렸다면 `python3 tests/motions.py`도 돌려요.
 
 저장·설정·오류 창·뒤로 가기를 건드렸다면 `tests/backup.py`, 앱 파일(manifest·sw·아이콘)을 건드렸다면 `tests/pwa.py`도 돌려요.
 
