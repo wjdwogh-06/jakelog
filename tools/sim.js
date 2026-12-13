@@ -47,7 +47,7 @@ function playRun(seed, starters, opts = {}) {
     if (run.over) break;
     // 보상: 간단한 휴리스틱
     const rw = E.genRewards(run);
-    const prio = ['fullheal', 'revive', 'spotion', 'stone', 'candybag', 'legend', 'ring', 'fang', 'candy', 'potion', 'gpotion', 'firstaid', 'salve', 'rest', 'cloak', 'feather', 'band', 'berry', 'book', 'charm', 'mcube', 'gcube3', 'cube5', 'coin', 'pouch'];
+    const prio = ['fullheal', 'revive', 'spotion', 'candybag', 'legend', 'ring', 'fang', 'candy', 'potion', 'gpotion', 'firstaid', 'salve', 'rest', 'cloak', 'feather', 'band', 'berry', 'bshield', 'knuckle', 'charm', 'mcube', 'gcube3', 'cube5', 'coin', 'pouch'];
     rw.sort((a, b) => prio.indexOf(a) - prio.indexOf(b));
     for (const id of rw) {
       // 대상: 가장 약한 동료(회복류) 또는 활성 몬스터

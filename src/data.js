@@ -220,15 +220,14 @@ const ITEMS = {
   cube5:    { name: '일반볼 ×5',     tier: 0, target: false, desc: '야생 몬스터를 잡는다 (포획률 1배)' },
   rest:     { name: '낮잠',          tier: 0, target: false, desc: '파티 전원 체력 25% 회복' },
   pouch:    { name: '돈주머니',       tier: 0, target: false, desc: '돈을 조금 얻는다' },
-  ring:     { name: '공격반지',       tier: 0, target: true, held: 5, desc: '지닌 도구: 공격 +10% (최대 5중첩)' },
-  cloak:    { name: '방어망토',       tier: 0, target: true, held: 5, desc: '지닌 도구: 방어 +10% (최대 5중첩)' },
-  feather:  { name: '신속깃털',       tier: 0, target: true, held: 5, desc: '지닌 도구: 속도 +10% (최대 5중첩)' },
-  coin:     { name: '황금동전',       tier: 0, target: true, held: 3, desc: '지닌 도구: 승리 돈 +25% (최대 3중첩)' },
+  ring:     { name: '공격반지',       tier: 0, target: true, held: 10, desc: '지닌 도구: 공격 +5% (최대 10중첩)' },
+  cloak:    { name: '방어망토',       tier: 0, target: true, held: 10, desc: '지닌 도구: 방어 +5% (최대 10중첩)' },
+  feather:  { name: '신속깃털',       tier: 0, target: true, held: 10, desc: '지닌 도구: 속도 +5% (최대 10중첩)' },
+  coin:     { name: '황금동전',       tier: 0, target: true, held: 3, desc: '지닌 도구: 승리 돈 +15% (파티 합쳐 3개까지)' },
   glasses:  { name: '급소 안경',      tier: 0, target: true, held: 3, mine: 1, desc: '지닌 도구: 급소 확률 +8% (최대 3중첩)' },
   piggy1:   { name: '동전 저금통',    tier: 0, target: false, party: 1, desc: '이자: 전투가 끝날 때마다 가진 돈의 5% (한 판에 1번만 등장)' },
-  salve:    { name: '만능 연고',      tier: 0, target: true,  desc: '한 명의 상태이상(독·화상·마비·잠듦)을 고친다' },
+  salve:    { name: '만능 연고',      tier: 0, target: true,  desc: '한 명의 상태이상을 모두 고친다' },
   firstaid: { name: '구급 상자',      tier: 0, target: false, desc: '파티 전원의 상태이상을 고친다' },
-  freeroll: { name: '무료 리롤권',    tier: 0, target: false, mine: 1, desc: '보상 리롤 1번 공짜 (모아둘 수 있음)' },
   ticket1:  { name: '뽑기 1회권',     tier: 0, target: false, desc: '타이틀의 뽑기에서 1번 뽑는다 (바로 보관함에 저장)' },
   // ----- 에픽 -----
   tstone:   { name: '속성 강화석',    tier: 1, target: true,  group: 1, desc: '지닌 도구: 해당 속성 기술 피해 1.5배' },
@@ -240,35 +239,34 @@ const ITEMS = {
   sneaker:  { name: '날쌘 운동화',    tier: 1, target: true, held: 5, desc: '지닌 도구: 선제공격 확률 +20% (최대 5중첩)' },
   gcube3:   { name: '에픽볼 ×3',     tier: 1, target: false, desc: '포획률 2배' },
   candybag: { name: '성장 젤리 봉지',  tier: 1, target: true,  desc: '레벨 +3' },
-  stone:    { name: '진화석',         tier: 1, target: true,  desc: '즉시 다음 단계로 진화' },
-  book:     { name: '비전서',         tier: 1, target: true,  desc: '자기 속성 기술 중 지금 레벨로 쓸 수 있는 가장 좋은 기술을 배운다' },
   fang:     { name: '흡혈이빨',       tier: 1, target: true, held: 5, desc: '지닌 도구: 입힌 피해의 10%만큼 회복 (최대 5중첩, 중첩당 +10%)' },
   berry:    { name: '생명열매',       tier: 1, target: true, held: 2, desc: '지닌 도구: 체력 절반 이하에서 25% 회복, 전투당 1회' },
   map:      { name: '지도',           tier: 1, target: false, desc: '다음 지역으로 갈 때 갈 곳을 직접 고른다' },
   thorn:    { name: '가시 조끼',      tier: 1, target: true, held: 3, mine: 1, desc: '지닌 도구: 받은 피해의 15%를 때린 상대에게 되돌림 (최대 3중첩)' },
   echo:     { name: '메아리 장갑',    tier: 1, target: true, held: 2, mine: 1, desc: '지닌 도구: 공격 후 25% 확률로 절반 위력 추가타 (최대 2중첩)' },
-  piggy2:   { name: '적금 통장',      tier: 1, target: false, party: 1, desc: '이자: 전투가 끝날 때마다 가진 돈의 10% (한 판에 1번만 등장)' },
   clover:   { name: '행운의 네잎클로버', tier: 1, target: false, party: 5, desc: '보상에서 레전더리가 나올 확률 +0.2%p (최대 5중첩)' },
   coupon:   { name: '할인 쿠폰',      tier: 1, target: false, party: 2, mine: 1, desc: '파티 효과: 상점·리롤 가격 20% 할인 (최대 2중첩)' },
   ticket5:  { name: '뽑기 5회권',     tier: 1, target: false, desc: '타이틀의 뽑기에서 5번 뽑는다 (바로 보관함에 저장)' },
+  bshield:  { name: '용사의 방패',    tier: 1, target: true, held: 3, desc: '지닌 도구: 보스에게 받는 피해 5% 감소 (최대 3중첩)' },
   // ----- 레전더리 -----
   mcube:    { name: '레전더리볼',      tier: 2, target: false, desc: '99% 확률로 잡는다 (보스 제외)' },
   lunch:    { name: '따뜻한 도시락',   tier: 2, target: false, party: 3, desc: '파티 효과: 전투가 끝날 때마다 전원 체력 10% 회복 (최대 3중첩)' },
   transcend:{ name: '초월자',         tier: 2, target: true, held: 1, desc: '지닌 도구: 어떤 공격을 맞아도 체력 1로 버팀, 전투당 1번' },
   expboost: { name: '경험치 부스터',   tier: 2, target: false, party: 10, desc: '파티 효과: 전투 경험치 +10% (최대 10중첩)' },
   legend:   { name: '전설의 왕관',     tier: 2, target: true, held: 1, desc: '지닌 도구: 모든 능력 +20%' },
-  piggy3:   { name: '황금 금고',      tier: 2, target: false, party: 1, desc: '이자: 전투가 끝날 때마다 가진 돈의 15% (한 판에 1번만 등장)' },
   basket:   { name: '보상 바구니',     tier: 2, target: false, party: 3, mine: 1, desc: '파티 효과: 보상 선택지 +1 (최대 3중첩, 최대 6개)' },
   ticket10: { name: '뽑기 10회권',    tier: 2, target: false, desc: '타이틀의 뽑기에서 10번 뽑는다 (바로 보관함에 저장)' },
+  knuckle:  { name: '황금 너클',      tier: 2, target: true, held: 5, desc: '지닌 도구: 이 동료가 입힌 피해의 50%만큼 돈을 번다 (최대 5중첩, 중첩당 +50%)' },
 };
 // 속성 강화석 6종 (보상 후보에는 '속성 강화석' 1칸으로 나오고 속성은 무작위)
 for (const t of ATK_TYPES) ITEMS['ts_' + t] = { name: `속성 강화석(${TYPES[t].name})`, tier: 1, target: true, held: 1, noPool: true, type: t, desc: `지닌 도구: ${TYPES[t].name} 기술 피해 1.5배` };
-// 기술 노트: 기술 등급 ↔ 보상 등급 (일반·고급 = 일반, 희귀 = 에픽, 영웅·전설 = 레전더리)
-const NOTE_TIER = { common: 0, uncommon: 0, rare: 1, epic: 2, legend: 2 };
-// 보상 풀에는 등급마다 '기술 노트' 하나씩 들어 있고, 뽑히면 파티가 지금 배울 수 있는 기술 하나로 바뀌어요 (w = 뽑힐 비중)
+// 기술 노트: 기술 등급 ↔ 보상 등급 (일반·고급 = 일반, 희귀·영웅 = 에픽, 전설 = 레전더리)
+const NOTE_TIER = { common: 0, uncommon: 0, rare: 1, epic: 1, legend: 2 };
+// 보상 풀에는 등급마다 '기술 노트' 하나씩 들어 있고, 뽑히면 파티가 지금 배울 수 있는 기술 하나로 무작위로 바뀌어요.
+// 보상 칸에 어떤 기술인지 바로 보여요 (w = 뽑힐 비중)
 ITEMS.note0 = { name: '기술 노트', tier: 0, target: true, note: 0, w: 2, desc: '일반·고급 기술 하나를 배운다' };
-ITEMS.note1 = { name: '기술 노트', tier: 1, target: true, note: 1, w: 2, desc: '희귀 기술 하나를 배운다' };
-ITEMS.note2 = { name: '기술 노트', tier: 2, target: true, note: 2, w: 1.5, desc: '영웅·전설 기술 하나를 배운다' };
+ITEMS.note1 = { name: '기술 노트', tier: 1, target: true, note: 1, w: 2, desc: '희귀·영웅 기술 하나를 배운다' };
+ITEMS.note2 = { name: '기술 노트', tier: 2, target: true, note: 2, w: 1.5, desc: '전설 기술 하나를 배운다' };
 for (const id of Object.keys(MOVE_DATA.MOVES)) {
   const mv = MOVE_DATA.MOVES[id]; if (mv.hidden) continue;
   ITEMS['tm_' + id] = { name: `기술 노트 · ${mv.name}`, tier: NOTE_TIER[mv.grade], target: true, noPool: true, move: id, desc: mv.desc };

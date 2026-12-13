@@ -28,6 +28,10 @@ const BAL = {
   chest: [[0.7, 5, 10], [0.25, 12, 20], [0.05, 35, 50]],
   // 야생 무리: 21층부터 야생 층의 5%. 마릿수 [수, 비중] — 보통 2마리, 7마리는 아주 드묾
   group: { from: 21, rate: 0.05, sizes: [[2, 62], [3, 22], [4, 9], [5, 4.5], [6, 2], [7, 0.5]], money: 0.6, bonusAt: 4 },
+  // 지닌 도구 수치 (설명은 src/data.js ITEMS의 desc와 같게)
+  // stat: 공격반지·방어망토·신속깃털 1개당 · coin: 황금동전 1개당 승리 돈(파티 합쳐 coinMax개까지)
+  // boss: 용사의 방패 1개당 보스에게 받는 피해 감소 · knuckle: 황금 너클 1개당 입힌 피해 → 돈
+  held: { stat: 0.05, coin: 0.15, coinMax: 3, boss: 0.05, knuckle: 0.5 },
 };
 
 function mulberry32(a) {
@@ -169,11 +173,11 @@ function moveValue(m, id) {
 }
 // 새 기술 배우기. 칸이 차 있으면: 화면이 물어보거나(run.askLearn) 가장 약한 기술을 잊어요
 // ---------- 기술 노트 ----------
-// 노트로 배울 수 있는 기술: 자기 속성 기술 + 노말 기술 (+ 원래 배우는 기술). 레벨·전설 제한은 noteWhy에서
+// 노트로 배울 수 있는 기술: 자기 속성 기술 + 그 캐릭터가 원래 배우는 기술(learnset)만. 레벨·전설 제한은 noteWhy에서
 function noteCompat(m, id) {
   const mv = MV(id), f = formOf(m);
   if (!mv || mv.hidden) return false;
-  if (mv.type === 'normal' || f.types.includes(mv.type)) return true;
+  if (f.types.includes(mv.type)) return true;
   return learnset(f).some(([, x]) => x === id);
 }
 function noteWhy(m, id) {   // 지금 못 배우면 이유, 배울 수 있으면 ''
@@ -233,7 +237,7 @@ function stat(m, key, stages) {
   if (m.bt && m.bt.trick && (key === 'atk' || key === 'def')) k = key === 'atk' ? 'def' : 'atk';
   let v = Math.floor(f.base[k] * 2 * m.level / 100) + 5;
   const bonus = { atk: 'ring', def: 'cloak', spd: 'feather' }[key];
-  v *= 1 + 0.1 * H(m, bonus) + 0.2 * H(m, 'legend');
+  v *= 1 + BAL.held.stat * H(m, bonus) + 0.2 * H(m, 'legend');
   if (m.boss) v *= 1.1;
   if (key === 'atk' && m.status === 'brn') v *= 0.7;
   if (key === 'spd' && m.status === 'par') v *= 0.5;
@@ -972,6 +976,7 @@ function hitOnce(run, s, me, foe, mv, ev, o, multi) {
 function dealHit(run, s, me, foe, mv, dmg, ev, o) {
   const ds = 1 - s, fb = bt(foe), fn = nameOf(run, ds, foe);
   let reflect = 0, soul = 0, sub = false;
+  if (me.boss && H(foe, 'bshield') && dmg > 0) dmg = Math.max(1, Math.floor(dmg * (1 - BAL.held.boss * H(foe, 'bshield'))));   // 용사의 방패
   if (!mv.pierce) {
     if (fb.mirrorSea) {
       if (me.boss) { reflect = Math.floor(dmg / 2); dmg -= reflect; } else { reflect = dmg; dmg = 0; }
@@ -994,11 +999,16 @@ function dealHit(run, s, me, foe, mv, dmg, ev, o) {
   }
   dmg = Math.max(0, Math.min(dmg, foe.hp));
   foe.hp -= dmg;
+  let loot = 0;
+  if (s === 0 && dmg > 0 && H(me, 'knuckle')) {   // 황금 너클: 실제로 깎은 체력만큼
+    loot = Math.floor(dmg * BAL.held.knuckle * H(me, 'knuckle'));
+    if (loot > 0) { run.money += loot; run.btl.loot = (run.btl.loot || 0) + loot; }
+  }
   fb.hitN = (fb.hitN || 0) + 1; fb.dmgIn = (fb.dmgIn || 0) + dmg;
   const p = bp(foe); p.hits = (p.hits || 0) + 1;
   if (fb.etch) fb.etch.sum += dmg;
   if (fb.bide) fb.bide.sum += dmg;
-  ev.push({ t: 'hit', side: ds, dmg, eff: o.eff, crit: o.crit, hp: foe.hp, max: maxHp(foe), multi: o.multi, sub, fixed: o.fixed });
+  ev.push({ t: 'hit', side: ds, dmg, eff: o.eff, crit: o.crit, hp: foe.hp, max: maxHp(foe), multi: o.multi, sub, fixed: o.fixed, loot });
   if (o.crit) msg(ev, '급소에 맞았다!');
   afterDamaged(run, ds, foe, ev, s);
   if (reflect > 0 && me.hp > 0) hurt(run, s, me, reflect, ev, 'self', `${josa(nameOf(run, s, me), '은', '는')} 되돌아온 피해를 받았다!`, ds);
@@ -1677,12 +1687,15 @@ function sendNextFoe(run, ev) {
   ev.push({ t: 'send', side: 1, text: run.group ? `무리에서 ${josa(formOf(ne).name, '이', '가')} 뛰쳐나왔다! (남은 ${left}마리)` : `${josa(run.trainer, '은', '는')} ${josa(formOf(ne).name, '을', '를')} 내보냈다!` });
   if (run.btl.trample) { const d = run.btl.trample; run.btl.trample = 0; hurt(run, 1, ne, d, ev, 'self', '넘친 번개가 다음 상대에게 꽂혔다!', 0); }
 }
+// 황금동전은 파티 합쳐 coinMax개까지만 효과가 있어요
+const coinCount = run => Math.min(BAL.held.coinMax, run.party.reduce((a, m) => a + (m.held.coin || 0), 0));
 function winBattle(run, ev) {
-  const coins = run.party.reduce((a, m) => a + (m.held.coin || 0), 0);
+  const coins = coinCount(run);
   const mult = { wild: 1 + BAL.group.money * Math.max(0, (run.group || 1) - 1), trainer: 2.5, boss: 3, final: 5 }[run.kind];
-  const money = fx(run, 'poor') ? 0 : Math.floor(BAL.money(run.wave) * mult * (1 + 0.25 * Math.min(3, coins)) * (fx(run, 'gold') ? 2 : 1) * (run.btl && run.btl.dare ? 2 : 1)) + ((run.btl && run.btl.payday) || 0);
+  const money = fx(run, 'poor') ? 0 : Math.floor(BAL.money(run.wave) * mult * (1 + BAL.held.coin * coins) * (fx(run, 'gold') ? 2 : 1) * (run.btl && run.btl.dare ? 2 : 1)) + ((run.btl && run.btl.payday) || 0);
   run.money += money;
   ev.push({ t: 'win', money, text: `승리! ${money}원을 얻었다.` });
+  if (run.btl && run.btl.loot) { msg(ev, `황금 너클로 이번 전투에서 ${run.btl.loot}원을 벌었다!`); run.btl.loot = 0; }
   battleEndPerks(run, ev);
   checkEvolutions(run, ev);
   run.battleOver = true;
@@ -1695,7 +1708,7 @@ function battleEndPerks(run, ev) {
     const a = playerMon(run);
     ev.push({ t: 'heal', side: 0, hp: Math.max(0, a.hp), max: maxHp(a), text: `따뜻한 도시락을 나눠 먹었다! (전원 체력 +${10 * P.lunch}%)` });
   }
-  const rate = 5 * (P.piggy1 || 0) + 10 * (P.piggy2 || 0) + 15 * (P.piggy3 || 0);
+  const rate = 5 * (P.piggy1 || 0);
   if (rate) {
     const cap = BAL.interestCap(run.wave), raw = Math.floor(run.money * rate / 100), it = Math.min(raw, cap);
     if (it > 0) { run.money += it; msg(ev, `이자 ${rate}% · ${it}원이 들어왔다!${raw > cap ? ' (한도)' : ''}`); }
@@ -1771,6 +1784,7 @@ function itemAvailable(run, id, taken = []) {
   if (it.note != null) return noteCands(run, it.note, taken).length > 0;
   if (it.party && (run.perks[id] || 0) >= it.party) return false;
   if (NEEDS[id] && !run.party.some(NEEDS[id])) return false;
+  if (id === 'coin' && run.party.reduce((a, m) => a + (m.held.coin || 0), 0) >= BAL.held.coinMax) return false;
   return true;
 }
 function genRewards(run) {
@@ -1813,11 +1827,10 @@ function wagonPrice(run, id) {
 function wagonCap(run, id) {
   const it = D.ITEMS[id];
   if (it.party) return Math.max(0, it.party - (run.perks[id] || 0));
+  if (id === 'coin') return Math.max(0, BAL.held.coinMax - run.party.reduce((a, m) => a + (m.held.coin || 0), 0));
   if (it.held) return run.party.reduce((a, m) => a + Math.max(0, it.held - (m.held[id] || 0)), 0);
   if (id.startsWith('tm_')) return run.party.filter(m => !noteWhy(m, id.slice(3))).length;
   if (NEEDS[id]) return it.target ? run.party.filter(NEEDS[id]).length : run.party.some(NEEDS[id]) ? 1 : 0;
-  if (id === 'stone') return run.party.filter(m => nextForm(m)).length;
-  if (id === 'book') return run.party.filter(m => bookMove(m)).length;
   return Infinity;
 }
 // 이번 방문에 더 살 수 있는 개수: 최대 9개와 겹치기 한도 중 작은 쪽
@@ -1851,12 +1864,6 @@ function stoneYield(formId, shiny, wave, first) {
   if (first) n += S.first;
   return n;
 }
-// 비전서: 자기 속성에서 지금 레벨로 쓸 수 있는 가장 좋은 기술
-function bookMove(m) {
-  const t = formOf(m).types[0];
-  return Object.keys(D.MOVES).filter(id => { const mv = MV(id); return !mv.hidden && mv.type === t && gradeOK(m, id) && !m.moves.includes(id); })
-    .sort((a, b) => D.GRADE_ORDER.indexOf(MV(b).grade) - D.GRADE_ORDER.indexOf(MV(a).grade) || moveValue(m, b) - moveValue(m, a))[0];
-}
 // 아이템 적용. 실패하면 사유 문자열 반환
 function applyItem(run, id, idx, slot) {
   const it = D.ITEMS[id], m = idx != null ? run.party[idx] : null, ev = [];
@@ -1866,7 +1873,6 @@ function applyItem(run, id, idx, slot) {
   if (id === 'gcube3') { run.bag.gcube += 3; return ev; }
   if (id === 'mcube') { run.bag.mcube += 1; return ev; }
   if (id === 'map') { run.bag.map += 1; return ev; }
-  if (id === 'freeroll') { run.perks.freeroll = (run.perks.freeroll || 0) + 1; return ev; }
   if (id.startsWith('ticket')) { const n = +id.slice(6); run.tickets = (run.tickets || 0) + n; ev.push({ t: 'ticket', id, n }); return ev; }
   if (id === 'firstaid') { for (const x of run.party) { x.status = null; x.sleep = 0; } return ev; }
   if (id === 'fullheal') { for (const x of run.party) if (x.hp > 0) x.hp = maxHp(x); return ev; }
@@ -1879,6 +1885,7 @@ function applyItem(run, id, idx, slot) {
   }
   if (!m) return '대상을 골라야 해요';
   if (it.held) {
+    if (id === 'coin' && wagonCap(run, 'coin') <= 0) return `황금동전은 파티 합쳐 ${BAL.held.coinMax}개까지예요`;
     if ((m.held[id] || 0) >= it.held) return '더 이상 겹칠 수 없어요';
     m.held[id] = (m.held[id] || 0) + 1; return ev;
   }
@@ -1894,12 +1901,6 @@ function applyItem(run, id, idx, slot) {
     for (let i = 0; i < (id === 'candy' ? 1 : 3); i++) gainXp(run, m, BAL.xpNeed(m.level) - m.xp, ev);
     checkEvolutions(run, ev); return ev;
   }
-  if (id === 'stone') {
-    if (!nextForm(m)) return '더 진화하지 않아요';
-    const from = formOf(m).name, fromId = m.formId, nf = evolve(m);
-    ev.push({ t: 'evolve', uid: m.uid, from: fromId, to: nf.id, text: `${josa(from, '은', '는')} ${ro(nf.name)} 진화했다!` });
-    return ev;
-  }
   if (id.startsWith('tm_')) {   // 기술 노트: slot = 잊을 기술 자리(기술이 4개일 때)
     const mv = id.slice(3), why = noteWhy(m, mv), nm = formOf(m).name;
     if (why) return why;
@@ -1908,13 +1909,6 @@ function applyItem(run, id, idx, slot) {
       const old = m.moves[slot]; m.moves[slot] = mv;
       ev.push({ t: 'learned', side: 0, text: `${josa(nm, '은', '는')} ${josa(MV(old).name, '을', '를')} 잊고 ${josa(MV(mv).name, '을', '를')} 배웠다!` });
     } else { m.moves.push(mv); ev.push({ t: 'learned', side: 0, text: `${josa(nm, '은', '는')} ${josa(MV(mv).name, '을', '를')} 배웠다!` }); }
-    return ev;
-  }
-  if (id === 'book') {
-    const t = bookMove(m);
-    if (!t) return '지금 배울 수 있는 기술이 없어요';
-    const r = learnMove(run, m, t, ev);
-    if (!r) return '배울 수 없어요';
     return ev;
   }
   return ev;
@@ -1945,6 +1939,10 @@ function unpackRun(str) {
   }
   for (const m of o.party) if (!m.grow) m.grow = {};
   if (!o.caughtQ) o.caughtQ = []; if (!o.group) o.group = 0; if (o.chest === undefined) o.chest = null; if (o.wagon === undefined) o.wagon = null;
+  // 없어진 보상(리롤권·적금 통장·황금 금고·진화석·비전서)을 지운 예전 저장
+  if (o.perks) for (const k of Object.keys(o.perks)) if (!D.ITEMS[k]) delete o.perks[k];
+  if (o.wagon && o.wagon.stock) o.wagon.stock = o.wagon.stock.filter(id => D.ITEMS[id]);
+  for (const m of o.party) for (const k of Object.keys(m.held || {})) if (!D.ITEMS[k]) delete m.held[k];
   // 예전 저장(형식 1)에는 새 전투 상태가 없어요
   if (!o.stages) o.stages = [{}, {}];
   if (o.field === undefined) o.field = null; if (!o.warp) o.warp = 0;
@@ -1957,6 +1955,6 @@ function unpackRun(str) {
 
 const ENGINE = { BAL, packRun, unpackRun, mulberry32, newMon, maxHp, stat, formOf, learnset, pickMoves, nextForm, newRun, startWave, act, addCaught,
   genRewards, applyItem, shopPrice, rewardCount, tierOdds, effMult, rollDie, buildDie, curBiome, biomeOptions, pickBiome, isTransition, waveKind, alive, enemyMon, playerMon, checkEvolutions, typeMult: D.typeMult,
-  movesOf, moveBlock, usableList, forcedMove, canSwitch, aiChoice, botAction, chooseLearn, setControl, gradeOK, typesOf, speedOf, effectsOf, estDamage, learnMove, bookMove, moveKind, harmOf, josa, ro,
+  movesOf, moveBlock, usableList, forcedMove, canSwitch, aiChoice, botAction, chooseLearn, setControl, gradeOK, typesOf, speedOf, effectsOf, estDamage, learnMove, moveKind, harmOf, josa, ro,
   nextCatch, noteWhy, noteCompat, noteCands, wagonPrice, wagonLeft, wagonCap, wagonBuy, openChest, stoneYield, CHEST_NAMES };
 if (typeof module !== 'undefined') module.exports = ENGINE;

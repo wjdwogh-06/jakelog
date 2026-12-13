@@ -244,6 +244,12 @@ function hitStop(ms) {
   if (r >= fz.to) { fz.acc += fz.to - fz.from; fz.from = r; fz.to = r + ms; } else fz.to = Math.max(fz.to, r + ms);
 }
 function anim(side, type, dur) { scene.anims.push({ side, type, t0: now(), dur: dur / speed }); }
+// 황금 너클: 맞은 쪽에서 동전이 튀고 내 쪽에 +돈
+function lootPop(side, n) {
+  const P = target(side);
+  for (let i = 0; i < Math.min(8, 3 + Math.floor(n / 40)); i++) fxAdd({ kind: 'part', x: P.x + (Math.random() - 0.5) * 16, y: P.y, vx: (Math.random() - 0.5) * 110, vy: -60 - Math.random() * 90, g: 320, shape: 'coin', sz: 2, col: i % 3 ? '#f2c230' : '#fff0a0', delay: i * 10, dur: 700 });
+  floatText(1 - side, '+' + n + 'G', '#f2c230', -10); SFX.play('coin'); renderHud();
+}
 function floatText(side, text, color, dy = 0) { const p = L_()[side]; scene.floats.push({ x: p.x, y: p.y - 32 * p.s - 6 + dy, text, color, t0: now(), dur: 950 / speed }); }
 function shake(mag, dur, dir = 0) { if (!cfg.fx) return; scene.shake = { t0: now(), dur: dur / speed, mag, dir }; }
 function flash(col, dur) { if (!cfg.fx) return; scene.flash = { t0: now(), dur: dur / speed, col }; }
@@ -573,6 +579,7 @@ async function playEvents(evs) {
         if (ev.side === 0) fxAdd({ kind: 'tint', col: '#ff2a2a', a: big ? 0.2 : 0.1, dur: 280 });
         dmgNum(ev.side, ev.dmg, ev.eff, ev.crit);
         if (ev.crit) floatText(ev.side, 'CRIT!', '#ff8a5a', -18);
+        if (ev.loot) lootPop(ev.side, ev.loot);
         const stop = cfg.fx ? Math.round((ev.crit ? 150 : ev.eff > 1 ? 120 : tier === 3 ? 100 : ev.multi ? 35 : 55) / Math.sqrt(speed)) : 0;
         hitStop(stop); if (stop) await new Promise(r => setTimeout(r, stop));
         await tweenHp(ev.side, ev.hp); renderCard(ev.side); await wait(ev.multi ? 60 : 120); break;
@@ -1040,7 +1047,7 @@ function placeCatches(done) {
 let rewards = [];
 function showRewards(regen = true) {
   if (regen) { rewards = E.genRewards(run); if (rewards.some(id => ITEMS[id].tier >= 2)) setTimeout(() => SFX.play('level'), 200); }
-  const w = run.wave, free = (run.perks.freeroll || 0) + (run.fxFree || 0), rc = free ? 0 : E.shopPrice(run, 'reroll');
+  const w = run.wave, free = run.fxFree || 0, rc = free ? 0 : E.shopPrice(run, 'reroll');
   const SHOP = [['potion', '상처약'], ['gpotion', '좋은 상처약'], ['revive', '기상 알람'], ['salve', '만능 연고'], ['firstaid', '구급 상자'], ['cube1', '일반볼']];
   const hurt = run.party.some(m => m.hp > 0 && m.hp < E.maxHp(m)), dead = run.party.some(m => m.hp <= 0);
   openSheet(`<div class="rwHead"><b>웨이브 ${w} 클리어!</b><span class="row"><img class="ico" alt="" src="${iconURL('coin')}"><b style="font-size:15px">${run.money}</b></span></div>
@@ -1054,7 +1061,7 @@ function showRewards(regen = true) {
     <div class="shopG">${SHOP.map(([id, nm]) => { const pr = E.shopPrice(run, id), need = id === 'revive' ? dead : ['potion', 'gpotion'].includes(id) ? hurt : true; return `<button class="pb nt sbuy ${need ? '' : 'dim'}" data-buy="${id}" ${run.money < pr ? 'disabled' : ''}><img class="pix" alt="" src="${iconURL(id === 'cube1' ? 'cube' : id)}"><span><b>${nm}</b><small>${pr}원</small></span></button>`; }).join('')}</div>
     <button class="pb dk nt" id="rSkip" style="width:100%;margin-top:6px">보상 없이 다음 웨이브</button>`, true);
   $('sheet').querySelectorAll('[data-r]').forEach(b => b.onclick = () => { SFX.play('select'); takeReward(rewards[+b.dataset.r]); });
-  $('rReroll').onclick = () => { if (run.fxFree) run.fxFree--; else if (free) run.perks.freeroll--; else { run.money -= rc; run.rerolls++; } renderHud(); SFX.play('reroll'); showRewards(true); };
+  $('rReroll').onclick = () => { if (free) run.fxFree--; else { run.money -= rc; run.rerolls++; } renderHud(); SFX.play('reroll'); showRewards(true); };
   $('sheet').querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
     const id = b.dataset.buy, pr = E.shopPrice(run, id);
     if (run.money < pr) return toast('돈이 모자라요', true);
@@ -1308,7 +1315,7 @@ $('bHow').onclick = () => {
     <p>⑥ 지역은 10곳. 10웨이브마다 열린 길 중 하나로 이동해요. 길마다 열릴 확률이 다르고, ★희귀 지역에서만 나오는 캐릭터가 있어요. 희귀 보상 '지도'가 있으면 갈 곳을 직접 골라요. 웨이브 숫자를 누르면 지도를 볼 수 있어요.</p>
     <p>⑥-2 21층부터 가끔(야생 층의 5%) 야생 무리가 나와요. 보통 2마리, 아주 드물게 7마리까지! 앞의 하나를 잡거나 쓰러뜨리면 다음이 나오고, 이기면 돈을 더 받아요(4마리 이상이면 보상 칸 +1).</p>
     <p>⑥-3 아주 드물게 싸우지 않는 층이 나와요. 돼지마차 상점(0.1%): 모든 물건을 돈으로 팔지만 아주 비싸요(물건마다 한 번에 9개까지). 보물상자(0.5%): 나무·은·황금 상자에서 돈이 쏟아지고, 은·황금 상자는 그 층 보상도 좋아져요.</p>
-    <p>⑥-4 보상에 '기술 노트'가 나와요. 일반·고급 기술은 일반 보상, 희귀는 에픽, 영웅·전설은 레전더리 보상이에요. 파티가 지금 배울 수 있는 기술만 나오고, 기술이 4개면 잊을 기술을 골라요.</p>
+    <p>⑥-4 보상에 '기술 노트'가 나와요. 어떤 기술인지는 무작위지만 보상 칸에 바로 보여요. 일반·고급 기술은 일반 보상, 희귀·영웅은 에픽, 전설은 레전더리 보상이에요. 자기 속성 기술이나 그 캐릭터가 원래 배우는 기술만 배울 수 있고, 파티가 지금 배울 수 있는 기술만 나와요. 기술이 4개면 잊을 기술을 골라요.</p>
     <p>⑥-5 야생에서 잡을 때마다 그 캐릭터의 강화석이 쌓여요(판이 끝나도 남아요). 타이틀의 '강화석'에서 확인하고, 999개로 이로치(색이 다른 모습)를 해방하면 시작할 때 켜고 끌 수 있어요. 고유 패시브 해방은 곧 열려요.</p>
     <p>⑦ 전투 첫 턴의 교체는 공짜. 상성을 보고 선두를 바꾸세요.</p>
     <p>⑧ 대사창을 누르면 글이 바로 넘어가요. 속도 버튼으로 1~3배속. 설정에서 글자 속도·주사위 연출·진동도 바꿀 수 있어요.</p>

@@ -56,7 +56,7 @@ lm.level = 99; if (!E.noteWhy(lm, legendNote)) fail('전설 캐릭터가 아닌�
 
 // 3) 돼지마차: 9개 한도·겹치기 한도·못 쓰면 돈 안 받음·할인
 const wr = E.newRun([0, 1, 2], 7); wr.wave = 50; wr.money = 1e7; wr.party.forEach(m => m.hp = E.maxHp(m));
-wr.wagon = { bought: {}, stock: ['ring', 'lunch', 'potion', 'mcube', 'piggy1', 'coupon', 'ticket1', 'stone'] };
+wr.wagon = { bought: {}, stock: ['ring', 'lunch', 'potion', 'mcube', 'piggy1', 'coupon', 'ticket1', 'bshield', 'coin'] };
 for (let i = 0; i < 12; i++) E.wagonBuy(wr, 'ring', i % wr.party.length);
 if (wr.wagon.bought.ring !== 9) fail('공격반지 9개 한도 ' + wr.wagon.bought.ring);
 for (let i = 0; i < 5; i++) E.wagonBuy(wr, 'lunch');
@@ -87,6 +87,54 @@ if (E.stoneYield('0-0', true, 60, true) !== (3 + 2) * 5 + 10) fail('강화석: �
 const sr = E.newRun([0, 1, 2], 5, 'classic', { shiny: [1] });
 if (!sr.party[1].shiny || sr.party[0].shiny && sr.party[2].shiny) fail('이로치로 시작하기가 안 됨');
 try { JSON.parse(E.packRun(sr)); } catch (e) { fail('저장 안 됨 ' + e.message); }
+
+// 6) 보상 정리: 없앤 보상 · 기술 노트 규칙 · 능력치 도구 · 황금동전 · 용사의 방패 · 황금 너클
+for (const id of ['piggy2', 'piggy3', 'stone', 'book', 'freeroll']) if (D.ITEMS[id]) fail('없앤 보상이 남아 있음 ' + id);
+for (const id of Object.keys(D.MOVES)) {
+  const mv = D.MOVES[id]; if (mv.hidden) continue;
+  if ((D.NOTE_TIER[mv.grade] === 2) !== (mv.grade === 'legend')) fail('레전더리 노트에 전설 아닌 기술 ' + id);
+}
+for (const L of D.LINES) for (const f of L.forms) {
+  const m = E.newMon(f.id, 80), ls = E.learnset(f).map(x => x[1]);
+  for (const id of Object.keys(D.MOVES)) if (E.noteCompat(m, id) && !f.types.includes(D.MOVES[id].type) && !ls.includes(id)) fail(`자기 속성도 아니고 원래 배우는 기술도 아닌데 노트로 배움: ${f.name} ${id}`);
+}
+const xr = E.newRun([0, 1, 2], 77); xr.party.forEach(m => { m.level = 60; m.hp = E.maxHp(m); });
+for (let i = 0; i < 400; i++) for (const id of E.genRewards(xr)) if (id.startsWith('tm_') && D.ITEMS[id].tier === 2 && D.MOVES[id.slice(3)].grade !== 'legend') fail('레전더리 보상 노트가 전설 기술이 아님 ' + id);
+for (const [id, k] of [['ring', 'atk'], ['cloak', 'def'], ['feather', 'spd']]) {
+  const m = xr.party[0]; m.held = {}; const a0 = E.stat(m, k);
+  m.held[id] = 1; const a1 = E.stat(m, k); m.held = {};
+  if (Math.abs(a1 / a0 - 1.05) > 1e-9) fail(`${id} 1개 효과가 5%가 아님 (${a1 / a0})`);
+  if (D.ITEMS[id].held !== 10) fail(id + ' 겹치기 한도가 10이 아님');
+}
+const cr = E.newRun([0, 1, 2], 78); cr.party.forEach(m => m.hp = E.maxHp(m));
+for (let i = 0; i < 3; i++) if (typeof E.applyItem(cr, 'coin', 0) === 'string') fail('황금동전 3개까지 못 지님');
+if (typeof E.applyItem(cr, 'coin', 1) !== 'string') fail('황금동전이 파티 합쳐 3개를 넘음');
+for (let i = 0; i < 300; i++) if (E.genRewards(cr).includes('coin')) { fail('황금동전 3개인데 보상에 또 나옴'); break; }
+// 보스 피해: 같은 난수로 한 번은 방패 없이, 한 번은 3개로
+function bossHit(guard) {
+  const r = E.newRun([1, 0, 2], 4242); r.askLearn = false; r.wave = 9; E.startWave(r);
+  for (const m of r.party) { m.level = 60; m.hp = E.maxHp(m); m.held = {}; }
+  const p = E.playerMon(r); p.moves = ['guard_up'].filter(x => D.MOVES[x]).concat(['tackle']); if (guard) p.held.bshield = 3;
+  const e = E.enemyMon(r); e.level = 60; e.hp = E.maxHp(e); e.moves = ['tackle']; e.held = {};
+  r.rng = (() => { let k = 0; return () => [0.5, 0.9, 0.3, 0.7][k++ % 4]; })();
+  const ev = E.act(r, { kind: 'move', i: p.moves.length - 1 });
+  return ev.filter(x => x.t === 'hit' && x.side === 0).reduce((a, x) => a + x.dmg, 0);
+}
+const h0 = bossHit(false), h3 = bossHit(true);
+if (!(h0 > 0) || Math.abs(h3 - Math.floor(h0 * 0.85)) > 1) fail(`용사의 방패 3개가 보스 피해를 15% 줄이지 않음 (${h0} → ${h3})`);
+// 황금 너클: 깎은 체력 × 50% × 개수만큼 돈
+const kr = E.newRun([1, 0, 2], 4343); kr.askLearn = false; E.startWave(kr);
+for (const m of kr.party) { m.level = 40; m.hp = E.maxHp(m); m.held = {}; }
+const kp = E.playerMon(kr); kp.held.knuckle = 2; kp.moves = ['tackle'];
+const ke = E.enemyMon(kr); ke.level = 40; ke.hp = E.maxHp(ke); ke.moves = ['tackle'];
+const km = kr.money, kev = E.act(kr, { kind: 'move', i: 0 });
+const dealt = kev.filter(x => x.t === 'hit' && x.side === 1 && !x.dot).reduce((a, x) => a + Math.floor(x.dmg * 0.5 * 2), 0);
+const won = kev.filter(x => x.t === 'win').reduce((a, x) => a + x.money, 0);
+if (!(dealt > 0) || kr.money - km - won !== dealt) fail(`황금 너클 돈이 안 맞음 (${kr.money - km - won} / ${dealt})`);
+// 예전 저장에 남은 없앤 보상
+const oldS = JSON.parse(E.packRun(E.newRun([0, 1, 2], 5))); oldS.perks = { freeroll: 2, piggy2: 1, piggy3: 1, lunch: 1 }; oldS.wagon = { bought: {}, stock: ['stone', 'ring', 'book'] };
+const ol = E.unpackRun(JSON.stringify(oldS));
+if (!ol || JSON.stringify(ol.perks) !== '{"lunch":1}' || ol.wagon.stock.join() !== 'ring') fail('예전 저장의 없앤 보상이 안 지워짐 ' + (ol && JSON.stringify(ol.perks)));
 
 if (errs.length) { console.log(errs.join('\n')); process.exit(1); }
 console.log(`특별 층 돼지마차 ${cnt.shop} · 보물상자 ${cnt.chest} · 무리 ${(gr * 100).toFixed(1)}% ${JSON.stringify(cnt.sizes)} — no errors`);

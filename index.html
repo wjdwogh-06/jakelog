@@ -1024,15 +1024,14 @@ const ITEMS = {
   cube5:    { name: '일반볼 ×5',     tier: 0, target: false, desc: '야생 몬스터를 잡는다 (포획률 1배)' },
   rest:     { name: '낮잠',          tier: 0, target: false, desc: '파티 전원 체력 25% 회복' },
   pouch:    { name: '돈주머니',       tier: 0, target: false, desc: '돈을 조금 얻는다' },
-  ring:     { name: '공격반지',       tier: 0, target: true, held: 5, desc: '지닌 도구: 공격 +10% (최대 5중첩)' },
-  cloak:    { name: '방어망토',       tier: 0, target: true, held: 5, desc: '지닌 도구: 방어 +10% (최대 5중첩)' },
-  feather:  { name: '신속깃털',       tier: 0, target: true, held: 5, desc: '지닌 도구: 속도 +10% (최대 5중첩)' },
-  coin:     { name: '황금동전',       tier: 0, target: true, held: 3, desc: '지닌 도구: 승리 돈 +25% (최대 3중첩)' },
+  ring:     { name: '공격반지',       tier: 0, target: true, held: 10, desc: '지닌 도구: 공격 +5% (최대 10중첩)' },
+  cloak:    { name: '방어망토',       tier: 0, target: true, held: 10, desc: '지닌 도구: 방어 +5% (최대 10중첩)' },
+  feather:  { name: '신속깃털',       tier: 0, target: true, held: 10, desc: '지닌 도구: 속도 +5% (최대 10중첩)' },
+  coin:     { name: '황금동전',       tier: 0, target: true, held: 3, desc: '지닌 도구: 승리 돈 +15% (파티 합쳐 3개까지)' },
   glasses:  { name: '급소 안경',      tier: 0, target: true, held: 3, mine: 1, desc: '지닌 도구: 급소 확률 +8% (최대 3중첩)' },
   piggy1:   { name: '동전 저금통',    tier: 0, target: false, party: 1, desc: '이자: 전투가 끝날 때마다 가진 돈의 5% (한 판에 1번만 등장)' },
-  salve:    { name: '만능 연고',      tier: 0, target: true,  desc: '한 명의 상태이상(독·화상·마비·잠듦)을 고친다' },
+  salve:    { name: '만능 연고',      tier: 0, target: true,  desc: '한 명의 상태이상을 모두 고친다' },
   firstaid: { name: '구급 상자',      tier: 0, target: false, desc: '파티 전원의 상태이상을 고친다' },
-  freeroll: { name: '무료 리롤권',    tier: 0, target: false, mine: 1, desc: '보상 리롤 1번 공짜 (모아둘 수 있음)' },
   ticket1:  { name: '뽑기 1회권',     tier: 0, target: false, desc: '타이틀의 뽑기에서 1번 뽑는다 (바로 보관함에 저장)' },
   // ----- 에픽 -----
   tstone:   { name: '속성 강화석',    tier: 1, target: true,  group: 1, desc: '지닌 도구: 해당 속성 기술 피해 1.5배' },
@@ -1044,35 +1043,34 @@ const ITEMS = {
   sneaker:  { name: '날쌘 운동화',    tier: 1, target: true, held: 5, desc: '지닌 도구: 선제공격 확률 +20% (최대 5중첩)' },
   gcube3:   { name: '에픽볼 ×3',     tier: 1, target: false, desc: '포획률 2배' },
   candybag: { name: '성장 젤리 봉지',  tier: 1, target: true,  desc: '레벨 +3' },
-  stone:    { name: '진화석',         tier: 1, target: true,  desc: '즉시 다음 단계로 진화' },
-  book:     { name: '비전서',         tier: 1, target: true,  desc: '자기 속성 기술 중 지금 레벨로 쓸 수 있는 가장 좋은 기술을 배운다' },
   fang:     { name: '흡혈이빨',       tier: 1, target: true, held: 5, desc: '지닌 도구: 입힌 피해의 10%만큼 회복 (최대 5중첩, 중첩당 +10%)' },
   berry:    { name: '생명열매',       tier: 1, target: true, held: 2, desc: '지닌 도구: 체력 절반 이하에서 25% 회복, 전투당 1회' },
   map:      { name: '지도',           tier: 1, target: false, desc: '다음 지역으로 갈 때 갈 곳을 직접 고른다' },
   thorn:    { name: '가시 조끼',      tier: 1, target: true, held: 3, mine: 1, desc: '지닌 도구: 받은 피해의 15%를 때린 상대에게 되돌림 (최대 3중첩)' },
   echo:     { name: '메아리 장갑',    tier: 1, target: true, held: 2, mine: 1, desc: '지닌 도구: 공격 후 25% 확률로 절반 위력 추가타 (최대 2중첩)' },
-  piggy2:   { name: '적금 통장',      tier: 1, target: false, party: 1, desc: '이자: 전투가 끝날 때마다 가진 돈의 10% (한 판에 1번만 등장)' },
   clover:   { name: '행운의 네잎클로버', tier: 1, target: false, party: 5, desc: '보상에서 레전더리가 나올 확률 +0.2%p (최대 5중첩)' },
   coupon:   { name: '할인 쿠폰',      tier: 1, target: false, party: 2, mine: 1, desc: '파티 효과: 상점·리롤 가격 20% 할인 (최대 2중첩)' },
   ticket5:  { name: '뽑기 5회권',     tier: 1, target: false, desc: '타이틀의 뽑기에서 5번 뽑는다 (바로 보관함에 저장)' },
+  bshield:  { name: '용사의 방패',    tier: 1, target: true, held: 3, desc: '지닌 도구: 보스에게 받는 피해 5% 감소 (최대 3중첩)' },
   // ----- 레전더리 -----
   mcube:    { name: '레전더리볼',      tier: 2, target: false, desc: '99% 확률로 잡는다 (보스 제외)' },
   lunch:    { name: '따뜻한 도시락',   tier: 2, target: false, party: 3, desc: '파티 효과: 전투가 끝날 때마다 전원 체력 10% 회복 (최대 3중첩)' },
   transcend:{ name: '초월자',         tier: 2, target: true, held: 1, desc: '지닌 도구: 어떤 공격을 맞아도 체력 1로 버팀, 전투당 1번' },
   expboost: { name: '경험치 부스터',   tier: 2, target: false, party: 10, desc: '파티 효과: 전투 경험치 +10% (최대 10중첩)' },
   legend:   { name: '전설의 왕관',     tier: 2, target: true, held: 1, desc: '지닌 도구: 모든 능력 +20%' },
-  piggy3:   { name: '황금 금고',      tier: 2, target: false, party: 1, desc: '이자: 전투가 끝날 때마다 가진 돈의 15% (한 판에 1번만 등장)' },
   basket:   { name: '보상 바구니',     tier: 2, target: false, party: 3, mine: 1, desc: '파티 효과: 보상 선택지 +1 (최대 3중첩, 최대 6개)' },
   ticket10: { name: '뽑기 10회권',    tier: 2, target: false, desc: '타이틀의 뽑기에서 10번 뽑는다 (바로 보관함에 저장)' },
+  knuckle:  { name: '황금 너클',      tier: 2, target: true, held: 5, desc: '지닌 도구: 이 동료가 입힌 피해의 50%만큼 돈을 번다 (최대 5중첩, 중첩당 +50%)' },
 };
 // 속성 강화석 6종 (보상 후보에는 '속성 강화석' 1칸으로 나오고 속성은 무작위)
 for (const t of ATK_TYPES) ITEMS['ts_' + t] = { name: `속성 강화석(${TYPES[t].name})`, tier: 1, target: true, held: 1, noPool: true, type: t, desc: `지닌 도구: ${TYPES[t].name} 기술 피해 1.5배` };
-// 기술 노트: 기술 등급 ↔ 보상 등급 (일반·고급 = 일반, 희귀 = 에픽, 영웅·전설 = 레전더리)
-const NOTE_TIER = { common: 0, uncommon: 0, rare: 1, epic: 2, legend: 2 };
-// 보상 풀에는 등급마다 '기술 노트' 하나씩 들어 있고, 뽑히면 파티가 지금 배울 수 있는 기술 하나로 바뀌어요 (w = 뽑힐 비중)
+// 기술 노트: 기술 등급 ↔ 보상 등급 (일반·고급 = 일반, 희귀·영웅 = 에픽, 전설 = 레전더리)
+const NOTE_TIER = { common: 0, uncommon: 0, rare: 1, epic: 1, legend: 2 };
+// 보상 풀에는 등급마다 '기술 노트' 하나씩 들어 있고, 뽑히면 파티가 지금 배울 수 있는 기술 하나로 무작위로 바뀌어요.
+// 보상 칸에 어떤 기술인지 바로 보여요 (w = 뽑힐 비중)
 ITEMS.note0 = { name: '기술 노트', tier: 0, target: true, note: 0, w: 2, desc: '일반·고급 기술 하나를 배운다' };
-ITEMS.note1 = { name: '기술 노트', tier: 1, target: true, note: 1, w: 2, desc: '희귀 기술 하나를 배운다' };
-ITEMS.note2 = { name: '기술 노트', tier: 2, target: true, note: 2, w: 1.5, desc: '영웅·전설 기술 하나를 배운다' };
+ITEMS.note1 = { name: '기술 노트', tier: 1, target: true, note: 1, w: 2, desc: '희귀·영웅 기술 하나를 배운다' };
+ITEMS.note2 = { name: '기술 노트', tier: 2, target: true, note: 2, w: 1.5, desc: '전설 기술 하나를 배운다' };
 for (const id of Object.keys(MOVE_DATA.MOVES)) {
   const mv = MOVE_DATA.MOVES[id]; if (mv.hidden) continue;
   ITEMS['tm_' + id] = { name: `기술 노트 · ${mv.name}`, tier: NOTE_TIER[mv.grade], target: true, noPool: true, move: id, desc: mv.desc };
@@ -1151,6 +1149,10 @@ const BAL = {
   chest: [[0.7, 5, 10], [0.25, 12, 20], [0.05, 35, 50]],
   // 야생 무리: 21층부터 야생 층의 5%. 마릿수 [수, 비중] — 보통 2마리, 7마리는 아주 드묾
   group: { from: 21, rate: 0.05, sizes: [[2, 62], [3, 22], [4, 9], [5, 4.5], [6, 2], [7, 0.5]], money: 0.6, bonusAt: 4 },
+  // 지닌 도구 수치 (설명은 src/data.js ITEMS의 desc와 같게)
+  // stat: 공격반지·방어망토·신속깃털 1개당 · coin: 황금동전 1개당 승리 돈(파티 합쳐 coinMax개까지)
+  // boss: 용사의 방패 1개당 보스에게 받는 피해 감소 · knuckle: 황금 너클 1개당 입힌 피해 → 돈
+  held: { stat: 0.05, coin: 0.15, coinMax: 3, boss: 0.05, knuckle: 0.5 },
 };
 
 function mulberry32(a) {
@@ -1292,11 +1294,11 @@ function moveValue(m, id) {
 }
 // 새 기술 배우기. 칸이 차 있으면: 화면이 물어보거나(run.askLearn) 가장 약한 기술을 잊어요
 // ---------- 기술 노트 ----------
-// 노트로 배울 수 있는 기술: 자기 속성 기술 + 노말 기술 (+ 원래 배우는 기술). 레벨·전설 제한은 noteWhy에서
+// 노트로 배울 수 있는 기술: 자기 속성 기술 + 그 캐릭터가 원래 배우는 기술(learnset)만. 레벨·전설 제한은 noteWhy에서
 function noteCompat(m, id) {
   const mv = MV(id), f = formOf(m);
   if (!mv || mv.hidden) return false;
-  if (mv.type === 'normal' || f.types.includes(mv.type)) return true;
+  if (f.types.includes(mv.type)) return true;
   return learnset(f).some(([, x]) => x === id);
 }
 function noteWhy(m, id) {   // 지금 못 배우면 이유, 배울 수 있으면 ''
@@ -1356,7 +1358,7 @@ function stat(m, key, stages) {
   if (m.bt && m.bt.trick && (key === 'atk' || key === 'def')) k = key === 'atk' ? 'def' : 'atk';
   let v = Math.floor(f.base[k] * 2 * m.level / 100) + 5;
   const bonus = { atk: 'ring', def: 'cloak', spd: 'feather' }[key];
-  v *= 1 + 0.1 * H(m, bonus) + 0.2 * H(m, 'legend');
+  v *= 1 + BAL.held.stat * H(m, bonus) + 0.2 * H(m, 'legend');
   if (m.boss) v *= 1.1;
   if (key === 'atk' && m.status === 'brn') v *= 0.7;
   if (key === 'spd' && m.status === 'par') v *= 0.5;
@@ -2095,6 +2097,7 @@ function hitOnce(run, s, me, foe, mv, ev, o, multi) {
 function dealHit(run, s, me, foe, mv, dmg, ev, o) {
   const ds = 1 - s, fb = bt(foe), fn = nameOf(run, ds, foe);
   let reflect = 0, soul = 0, sub = false;
+  if (me.boss && H(foe, 'bshield') && dmg > 0) dmg = Math.max(1, Math.floor(dmg * (1 - BAL.held.boss * H(foe, 'bshield'))));   // 용사의 방패
   if (!mv.pierce) {
     if (fb.mirrorSea) {
       if (me.boss) { reflect = Math.floor(dmg / 2); dmg -= reflect; } else { reflect = dmg; dmg = 0; }
@@ -2117,11 +2120,16 @@ function dealHit(run, s, me, foe, mv, dmg, ev, o) {
   }
   dmg = Math.max(0, Math.min(dmg, foe.hp));
   foe.hp -= dmg;
+  let loot = 0;
+  if (s === 0 && dmg > 0 && H(me, 'knuckle')) {   // 황금 너클: 실제로 깎은 체력만큼
+    loot = Math.floor(dmg * BAL.held.knuckle * H(me, 'knuckle'));
+    if (loot > 0) { run.money += loot; run.btl.loot = (run.btl.loot || 0) + loot; }
+  }
   fb.hitN = (fb.hitN || 0) + 1; fb.dmgIn = (fb.dmgIn || 0) + dmg;
   const p = bp(foe); p.hits = (p.hits || 0) + 1;
   if (fb.etch) fb.etch.sum += dmg;
   if (fb.bide) fb.bide.sum += dmg;
-  ev.push({ t: 'hit', side: ds, dmg, eff: o.eff, crit: o.crit, hp: foe.hp, max: maxHp(foe), multi: o.multi, sub, fixed: o.fixed });
+  ev.push({ t: 'hit', side: ds, dmg, eff: o.eff, crit: o.crit, hp: foe.hp, max: maxHp(foe), multi: o.multi, sub, fixed: o.fixed, loot });
   if (o.crit) msg(ev, '급소에 맞았다!');
   afterDamaged(run, ds, foe, ev, s);
   if (reflect > 0 && me.hp > 0) hurt(run, s, me, reflect, ev, 'self', `${josa(nameOf(run, s, me), '은', '는')} 되돌아온 피해를 받았다!`, ds);
@@ -2800,12 +2808,15 @@ function sendNextFoe(run, ev) {
   ev.push({ t: 'send', side: 1, text: run.group ? `무리에서 ${josa(formOf(ne).name, '이', '가')} 뛰쳐나왔다! (남은 ${left}마리)` : `${josa(run.trainer, '은', '는')} ${josa(formOf(ne).name, '을', '를')} 내보냈다!` });
   if (run.btl.trample) { const d = run.btl.trample; run.btl.trample = 0; hurt(run, 1, ne, d, ev, 'self', '넘친 번개가 다음 상대에게 꽂혔다!', 0); }
 }
+// 황금동전은 파티 합쳐 coinMax개까지만 효과가 있어요
+const coinCount = run => Math.min(BAL.held.coinMax, run.party.reduce((a, m) => a + (m.held.coin || 0), 0));
 function winBattle(run, ev) {
-  const coins = run.party.reduce((a, m) => a + (m.held.coin || 0), 0);
+  const coins = coinCount(run);
   const mult = { wild: 1 + BAL.group.money * Math.max(0, (run.group || 1) - 1), trainer: 2.5, boss: 3, final: 5 }[run.kind];
-  const money = fx(run, 'poor') ? 0 : Math.floor(BAL.money(run.wave) * mult * (1 + 0.25 * Math.min(3, coins)) * (fx(run, 'gold') ? 2 : 1) * (run.btl && run.btl.dare ? 2 : 1)) + ((run.btl && run.btl.payday) || 0);
+  const money = fx(run, 'poor') ? 0 : Math.floor(BAL.money(run.wave) * mult * (1 + BAL.held.coin * coins) * (fx(run, 'gold') ? 2 : 1) * (run.btl && run.btl.dare ? 2 : 1)) + ((run.btl && run.btl.payday) || 0);
   run.money += money;
   ev.push({ t: 'win', money, text: `승리! ${money}원을 얻었다.` });
+  if (run.btl && run.btl.loot) { msg(ev, `황금 너클로 이번 전투에서 ${run.btl.loot}원을 벌었다!`); run.btl.loot = 0; }
   battleEndPerks(run, ev);
   checkEvolutions(run, ev);
   run.battleOver = true;
@@ -2818,7 +2829,7 @@ function battleEndPerks(run, ev) {
     const a = playerMon(run);
     ev.push({ t: 'heal', side: 0, hp: Math.max(0, a.hp), max: maxHp(a), text: `따뜻한 도시락을 나눠 먹었다! (전원 체력 +${10 * P.lunch}%)` });
   }
-  const rate = 5 * (P.piggy1 || 0) + 10 * (P.piggy2 || 0) + 15 * (P.piggy3 || 0);
+  const rate = 5 * (P.piggy1 || 0);
   if (rate) {
     const cap = BAL.interestCap(run.wave), raw = Math.floor(run.money * rate / 100), it = Math.min(raw, cap);
     if (it > 0) { run.money += it; msg(ev, `이자 ${rate}% · ${it}원이 들어왔다!${raw > cap ? ' (한도)' : ''}`); }
@@ -2894,6 +2905,7 @@ function itemAvailable(run, id, taken = []) {
   if (it.note != null) return noteCands(run, it.note, taken).length > 0;
   if (it.party && (run.perks[id] || 0) >= it.party) return false;
   if (NEEDS[id] && !run.party.some(NEEDS[id])) return false;
+  if (id === 'coin' && run.party.reduce((a, m) => a + (m.held.coin || 0), 0) >= BAL.held.coinMax) return false;
   return true;
 }
 function genRewards(run) {
@@ -2936,11 +2948,10 @@ function wagonPrice(run, id) {
 function wagonCap(run, id) {
   const it = D.ITEMS[id];
   if (it.party) return Math.max(0, it.party - (run.perks[id] || 0));
+  if (id === 'coin') return Math.max(0, BAL.held.coinMax - run.party.reduce((a, m) => a + (m.held.coin || 0), 0));
   if (it.held) return run.party.reduce((a, m) => a + Math.max(0, it.held - (m.held[id] || 0)), 0);
   if (id.startsWith('tm_')) return run.party.filter(m => !noteWhy(m, id.slice(3))).length;
   if (NEEDS[id]) return it.target ? run.party.filter(NEEDS[id]).length : run.party.some(NEEDS[id]) ? 1 : 0;
-  if (id === 'stone') return run.party.filter(m => nextForm(m)).length;
-  if (id === 'book') return run.party.filter(m => bookMove(m)).length;
   return Infinity;
 }
 // 이번 방문에 더 살 수 있는 개수: 최대 9개와 겹치기 한도 중 작은 쪽
@@ -2974,12 +2985,6 @@ function stoneYield(formId, shiny, wave, first) {
   if (first) n += S.first;
   return n;
 }
-// 비전서: 자기 속성에서 지금 레벨로 쓸 수 있는 가장 좋은 기술
-function bookMove(m) {
-  const t = formOf(m).types[0];
-  return Object.keys(D.MOVES).filter(id => { const mv = MV(id); return !mv.hidden && mv.type === t && gradeOK(m, id) && !m.moves.includes(id); })
-    .sort((a, b) => D.GRADE_ORDER.indexOf(MV(b).grade) - D.GRADE_ORDER.indexOf(MV(a).grade) || moveValue(m, b) - moveValue(m, a))[0];
-}
 // 아이템 적용. 실패하면 사유 문자열 반환
 function applyItem(run, id, idx, slot) {
   const it = D.ITEMS[id], m = idx != null ? run.party[idx] : null, ev = [];
@@ -2989,7 +2994,6 @@ function applyItem(run, id, idx, slot) {
   if (id === 'gcube3') { run.bag.gcube += 3; return ev; }
   if (id === 'mcube') { run.bag.mcube += 1; return ev; }
   if (id === 'map') { run.bag.map += 1; return ev; }
-  if (id === 'freeroll') { run.perks.freeroll = (run.perks.freeroll || 0) + 1; return ev; }
   if (id.startsWith('ticket')) { const n = +id.slice(6); run.tickets = (run.tickets || 0) + n; ev.push({ t: 'ticket', id, n }); return ev; }
   if (id === 'firstaid') { for (const x of run.party) { x.status = null; x.sleep = 0; } return ev; }
   if (id === 'fullheal') { for (const x of run.party) if (x.hp > 0) x.hp = maxHp(x); return ev; }
@@ -3002,6 +3006,7 @@ function applyItem(run, id, idx, slot) {
   }
   if (!m) return '대상을 골라야 해요';
   if (it.held) {
+    if (id === 'coin' && wagonCap(run, 'coin') <= 0) return `황금동전은 파티 합쳐 ${BAL.held.coinMax}개까지예요`;
     if ((m.held[id] || 0) >= it.held) return '더 이상 겹칠 수 없어요';
     m.held[id] = (m.held[id] || 0) + 1; return ev;
   }
@@ -3017,12 +3022,6 @@ function applyItem(run, id, idx, slot) {
     for (let i = 0; i < (id === 'candy' ? 1 : 3); i++) gainXp(run, m, BAL.xpNeed(m.level) - m.xp, ev);
     checkEvolutions(run, ev); return ev;
   }
-  if (id === 'stone') {
-    if (!nextForm(m)) return '더 진화하지 않아요';
-    const from = formOf(m).name, fromId = m.formId, nf = evolve(m);
-    ev.push({ t: 'evolve', uid: m.uid, from: fromId, to: nf.id, text: `${josa(from, '은', '는')} ${ro(nf.name)} 진화했다!` });
-    return ev;
-  }
   if (id.startsWith('tm_')) {   // 기술 노트: slot = 잊을 기술 자리(기술이 4개일 때)
     const mv = id.slice(3), why = noteWhy(m, mv), nm = formOf(m).name;
     if (why) return why;
@@ -3031,13 +3030,6 @@ function applyItem(run, id, idx, slot) {
       const old = m.moves[slot]; m.moves[slot] = mv;
       ev.push({ t: 'learned', side: 0, text: `${josa(nm, '은', '는')} ${josa(MV(old).name, '을', '를')} 잊고 ${josa(MV(mv).name, '을', '를')} 배웠다!` });
     } else { m.moves.push(mv); ev.push({ t: 'learned', side: 0, text: `${josa(nm, '은', '는')} ${josa(MV(mv).name, '을', '를')} 배웠다!` }); }
-    return ev;
-  }
-  if (id === 'book') {
-    const t = bookMove(m);
-    if (!t) return '지금 배울 수 있는 기술이 없어요';
-    const r = learnMove(run, m, t, ev);
-    if (!r) return '배울 수 없어요';
     return ev;
   }
   return ev;
@@ -3068,6 +3060,10 @@ function unpackRun(str) {
   }
   for (const m of o.party) if (!m.grow) m.grow = {};
   if (!o.caughtQ) o.caughtQ = []; if (!o.group) o.group = 0; if (o.chest === undefined) o.chest = null; if (o.wagon === undefined) o.wagon = null;
+  // 없어진 보상(리롤권·적금 통장·황금 금고·진화석·비전서)을 지운 예전 저장
+  if (o.perks) for (const k of Object.keys(o.perks)) if (!D.ITEMS[k]) delete o.perks[k];
+  if (o.wagon && o.wagon.stock) o.wagon.stock = o.wagon.stock.filter(id => D.ITEMS[id]);
+  for (const m of o.party) for (const k of Object.keys(m.held || {})) if (!D.ITEMS[k]) delete m.held[k];
   // 예전 저장(형식 1)에는 새 전투 상태가 없어요
   if (!o.stages) o.stages = [{}, {}];
   if (o.field === undefined) o.field = null; if (!o.warp) o.warp = 0;
@@ -3080,7 +3076,7 @@ function unpackRun(str) {
 
 const ENGINE = { BAL, packRun, unpackRun, mulberry32, newMon, maxHp, stat, formOf, learnset, pickMoves, nextForm, newRun, startWave, act, addCaught,
   genRewards, applyItem, shopPrice, rewardCount, tierOdds, effMult, rollDie, buildDie, curBiome, biomeOptions, pickBiome, isTransition, waveKind, alive, enemyMon, playerMon, checkEvolutions, typeMult: D.typeMult,
-  movesOf, moveBlock, usableList, forcedMove, canSwitch, aiChoice, botAction, chooseLearn, setControl, gradeOK, typesOf, speedOf, effectsOf, estDamage, learnMove, bookMove, moveKind, harmOf, josa, ro,
+  movesOf, moveBlock, usableList, forcedMove, canSwitch, aiChoice, botAction, chooseLearn, setControl, gradeOK, typesOf, speedOf, effectsOf, estDamage, learnMove, moveKind, harmOf, josa, ro,
   nextCatch, noteWhy, noteCompat, noteCands, wagonPrice, wagonLeft, wagonCap, wagonBuy, openChest, stoneYield, CHEST_NAMES };
 
 const PC_ART = {"pal": {"k": "#26232e", "c": "#e9dcb5", "C": "#c4b285", "D": "#9c8a60", "w": "#fff7de", "s": "#2c5953", "S": "#3f7a70", "g": "#8fd6c4", "e": "#0f2624", "b": "#9a6431", "B": "#68411d", "r": "#e0544c", "G": "#62d68f", "t": "#5fe0cc", "L": "#3a3944", "l": "#5d5c6a", "y": "#ffe45c", "Y": "#fff6b0", "a": "#8d8e9c", "m": "#b3b8c4", "M": "#6f7484"}, "sprites": {"pc1": [["................................", "................................", "................................", "................................", "................................", "................................", "................................", "....y......................y....", ".....y....................y.....", "...y........................y...", "......kkkkkkkkkkkkkkkkkkkk......", ".....kbbkwwwwwwwwwwwwwCkbbk.....", "....kbbBkckkkkkkkkkkkkCkBbbk....", "...kbBbBkckggsssssssskCkBbBbk...", "...kbbbBkckgesssssseskCkBbbbk...", "...kbbbBkckssessssesskCkBbbbk...", "...kbbbBkckseesssseeskCkBbbbk...", "....kbbbkcksssssssssskCkbbbk....", "....kbbkkcksssssssssskCkkbbk....", ".....kk.kckSSSeeeeSSSkCk.kk.....", "........kckSSSSSSSSSSkCk........", "........kckkkkkkkkkkkkCk........", ".......kkccccccccwwwwwCk........", "......kLkcttcrccckkkkkCk........", "....kkLkkCCCCCCCCCCCCCCk........", "kkkkLLk.kkkkkkkkkkkkkkkk........", "ammLkk....kLlk....kLlk..........", "kmmk......kLLk....kLLk..........", "ammk......kLLk....kLLk..........", "kkk......kLLLLk..kLLLLk.........", "..........kkkk....kkkk..........", "................................"], ["................................", "................................", "................................", "................................", "................................", "................................", "...Y.......................Y....", "....Y.......................Y...", "................................", ".....y....................Y.....", "......kkkkkkkkkkkkkkkkkkkk......", ".....kbbkwwwwwwwwwwwwwCkbbk.....", "....kbbBkckkkkkkkkkkkkCkBbbk....", "...kbBbBkckggsssssssskCkBbBbk...", "...kbbbBkckgssssssssskCkBbbbk...", "...kbbbBkcksesssssseskCkBbbbk...", "...kbbbBkckssessssesskCkBbbbk...", "....kbbbkckseesssseeskCkbbbk....", "....kbbkkcksssssssssskCkkbbk....", ".....kk.kckSSSeeeeSSSkCk.kk.....", "........kckSSSSSSSSSSkCk........", "........kckkkkkkkkkkkkCk........", ".......kkccccccccwwwwwCk........", "......kLkcttcrccckkkkkCk........", "....kkLkkCCCCCCCCCCCCCCk........", "kkkkLLk.kkkkkkkkkkkkkkkk........", "ammLkk....kLlk....kLlk..........", "kmmk......kLLk....kLLk..........", "ammk......kLLk....kLLk..........", "kkk......kLLLLk..kLLLLk.........", "..........kkkk....kkkk..........", "................................"]], "pc2": [[".......kmmk..........kmmk.......", ".......kmmk..........kmmk.......", "........kkak........kakk........", "..........kakkkkkkkkak..........", "...........kaMmmmmMak...........", "............kMMMMMMk............", "......kkkkkkkkkkkkkkkkkkkk......", ".....kkwwwwwwwwwwwwwwwwwCk......", "....kDkckkkkkkkkkkkkkkkcCk......", "...kDDkckgggsssssssssskcCk......", "..kDDDkckgsssssssssssskcCk......", "..kDttkckssssssssssssskcCk......", "..kDDtkcksssesssssessskcCk......", "..kDDtkcksssesssssessskcCkk.....", "..kDDtkckssssssssssssskcCkLk....", "..kDtLkckssssseeessssskcCkLk....", "..kDLDkckSSSSSSSSSSSSSkcCkkLk...", "..kDLDkckSSSSSSSSSSSSSkcCkkLk...", "..kLttkckkkkkkkkkkkkkkkcCkkLk...", "..kLDDkccccccccccwwwwwwcCkkLk...", "..kLDDkccttcrcccckkkkkkcCkkLk...", "..kLDDkCCCCCCCCCCCCCCCCCCkkLk...", "..kLkkkkkkkkkkkkkkkkkkkkkkkLk...", "..kLk....kLlk......kLlk...kLk...", "..kLk....kLLk......kLLk..kLLLk..", ".kmmmk...kLLk......kLLk..kLLLk..", "ykmmmk...kLLk......kLLk...kkk...", ".kakak...kLLk......kLLk.........", ".yk.ky...kLLk......kLLk.........", "........kLLLLk....kLLLLk........", ".........kkkk......kkkk.........", "................................"], ["........kk............kk........", ".......kmmk..........kmmk.......", ".......kmmak........kammk.......", "........kkkakkkkkkkkakkk........", "...........kaMmmmmMak...........", "............kMMMMMMk............", "......kkkkkkkkkkkkkkkkkkkk......", ".....kkwwwwwwwwwwwwwwwwwCk......", "....kDkckkkkkkkkkkkkkkkcCk......", "...kDDkckgggsssssssssskcCk......", "..kDDDkckgsssssssssssskcCk......", "..kDttkckssssssssssssskcCk......", "..kDDtkckssssssssssssskcCk......", "..kDDtkcksseeessseeesskcCkk.....", "..kDDtkckssssssssssssskcCkLk....", "..kDtLkckssssseeessssskcCkLk....", "..kDLDkckSSSSSSSSSSSSSkcCkkLk...", "..kDLDkckSSSSSSSSSSSSSkcCkkLk...", "..kLttkckkkkkkkkkkkkkkkcCkkLk...", "..kLDDkccccccccccwwwwwwcCkkLk...", "..kLDDkccttcrcccckkkkkkcCkkLk...", "..kLDDkCCCCCCCCCCCCCCCCCCkkLk...", "..kLkkkkkkkkkkkkkkkkkkkkkkkLk...", "..kLk....kLlk......kLlk...kLk...", "..kLk....kLLk......kLLk..kLLLk..", ".ymmmk...kLLk......kLLk..kLLLk..", ".kmmmk...kLLk......kLLk...kkk...", ".kakaky..kLLk......kLLk.........", "..k.k....kLLk......kLLk.........", "y....y..kLLLLk....kLLLLk........", ".........kkkk......kkkk.........", "................................"]], "pc3": [["......kmmY...Y...Y...Ykmmk......", "......kmmk.y...y...y..kmmk......", ".......kkak..........kakk.......", "........kak..........kak........", "........kkkkkkkkkkkkkkkk........", "........kwwwwwkkkkkkkkwk........", "........kcccccktststskck........", "........kcGcrcksssssskck........", "........kccccckkkkkkkkck........", "........kkkkkkkkkkkkkkkk........", "......kkkkkkkkkkkkkkkkkkkk......", "kkkkkkkwwwwwwwwwwwwwwwwwCkkkkkkk", "kwwwwkkcckkkkkkkkkkkkkkcCkkwwwwk", "kkkkkkkcckggsssssssssskcCkkkkkkk", "kkgskkkcckgsessssssesskcCkkkgskk", "kksskkkccksseesssseesskcCkkksskk", "kkkkkkkccksssssssssssskcCkkkkkkk", "ktcGckkccksssseeeesssskcCkktcGck", "kkkkkMkcckSSSSSSSSSSSSkcCkMkkkkk", "....kMkcckkkkkkkkkkkkkkcCkMk....", "...kMkkcttccccccccccccccCkkMk...", "..kmmkkkkkkkkkkkkkkkkkkkkkkmmk..", "..kmmk..kckckckccwwwwwck..kmmk..", "..kmmk..kckckckcckkkkkck..kmmk..", ".kmmmmk.kCkCkCkCCCCCCCCk.kmmmmk.", ".kmmmmkkLkkkkkkkkkkkkkkk.kmmmmk.", "..kkkkkLk.kMMk....kMMk....kkkk..", "...kkkLk..kmMk....kMmk..........", "..kmmLk...kMMk....kMMk..........", "..kmmk...kkMMk....kMMkk.........", "...kk...kMMMMMk..kMMMMMk........", ".........kkkkk....kkkkk........."], ["......kmmk..y...y...y.kmmk......", "......kmmkY...Y...Y...Ymmk......", ".......kkak..........kakk.......", "........kak..........kak........", "........kkkkkkkkkkkkkkkk........", "........kwwwwwkkkkkkkkwk........", "........kcccccktssstskck........", "........kcGcGcksstssskck........", "........kccccckkkkkkkkck........", "........kkkkkkkkkkkkkkkk........", "......kkkkkkkkkkkkkkkkkkkk......", "kkkkkkkwwwwwwwwwwwwwwwwwCkkkkkkk", "kwwwwkkcckkkkkkkkkkkkkkcCkkwwwwk", "kkkkkkkcckggsssssssssskcCkkkkkkk", "kkgskkkcckgsessssssesskcCkkkgskk", "kksskkkccksseesssseesskcCkkksskk", "kkkkkkkccksssssssssssskcCkkkkkkk", "ktcrckkccksssseeeesssskcCkktcrck", "kkkkkMkcckSSSSSSSSSSSSkcCkMkkkkk", "....kMkcckkkkkkkkkkkkkkcCkMk....", "...kMkkcttccccccccccccccCkkMk...", "..kmmkkkkkkkkkkkkkkkkkkkkkkmmk..", "..kmmk..kckckckccwwwwwck..kmmk..", "..kmmk..kckckckcckkkkkck..kmmk..", ".kmmmmk.kCkCkCkCCCCCCCCk.kmmmmk.", ".kmmmmkkLkkkkkkkkkkkkkkk.kmmmmk.", "..kkkkkLk.kMMk....kMMk....kkkk..", "...kkkLk..kmMk....kMmk..........", "..kmmLk...kMMk....kMMk..........", "..kmmk...kkMMk....kMMkk.........", "...kk...kMMMMMk..kMMMMMk........", ".........kkkkk....kkkkk........."]]}};
@@ -3114,6 +3110,8 @@ const ICON_SHAPES = {
   shoe:   ['..........', '..........', '..kkkkk...', '..kabwak..', '..kawbak..', '.kaaaaaakk', 'kaaaaaaaak', 'kwwwwwwwwk', 'kkkkkkkkkk', '..........'],
   star:   ['....kk....', '...kbbk...', 'kkkkbaakkk', 'kbbaaaaaak', '.kaaaaaak.', '..kaaaak..', '.kaackaak.', '.kak..kak.', 'kak....kak', 'kk......kk'],
   lunch:  ['...kkkk...', '...k..k...', 'kkkkkkkkkk', 'kbwbwbwbwk', 'kwbwbwbwbk', 'kkkkkkkkkk', 'kaaaaaaaak', 'kaaaaaaack', 'kcccccccck', 'kkkkkkkkkk'],
+  hshield:['.kkkkkkkk.', 'kwbbyybbck', 'kbaayyaack', 'kayyyyyyck', 'kayyyyyyck', 'kaaayyaack', '.kaayyack.', '.kaayyack.', '..kaacck..', '...kkkk...'],
+  knuck:  ['..........', 'kkkkkkkkkk', 'kbbkbbkbbk', 'kb.kb.kb.k', 'kaakaakaak', 'kbaaaaaack', '.kaaaaack.', '..kaaack..', '..kkkkkk..', '..........'],
   arrow:  ['....kk....', '...kbak...', '..kbaaak..', '.kbaaaaak.', 'kkkkaakkkk', '...kaak...', '...kaak...', '...kaak...', '...kcck...', '...kkkk...'],
   glasses:['..........', '..........', '..........', 'kkkk..kkkk', 'kwakkkkwak', 'kaak..kaak', 'kkkk..kkkk', '..........', '..........', '..........'],
   jar:    ['..kkkkkk..', '..kkyykk..', '.kbaaaaak.', 'kbaaaaaaak', 'kaaaayaaak', 'kaaayyyaak', 'kaaaayaaak', 'kaaaaaaack', '.kaaaacck.', '..kkkkkk..'],
@@ -3149,8 +3147,6 @@ const ICON_PAL = {
   thorn:    ['vest',   { a: '#4fae4a', y: '#d9dde6' }],
   echo:     ['glove',  { a: '#fff6e0', b: '#ffffff', c: '#d9c9a3', w: '#e0544c' }],
   piggy1:   ['jar',    { a: '#f58ab9', b: '#ffd0e6', c: '#c0507e', y: '#f2c230' }],
-  piggy2:   ['book',   { a: '#3d8fe0', b: '#9fd4ff', c: '#245a9c', y: '#f2c230' }],
-  piggy3:   ['safe',   { a: '#b58612', b: '#fff0a0', c: '#5e3b1c', y: '#f2c230' }],
   clover:   ['clover', { a: '#4fae4a', b: '#a6e37a' }],
   coupon:   ['ticket', { a: '#f58ab9', b: '#ffd0e6', c: '#c0507e' }],
   basket:   ['basket', { a: '#c98f5f', b: '#ecc79a' }],
@@ -3160,9 +3156,9 @@ const ICON_PAL = {
   feather:  ['feather',{ a: '#4fd6c0', b: '#c8fff4', c: '#2a9c8c', m: '#9a6431' }],
   charm:    ['charm',  { r: '#e0544c' }],
   coin:     ['coin',   { a: '#f2c230', b: '#fff0a0', c: '#b58612' }],
-  stone:    ['gem',    { a: '#5fd38a', b: '#c8ffd8', c: '#2c8a4e' }],
-  book:     ['book',   { a: '#7a5bc7', b: '#b9a3f0', c: '#46307e', y: '#f2c230' }],
   fang:     ['fang',   { r: '#e0544c' }],
+  bshield:  ['hshield',{ a: '#c0392b', b: '#ff7a6a', c: '#7a1f18', y: '#f2c230', w: '#ffffff' }],
+  knuckle:  ['knuck',  { a: '#f2c230', b: '#fff0a0', c: '#b58612' }],
   berry:    ['berry',  { a: '#e0344c', b: '#ff8a9a', c: '#8f1f30', g: '#4fae4a' }],
   band:     ['band',   { a: '#e0544c', b: '#ff9a8a', c: '#a3322c' }],
   legend:   ['crown',  { a: '#f2c230', b: '#fff0a0', c: '#b58612', r: '#e0344c' }],
@@ -4914,6 +4910,12 @@ function hitStop(ms) {
   if (r >= fz.to) { fz.acc += fz.to - fz.from; fz.from = r; fz.to = r + ms; } else fz.to = Math.max(fz.to, r + ms);
 }
 function anim(side, type, dur) { scene.anims.push({ side, type, t0: now(), dur: dur / speed }); }
+// 황금 너클: 맞은 쪽에서 동전이 튀고 내 쪽에 +돈
+function lootPop(side, n) {
+  const P = target(side);
+  for (let i = 0; i < Math.min(8, 3 + Math.floor(n / 40)); i++) fxAdd({ kind: 'part', x: P.x + (Math.random() - 0.5) * 16, y: P.y, vx: (Math.random() - 0.5) * 110, vy: -60 - Math.random() * 90, g: 320, shape: 'coin', sz: 2, col: i % 3 ? '#f2c230' : '#fff0a0', delay: i * 10, dur: 700 });
+  floatText(1 - side, '+' + n + 'G', '#f2c230', -10); SFX.play('coin'); renderHud();
+}
 function floatText(side, text, color, dy = 0) { const p = L_()[side]; scene.floats.push({ x: p.x, y: p.y - 32 * p.s - 6 + dy, text, color, t0: now(), dur: 950 / speed }); }
 function shake(mag, dur, dir = 0) { if (!cfg.fx) return; scene.shake = { t0: now(), dur: dur / speed, mag, dir }; }
 function flash(col, dur) { if (!cfg.fx) return; scene.flash = { t0: now(), dur: dur / speed, col }; }
@@ -5243,6 +5245,7 @@ async function playEvents(evs) {
         if (ev.side === 0) fxAdd({ kind: 'tint', col: '#ff2a2a', a: big ? 0.2 : 0.1, dur: 280 });
         dmgNum(ev.side, ev.dmg, ev.eff, ev.crit);
         if (ev.crit) floatText(ev.side, 'CRIT!', '#ff8a5a', -18);
+        if (ev.loot) lootPop(ev.side, ev.loot);
         const stop = cfg.fx ? Math.round((ev.crit ? 150 : ev.eff > 1 ? 120 : tier === 3 ? 100 : ev.multi ? 35 : 55) / Math.sqrt(speed)) : 0;
         hitStop(stop); if (stop) await new Promise(r => setTimeout(r, stop));
         await tweenHp(ev.side, ev.hp); renderCard(ev.side); await wait(ev.multi ? 60 : 120); break;
@@ -5710,7 +5713,7 @@ function placeCatches(done) {
 let rewards = [];
 function showRewards(regen = true) {
   if (regen) { rewards = E.genRewards(run); if (rewards.some(id => ITEMS[id].tier >= 2)) setTimeout(() => SFX.play('level'), 200); }
-  const w = run.wave, free = (run.perks.freeroll || 0) + (run.fxFree || 0), rc = free ? 0 : E.shopPrice(run, 'reroll');
+  const w = run.wave, free = run.fxFree || 0, rc = free ? 0 : E.shopPrice(run, 'reroll');
   const SHOP = [['potion', '상처약'], ['gpotion', '좋은 상처약'], ['revive', '기상 알람'], ['salve', '만능 연고'], ['firstaid', '구급 상자'], ['cube1', '일반볼']];
   const hurt = run.party.some(m => m.hp > 0 && m.hp < E.maxHp(m)), dead = run.party.some(m => m.hp <= 0);
   openSheet(`<div class="rwHead"><b>웨이브 ${w} 클리어!</b><span class="row"><img class="ico" alt="" src="${iconURL('coin')}"><b style="font-size:15px">${run.money}</b></span></div>
@@ -5724,7 +5727,7 @@ function showRewards(regen = true) {
     <div class="shopG">${SHOP.map(([id, nm]) => { const pr = E.shopPrice(run, id), need = id === 'revive' ? dead : ['potion', 'gpotion'].includes(id) ? hurt : true; return `<button class="pb nt sbuy ${need ? '' : 'dim'}" data-buy="${id}" ${run.money < pr ? 'disabled' : ''}><img class="pix" alt="" src="${iconURL(id === 'cube1' ? 'cube' : id)}"><span><b>${nm}</b><small>${pr}원</small></span></button>`; }).join('')}</div>
     <button class="pb dk nt" id="rSkip" style="width:100%;margin-top:6px">보상 없이 다음 웨이브</button>`, true);
   $('sheet').querySelectorAll('[data-r]').forEach(b => b.onclick = () => { SFX.play('select'); takeReward(rewards[+b.dataset.r]); });
-  $('rReroll').onclick = () => { if (run.fxFree) run.fxFree--; else if (free) run.perks.freeroll--; else { run.money -= rc; run.rerolls++; } renderHud(); SFX.play('reroll'); showRewards(true); };
+  $('rReroll').onclick = () => { if (free) run.fxFree--; else { run.money -= rc; run.rerolls++; } renderHud(); SFX.play('reroll'); showRewards(true); };
   $('sheet').querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
     const id = b.dataset.buy, pr = E.shopPrice(run, id);
     if (run.money < pr) return toast('돈이 모자라요', true);
@@ -5978,7 +5981,7 @@ $('bHow').onclick = () => {
     <p>⑥ 지역은 10곳. 10웨이브마다 열린 길 중 하나로 이동해요. 길마다 열릴 확률이 다르고, ★희귀 지역에서만 나오는 캐릭터가 있어요. 희귀 보상 '지도'가 있으면 갈 곳을 직접 골라요. 웨이브 숫자를 누르면 지도를 볼 수 있어요.</p>
     <p>⑥-2 21층부터 가끔(야생 층의 5%) 야생 무리가 나와요. 보통 2마리, 아주 드물게 7마리까지! 앞의 하나를 잡거나 쓰러뜨리면 다음이 나오고, 이기면 돈을 더 받아요(4마리 이상이면 보상 칸 +1).</p>
     <p>⑥-3 아주 드물게 싸우지 않는 층이 나와요. 돼지마차 상점(0.1%): 모든 물건을 돈으로 팔지만 아주 비싸요(물건마다 한 번에 9개까지). 보물상자(0.5%): 나무·은·황금 상자에서 돈이 쏟아지고, 은·황금 상자는 그 층 보상도 좋아져요.</p>
-    <p>⑥-4 보상에 '기술 노트'가 나와요. 일반·고급 기술은 일반 보상, 희귀는 에픽, 영웅·전설은 레전더리 보상이에요. 파티가 지금 배울 수 있는 기술만 나오고, 기술이 4개면 잊을 기술을 골라요.</p>
+    <p>⑥-4 보상에 '기술 노트'가 나와요. 어떤 기술인지는 무작위지만 보상 칸에 바로 보여요. 일반·고급 기술은 일반 보상, 희귀·영웅은 에픽, 전설은 레전더리 보상이에요. 자기 속성 기술이나 그 캐릭터가 원래 배우는 기술만 배울 수 있고, 파티가 지금 배울 수 있는 기술만 나와요. 기술이 4개면 잊을 기술을 골라요.</p>
     <p>⑥-5 야생에서 잡을 때마다 그 캐릭터의 강화석이 쌓여요(판이 끝나도 남아요). 타이틀의 '강화석'에서 확인하고, 999개로 이로치(색이 다른 모습)를 해방하면 시작할 때 켜고 끌 수 있어요. 고유 패시브 해방은 곧 열려요.</p>
     <p>⑦ 전투 첫 턴의 교체는 공짜. 상성을 보고 선두를 바꾸세요.</p>
     <p>⑧ 대사창을 누르면 글이 바로 넘어가요. 속도 버튼으로 1~3배속. 설정에서 글자 속도·주사위 연출·진동도 바꿀 수 있어요.</p>

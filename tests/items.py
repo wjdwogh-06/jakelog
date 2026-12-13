@@ -17,7 +17,7 @@ async def main():
         await pg.click('#bNew'); await pg.click('#bGo'); await pg.wait_for_timeout(2500)
         await pg.evaluate("document.getElementById('bSpeed').click();document.getElementById('bSpeed').click()")
         # force a legendary-heavy reward set
-        await pg.evaluate("()=>{ __dot.run.perks.basket=3; __dot.run.perks.freeroll=2; const g=__dot.E.genRewards; __dot.E.genRewards=(r)=>['piggy1','piggy2','clover','piggy3','fang','mcube']; __dot._g=g; __dot.run.enemy.forEach(e=>e.hp=1); }")
+        await pg.evaluate("()=>{ __dot.run.perks.basket=3; __dot.run.fxFree=2; const g=__dot.E.genRewards; __dot.E.genRewards=(r)=>['piggy1','knuckle','clover','bshield','fang','mcube']; __dot._g=g; __dot.run.enemy.forEach(e=>e.hp=1); }")
         for i in range(250):
             st = await pg.evaluate("""()=>{ if(document.getElementById('ov').classList.contains('on') && document.getElementById('rSkip')) return 'reward'; const mv=[...document.querySelectorAll('#moves .mv[data-i]')].filter(b=>!b.disabled); if(mv.length){mv[0].click(); return 'move'} return 'wait'}""")
             if st=='reward': break
