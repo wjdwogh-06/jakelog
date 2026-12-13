@@ -90,6 +90,12 @@ const SFX = (() => {
     bell: () => { for (let k = 0; k < 3; k++) { tone(1568, 0.22, { type: 'triangle', vol: 0.08, delay: k * 0.28 }); tone(2093, 0.16, { type: 'sine', vol: 0.05, delay: k * 0.28 + 0.01 }); } },
     oink: () => { tone(330, 0.09, { type: 'square', vol: 0.07, to: 200 }); tone(300, 0.12, { type: 'square', vol: 0.07, to: 160, delay: 0.13 }); noise(0.05, { freq: 900, vol: 0.05, delay: 0.13 }); },
     sparkle: () => arp([96, 100, 103, 108, 103, 108], 0.035, { type: 'triangle', vol: 0.05 }),
+    // 뽑기: 손잡이 딸깍 · 캡슐이 떠오름 · 펑! · 에픽/레전더리 팡파르
+    gCrank: () => { noise(0.03, { freq: 3200, hp: true, vol: 0.07 }); tone(180, 0.03, { vol: 0.05 }); },
+    gRise: () => { tone(220, 0.62, { type: 'triangle', vol: 0.14, to: 1760 }); noise(0.6, { freq: 5000, hp: true, vol: 0.04 }); },
+    gPop: () => { noise(0.18, { freq: 5000, hp: true, vol: 0.18 }); tone(1046, 0.06, { vol: 0.08 }); tone(1568, 0.12, { vol: 0.07, delay: 0.05 }); },
+    gEpic: () => { arp([72, 76, 79, 83, 88], 0.06, { vol: 0.08 }); arp([84, 88], 0.2, { type: 'triangle', vol: 0.12, delay: 0.3 }); },
+    gLegend: () => { arp([60, 64, 67, 72, 76, 79, 84, 88, 91], 0.06, { vol: 0.08 }); arp([96, 100, 103, 108], 0.05, { type: 'triangle', vol: 0.06, delay: 0.55 }); noise(0.5, { freq: 6500, hp: true, vol: 0.05, delay: 0.5 }); arp([48, 55, 60, 64], 0.15, { type: 'triangle', vol: 0.16 }); },
     chest: () => { tone(150, 0.16, { type: 'sawtooth', vol: 0.06, to: 260 }); noise(0.1, { freq: 1200, vol: 0.12, delay: 0.14 }); arp([72, 76, 79, 84, 88], 0.06, { type: 'triangle', vol: 0.13, delay: 0.2 }); },
     horde: () => { for (let k = 0; k < 4; k++) { noise(0.09, { freq: 320, vol: 0.2, delay: k * 0.11 }); tone(98 + k * 12, 0.1, { type: 'square', vol: 0.06, delay: k * 0.11 }); } tone(196, 0.3, { type: 'sawtooth', vol: 0.05, delay: 0.45, to: 260 }); },
     stone: () => { arp([84, 91, 96], 0.05, { type: 'triangle', vol: 0.1 }); tone(1975, 0.3, { type: 'sine', vol: 0.04, delay: 0.15 }); },

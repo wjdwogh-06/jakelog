@@ -205,17 +205,6 @@ function shinyReveal(line, back) {
   SFX.play('unlock'); buzz(60);
   $('pClose').onclick = () => { closeSheet(); renderStart(); if (back) back(); };
 }
-// 타이틀: 모든 캐릭터의 강화석
-function openStones() {
-  const rows = LINE_LIST.map(L => ({ L, n: meta.stones[L.id] || 0 })).sort((a, b) => (meta.shinyOpen.includes(b.L.id) - meta.shinyOpen.includes(a.L.id)) || b.n - a.n || a.L.id - b.L.id);
-  const total = rows.reduce((a, r) => a + r.n, 0);
-  openSheet(`<h3><img class="ico" alt="" src="${iconURL('cs_elec')}">강화석 <span style="font-size:12px;color:#6b5d44">모두 ${total}개 · 이로치 ${meta.shinyOpen.length}/${LINE_LIST.length}</span></h3>
-    <div class="stList">${rows.map(({ L, n }) => { const un = lineUnlocked(L.id), open = meta.shinyOpen.includes(L.id), seen = un || n > 0; return `<button class="pb nt stI" data-l="${L.id}"><img class="pix" alt="" src="${spriteURL(L.forms[0].id, !seen, open && shinyOn(L.id))}"><span><b>${seen ? esc(L.forms[0].name) : '???'}${open ? ' <em>★</em>' : ''}</b><span class="stBar"><i style="width:${open ? 100 : Math.min(100, n / SHINY_COST * 100)}%"></i></span></span><small><img class="pix" alt="" src="${stoneIcon(L.id)}">${n}</small></button>`; }).join('')}</div>
-    ${stoneHowHtml()}
-    <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
-  $('pClose').onclick = closeSheet;
-  $('sheet').querySelectorAll('[data-l]').forEach(b => b.onclick = () => { SFX.play('select'); openStoneSheet(+b.dataset.l, openStones); });
-}
 // ---------- 도감 (타이틀 → 도감, 동료 고르기 → 자세히) ----------
 // 만난 적 있는 캐릭터만 자세히 보여요(스타터로 가진 것·강화석이 있는 것도). 진화 모습은 본 적 있는 것만 공개
 const ROLE_NAMES = { bal: '균형형', atk: '공격형', tank: '탱커', spd: '스피드형', bulk: '체력형' };
@@ -734,7 +723,7 @@ async function playEvents(evs) {
           meta.stones[ev.line] = was + n;
           SFX.play('stone'); floatText(1, '+' + n, '#7ce0ff');
           await say(`${stoneName(ev.line)} +${n}${ev.shiny ? ' (색이 다른 개체라 ×' + E.BAL.stones.shiny + '!)' : ''}${first ? ' (처음 잡은 보너스!)' : ''} · 모두 ${meta.stones[ev.line]}개`); await wait(350);
-          if (was < SHINY_COST && meta.stones[ev.line] >= SHINY_COST && !meta.shinyOpen.includes(ev.line)) { SFX.play('sparkle'); await say(`★ ${LINES[ev.line].forms[0].name} 이로치 해방 가능! (타이틀 → 강화석)`); await wait(400); }
+          if (was < SHINY_COST && meta.stones[ev.line] >= SHINY_COST && !meta.shinyOpen.includes(ev.line)) { SFX.play('sparkle'); await say(`★ ${LINES[ev.line].forms[0].name} 이로치 해방 가능! (타이틀 → 도감)`); await wait(400); }
         }
         saveMeta();
         if (!ev.cont) end = end || 'caught';   // 무리면 다음 상대가 이어서 나와요
@@ -976,7 +965,6 @@ function openMap() {
 }
 $('bMap').onclick = () => { if (!busy) openMap(); };
 $('bMap0').onclick = () => openMap();
-$('bStones').onclick = () => { SFX.play('select'); openStones(); };
 $('bDex').onclick = () => { SFX.play('select'); openDex(); };
 function biomeOptHtml(id) {
   const B = BIOMES[id], known = biomeKnown(id);
@@ -1272,7 +1260,12 @@ $('bHome').onclick = () => { renderTitle(); show('sTitle'); SFX.bgm('title'); };
 // ---------- 뽑기 ----------
 const gcv = $('gCv'), gcx = gcv.getContext('2d');
 let gDim = { W: 120, H: 140, s: 3 }, gAnim = null, gCaps = [];
-const GRADE_NAMES = ['일반', '에픽', '레전더리'], GRADE_CAP = ['#6fd6c0', '#9b59d6', '#f2c230'];
+const GRADE_NAMES = ['일반', '에픽', '레전더리'], GRADE_CAP = ['#6fd6c0', '#b36cf0', '#f2c230'];
+const GRADE_COST = ['1~2', '3~7', '8'];
+// 등급별 반짝이 색 (레전더리는 무지개)
+const GRADE_SPARK = [['#6fd6c0', '#c8fff4', '#ffffff'], ['#b36cf0', '#e6c8ff', '#ff9ad6', '#ffffff'], ['#e0544c', '#f2c230', '#fff0a0', '#5fd38a', '#3d8fe0', '#b36cf0', '#ffffff']];
+// 뽑기 연출 시간표(ms): 손잡이 돌리기 → 캡슐이 떨어짐 → 가운데로 떠올라 커짐 → 펑! → 결과 카드
+const GT = { crank: 950, drop: 1450, rise: 2100, pop: 2120, end: 2550 };
 function fitGacha() { const d = fitCanvas(gcv, $('gStage'), 130); if (d) { gDim = d; if (!gCaps.length || gCaps.W !== d.W) seedCaps(); } }
 function seedCaps() {
   const { W, H } = gDim, r = Math.round(Math.min(W * 0.3, H * 0.24)), cx = W / 2, cy = Math.round(H * 0.34);
@@ -1281,7 +1274,23 @@ function seedCaps() {
   gCaps.sort((a, b) => a.y - b.y);
 }
 function pdisc(c, x, y, r, col) { c.fillStyle = col; for (let dy = -r; dy <= r; dy++) { const dx = Math.floor(Math.sqrt(r * r - dy * dy + r * 0.6)); c.fillRect(Math.round(x - dx), Math.round(y + dy), dx * 2 + 1, 1); } }
-function capsule(c, x, y, r, col) { pdisc(c, x, y, r + 1, '#1b1726'); pdisc(c, x, y, r, '#fffaf0'); c.save(); c.beginPath(); c.rect(x - r - 1, y - r - 1, r * 2 + 3, r + 1); c.clip(); pdisc(c, x, y, r, col); c.restore(); c.fillStyle = '#1b1726'; c.fillRect(Math.round(x - r), Math.round(y), r * 2 + 1, 1); c.fillStyle = '#ffffff'; c.fillRect(Math.round(x - r * 0.5), Math.round(y - r * 0.6), 1, 1); }
+function capsule(c, x, y, r, col) { pdisc(c, x, y, r + 1, '#1b1726'); pdisc(c, x, y, r, '#fffaf0'); c.save(); c.beginPath(); c.rect(x - r - 1, y - r - 1, r * 2 + 3, r + 1); c.clip(); pdisc(c, x, y, r, col); c.restore(); c.fillStyle = '#1b1726'; c.fillRect(Math.round(x - r), Math.round(y), r * 2 + 1, 1); c.fillStyle = '#ffffff'; c.fillRect(Math.round(x - r * 0.5), Math.round(y - r * 0.6), Math.max(1, Math.round(r / 5)), Math.max(1, Math.round(r / 5))); }
+// 캡슐 반쪽 (펑! 할 때 위·아래로 갈라짐)
+function capHalf(c, x, y, r, col, top) {
+  c.save(); c.beginPath(); top ? c.rect(x - r - 2, y - r - 2, r * 2 + 4, r + 2) : c.rect(x - r - 2, y + 1, r * 2 + 4, r + 2); c.clip();
+  pdisc(c, x, y, r + 1, '#1b1726'); pdisc(c, x, y, r, top ? col : '#fffaf0'); c.restore();
+  c.fillStyle = '#1b1726'; c.fillRect(Math.round(x - r), Math.round(top ? y : y + 1), r * 2 + 1, 1);
+}
+// 뒤에서 도는 빛줄기
+function gRays(c, x, y, len, n, rot, col, alpha) {
+  if (alpha <= 0) return;
+  c.save(); c.globalAlpha = alpha; c.fillStyle = col;
+  for (let i = 0; i < n; i++) {
+    const a0 = rot + i * Math.PI * 2 / n, a1 = a0 + Math.PI / n * 0.6;
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a0) * len, y + Math.sin(a0) * len); c.lineTo(x + Math.cos(a1) * len, y + Math.sin(a1) * len); c.closePath(); c.fill();
+  }
+  c.restore();
+}
 function drawGacha(t) {
   const { W, H } = gDim, c = gcx; c.imageSmoothingEnabled = false;
   const img = c.createImageData(W, H), d = img.data;
@@ -1291,8 +1300,11 @@ function drawGacha(t) {
     const i = (y * W + x) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = 255;
   }
   c.putImageData(img, 0, 0);
-  const a = gAnim, k = a ? (t - a.t0) / a.dur : 1;
-  const shake = a && k < 0.55 ? Math.round(Math.sin(t / 30) * 1.5) : 0;
+  const a = gAnim, e = a ? t - a.t0 : 1e9, fx = cfg.fx, gc = a ? GRADE_CAP[a.best] : '#fff';
+  // 손잡이를 돌리는 동안 점점 세게, 펑! 할 때 한 번 크게 흔들려요
+  let shake = 0;
+  if (a && fx && e < GT.crank) shake = Math.round(Math.sin(t / 24) * (0.6 + 2.2 * e / GT.crank));
+  if (a && fx && e >= GT.pop && e < GT.pop + 260) shake = Math.round(Math.sin(t / 14) * 3 * (1 - (e - GT.pop) / 260));
   const r = Math.round(Math.min(W * 0.3, H * 0.24)), cx = Math.round(W / 2) + shake, cy = Math.round(H * 0.34);
   const by = cy + r - 2, bw = Math.round(r * 2.1), bh = Math.round(H * 0.82) - by;
   c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(cx - bw / 2 - 2, by + bh, bw + 4, 3);
@@ -1301,42 +1313,92 @@ function drawGacha(t) {
   c.fillStyle = '#c93a3a'; c.fillRect(cx - bw / 2, by, bw, bh);
   c.fillStyle = '#e0544c'; c.fillRect(cx - bw / 2, by, bw, 3); c.fillStyle = '#ff8a7a'; c.fillRect(cx - bw / 2 + 2, by + 4, 2, bh - 8);
   c.fillStyle = '#8f2828'; c.fillRect(cx + bw / 2 - 3, by + 3, 3, bh - 3);
+  // 이름판: 글자 대신 캡슐 세 개
   c.fillStyle = '#f2c230'; c.fillRect(cx - bw / 2 + 4, by + 5, bw - 8, 9); c.fillStyle = '#b58612'; c.fillRect(cx - bw / 2 + 4, by + 13, bw - 8, 1);
-  const lw = textWidth35('GACHA', 1); drawText35(c, 'GACHA', Math.round(cx - lw / 2), by + 7, 1, '#1b1726', null);
+  ['#3d8fe0', '#e0544c', '#5fd38a'].forEach((col, i) => capsule(c, cx + (i - 1) * 9, by + 9, 2, col));
   // 손잡이
   const hx = cx - Math.round(bw * 0.18), hy = by + Math.round(bh * 0.55), hr = Math.max(5, Math.round(r * 0.28));
   pdisc(c, hx, hy, hr + 1, '#1b1726'); pdisc(c, hx, hy, hr, '#d9dde6'); pdisc(c, hx - 1, hy - 1, hr - 3, '#f4f6fa');
-  const ang = a ? Math.min(1, k / 0.55) * Math.PI * 4 : 0; c.fillStyle = '#6d7280';
+  const ang = a ? Math.min(1, e / GT.crank) * Math.PI * 4 : 0; c.fillStyle = '#6d7280';
   for (let j = -hr + 1; j < hr; j++) { c.fillRect(Math.round(hx + Math.cos(ang) * j), Math.round(hy + Math.sin(ang) * j), 2, 2); c.fillRect(Math.round(hx - Math.sin(ang) * j), Math.round(hy + Math.cos(ang) * j), 2, 2); }
   // 배출구
   const ox = cx + Math.round(bw * 0.22), oy = by + Math.round(bh * 0.5);
   c.fillStyle = '#1b1726'; c.fillRect(ox - 7, oy - 6, 14, 12); c.fillStyle = '#3a3448'; c.fillRect(ox - 6, oy - 5, 12, 10);
-  // 유리 돔
+  if (a && e > GT.crank - 200 && e < GT.drop) { c.globalAlpha = 0.6; c.fillStyle = gc; c.fillRect(ox - 6, oy - 5, 12, 10); c.globalAlpha = 1; }
+  // 유리 돔: 좋은 등급이면 돌리는 동안 그 색으로 번쩍여요(예고)
+  if (a && a.best > 0 && e > 350 && e < GT.drop) { c.globalAlpha = 0.45 + 0.4 * Math.abs(Math.sin(t / 90)); pdisc(c, cx, cy, r + 4, gc); c.globalAlpha = 1; }   // 좋은 등급 예고: 돔 둘레가 그 색으로 번쩍
   pdisc(c, cx, cy, r + 1, '#1b1726'); pdisc(c, cx, cy, r, '#2a4a6a');
-  const jig = a && k < 0.55;
-  gCaps.forEach((p, i) => capsule(c, cx + p.x + (jig ? Math.round(Math.sin(t / 40 + i) * 2) : 0), cy + p.y + (jig ? Math.round(Math.cos(t / 50 + i) * 2) : 0), 3, p.c));
+  const jig = a && e < GT.crank;
+  gCaps.forEach((p, i) => capsule(c, cx + p.x + (jig ? Math.round(Math.sin(t / 40 + i) * 3) : 0), cy + p.y + (jig ? Math.round(Math.cos(t / 50 + i) * 3) - Math.round(Math.abs(Math.sin(t / 90 + i)) * 3) : 0), 3, p.c));
   c.globalAlpha = 0.25; pdisc(c, cx, cy, r - 1, '#cfe9ff'); c.globalAlpha = 1;
-  c.fillStyle = '#ffffff'; for (let j = 0; j < r * 0.9; j++) { const an = -2.4 + j / r * 1.1; c.fillRect(Math.round(cx + Math.cos(an) * (r - 3)), Math.round(cy + Math.sin(an) * (r - 3)), 2, 1); }
+    c.fillStyle = '#ffffff'; for (let j = 0; j < r * 0.9; j++) { const an = -2.4 + j / r * 1.1; c.fillRect(Math.round(cx + Math.cos(an) * (r - 3)), Math.round(cy + Math.sin(an) * (r - 3)), 2, 1); }
   c.fillStyle = '#d9dde6'; c.fillRect(cx - r, by - 3, r * 2, 3); c.fillStyle = '#6d7280'; c.fillRect(cx - r, by - 1, r * 2, 1);
-  // 떨어지는 캡슐
-  if (a && k > 0.5) {
-    const q = Math.min(1, (k - 0.5) / 0.35), fx = ox + q * W * 0.12, floor = Math.round(H * 0.86);
-    const fy = q < 0.6 ? oy + (floor - oy) * (q / 0.6) ** 2 : floor - Math.abs(Math.sin((q - 0.6) / 0.4 * Math.PI * 2)) * 8 * (1 - q);
-    if (a.best === 2) { c.save(); c.globalAlpha = 0.5 + Math.sin(t / 60) * 0.3; c.globalCompositeOperation = 'lighter'; c.drawImage(glowSprite('#f2c230', 14), Math.round(fx - 14), Math.round(fy - 14)); c.restore(); }
-    capsule(c, fx, fy - 5, 5, GRADE_CAP[a.best]);
-  }
+  // 반짝이 배경
   for (let i = 0; i < 8; i++) if ((Math.floor(t / 300) + i) % 4 === 0) { const x = (i * 37 + 11) % W, y = (i * 23 + 7) % Math.round(H * 0.7); c.fillStyle = '#fff0a0'; c.fillRect(x - 1, y, 3, 1); c.fillRect(x, y - 1, 1, 3); }
-  if (a && a.best === 2 && k > 0.85 && k < 1.2) { c.globalAlpha = Math.max(0, 1 - (k - 0.85) * 3); c.fillStyle = '#fff4c8'; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
+  if (!a) return;
+  const floor = Math.round(H * 0.86), fx0 = ox + W * 0.12, mx = Math.round(W / 2), my = Math.round(H * 0.42), R = Math.max(10, Math.round(Math.min(W, H) * 0.13));
+  // 1) 캡슐이 떨어져 통통 튀어요
+  if (e >= GT.crank && e < GT.drop) {
+    const q = (e - GT.crank) / (GT.drop - GT.crank), x = ox + q * W * 0.12;
+    const y = q < 0.55 ? oy + (floor - oy) * (q / 0.55) ** 2 : floor - Math.abs(Math.sin((q - 0.55) / 0.45 * Math.PI * 2)) * 9 * (1 - q);
+    if (a.best > 0) { c.save(); c.globalAlpha = 0.55 + Math.sin(t / 60) * 0.3; c.globalCompositeOperation = 'lighter'; c.drawImage(glowSprite(gc, 14), Math.round(x - 14), Math.round(y - 19)); c.restore(); }
+    capsule(c, x, y - 5, 5, gc);
+  }
+  // 2) 화면이 어두워지고, 캡슐이 가운데로 떠올라 커지며 빛줄기가 돌아요
+  const dim = e < GT.drop ? 0 : e < GT.rise ? (e - GT.drop) / (GT.rise - GT.drop) : Math.max(0, 1 - (e - GT.pop) / 500);
+  if (dim > 0) { c.globalAlpha = 0.62 * dim; c.fillStyle = '#0e0b16'; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
+  if (e >= GT.drop && e < GT.pop) {
+    const q = Math.min(1, (e - GT.drop) / (GT.rise - GT.drop - 120)), qe = 1 - (1 - q) ** 3;
+    const wob = e > GT.rise - 380 ? Math.round(Math.sin(t / 22) * 2) : 0;
+    const x = fx0 + (mx - fx0) * qe + wob, y = floor - 5 + (my - floor + 5) * qe, rr = Math.round(5 + (R - 5) * qe);
+    gRays(c, x, y, Math.max(W, H), a.best === 2 ? 16 : 12, t / 900, gc, 0.28 * qe);
+    if (a.best === 2) gRays(c, x, y, Math.max(W, H), 16, -t / 700, '#ffffff', 0.12 * qe);
+    c.save(); c.globalAlpha = 0.5 + 0.3 * Math.sin(t / 70); c.globalCompositeOperation = 'lighter'; const gs = Math.round(rr * 2.2); c.drawImage(glowSprite(gc, gs), Math.round(x - gs), Math.round(y - gs)); c.restore();
+    capsule(c, Math.round(x), Math.round(y), rr, gc);
+  }
+  // 3) 펑! 캡슐이 위아래로 갈라지고, 반짝이가 사방으로 튀어요
+  if (e >= GT.pop) {
+    const k = (e - GT.pop) / 1000;
+    gRays(c, mx, my, Math.max(W, H), a.best === 2 ? 16 : 12, t / 900, gc, Math.max(0, 0.3 - k * 0.5));
+    if (k < 0.5) { const o = Math.round(k * R * 5); c.globalAlpha = Math.max(0, 1 - k * 2.2); capHalf(c, mx, my - o, R, gc, true); capHalf(c, mx, my + Math.round(o * 0.6), R, gc, false); c.globalAlpha = 1; }
+    for (const p of a.parts) {
+      const life = k * p.v; if (k > p.life) continue;
+      const x = mx + Math.cos(p.a) * life * 120, y = my + Math.sin(p.a) * life * 120 + 70 * k * k;
+      c.globalAlpha = Math.max(0, 1 - k / p.life); c.fillStyle = p.c;
+      if (p.s > 1) { c.fillRect(Math.round(x) - 1, Math.round(y), 3, 1); c.fillRect(Math.round(x), Math.round(y) - 1, 1, 3); } else c.fillRect(Math.round(x), Math.round(y), 1 + (p.i % 2), 1 + (p.i % 2));
+    }
+    c.globalAlpha = 1;
+    if (fx && e < GT.pop + 280) { c.globalAlpha = 0.95 * (1 - (e - GT.pop) / 280); c.fillStyle = a.best === 2 ? '#fff4c8' : a.best === 1 ? '#f3dcff' : '#ffffff'; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
+    if (a.best === 2 && e < GT.pop + 600) { const rr = Math.round(R + (e - GT.pop) / 600 * W * 0.7); c.globalAlpha = 1 - (e - GT.pop) / 600; GRADE_SPARK[2].slice(0, 6).forEach((col, i) => { c.strokeStyle = col; c.lineWidth = 1; c.beginPath(); c.arc(mx, my, rr + i * 2, 0, Math.PI * 2); c.stroke(); }); c.globalAlpha = 1; }
+  }
 }
 function renderGacha() {
-  $('gOwned').textContent = meta.unlocked.length;
-  $('gOdds').textContent = `뽑기 확률(임시) 일반 ${GACHA_ODDS[0]}% · 에픽 ${GACHA_ODDS[1]}% · 레전더리 ${GACHA_ODDS[2]}% · 중복은 조각으로`;
+  $('gOwned').textContent = meta.unlocked.filter(id => LINES[id]).length; $('gTot').textContent = LINE_LIST.length;
+  $('gOdds').innerHTML = `확률 ${GRADE_NAMES.map((n, g) => `<b style="color:${['#2a9c8c', '#7a3fb0', '#b07a00'][g]}">${n} ${GACHA_ODDS[g]}%</b>`).join(' · ')} <u>자세히</u>`;
   const T = meta.tickets;
   $('tix').innerHTML = `<div><img class="pix" alt="" src="${iconURL('ticket1')}"><b>${T.t1}</b>1회권</div><div><img class="pix" alt="" src="${iconURL('ticket5')}"><b>${T.t5}</b>5회권</div><div><img class="pix" alt="" src="${iconURL('ticket10')}"><b>${T.t10}</b>10회권</div>
     <div><b>조각 ${meta.shards}/10</b><button class="pb nt" id="gEx" style="min-height:30px;font-size:11px;padding:2px 6px" ${meta.shards >= 10 ? '' : 'disabled'}>1회권으로 교환</button></div>`;
   $('gEx').onclick = () => { meta.shards -= 10; meta.tickets.t1++; saveMeta(); SFX.play('coin'); renderGacha(); };
   $('g1').disabled = !T.t1 || !!gAnim; $('g5').disabled = !T.t5 || !!gAnim; $('g10').disabled = !T.t10 || !!gAnim;
 }
+// 확률표: 등급마다 확률·캐릭터 수·한 캐릭터가 나올 확률. 빈 등급은 바로 아래 등급으로 내려가요
+function gachaPools() { return GRADE_NAMES.map((_, g) => LINE_LIST.filter(L => lineGrade(L) === g)); }
+function gachaEffOdds() {
+  const pools = gachaPools(), eff = GACHA_ODDS.slice();
+  for (let g = eff.length - 1; g > 0; g--) if (!pools[g].length) { eff[g - 1] += eff[g]; eff[g] = 0; }
+  return eff.map(v => +v.toFixed(2));
+}
+function openGachaOdds() {
+  const pools = gachaPools(), eff = gachaEffOdds();
+  openSheet(`<h3>뽑기 확률</h3>
+    <table class="gOddT"><tr><th>등급</th><th>확률</th><th>캐릭터</th><th>한 캐릭터</th></tr>
+    ${GRADE_NAMES.map((n, g) => `<tr><td><span class="gtg" style="background:${GRADE_CAP[g]}">${n}</span></td><td><b>${GACHA_ODDS[g]}%</b></td><td>${pools[g].length}종 <small>코스트 ${GRADE_COST[g]}</small></td><td>${pools[g].length ? (eff[g] / pools[g].length).toFixed(2) + '%' : '-'}</td></tr>`).join('')}</table>
+    ${pools.some((p, g) => !p.length && GACHA_ODDS[g]) ? `<p class="dim">${GRADE_NAMES.filter((_, g) => !pools[g].length).join('·')} 캐릭터가 아직 없어서, 그 등급이 뽑히면 한 단계 아래 등급 캐릭터가 나와요.</p>` : ''}
+    <p class="dim">처음 나온 캐릭터는 스타터로 해금돼요. 이미 가진 캐릭터가 또 나오면 <b>그 캐릭터의 강화석 +1</b>, 조각도 일반 1 · 에픽 3 · 레전더리 10개 (조각 10개 = 1회권).</p>
+    <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
+  $('pClose').onclick = closeSheet;
+}
+$('gOdds').onclick = () => { SFX.play('select'); openGachaOdds(); };
 function rollGrade() { const r = Math.random() * 100; return r < GACHA_ODDS[2] ? 2 : r < GACHA_ODDS[2] + GACHA_ODDS[1] ? 1 : 0; }
 function pull(n) {
   const key = 't' + n; if (gAnim || meta.tickets[key] < 1) return;
@@ -1347,28 +1409,59 @@ function pull(n) {
     while (!pool.length && g > 0) { g--; pool = LINE_LIST.filter(L => lineGrade(L) === g); }
     const L = pool[Math.floor(Math.random() * pool.length)];
     const isNew = !meta.unlocked.includes(L.id), sh = isNew ? 0 : [1, 3, 10][g];
-    if (isNew) meta.unlocked.push(L.id); else meta.shards += sh;
-    res.push({ L, g, isNew, sh });
+    let ready = false;
+    if (isNew) meta.unlocked.push(L.id);
+    else {   // 중복: 그 캐릭터 강화석 +1 (+ 조각)
+      const was = meta.stones[L.id] || 0; meta.stones[L.id] = was + 1; meta.shards += sh;
+      ready = was < SHINY_COST && was + 1 >= SHINY_COST && !meta.shinyOpen.includes(L.id);
+    }
+    res.push({ L, g, isNew, sh, ready });
   }
   saveMeta();
-  const best = Math.max(...res.map(r => r.g));
-  gAnim = { t0: now(), dur: 1500, best }; renderGacha(); $('gRes').classList.remove('on');
-  SFX.play('select'); [0, 150, 300, 450].forEach(d => setTimeout(() => SFX.play('shake'), d));
-  setTimeout(() => SFX.play('throw'), 750);
-  setTimeout(() => { if (best === 2) SFX.play('victory'); else if (best === 1) SFX.play('evolve'); else SFX.play('catch'); }, 1250);
-  setTimeout(() => { gAnim = null; showPull(res); renderGacha(); renderTitle(); }, 1600);
+  const best = Math.max(...res.map(r => r.g)), rng = mulberry32(Date.now() & 0xffff), cols = GRADE_SPARK[best];
+  const parts = Array.from({ length: [28, 44, 70][best] }, (_, i) => ({ i, a: rng() * Math.PI * 2, v: 0.6 + rng() * 1.2, life: 0.5 + rng() * 0.5, s: rng() < 0.35 ? 2 : 1, c: cols[i % cols.length] }));
+  gAnim = { t0: performance.now(), best, res, parts, timers: [] };
+  renderGacha(); $('gRes').classList.remove('on');
+  const at = (ms, f) => gAnim.timers.push(setTimeout(f, ms));
+  SFX.play('select'); [0, 160, 320, 480, 640, 800].forEach(d => at(d, () => SFX.play('gCrank')));
+  at(GT.crank, () => SFX.play('throw'));
+  at(GT.drop, () => SFX.play('gRise'));
+  at(GT.pop, () => { SFX.play('gPop'); buzz(best === 2 ? 120 : 40); if (best) at(120, () => SFX.play(best === 2 ? 'gLegend' : 'gEpic')); });
+  at(GT.end, finishPull);
 }
+// 연출을 끝까지 보거나, 화면을 눌러 건너뛰면 결과 카드
+function finishPull() {
+  if (!gAnim) return;
+  const { res, timers } = gAnim; timers.forEach(clearTimeout);
+  gAnim = null; showPull(res); renderGacha(); renderTitle();
+}
+$('gStage').addEventListener('click', e => { if (gAnim && !e.target.closest('#gRes')) finishPull(); });
 function showPull(res) {
-  const g = $('gRes');
-  g.innerHTML = `<div class="gGrid">${res.map((r, i) => `<div class="gCard g${r.g}" style="animation-delay:${i * 0.12}s">${r.isNew ? '<span class="nw">NEW</span>' : ''}<img class="pix" alt="" src="${spriteURL(r.L.forms[0].id)}"><span class="gt" style="background:${TIER_COLORS[r.g]}">${GRADE_NAMES[r.g]}</span>${esc(r.L.forms[0].name)}${r.isNew ? '' : `<span class="sh">중복 · 조각 +${r.sh}</span>`}</div>`).join('')}</div>
-    <button class="pb go nt" id="gOk" style="margin-top:8px">확인</button>`;
-  g.classList.add('on');
-  res.forEach((r, i) => setTimeout(() => SFX.play(r.g === 2 ? 'level' : 'blip'), i * 120));
-  $('gOk').onclick = () => g.classList.remove('on');
+  const g = $('gRes'), one = res.length === 1, best = Math.max(...res.map(r => r.g));
+  g.className = `gRes on gr${best} ${one ? 'one' : ''}`;
+  g.innerHTML = `<div class="gGrid n${res.length}">${res.map((r, i) => `<div class="gCard g${r.g}" data-i="${i}" style="--gc:${GRADE_CAP[r.g]}">
+      <div class="gIn"><div class="gBack"><i></i></div>
+        <div class="gFront">${r.isNew ? '<span class="nw">NEW</span>' : ''}<img class="pix" alt="" src="${spriteURL(r.L.forms[0].id)}"><span class="gt" style="background:${GRADE_CAP[r.g]}">${GRADE_NAMES[r.g]}</span><b>${esc(r.L.forms[0].name)}</b>${r.isNew ? '<small class="nwT">새 스타터!</small>' : `<small class="dup"><img class="pix" alt="" src="${stoneIcon(r.L.id)}"><span class="lb">강화석 </span>+1</small>`}${r.ready ? '<small class="rdy">★ 이로치 해방 가능</small>' : ''}</div></div>
+      <div class="gBurst"></div></div>`).join('')}</div>
+    <div class="gSum">${[res.filter(r => r.isNew).length ? `새 스타터 ${res.filter(r => r.isNew).length}` : '', res.some(r => !r.isNew) ? `강화석 +${res.filter(r => !r.isNew).length} · 조각 +${res.reduce((a, r) => a + r.sh, 0)}` : ''].filter(Boolean).join(' · ')}</div>
+    <div class="gFoot"><button class="pb nt" id="gOpenAll">모두 열기</button><button class="pb go nt" id="gOk">확인</button></div>`;
+  const cards = [...g.querySelectorAll('.gCard')], gap = one ? 0 : res.length > 5 ? 170 : 240, timers = [];
+  const open = (el, quiet) => {
+    if (el.classList.contains('open')) return;
+    el.classList.add('open');
+    const r = res[+el.dataset.i];
+    if (r.g > 0 || r.isNew) el.querySelector('.gBurst').innerHTML = Array.from({ length: r.g === 2 ? 14 : 9 }, (_, k) => `<i style="--a:${k * 360 / (r.g === 2 ? 14 : 9)}deg;--d:${(k % 3) * 0.05}s;color:${GRADE_SPARK[r.g][k % GRADE_SPARK[r.g].length]}">★</i>`).join('');
+    if (!quiet) SFX.play(r.g === 2 ? 'gLegend' : r.g === 1 ? 'sparkle' : r.isNew ? 'coin' : 'blip');
+    if (cards.every(c => c.classList.contains('open'))) $('gOpenAll').hidden = true;
+  };
+  cards.forEach((el, i) => { timers.push(setTimeout(() => open(el), 250 + i * gap)); el.onclick = () => open(el); });
+  $('gOpenAll').onclick = () => { timers.forEach(clearTimeout); cards.forEach(el => open(el, true)); SFX.play(best === 2 ? 'gLegend' : 'sparkle'); };
+  $('gOk').onclick = () => { timers.forEach(clearTimeout); g.classList.remove('on'); };
+  if (one) $('gOpenAll').hidden = true;
 }
 $('g1').onclick = () => pull(1); $('g5').onclick = () => pull(5); $('g10').onclick = () => pull(10);
 $('bGacha').onclick = () => { SFX.play('select'); renderGacha(); show('sGacha'); requestAnimationFrame(fitGacha); };
-$('bBack2').onclick = () => { $('gRes').classList.remove('on'); renderTitle(); show('sTitle'); };
+$('bBack2').onclick = () => { if (gAnim) finishPull(); $('gRes').classList.remove('on'); renderTitle(); show('sTitle'); };
 { const ro2 = new ResizeObserver(fitGacha); ro2.observe($('gStage')); }
 
 // ---------- 타이틀 버튼 ----------
@@ -1383,13 +1476,6 @@ $('bNew').onclick = () => {
 };
 $('bBack1').onclick = () => { renderTitle(); show('sTitle'); };
 $('bGo').onclick = () => beginRun();
-$('bChart').onclick = () => {
-  const ts = ATK_TYPES;
-  openSheet(`<h3>타입 상성</h3><p>유리하면 1.5배, 불리하면 0.7배. 노말을 뺀 모든 타입은 2개에 강하고 2개에 약해요. 노말은 상성이 없어요.</p>
-    <table class="chartT">${ts.map(t => `<tr><td>${chip(t)}</td><td>▶ ${STRONG[t].map(chip).join('')}</td></tr>`).join('')}</table>
-    <button class="pb dk nt" id="pClose" style="width:100%;margin-top:10px">닫기</button>`);
-  $('pClose').onclick = closeSheet;
-};
 // ---------- 설정 ----------
 const seg = (k, opts, cur) => `<div class="opt3" data-k="${k}">${opts.map(([v, l]) => `<button class="nt ${String(v) === String(cur) ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</div>`;
 function openSettings(inBattle) {
@@ -1438,7 +1524,7 @@ $('bHow').onclick = () => {
     <p>⑥-2 21층부터 가끔(야생 층의 5%) 야생 무리가 나와요. 보통 2마리, 아주 드물게 7마리까지! 앞의 하나를 잡거나 쓰러뜨리면 다음이 나오고, 이기면 돈을 더 받아요(4마리 이상이면 보상 칸 +1).</p>
     <p>⑥-3 아주 드물게 싸우지 않는 층이 나와요. 돼지마차 상점(0.1%): 모든 물건을 돈으로 팔지만 아주 비싸요(물건마다 한 번에 9개까지). 보물상자(0.5%): 나무·은·황금 상자에서 돈이 쏟아지고, 은·황금 상자는 그 층 보상도 좋아져요.</p>
     <p>⑥-4 보상에 '기술 노트'가 나와요. 어떤 기술인지는 무작위지만 보상 칸에 바로 보여요. 일반·고급 기술은 일반 보상, 희귀·영웅은 에픽, 전설은 레전더리 보상이에요. 자기 속성 기술이나 그 캐릭터가 원래 배우는 기술만 배울 수 있고, 파티가 지금 배울 수 있는 기술만 나와요. 기술이 4개면 잊을 기술을 골라요.</p>
-    <p>⑥-5 야생에서 잡을 때마다 그 캐릭터의 강화석이 쌓여요(판이 끝나도 남아요). 타이틀의 '강화석'에서 확인하고, 999개로 이로치(색이 다른 모습)를 해방하면 시작할 때 켜고 끌 수 있어요. 고유 패시브 해방은 곧 열려요.</p>
+    <p>⑥-5 야생에서 잡을 때마다 그 캐릭터의 강화석이 쌓여요(판이 끝나도 남아요). 타이틀의 '도감'에서 확인하고, 999개로 이로치(색이 다른 모습)를 해방하면 시작할 때 켜고 끌 수 있어요. 고유 패시브 해방은 곧 열려요.</p>
     <p>⑥-6 타이틀의 '도감'에서 캐릭터를 누르면 진화 모습별 능력치, 패시브 2개(전투 효과는 곧 들어가요), 배우는 기술, 모은 강화석, 나오는 지역을 볼 수 있어요. 동료 고르기 화면의 '도감' 버튼도 같아요.</p>
     <p>⑦ 전투 첫 턴의 교체는 공짜. 상성을 보고 선두를 바꾸세요.</p>
     <p>⑧ 대사창을 누르면 글이 바로 넘어가요. 속도 버튼으로 1~3배속. 설정에서 글자 속도·주사위 연출·진동도 바꿀 수 있어요.</p>
@@ -1448,4 +1534,4 @@ $('bHow').onclick = () => {
 };
 renderTitle();
 fitAll();
-window.__dot = { get run() { return run; }, E, SFX, scene, openInfo, FORMS, LINES, fx: { fxCast, fxHit, fxStatus, fxBuff, fxHeal, fxFaint, dmgNum, anim, hitStop, shake, fxAdd, now, fxCastStatus, fxDebuff, fxVol, fxGuard, fxField, fxTime } };
+window.__dot = { get run() { return run; }, gacha: { get anim() { return gAnim; }, finish: () => finishPull(), GT }, E, SFX, scene, openInfo, FORMS, LINES, fx: { fxCast, fxHit, fxStatus, fxBuff, fxHeal, fxFaint, dmgNum, anim, hitStop, shake, fxAdd, now, fxCastStatus, fxDebuff, fxVol, fxGuard, fxField, fxTime } };

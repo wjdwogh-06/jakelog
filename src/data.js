@@ -293,7 +293,7 @@ const TIER_NAMES = ['일반', '에픽', '레전더리'];
 const TIER_ODDS = [91.7, 8, 0.3];
 const TIER_COLORS = ['#8a8f99', '#9b59d6', '#e8a91c'];
 // 뽑기 캐릭터 등급: 코스트 1~2 일반, 3~5 에픽, 8 레전더리 (확률은 임시)
-const GACHA_ODDS = [75, 22, 3];
+const GACHA_ODDS = [77.9, 22, 0.1];   // 뽑기 등급 확률(%): 일반 · 에픽 · 레전더리. 등급은 코스트로 정해요(lineGrade)
 const lineGrade = L => L.cost >= 8 ? 2 : L.cost >= 3 ? 1 : 0;
 
 // ===== 16면 주사위 (층을 시작할 때 굴려서 그 층 동안 효과 적용) =====

@@ -65,7 +65,7 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .meta{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;padding:6px 4px 8px}
 .meta b{display:block;font:24px/1.1 var(--F);color:var(--ink)}
 .meta span{font-size:12px;color:#6b5d44}
-.tBtns{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.tBtns{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
 .tTip{font:11px/1.4 var(--f);color:#cfc6e8;text-align:center;min-height:16px;margin:-2px 0 2px;animation:tipIn .4s steps(3) both}
 @keyframes tipIn{from{opacity:0}to{opacity:1}}
 /* 강화석 · 이로치 해방 */
@@ -181,7 +181,7 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
   <div class="meta pf nt" id="metaLine"></div>
   <button class="pb go cont nt" id="bCont" hidden></button>
   <div class="tMain"><button class="pb go nt" id="bNew">새 모험 시작</button><button class="pb gold nt" id="bGacha"><img class="ico" alt="" id="icTicket">뽑기<span class="badge" id="tixBadge"></span></button></div>
-  <div class="tBtns"><button class="pb nt" id="bDex">도감</button><button class="pb nt" id="bStones">강화석</button><button class="pb nt" id="bChart">상성표</button><button class="pb nt" id="bMap0">지도</button><button class="pb nt" id="bHow">방법</button><button class="pb dk nt" id="bSet">⚙ 설정</button></div>
+  <div class="tBtns"><button class="pb nt" id="bDex">도감</button><button class="pb nt" id="bMap0">지도</button><button class="pb nt" id="bHow">방법</button><button class="pb dk nt" id="bSet">⚙ 설정</button></div>
 </section>
 
 <!-- ===== 스타터 선택 ===== -->
@@ -362,19 +362,55 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 <style>
 .gStage{position:relative;flex:1;min-height:220px;overflow:hidden;padding:0;background:#000}
 .gStage canvas{position:absolute;left:0;top:0}
-.gRes{position:absolute;inset:0;display:none;flex-direction:column;background:rgba(14,11,22,.82);padding:10px;overflow:auto}
-.gRes.on{display:flex}
-.gGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:6px;align-content:start;flex:1}
-.gCard{position:relative;background:#fff6e0;color:var(--ink);border:3px solid var(--ink);padding:3px;text-align:center;font-size:11px;line-height:1.2;animation:flip .35s steps(5) both}
-@keyframes flip{from{transform:scaleX(0);opacity:0}}
-.gCard img{width:100%;aspect-ratio:1;display:block}
-.gCard .gt{display:block;font:10px/1 var(--f);color:#fff;padding:2px 0;margin:2px 0}
-.gCard .nw{position:absolute;top:2px;right:2px;font:10px/1 var(--f);background:var(--red);color:#fff;padding:2px 3px}
-.gCard .sh{display:block;font-size:10px;color:#6b5d44}
-.gCard.g1{background:#efe2ff;border-color:#5e2f8a}
-.gCard.g2{background:#fff4c8;border-color:#b58612;box-shadow:0 0 0 3px #f2c230}
-.gCard.g2::after{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.7) 45%,transparent 60%);background-size:250% 100%;animation:shine 1.6s steps(12) infinite}
+.gOddB{display:block;width:100%;text-align:left;font:11px/1.4 var(--f);color:#6b5d44;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gOddB b{font-weight:400}.gOddB u{color:#2a7ab0}
+.gOddT{width:100%;border-collapse:collapse;font:12px/1.3 var(--f);color:var(--ink);margin-bottom:8px}
+.gOddT th{font-weight:400;color:#6b5d44;text-align:left;padding:3px 2px;border-bottom:2px solid var(--cr3)}
+.gOddT td{padding:6px 2px;border-bottom:2px dashed var(--cr3)}.gOddT small{color:#6b5d44}
+.gtg{font:10px/1 var(--f);color:#fff;padding:2px 4px;border:2px solid var(--ink);white-space:nowrap;text-shadow:1px 1px 0 rgba(0,0,0,.35)}
+/* 결과: 뒤에서 등급 색 빛이 돌고, 카드가 하나씩 뒤집혀요 */
+.gRes{position:absolute;inset:0;display:none;flex-direction:column;background:rgba(14,11,22,.86);padding:10px;overflow:auto}
+.gRes.on{display:flex;animation:gResIn .25s steps(4)}
+@keyframes gResIn{from{opacity:0}}
+.gRes::before{content:'';position:absolute;left:50%;top:42%;width:1000px;height:1000px;margin:-500px 0 0 -500px;background:repeating-conic-gradient(var(--rc) 0 9deg,transparent 9deg 18deg);animation:gSpin 16s linear infinite;pointer-events:none}
+.gRes.gr0{--rc:rgba(111,214,192,.09)}.gRes.gr1{--rc:rgba(179,108,240,.16)}.gRes.gr2{--rc:rgba(242,194,48,.24)}
+@keyframes gSpin{to{transform:rotate(360deg)}}
+.gGrid{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;align-content:start;flex:1}
+.gGrid.n5{grid-template-columns:repeat(3,minmax(0,1fr))}
+.gGrid.n1{grid-template-columns:minmax(0,180px);justify-content:center;align-content:center}
+.gCard{position:relative;perspective:600px;cursor:pointer}
+.gCard.open{animation:gBump .4s steps(4)}
+@keyframes gBump{50%{transform:scale(1.1)}}
+.gIn{position:relative;transform-style:preserve-3d;transform:rotateY(180deg);transition:transform .45s steps(6)}
+.gCard.open .gIn{transform:rotateY(0)}
+.gFront{position:relative;background:#fff6e0;color:var(--ink);border:3px solid var(--ink);padding:3px;text-align:center;font-size:11px;line-height:1.2;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.gBack{position:absolute;inset:0;transform:rotateY(180deg);backface-visibility:hidden;-webkit-backface-visibility:hidden;border:3px solid var(--ink);background:repeating-linear-gradient(45deg,var(--gc) 0 6px,#2a2440 6px 12px);display:grid;place-items:center}
+.gBack i{width:48%;aspect-ratio:1;border-radius:50%;border:3px solid var(--ink);background:linear-gradient(var(--gc) 50%,#1b1726 50% calc(50% + 3px),#fffaf0 calc(50% + 3px))}
+.gCard.g2:not(.open) .gBack{animation:gPulse .45s steps(3) infinite alternate}
+@keyframes gPulse{to{filter:brightness(1.4)}}
+.gFront img{width:100%;aspect-ratio:1;display:block}
+.gFront .gt{display:block;font:10px/1 var(--f);color:#fff;padding:2px 0;margin:2px 0;text-shadow:1px 1px 0 rgba(0,0,0,.35)}
+.gFront b{display:block;font:12px/1.2 var(--F);font-weight:400;word-break:keep-all}
+.gFront small{display:flex;align-items:center;justify-content:center;gap:2px;font:10px/1.2 var(--f);color:#6b5d44;margin-top:2px}
+.gFront small img{width:10px;height:10px;flex:none}
+.gFront .nwT{color:#c0392b}.gFront .rdy{color:#b07a00}
+.gGrid:not(.n1):not(.n5) .gFront small{font-size:9px;white-space:nowrap}.gGrid:not(.n1):not(.n5) .lb{display:none}
+.gFront .nw{position:absolute;top:2px;right:2px;font:10px/1 var(--f);background:var(--red);color:#fff;padding:2px 3px;z-index:1}
+.gCard.g1 .gFront{background:#efe2ff;border-color:#5e2f8a}
+.gCard.g2 .gFront{background:#fff4c8;border-color:#b58612}
+.gCard.g1.open .gFront{box-shadow:0 0 0 3px #b36cf0}
+.gCard.g2.open .gFront{box-shadow:0 0 0 3px #f2c230;animation:gGlow .5s steps(2) infinite alternate}
+@keyframes gGlow{to{box-shadow:0 0 0 5px #fff0a0}}
+.gCard.g2 .gFront::after{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.7) 45%,transparent 60%);background-size:250% 100%;animation:shine 1.6s steps(12) infinite;pointer-events:none}
 @keyframes shine{from{background-position:150% 0}to{background-position:-100% 0}}
+.gBurst{position:absolute;left:50%;top:42%;width:0;height:0;pointer-events:none;z-index:2}
+.gBurst i{position:absolute;left:-6px;top:-8px;font-style:normal;font-size:13px;text-shadow:1px 1px 0 var(--ink);opacity:0;transform:rotate(var(--a));animation:gStar .8s steps(6) calc(.2s + var(--d)) both}
+@keyframes gStar{0%{opacity:1;transform:rotate(var(--a)) translateY(-10px)}100%{opacity:0;transform:rotate(var(--a)) translateY(-70px)}}
+.gRes.one .gFront{padding:6px}.gRes.one .gFront b{font-size:17px}.gRes.one .gFront .gt{font-size:12px;padding:3px 0}.gRes.one .gFront small{font-size:12px}
+.gRes.one .gBurst i{font-size:18px}
+.gSum{position:relative;text-align:center;font:12px/1.3 var(--f);color:#fff0a0;margin-top:8px;text-shadow:1px 1px 0 var(--ink)}.gSum:empty{display:none}
+.gFoot{position:relative;display:flex;gap:6px;margin-top:6px}
+.gFoot .pb{flex:1}.gFoot #gOk{flex:2}.gFoot .pb[hidden]{display:none}
 .tix{display:grid;grid-template-columns:repeat(3,1fr) 1.3fr;gap:4px;padding:6px;text-align:center;font-size:11px}
 .tix div{display:flex;flex-direction:column;align-items:center;gap:1px}
 .tix b{font:15px var(--F)}
@@ -385,7 +421,7 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 </style>
 <section class="screen" id="sGacha">
   <div class="sHead"><button class="pb dk nt" id="bBack2" aria-label="뒤로">◀</button>
-    <div class="costBox pf nt"><div class="row"><span>캡슐 뽑기</span><span>보유 스타터 <b id="gOwned">0</b>/50</span></div><div style="font-size:11px;color:#6b5d44;margin-top:2px" id="gOdds"></div></div></div>
+    <div class="costBox pf nt"><div class="row"><span>캡슐 뽑기</span><span>보유 스타터 <b id="gOwned">0</b>/<span id="gTot">75</span></span></div><button class="gOddB" id="gOdds"></button></div></div>
   <div class="gStage pd nt" id="gStage"><canvas id="gCv"></canvas><div class="gRes" id="gRes"></div></div>
   <div class="tix pf nt" id="tix"></div>
   <div class="gBtns"><button class="pb nt" id="g1">1회 뽑기<small>1회권 1장</small></button><button class="pb nt" id="g5" style="background:#e6d4fa">5회 뽑기<small>5회권 1장</small></button><button class="pb gold nt" id="g10">10회 뽑기<small>10회권 1장</small></button></div>
@@ -481,7 +517,7 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .opt b{font:15px/1.3 var(--F)}.opt small{display:block;font-size:11px;opacity:.8}
 .opt.hl{background:var(--gold)!important}.opt.win{background:var(--teal)!important}
 .rareTag{font:10px/1 var(--f);background:var(--gold);color:var(--ink);padding:2px 4px;border:2px solid var(--ink)}
-.chartT{width:100%;border-collapse:collapse;font-size:12px}.chartT td{padding:6px 2px;border-bottom:2px dashed var(--cr3)}
+
 .how p{font:12px/1.6 var(--f);margin:0 0 6px}
 </style>
 <div class="ov" id="ov"><div class="sheet pf nt" id="sheet"></div></div>
