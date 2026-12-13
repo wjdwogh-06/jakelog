@@ -590,8 +590,12 @@ function openInfo() {
   const fld = (run.field ? `<div class="efr"><span class="ec" style="background:${FIELDS[run.field.id].color};color:#fff">${esc(FIELDS[run.field.id].name)} ${run.field.map ? '지역 효과' : run.field.turns + '턴'}</span><span>${esc(FIELDS[run.field.id].desc)}</span></div>` : '') +
     (run.warp ? `<div class="efr"><span class="ec" style="background:${WARP.color};color:#fff">${esc(WARP.name)} ${run.warp}턴</span><span>${esc(WARP.desc)}</span></div>` : '') +
     (G ? `<div class="efr"><span class="ec" style="background:#f2c230;color:#1b1726">${esc(G.name)}</span><span>지역 기믹 · ${esc(G.desc)}</span></div>` : '');
+  // 패시브: 내 캐릭터는 두 개(두 번째는 각성해야 켜져요), 상대는 첫 번째만
+  const pasRow = (m, two) => { const T = PASSIVES[E.lineOf(m)]; if (!T) return ''; const on = two ? m.awake : true, P = two ? T.p2 : T.p1;
+    return `<div class="efr"><span class="ec" style="background:${on ? '#ffd24a' : '#d8d0c0'};color:#1b1726">${two ? '2' : '1'} ${esc(P[0])}</span><span>${esc(P[1])}${two && !on ? ' <small class="dim">(각성의 열쇠로 깨워요)</small>' : ''}</span></div>`; };
   openSheet(`<h3>기술 · 효과</h3>
     <div class="ist">내 기술 <small>${esc(E.formOf(p).name)} Lv${p.level}</small></div>${E.movesOf(p).map(id => moveCard(id, p, 0)).join('')}
+    <div class="ist">패시브 <small>${esc(E.formOf(p).name)}${p.awake ? ' ★★ 각성' : ''} · 상대 ${esc(E.formOf(e).name)}</small></div>${pasRow(p, false)}${pasRow(p, true)}${pasRow(e, false)}
     ${fld ? `<div class="ist">장판 · 지역</div>${fld}` : ''}
     <div class="ist">${esc(E.formOf(p).name)}</div>${effList(0) || '<p class="dim">걸린 효과 없음</p>'}
     <div class="ist">상대 ${esc(E.formOf(e).name)} <small>Lv${e.level}</small></div>${effList(1) || '<p class="dim">걸린 효과 없음</p>'}
@@ -1121,7 +1125,7 @@ function partyHtml(noteMove) {
   return run.party.map((m, i) => {
     const f = E.formOf(m), mx = E.maxHp(m), r = Math.max(0, m.hp) / mx, why = noteMove ? E.noteWhy(m, noteMove) : null;
     return `<button class="pb pm nt ${m.hp <= 0 && !noteMove ? 'dead' : ''} ${why ? 'dim' : ''} ${i === run.active ? 'act' : ''}" data-i="${i}"><div class="sp"><img class="pix" alt="" src="${spriteURL(f.id, false, m.shiny)}"></div><div>
-      <div class="nm"><span>${m.shiny ? '<b class="shy">★</b>' : ''}${esc(f.name)}${m.gamble ? ` <small class="gbt ${m.gamble > 1 ? 'up' : 'dn'}">종족값 ×${m.gamble}</small>` : ''}${m.awake ? ' <small class="gbt aw">각성</small>' : ''}${noteMove ? (why ? ` <small class="nok">${esc(why)}</small>` : ' <small class="ok">배울 수 있어요</small>') : m.hp <= 0 ? ' <small style="color:var(--red2)">기절</small>' : statusChip(m)}</span><span>Lv${m.level}</span></div>
+      <div class="nm"><span>${m.shiny ? '<b class="shy">★</b>' : ''}${esc(f.name)}${m.gamble ? ` <small class="gbt ${m.gamble > 1 ? 'up' : 'dn'}">종족값 ×${m.gamble}</small>` : ''}${m.awake ? ' <small class="gbt aw" title="두 번째 패시브 각성">★★</small>' : ''}${noteMove ? (why ? ` <small class="nok">${esc(why)}</small>` : ' <small class="ok">배울 수 있어요</small>') : m.hp <= 0 ? ' <small style="color:var(--red2)">기절</small>' : statusChip(m)}</span><span>Lv${m.level}</span></div>
       <div class="hp"><b>HP</b><div class="bar"><i class="${hpCls(r)}" style="width:${r * 100}%"></i></div><span style="font-size:11px">${Math.max(0, m.hp)}/${mx}</span></div>
       <div class="ml">${f.types.map(chip).join('')} ${m.moves.map(id => `<b style="color:${MOVE_GRADES[MOVES[id].grade].color}">${esc(MOVES[id].name)}</b>`).join(' · ')}</div>
       ${Object.keys(m.held).length ? `<div class="hd">${heldIcons(m)}</div>` : ''}

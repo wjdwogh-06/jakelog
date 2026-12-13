@@ -2294,6 +2294,7 @@ function wagonCap(run, id) {
   if (it.held) return run.party.reduce((a, m) => a + Math.max(0, it.held - (m.held[id] || 0)), 0);
   if (id.startsWith('tm_')) return run.party.filter(m => !noteWhy(m, id.slice(3))).length;
   if (id === 'recall') return run.party.filter(m => recallMoves(m).length).length;
+  if (id === 'key') return run.party.filter(m => !m.awake).length;   // 각성의 열쇠: 깨울 동료 수만큼
   if (NEEDS[id]) return it.target ? run.party.filter(NEEDS[id]).length : run.party.some(NEEDS[id]) ? 1 : 0;
   return Infinity;
 }
