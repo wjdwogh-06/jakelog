@@ -1,5 +1,6 @@
 // ===== 도트로그 엔진 (화면과 분리된 게임 규칙) =====
 const ENGINE_DATA = (typeof module !== 'undefined') ? require('./data.js') : null;
+const PAS_TEXT = (typeof module !== 'undefined') ? require('./passives.js').PASSIVES : PASSIVES;
 const D = ENGINE_DATA || { ATK_TYPES, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, MOVES, MOVE_GRADES, GRADE_ORDER, EFFECTS, FIELDS, WARP, LINES, LINE_LIST, FORMS, START_UNLOCKED, BIOMES, GIMMICKS, ITEMS, TIER_ODDS, NOTE_TIER };
 
 const BAL = {
@@ -189,7 +190,7 @@ const learnTypes = f => { const L = f.line >= 0 ? D.LINES[f.line] : null; return
 function noteCompat(m, id) {
   const mv = MV(id), f = formOf(m);
   if (!mv || mv.hidden) return false;
-  if (mv.type === 'normal' || learnTypes(f).includes(mv.type)) return true;
+  if (mv.type === 'normal' || learnTypes(f).includes(mv.type) || P1(m, 69)) return true;   // 금서 탐독: 어떤 속성이든
   return learnset(f).some(([, x]) => x === id);
 }
 function noteWhy(m, id) {   // 지금 못 배우면 이유, 배울 수 있으면 ''
@@ -256,11 +257,23 @@ function newMon(formId, level, opts = {}) {
 }
 function maxHp(m) {
   const b = formOf(m).base.hp * (m.gamble || 1);   // 도박 주사위: 종족값 ×1.5 또는 ×0.5
-  return Math.floor((Math.floor(b * 2 * m.level / 100) + m.level + 20) * m.hpMul * (m.trained ? BAL.trained : 1));
+  return Math.floor((Math.floor(b * 2 * m.level / 100) + m.level + 20) * m.hpMul * (m.trained ? BAL.trained : 1) * (1 + (m.hpUp || 0) + (m.aura || 0)));
 }
 // 지닌 도구 (도구 털기에 맞으면 그 전투 동안 0)
 const H = (m, k) => (m.bp && m.bp.noItems) ? 0 : (m.held[k] || 0);
-const typesOf = m => (m.bt && m.bt.xform) ? D.FORMS[m.bt.xform.formId].types : formOf(m).types;
+const typesOf = m => (m.bt && m.bt.camo) ? [m.bt.camo] : (m.bt && m.bt.xform) ? D.FORMS[m.bt.xform.formId].types : formOf(m).types;
+// ---------- 캐릭터 패시브 (글은 src/passives.js와 같게) ----------
+// 첫 번째(p1)는 늘 켜져 있어요 — 적도 써요. 두 번째(p2)는 '각성의 열쇠'로 그 판 동안 깨운 우리 동료만(m.awake).
+// 진화 단계별 값: bySt(m, [1단, 2단, 3단])
+const lineOf = m => { const f = m && D.FORMS[m.formId]; return f ? f.line : -1; };
+const P1 = (m, id) => lineOf(m) === id;
+const P2 = (m, id) => !!(m && m.awake) && lineOf(m) === id;
+const bySt = (m, a) => a[Math.min(a.length - 1, D.FORMS[m.formId].stage)];
+const teamOf = (run, s) => s === 0 ? run.party : run.enemy.slice(run.ei);
+const teamHas = (run, s, id, two) => teamOf(run, s).some(x => x.hp > 0 && (two ? P2(x, id) : P1(x, id)));
+const holder = (run, s, id, two) => teamOf(run, s).find(x => x.hp > 0 && (two ? P2(x, id) : P1(x, id)));
+// 패시브가 터졌다는 표시 (화면이 이름을 띄워요). text가 있으면 대사로도
+function pas(ev, s, id, two, text) { const T = PAS_TEXT[id]; ev.push({ t: 'pas', side: s, name: T ? T[two ? 'p2' : 'p1'][0] : '', text: text || '' }); }
 function stat(m, key, stages) {
   const x = m.bt && m.bt.xform, f = x ? D.FORMS[x.formId] : formOf(m);
   let k = key;
@@ -270,7 +283,9 @@ function stat(m, key, stages) {
   v *= 1 + BAL.held.stat * H(m, bonus) + 0.2 * H(m, 'legend');
   if (m.boss) v *= 1.1;
   if (key === 'atk' && m.status === 'brn') v *= 0.7;
-  if (key === 'spd' && m.status === 'par') v *= 0.5;
+  if (key === 'spd' && m.status === 'par' && !P2(m, 14)) v *= 0.5;
+  if (key === 'spd' && m.status && P2(m, 14)) v *= 1.5;
+  if ((key === 'atk' || key === 'def') && m.bp && m.bp.grave) v *= (2 + m.bp.grave) / 2;
   if (key === 'spd' && m.status === 'fbt') v *= 0.75;
   if (m.scale) v *= m.scale;
   if (m.trained) v *= BAL.trained;
@@ -379,20 +394,23 @@ function startWave(run) {
   if (isTransition(w)) {
     if (run.nextBiome == null) run.nextBiome = pickBiome(run, biomeOptions(run));
     run.biome = run.nextBiome; run.nextBiome = null; run.path.push(run.biome);
+    for (const m of run.party) if (P1(m, 39)) m.hpUp = Math.min(0.2, (m.hpUp || 0) + bySt(m, [0.01, 0.02, 0.03]));   // 가을걷이
     for (const m of run.party) { m.hp = maxHp(m); m.status = null; m.sleep = 0; }
     const B = D.BIOMES[run.biome];
     ev.push({ t: 'biome', id: run.biome, name: B.name, rare: !!B.rare, secret: !!B.secret, gim: B.gim || null });
   }
+  const lead = run.party[0];   // 왕의 위엄: 대장이 거위 국왕(각성)이면 다른 동료 최대 체력 +10%
+  for (const m of run.party) { const a = lead && lead !== m && lead.hp > 0 && P2(lead, 19) ? 0.1 : 0; if ((m.aura || 0) !== a) { const before = maxHp(m); m.aura = a; if (m.hp > 0) m.hp = Math.max(1, Math.min(maxHp(m), m.hp + maxHp(m) - before)); } }
   const biome = curBiome(run);
   run.kind = waveKind(w, run.mode);
   run.group = 0; run.chest = null; run.wagon = null; run.caughtQ = []; run.rush = false;
   if (run.kind === 'wild' && w > 1) {   // 특별 층은 야생 층 대신 나와요
     const r = rng();
     if (r < BAL.special.wagon) run.kind = 'shop';
-    else if (r < BAL.special.wagon + BAL.special.chest) run.kind = 'chest';
+    else if (r < BAL.special.wagon + BAL.special.chest * (teamHas(run, 0, 70) ? 2 : 1)) run.kind = 'chest';
   }
   if (run.kind === 'shop' || run.kind === 'chest') { run.face = 0; run.fx = null; }   // 싸우지 않는 층은 주사위도 없어요
-  else rollDie(run);
+  else { rollDie(run); if (D.DICE_FX[run.fx].kind === 'bad' && teamHas(run, 0, 80)) { rollDie(run); run.oz = 1; } else run.oz = 0; }   // 위대한 사기꾼: 나쁜 면이면 한 번 다시
   run.fxFree = fx(run, 'reroll') ? 1 : 0;
   run.battleOver = false;
   run.stages = [{}, {}];
@@ -414,8 +432,10 @@ function startWave(run) {
     run.enemy = []; run.battleOver = true;
     let r = rng(), g = 0;
     while (g < BAL.chest.length - 1 && r >= BAL.chest[g][0]) { r -= BAL.chest[g][0]; g++; }
+    const crow = teamHas(run, 0, 23);
+    if (crow && g < BAL.chest.length - 1 && rng() < 0.2) { g++; pas(ev, 0, 23, false, '반짝이 수집! 상자가 한 단계 좋아졌다!'); }
     const [, lo, hi] = BAL.chest[g];
-    run.chest = { grade: g, gold: Math.round(BAL.money(w) * (lo + rng() * (hi - lo))), opened: false };
+    run.chest = { grade: g, gold: Math.round(BAL.money(w) * (lo + rng() * (hi - lo)) * (crow ? 1.5 : 1)), opened: false };
     ev.push({ t: 'special', kind: 'chest', grade: g, text: `길 한가운데 ${CHEST_NAMES[g]}가 놓여 있다!` });
     return ev;
   }
@@ -484,12 +504,17 @@ function startWave(run) {
     ev.push({ t: 'msg', text: run.mode === 'classic' ? `최종보스 ${D.FORMS.boss.name}가 화면을 뒤덮는다!` : `${w}층의 대형 보스 ${D.FORMS.boss.name}가 나타났다!` });
   }
   for (const m of run.enemy) { m.scale = BAL.enemyScale(w); m.bt = {}; m.bp = {}; }
-  ev.push({ t: 'dice', face: run.face, fx: run.fx });
+  ev.push({ t: 'dice', face: run.face, fx: run.fx, oz: run.oz || 0 });
   if (fx(run, 'fresh')) {
     for (const m of run.party) if (m.hp > 0) { m.hp = Math.min(maxHp(m), m.hp + Math.ceil(maxHp(m) * 0.3)); m.status = null; m.sleep = 0; }
     const a = playerMon(run); ev.push({ t: 'heal', side: 0, hp: a.hp, max: maxHp(a), text: '상쾌한 바람! 파티 전원이 기운을 차렸다.' });
   }
   if (fx(run, 'cursed') && !playerMon(run).status) inflict(run, playerMon(run), 0, 'psn', ev);
+  run.cur = null;
+  if (run.kind !== 'shop' && run.kind !== 'chest') {
+    onEnter(run, 0, ev); onEnter(run, 1, ev);
+    if (run.fx && D.DICE_FX[run.fx].kind === 'bad' && teamHas(run, 0, 80, true)) { pas(ev, 0, 80, true, '커튼 뒤의 마법사가 몰래 도와준다!'); addStages(run, 0, { def: 1 }, ev); }
+  }
   return ev;
 }
 
@@ -565,27 +590,90 @@ function fieldMult(run, type) {
 function speedOf(run, s) {
   const m = sideMon(run, s);
   let v = stat(m, 'spd', run.stages[s]);
-  if (run.field && run.field.id === 'snow' && !typesOf(m).includes('ice')) v *= 0.8;
+  if (run.field && run.field.id === 'snow' && !typesOf(m).includes('ice') && !P2(m, 42)) v *= 0.8;
   if (mapGim(run) === 'rust' && typesOf(m).includes('metal')) v *= BAL.gim.rust;
+  if (P1(m, 28) && run.field && run.field.id === 'rain') v *= 2;                // 비 오는 날
+  if (P1(m, 85) && run.field && run.field.id === 'snow') v *= 1.3;              // 긴 겨울밤
+  if (P1(m, 45)) { const o = sideMon(run, 1 - s); if (o && o.hp > 0) { const r = o.hp / maxHp(o), k = bySt(m, [r <= 0.25 ? 1 : 0, r <= 0.5 ? 1 : 0, r <= 0.25 ? 2 : r <= 0.5 ? 1 : 0]); v *= (2 + k) / 2; } }   // 피 냄새
+  const drum = teamOf(run, s).find(x => x !== m && x.hp > 0 && P1(x, 66)); if (drum) v *= 1 + bySt(drum, [0.1, 0.15]);   // 행진 북소리
   return v;
 }
 
+// 패시브 위력 배율: 공격하는 쪽
+function pasAtk(run, att, def, mv, as, ds, eff) {
+  let k = 1; const ab = att.bt || {}, ap = att.bp || {}, db = def.bt || {}, ty = mv.type;
+  if (P1(att, 1) && att.hp <= maxHp(att) / 3) k *= 1.3;
+  if (P2(att, 1) && eff > 1) k *= 1.25;
+  if (P2(att, 2) && (mv.pri || 0) > 0) k *= 1.5;
+  if (P1(att, 7) && (ty === 'ice' || ty === 'water')) k *= 1.3;
+  if (P2(att, 7) && ty === 'ice' && run.field && run.field.id === 'snow') k *= 1.3;
+  if (P2(att, 11) && typesOf(def).includes('shadow')) k *= 1.3;
+  if (P1(att, 12) && ty === 'fire') k *= 1 + Math.min(bySt(att, [0.15, 0.25, 0.4]), 0.05 * (ap.crown || 0));
+  if (P2(att, 15)) k *= 1 + 0.08 * Math.max(0, run.stages[as].spd || 0);
+  if (P1(att, 21) && ab.lab) k *= ab.lab;
+  if (P2(att, 27) && speedOf(run, as) < speedOf(run, ds)) k *= 1.2;
+  if (P2(att, 30) && def.level < att.level) k *= 1.15;
+  if (P1(att, 31) && ab.ram && ab.ram.id === mv.id) k *= 1 + bySt(att, [0.1, 0.15, 0.2]) * ab.ram.n;
+  if (P1(att, 34) && (ty === 'shadow' || ty === 'fire')) k *= 1 + 0.04 * (ap.souls || 0);
+  if (P2(att, 37) && (run.stages[ds].spd || 0) <= -1) k *= 1.25;
+  if (P1(att, 38) && def.hp <= maxHp(def) / 2) k *= 1 + bySt(att, [0.15, 0.25, 0.35]);
+  if (P2(att, 38) && run.group) k *= 1 + 0.1 * (run.enemy.length - run.ei);
+  if (P1(att, 42) && speedOf(run, as) > speedOf(run, ds)) k *= 1 + bySt(att, [0.1, 0.15, 0.2]);
+  if (P2(att, 47) && (db.bind || db.cage || db.trap)) k *= 1.25;
+  if (P2(att, 48) && ab.hammer) k *= 2;
+  if (P1(att, 50) && ab.fall) k *= bySt(att, [1.5, 2]);
+  if (P2(att, 52) && ab.lantern && (ty === 'fire' || ty === 'leaf')) k *= 1.5;
+  if (P2(att, 53) && (db.blind || db.confuse || db.fear)) k *= 1.3;
+  if (P2(att, 59) && run.field) k *= 1.1;
+  if (P2(att, 61) && ab.prev && MV(ab.prev) && MV(ab.prev).type !== ty) k *= 1.25;
+  if (P2(att, 63) && def.status === 'slp') k *= 1.5;
+  if (P2(att, 66) && stat(def, 'def', run.stages[ds]) > stat(def, 'atk', run.stages[ds])) k *= 1.25;
+  if (P2(att, 69) && !formOf(att).types.includes(ty)) k *= 1.3;
+  if (P2(att, 87) && ty === 'metal' && db.acted) k *= 1.25;
+  if (P1(att, 88) && ab.sky) k *= 1.3;
+  return k;
+}
+// 패시브 피해 배율: 맞는 쪽
+function pasDef(run, att, def, mv, as, ds, eff) {
+  let k = 1; const db = def.bt || {}, ab = att.bt || {}, mx = maxHp(def);
+  if (P2(def, 11) && typesOf(att).includes('shadow')) k *= 0.85;
+  if (P1(def, 17) && def.status === 'slp') k *= 0.7;
+  if (P2(def, 25) && ds === 0) k *= 1 - Math.min(0.15, 0.03 * Math.floor(run.money / 1000));
+  if (P1(def, 26) && def.hp <= mx / 2) k *= 1 - bySt(def, [0.2, 0.35]);
+  if (P2(def, 31) && db.ram && db.ram.n >= 1) k *= 0.8;
+  if (P1(def, 35) && eff > 1) k *= 1 - bySt(def, [0.25, 0.35, 0.5]);
+  if (P1(def, 36) && att.level > def.level) k *= 1 - bySt(def, [0.15, 0.2, 0.25]);
+  if (P2(def, 60) && def.hp >= mx) k *= 0.6;
+  if (P2(def, 64)) k *= 1 - 0.05 * Math.max(0, run.stages[ds].spd || 0);
+  if (db.gate) k *= 0.7;
+  if (P2(def, 78) && typesOf(def).some(t => typesOf(att).includes(t))) k *= 0.8;
+  if (P1(def, 81) && def.hp >= mx / 2) k *= 0.85;
+  if (P1(def, 82) && ab.prev === mv.id) k *= 0.75;
+  if (P2(def, 85) && ab.chill > 0) k *= 0.8;
+  if (db.hair) k *= 1 - db.hair;
+  return k;
+}
+const stageSum = st => (st.atk || 0) + (st.def || 0) + (st.spd || 0);
 function calcDamage(run, att, def, move, as, ds, o = {}) {
   const rng = run.rng;
   const am = o.foul ? def : att, aside = o.foul ? ds : as;
-  const A = stat(am, 'atk', run.stages[aside]), Df = stat(def, 'def', o.ignore ? null : run.stages[ds]);
+  const dst = P2(att, 41) && !o.ignore ? Object.assign({}, run.stages[ds], { def: Math.min(0, run.stages[ds].def || 0) }) : run.stages[ds];   // 들배지기: 올린 방어 무시
+  const A = stat(am, 'atk', run.stages[aside]), Df = stat(def, 'def', o.ignore ? null : dst);
   const pow = o.pow || move.pow || 40;
   const base = ((2 * att.level / 5 + 2) * pow * A / Df) / 50 + 2;
   const stab = typesOf(att).includes(move.type) ? 1.5 : 1;
   let eff = effMult(run, move.type, typesOf(def));
   if (o.ignore && eff < 1) eff = 1;
+  if (P2(att, 34) && eff < 1) eff = 1;   // 길 밝히는 등불
   const db = def.bt || {}, ab = att.bt || {};
   let wet = 1;
   if (db.soak) { if (move.type === 'elec' || move.type === 'ice') wet = 1.5; else if (move.type === 'fire') wet = 0.5; }
   let crit;
   if (ab.aim) { crit = true; ab.aim = 0; }
   else if (ab.fate || move.crit >= 2) crit = true;
-  else crit = rng() < (move.crit ? 1 / 8 : 1 / 16) + 0.08 * H(att, 'glasses') + (as === 0 && fx(run, 'crit') ? 0.25 : 0);
+  else if (P2(att, 46) && stageSum(run.stages[ds]) > stageSum(run.stages[as])) crit = true;   // 판결
+  else if (P2(att, 88) && move.type === 'elec' && def.status === 'par') crit = true;   // 왕의 낙뢰
+  else crit = rng() < (move.crit ? 1 / 8 : 1 / 16) + 0.08 * H(att, 'glasses') + (as === 0 && fx(run, 'crit') ? 0.25 : 0) + (P1(att, 79) ? 0.05 : 0);
   const ts = H(att, 'ts_' + move.type) ? 1.5 : 1;
   let dice = 1;
   if (as === 0 && fx(run, 'rage')) dice *= 1.3;
@@ -599,7 +687,8 @@ function calcDamage(run, att, def, move, as, ds, o = {}) {
   if (move.type === 'elec' && ab.charge && !o.est) { charge = 2; ab.charge = 0; }
   const pact = move.type === 'shadow' && att.bp && att.bp.pact ? 1.5 : 1;
   const half = o.half ? 0.5 : 1;
-  const dmg = Math.max(1, Math.floor(base * stab * eff * wet * ts * dice * field * mark * crack * charge * pact * half * (crit ? 1.5 : 1) * (0.85 + rng() * 0.15)));
+  const pk = pasAtk(run, att, def, move, as, ds, eff) * pasDef(run, att, def, move, as, ds, eff);
+  const dmg = Math.max(1, Math.floor(base * stab * eff * wet * ts * dice * field * mark * crack * charge * pact * half * pk * (crit ? (P1(att, 79) ? 2 : 1.5) : 1) * (0.85 + rng() * 0.15)));
   return { dmg, eff: eff * wet, crit };
 }
 
@@ -611,30 +700,45 @@ function inflict(run, m, side, st, ev, quiet) {
   if (b.bubble || b.aegis) { if (!quiet) msg(ev, `${josa(nm, '은', '는')} ${b.aegis ? '절대 영역' : '보호 거품'}에 지켜지고 있다!`); return false; }
   if (st === 'slp' && run.field && run.field.id === 'bustle') { if (!quiet) msg(ev, `왁자지껄해서 ${josa(nm, '은', '는')} 잠들지 못한다!`); return false; }
   if ((ST_IMMUNE[st] || []).some(t => typesOf(m).includes(t))) { if (!quiet) msg(ev, `${nm}에게는 효과가 없는 것 같다…`); return false; }
+  if ((st === 'brn' && P1(m, 61)) || (st === 'slp' && P2(m, 32)) || (typesOf(m).includes('leaf') && teamHas(run, side, 58, true))) {   // 타는 수염 · 늦잠 금지 · 고대신의 가호
+    if (!quiet) pas(ev, side, P1(m, 61) ? 61 : P2(m, 32) ? 32 : 58, !P1(m, 61), `${josa(nm, '은', '는')} 멀쩡하다!`);
+    return false;
+  }
   if (m.status) {
     const swap = (st === 'brn' && m.status === 'fbt') || (st === 'fbt' && m.status === 'brn');
     if (!swap) { if (!quiet) msg(ev, `${josa(nm, '은', '는')} 이미 ${D.STATUS[m.status].name} 상태다.`); return false; }
   }
   m.status = st; m.sleep = st === 'slp' ? 1 + Math.floor(run.rng() * 3) : 0;
+  if (st === 'slp' && teamHas(run, side, 75)) m.sleep = Math.min(m.sleep, 1);   // 딸랑 방울: 1턴 만에 깨요
+  if (st === 'slp' && P2(m, 17)) { const sg = run.stages[side]; for (const k of ['atk', 'def', 'spd']) if ((sg[k] || 0) < 0) sg[k] = 0; }   // 깊은 잠
   if (st === 'rot') b.rotN = 0;
   b.drowsy = 0;
+  const actor = run.cur === 1 - side ? sideMon(run, 1 - side) : null;
+  if (actor && P2(actor, 43) && st === 'psn') b.plague = 2;   // 역병 확산
   const txt = { psn: `${josa(nm, '은', '는')} 독에 걸렸다!`, brn: `${josa(nm, '은', '는')} 화상을 입었다!`, par: `${josa(nm, '은', '는')} 마비되었다!`, slp: `${josa(nm, '은', '는')} 잠들어 버렸다!`, rot: `${josa(nm, '은', '는')} 몸이 썩어 들어간다!`, fbt: `${josa(nm, '은', '는')} 동상에 걸렸다!` }[st];
   ev.push({ t: 'status', side, st, text: txt });
+  if (actor && P2(actor, 40)) { pas(ev, 1 - side, 40, true); const k = pick(run.rng, ['mark', 'heat', 'chill']); addVol(run, m, side, k, k === 'mark' ? 3 : 1, ev, 1 - side); }   // 마녀의 솥
   return true;
 }
 function addStages(run, s, ch, ev, quiet) {
   const m = sideMon(run, s); if (!m || m.hp <= 0) return false;
-  const st = run.stages[s], nm = nameOf(run, s, m);
-  let did = false;
+  const st = run.stages[s], nm = nameOf(run, s, m), byFoe = run.cur === 1 - s, w = sideMon(run, 1 - s), watch = !run.noWatch && w && w.hp > 0 && P1(w, 46);
+  let did = false, rebel = false; const took = {};
   for (const k of Object.keys(ch)) {
-    const d = ch[k]; if (!d) continue;
+    let d = ch[k]; if (!d) continue;
     if (d < 0 && (bt(m).aegis)) { if (!quiet) msg(ev, `${josa(nm, '은', '는')} 절대 영역에 지켜지고 있다!`); continue; }
+    if (d < 0 && byFoe && P1(m, 55) && (k === 'def' || D.FORMS[m.formId].stage >= 1)) { if (!quiet) pas(ev, s, 55, false, `${nm}의 능력은 떨어지지 않는다!`); continue; }   // 압력 적응
+    if (d > 0 && watch) { d--; took[k] = 1; pas(ev, 1 - s, 46, false, `감시하는 눈이 ${nm}의 ${STAT_NAME[k]} 상승을 1단계 지웠다!`); if (!d) continue; }   // 감시하는 눈
+    if (d < 0 && byFoe && P1(m, 6)) rebel = true;
     const cur = st[k] || 0, nv = clamp(cur + d, -BAL.stageCap, BAL.stageCap);
     if (nv === cur) { if (!quiet) msg(ev, `${nm}의 ${josa(STAT_NAME[k], '은', '는')} 더 이상 ${d > 0 ? '오르지' : '떨어지지'} 않는다!`); continue; }
     st[k] = nv; did = true;
+    if (k === 'def' && nv > cur && P2(m, 24) && m.hp < maxHp(m)) heal(run, s, m, maxHp(m) / 10, ev, `이끼 담요가 ${nm}을 감쌌다.`);
     const a = Math.abs(nv - cur), deg = a >= 3 ? (d > 0 ? '엄청나게 ' : '엄청나게 ') : a === 2 ? '크게 ' : '';
     ev.push({ t: 'stage', side: s, up: d > 0, stat: k, text: `${nm}의 ${josa(STAT_NAME[k], '이', '가')} ${deg}${d > 0 ? '올랐다' : '떨어졌다'}!`, quiet });
   }
+  if (rebel && m.hp > 0) { pas(ev, s, 6, false, '투덜투덜! 오히려 오기가 생겼다!'); const c = run.cur; run.cur = s; addStages(run, s, { atk: 1 }, ev); run.cur = c; }   // 투덜투덜 반골
+  if (Object.keys(took).length && D.FORMS[w.formId].stage >= 1) { run.noWatch = true; addStages(run, 1 - s, took, ev); run.noWatch = false; }   // 진화 후: 지운 단계를 내가 가져와요
   return did;
 }
 // 상대에게 효과 걸기 (n: 개수나 턴)
@@ -647,32 +751,36 @@ function addVol(run, m, s, key, n, ev, by) {
     if (b.sub && by != null && key !== 'powder') { msg(ev, `분신이 대신 막았다!`); return false; }
   }
   const o = by != null ? sideMon(run, by) : null;
+  const team75 = teamOf(run, s).some(x => x.hp > 0 && P1(x, 75) && D.FORMS[x.formId].stage >= 1);
+  if ((key === 'fear' && P1(m, 26)) || (key === 'drowsy' && (P2(m, 32) || team75)) || (key === 'blind' && P1(m, 40)) || (key === 'heat' && P1(m, 61) && D.FORMS[m.formId].stage >= 1)) {   // 겁쟁이 몸집 · 늦잠 금지 · 딸랑 방울 · 모자 속 눈 · 타는 수염
+    msg(ev, `${josa(nm, '은', '는')} 아무렇지도 않다!`); return false;
+  }
   switch (key) {
     case 'heat': {
       b.heat = (b.heat || 0) + n;
       if (b.heat >= 3) {
         b.heat = 0; push(`${nm}의 과열이 폭발했다!`);
-        hurt(run, s, m, maxHp(m) / 4 * (T.includes('fire') ? 0.5 : 1), ev, 'heat');
+        hurt(run, s, m, maxHp(m) / 4 * (T.includes('fire') ? 0.5 : 1) * (o && P2(o, 74) ? 2 : 1), ev, 'heat');
       } else push(`${nm}에게 과열이 쌓였다! (${b.heat}/3)`);
       return true;
     }
-    case 'bleed': b.bleed = Math.min(5, (b.bleed || 0) + n); push(`${josa(nm, '은', '는')} 피를 흘린다! (출혈 ${b.bleed})`); return true;
+    case 'bleed': b.bleed = Math.min(o && P2(o, 45) ? 8 : 5, (b.bleed || 0) + n); push(`${josa(nm, '은', '는')} 피를 흘린다! (출혈 ${b.bleed})`); return true;
     case 'chill': {
       if (T.includes('ice')) { msg(ev, `${josa(nm, '은', '는')} 추위를 타지 않는다.`); return false; }
       if (b.frozen) return false;
       b.chill = (b.chill || 0) + n;
-      if (b.chill >= 2) { b.chill = 0; b.frozen = 1; push(`${josa(nm, '은', '는')} 꽁꽁 얼어붙었다!`); }
+      if (b.chill >= (o && P2(o, 72) ? 1 : 2)) { b.chill = 0; b.frozen = 1; push(`${josa(nm, '은', '는')} 꽁꽁 얼어붙었다!`); }
       else push(`${nm}에게 냉기가 스민다! (${b.chill}/2)`);
       return true;
     }
-    case 'crack': p.crack = Math.min(5, (p.crack || 0) + n); push(`${nm}에게 금이 갔다! (균열 ${p.crack})`); return true;
+    case 'crack': { const cr = o && P2(o, 35); p.crack = Math.min(cr ? 8 : 5, (p.crack || 0) + n * (cr ? 2 : 1)); } push(`${nm}에게 금이 갔다! (균열 ${p.crack})`); return true;
     case 'seed':
       if (T.includes('leaf')) { msg(ev, `${nm}에게는 씨앗이 뿌리내리지 못한다.`); return false; }
       if (b.seed) { msg(ev, `${josa(nm, '은', '는')} 이미 씨앗이 심겨 있다.`); return false; }
       b.seed = 1; push(`${nm}에게 기생 씨앗을 심었다!`); return true;
     case 'bind': case 'cage':
       if (b[key]) return false;
-      b[key] = n; b.bindBy = o ? o.uid : 0; push(key === 'bind' ? `${josa(nm, '은', '는')} 덩굴에 휘감겼다!` : `${josa(nm, '은', '는')} 불길 감옥에 갇혔다!`); return true;
+      b[key] = n * (o && P2(o, 47) ? 2 : 1); b.bindBy = o ? o.uid : 0; push(key === 'bind' ? `${josa(nm, '은', '는')} 덩굴에 휘감겼다!` : `${josa(nm, '은', '는')} 불길 감옥에 갇혔다!`); return true;
     case 'confuse':
       if (b.confuse) { msg(ev, `${josa(nm, '은', '는')} 이미 어지러워하고 있다.`); return false; }
       b.confuse = 2 + Math.floor(run.rng() * 3); push(`${josa(nm, '은', '는')} 어지러워졌다!`); return true;
@@ -685,14 +793,14 @@ function addVol(run, m, s, key, n, ev, by) {
       b[key] = { id: b.last, n }; push(key === 'encore' ? `${nm}의 회로가 고장 났다! ${MV(b.last).name}만 쓸 수 있다!` : `${nm}의 ${josa(MV(b.last).name, '이', '가')} 봉쇄되었다!`); return true;
     case 'doom':
       if (p.doom) { msg(ev, '이미 낙인이 찍혀 있다.'); return false; }
-      p.doom = n; push(`${nm}에게 파멸의 낙인이 찍혔다! ${n}턴 뒤…`); return true;
-    case 'etch': b.etch = { n, sum: 0 }; push(`${nm}의 상처가 얼음에 새겨지기 시작했다!`); return true;
+      p.doom = Math.max(1, n - (o && P2(o, 56) ? 1 : 0)); push(`${nm}에게 파멸의 낙인이 찍혔다! ${p.doom}턴 뒤…`); return true;
+    case 'etch': b.etch = { n: Math.max(1, n - (o && P2(o, 56) ? 1 : 0)), sum: 0 }; push(`${nm}의 상처가 얼음에 새겨지기 시작했다!`); return true;
     case 'siphon': b.siphon = { n, uid: o ? o.uid : 0 }; push(`${nm}의 생기를 빼돌린다!`); return true;
     case 'quash': b.quash = n; push(`${nm}의 발이 얼어붙었다! 늦게 움직인다!`); return true;
     case 'powder': b.powder = 1; push(`${nm}에게 인화성 꽃가루가 뒤덮였다!`); return true;
     default: {
       if (b[key]) { msg(ev, `${josa(nm, '은', '는')} 이미 ${E.name} 상태다.`); return false; }
-      b[key] = n;
+      b[key] = key === 'trap' && o && P2(o, 47) ? n * 2 : n;
       const TXT = { shock: '감전되었다', soak: '흠뻑 젖었다', corrode: '녹슬기 시작했다', mark: '사냥감으로 표시되었다', blind: '눈이 부셔서 잘 안 보인다', fear: '겁에 질렸다', hush: '입이 막혔다', trap: '도망칠 수 없게 되었다', gas: '가스를 들이마셨다', fever: '열병에 걸렸다', torment: '꼬투리를 잡혔다' };
       push(`${josa(nm, '은', '는')} ${TXT[key] || E.name + ' 상태가 되었다'}!`);
       return true;
@@ -717,14 +825,32 @@ function hurt(run, s, m, amt, ev, dot, text, by) {
   if (text) msg(ev, text);
   ev.push({ t: 'hit', side: s, dmg: a, eff: 1, crit: false, hp: m.hp, max: maxHp(m), dot: dot || 'self' });
   afterDamaged(run, s, m, ev, by);
+  if (m.hp > 0) pasHp(run, s, m, ev);
   return a;
+}
+// 체력이 줄어든 뒤: 절반·1/3 문턱에서 한 번씩 터지는 패시브
+function pasHp(run, s, m, ev) {
+  if (!run.stages || !sideMon(run, s) || sideMon(run, s).uid !== m.uid) return;
+  const p = bp(m), mx = maxHp(m), half = m.hp <= mx / 2;
+  if (P1(m, 16) && half && !p.unmask) { p.unmask = 1; pas(ev, s, 16, false, '할머니 분장을 벗어 던졌다! 정체를 드러냈다!'); addStages(run, s, { atk: 2 }, ev); }
+  if (P1(m, 81) && half && P2(m, 81) && !p.sunrise) { p.sunrise = 1; pas(ev, s, 81, true, '깨어난 태양! 잠든 해가 눈을 떴다!'); addStages(run, s, { atk: 2 }, ev); }
+  if (P2(m, 22) && half && !p.tears) { p.tears = 1; pas(ev, s, 22, true, '웃음 뒤의 눈물… 파티가 기운을 차렸다.'); for (const x of teamOf(run, s)) if (x.hp > 0 && x.hp < maxHp(x)) { x.hp = Math.min(maxHp(x), x.hp + Math.ceil(maxHp(x) / 8)); if (x === m) ev.push({ t: 'heal', side: s, hp: x.hp, max: maxHp(x), text: '' }); } }
+  if (P2(m, 83) && half && !p.dawn && (m.status || BAD.some(k => bt(m)[k]))) { p.dawn = 1; m.status = null; m.sleep = 0; clearBad(m); pas(ev, s, 83, true, '낚아 올린 아침! 나쁜 상태가 모두 풀렸다.'); ev.push({ t: 'status', side: s, st: null, text: '' }); }
+  const o = sideMon(run, 1 - s);
+  if (o && o.hp > 0 && P2(o, 51) && m.hp < mx / 3 && !bp(o).wail) { bp(o).wail = 1; pas(ev, 1 - s, 51, true); addVol(run, m, s, 'fear', 2, ev, 1 - s); }
 }
 function heal(run, s, m, amt, ev, text, depth = 0) {
   if (!m || m.hp <= 0) return 0;
   amt = Math.floor(amt); if (amt <= 0) return 0;
   const b = bt(m);
   if (b.siphon && depth === 0) { const o = sideMon(run, 1 - s); if (o && o.hp > 0 && o.uid === b.siphon.uid) { msg(ev, `${nameOf(run, s, m)}의 회복을 ${josa(nameOf(run, 1 - s, o), '이', '가')} 빼돌렸다!`); return heal(run, 1 - s, o, amt, ev, null, 1); } }
+  if (P1(m, 3)) amt = Math.floor(amt * 1.3);   // 유자청 한 잔
+  if (b.bite > 0) amt = Math.floor(amt / 2);   // 이빨 자국
   const h = Math.min(maxHp(m) - m.hp, amt);
+  if (P2(m, 3) && amt > h && run.stages) {   // 넘치는 상큼함: 넘친 회복 → 보호막 (최대 체력 25%까지)
+    const cap = Math.floor(maxHp(m) / 4), add = Math.min(cap - (b.shield || 0), amt - Math.max(0, h));
+    if (add > 0) { b.shield = (b.shield || 0) + add; pas(ev, s, 3, true); ev.push({ t: 'guard', side: s, key: 'shield', text: '넘친 상큼함이 보호막이 되었다!' }); }
+  }
   if (h <= 0) return 0;
   m.hp += h;
   ev.push({ t: 'heal', side: s, hp: m.hp, max: maxHp(m), text: text || `${nameOf(run, s, m)}의 체력이 회복됐다!` });
@@ -758,10 +884,12 @@ function mapField(run, ev) {
 }
 // 꼭두각시 줄(인형 극장): 늘 느린 쪽이 먼저. 뒤틀린 시간을 쓰면 그동안 원래대로
 const slowFirst = run => !!run.warp !== (mapGim(run) === 'strings');
-function setField(run, id, ev) {
-  if (run.field && run.field.id === id) { msg(ev, `이미 ${josa(D.FIELDS[id].name, '이', '가')} 펼쳐져 있다.`); return false; }
-  run.field = { id, turns: 5 };
-  ev.push({ t: 'field', id, text: `${josa(D.FIELDS[id].name, '이', '가')} 펼쳐졌다! (5턴)` });
+function setField(run, id, ev, turns = 5, by) {
+  if (run.field && run.field.id === id && !run.field.map) { msg(ev, `이미 ${josa(D.FIELDS[id].name, '이', '가')} 펼쳐져 있다.`); return false; }
+  const who = by != null ? by : run.cur, star = who != null ? holder(run, who, 59) : null;
+  const n = turns + (star ? bySt(star, [2, 3]) : 0);   // 별자리 계산
+  run.field = { id, turns: n };
+  ev.push({ t: 'field', id, text: `${josa(D.FIELDS[id].name, '이', '가')} 펼쳐졌다! (${n}턴)` });
   if (id === 'bustle') for (const s of [0, 1]) { const m = sideMon(run, s); if (m && m.status === 'slp') { m.status = null; m.sleep = 0; ev.push({ t: 'status', side: s, st: null, text: `시끄러워서 ${josa(nameOf(run, s, m), '이', '가')} 깼다!` }); } }
   return true;
 }
@@ -823,11 +951,14 @@ function hitCheck(run, s, me, foe, mv) {
   if (mv.acc === true || mv.acc == null) return true;
   const b = me.bt || {};
   if (b.lockon || b.fate) return true;
+  if (P1(me, 84) && mv.cat === 'atk' && !bp(me).story) return true;   // 첫 문장
   if (mv.sp === 'thunder' && run.field && run.field.id === 'rain') return true;
   let acc = mv.acc;
   if (run.field && run.field.id === 'storm') acc += 10;
-  if (run.field && run.field.id === 'dust' && !typesOf(me).includes('metal')) acc -= 10;
+  if (run.field && run.field.id === 'dust' && !typesOf(me).includes('metal') && !P2(me, 42)) acc -= 10;
   if (b.blind) acc -= 30;
+  if (P1(me, 40)) acc += bySt(me, [10, 15, 20]);
+  if (P2(me, 59) && run.field) acc += 15;
   if (s === 0 && fx(run, 'dark')) acc -= 20;
   return run.rng() * 100 < acc;
 }
@@ -843,20 +974,31 @@ function useMove(run, s, id, ev, opt = {}) {
     if (b.bond) b.bond = false;
     if (id === '_rest') { b.recharge = Math.max(0, (b.recharge || 1) - 1); msg(ev, `${josa(who, '은', '는')} 숨을 고르고 있다…`); return; }
     if (b.stop > 0) { b.stop--; msg(ev, `${josa(who, '은', '는')} 시간이 멈춰서 움직이지 못한다!`); return; }
+    if (b.stone > 0) { b.stone--; msg(ev, `${josa(who, '은', '는')} 돌처럼 굳어서 움직이지 못한다!`); return; }
     if (b.frozen) { b.frozen = 0; ev.push({ t: 'vol', side: s, key: 'frozen', text: `${josa(who, '은', '는')} 꽁꽁 얼어서 움직이지 못했다!`, end: 1 }); return; }
     if (me.status === 'slp' && mv.sp !== 'sleepTalk') {
-      if (me.sleep > 0) { me.sleep--; msg(ev, `${josa(who, '은', '는')} 쿨쿨 자고 있다…`); return; }
-      me.status = null; b.nightmare = 0; ev.push({ t: 'status', side: s, st: null, text: `${josa(who, '은', '는')} 잠에서 깼다!` });
+      if (me.sleep > 0) {
+        me.sleep--;
+        if (P1(me, 41) && rng() < bySt(me, [0.3, 0.4, 0.5])) pas(ev, s, 41, false, '자는 동안 다른 머리가 대신 움직인다!');   // 머리 둘
+        else { msg(ev, `${josa(who, '은', '는')} 쿨쿨 자고 있다…`); return; }
+      } else {
+        me.status = null; b.nightmare = 0; ev.push({ t: 'status', side: s, st: null, text: `${josa(who, '은', '는')} 잠에서 깼다!` });
+        if (P2(me, 17)) { pas(ev, s, 17, true); addStages(run, s, { atk: 1, def: 1 }, ev); }   // 깊은 잠
+      }
     }
     if (b.flinch) { b.flinch = false; msg(ev, `${josa(who, '은', '는')} 움찔해서 움직이지 못했다!`); return; }
     if (me.status === 'par' && rng() < 0.25) { msg(ev, `${josa(who, '은', '는')} 몸이 저려서 움직일 수 없다!`); return; }
     if (b.confuse > 0) {
       msg(ev, `${josa(who, '은', '는')} 어지러워하고 있다!`);
       if (rng() < 0.33) {
-        const A = stat(me, 'atk', run.stages[s]), Df = stat(me, 'def', run.stages[s]);
-        const d = Math.max(1, Math.floor(((2 * me.level / 5 + 2) * 40 * A / Df / 50 + 2) * (0.85 + rng() * 0.15)));
-        hurt(run, s, me, d, ev, 'confuse', '어지러워서 자기를 때렸다!');
-        return;
+        if (P1(me, 41) && rng() < bySt(me, [0.3, 0.4, 0.5])) pas(ev, s, 41, false, '다른 머리가 정신을 차리고 대신 움직인다!');
+        else {
+          const A = stat(me, 'atk', run.stages[s]), Df = stat(me, 'def', run.stages[s]), o = sideMon(run, 1 - s), k = o && o.hp > 0 && P2(o, 68) ? 2 : 1;   // 비명의 메아리
+          const d = Math.max(1, Math.floor(((2 * me.level / 5 + 2) * 40 * A / Df / 50 + 2) * (0.85 + rng() * 0.15)));
+          if (k > 1) pas(ev, 1 - s, 68, true);
+          hurt(run, s, me, d * k, ev, 'confuse', '어지러워서 자기를 때렸다!');
+          return;
+        }
       }
     }
     if (id === '_cower') { msg(ev, `${josa(who, '은', '는')} 겁에 질려 아무것도 못 한다!`); return; }
@@ -868,9 +1010,12 @@ function useMove(run, s, id, ev, opt = {}) {
     if (mv.once) { p.once = p.once || {}; p.once[id] = 1; }
     if (mv.cool) { b.cool = b.cool || {}; b.cool[id] = mv.cool + 1; }
     if (b.ctrlNote) { b.ctrlNote = 0; msg(ev, `${josa(who, '은', '는')} 조종당하고 있다!`); }
+    if (s === 0) p.fought = 1;
   }
   ev.push({ t: 'use', side: s, text: opt.called || `${who}의 ${mv.name}!`, move: id });
+  if (!opt.sub) pasBeforeMove(run, s, me, mv, ev);
   const res = runMove(run, s, id, ev, opt);
+  if (!opt.sub) pasAfterMove(run, s, me, mv, res, ev);
   b.chainOK = mv.type === 'elec' && mv.cat === 'atk' && res === 'hit';
   if (!opt.sub && b.twin && res !== 'charge' && res !== 'fail' && id !== 'normal_twin' && !mv.once && mv.grade !== 'legend' && !mv.hidden && me.hp > 0 && !run.battleOver) {
     b.twin = 0; msg(ev, '쌍둥이 주문! 한 번 더!');
@@ -878,15 +1023,65 @@ function useMove(run, s, id, ev, opt = {}) {
     if (mv.cat !== 'atk' || (f && f.hp > 0)) runMove(run, s, id, ev, { sub: true, half: true });
   }
 }
+// 전투에 나올 때 (전투 시작 · 교체 · 다음 상대)
+function onEnter(run, s, ev) {
+  const m = sideMon(run, s); if (!m || m.hp <= 0) return;
+  const o = sideMon(run, 1 - s), b = bt(m), p = bp(m), nm = nameOf(run, s, m), keep = run.cur;
+  run.cur = s;
+  if (P1(m, 64)) { pas(ev, s, 64, false); addStages(run, s, { spd: bySt(m, [1, 2]) }, ev); }   // 무도회 스텝 (들어올 때마다)
+  if (P1(m, 44)) { b.statue = 2; b.statueDmg = 0; pas(ev, s, 44, false, `${josa(nm, '은', '는')} 돌이 되어 몸을 굳혔다!`); addStages(run, s, { def: 2 }, ev); }   // 낮의 석상
+  if (P2(m, 36) && s === 0 && run.party.filter(x => x.hp > 0).every(x => x.level >= m.level)) { pas(ev, s, 36, true); addStages(run, s, { atk: 1, def: 1 }, ev); }   // 작은 영웅
+  if (!p.entered) {   // 전투에서 처음 나올 때 (전투당 한 번)
+    p.entered = 1;
+    if (o && o.hp > 0) {
+      const on = nameOf(run, 1 - s, o);
+      if (P1(m, 16)) { pas(ev, s, 16, false, `${josa(on, '이', '가')} 할머니인 줄 알고 방심했다!`); addStages(run, 1 - s, { atk: -1 }, ev); }
+      if (P1(m, 37)) { pas(ev, s, 37, false); addStages(run, 1 - s, { spd: -1 }, ev); if (!o.boss && run.rng() < bySt(m, [0.1, 0.2, 0.3])) { bt(o).stone = 1; ev.push({ t: 'vol', side: 1 - s, key: 'stop', text: `${josa(on, '은', '는')} 돌처럼 굳어 버렸다!` }); } }
+      if (P1(m, 68) && !o.boss) { pas(ev, s, 68, false, '뽑히자마자 비명을 질렀다!'); addVol(run, o, 1 - s, 'confuse', 0, ev, s); }
+      if (P1(m, 74)) { pas(ev, s, 74, false); addVol(run, o, 1 - s, 'blind', bySt(m, [2, 3]), ev, s); }
+    }
+    if (P1(m, 20)) { pas(ev, s, 20, false, '피의 계약서! 체력을 바치고 힘을 얻었다!'); hurt(run, s, m, maxHp(m) / 10, ev, 'self'); if (m.hp > 0) addStages(run, s, { atk: bySt(m, [1, 2]) }, ev); }
+    if (P1(m, 49)) { pas(ev, s, 49, false); setField(run, 'rain', ev, bySt(m, [3, 5]), s); }
+    if (P1(m, 60)) { pas(ev, s, 60, false); setField(run, 'meadow', ev, bySt(m, [3, 5]), s); }
+    if (P1(m, 72)) { pas(ev, s, 72, false); setField(run, 'snow', ev, bySt(m, [2, 3, 5]), s); }
+    if (s === 0 && m.capt) { m.capt = 0; pas(ev, s, 54, true, '선장의 호령! 기세를 몰아 시작한다!'); addStages(run, s, { atk: 1 }, ev); }
+    if (s === 0 && m.boost21) { const k = m.boost21; m.boost21 = null; pas(ev, s, 21, true, '광기의 처방이 효과를 냈다!'); addStages(run, s, k, ev); }
+  }
+  const g = run.btl && run.btl.ghost && run.btl.ghost[s];
+  if (g) { run.btl.ghost[s] = null; pas(ev, s, 54, false, '유령 선원이 힘을 보탠다!'); addStages(run, s, g, ev); }   // 쓰러진 선장의 힘을 이어받아요
+  run.cur = keep;
+}
+// 기술을 쓰기 직전 · 쓴 뒤의 패시브 (처음 한 번 · 연달아 · 횟수 세기)
+function pasBeforeMove(run, s, me, mv, ev) {
+  const b = bt(me), p = bp(me), rng = run.rng, nm = nameOf(run, s, me);
+  if (P1(me, 78) && !b.camoDone) { b.camoDone = 1; if (typesOf(me).length > 1 || typesOf(me)[0] !== mv.type) { b.camo = mv.type; pas(ev, s, 78, false, `보호색 변신! ${josa(nm, '은', '는')} ${D.TYPES[mv.type].name} 속성이 되었다!`); } }
+  if (P1(me, 21) && !p.labDone) { p.labDone = 1; if (mv.cat === 'atk') { const [lo, hi] = bySt(me, [[0.5, 2], [0.8, 2.2]]); b.lab = Math.round((lo + rng() * (hi - lo)) * 10) / 10; pas(ev, s, 21, false, `실험 정신! 이번 기술 위력 ×${b.lab}`); } }
+  if (P1(me, 31) && mv.cat === 'atk') b.ram = b.ram && b.ram.id === mv.id && b.prev === mv.id ? { id: mv.id, n: Math.min(3, b.ram.n + 1) } : { id: mv.id, n: 0 };
+  if (P2(me, 48) && mv.cat === 'atk') { p.atkN = (p.atkN || 0) + 1; b.hammer = p.atkN % 3 === 0 ? 1 : 0; if (b.hammer) pas(ev, s, 48, true); }
+  if (P1(me, 50) && mv.cat === 'atk' && !b.fallUsed) { b.fall = 1; pas(ev, s, 50, false); }
+  if (P1(me, 88) && mv.cat === 'atk' && mv.type === 'elec' && !p.skyUsed) { b.sky = 1; pas(ev, s, 88, false); }
+}
+function pasAfterMove(run, s, me, mv, res, ev) {
+  const b = bt(me), p = bp(me), foe = sideMon(run, 1 - s);
+  b.lab = 0; b.hammer = 0;
+  if (b.fall) { b.fall = 0; b.fallUsed = 1; if (P2(me, 50) && foe && foe.hp <= 0) { b.fallUsed = 0; pas(ev, s, 50, true); } }
+  if (b.sky) { b.sky = 0; p.skyUsed = 1; }
+  if (P1(me, 84) && mv.cat === 'atk') p.story = 1;
+  if (P1(me, 12) && mv.type === 'fire') p.crown = (p.crown || 0) + 1;
+  if (b.lantern && mv.cat === 'atk' && (mv.type === 'fire' || mv.type === 'leaf')) b.lantern = 0;
+  if (P1(me, 18) && mv.cat === 'sta' && res !== 'fail' && (p.nose || 0) < 2 && me.hp > 0) { p.nose = (p.nose || 0) + 1; pas(ev, s, 18, false, '코가 쭉 자랐다!'); addStages(run, s, { atk: 1 }, ev); }
+}
 function postMiss(run, s, me, mv, ev) {
   const b = bt(me);
   if (mv.sp === 'selfKO' && me.hp > 0) { const d = me.hp; me.hp = 0; ev.push({ t: 'hit', side: s, dmg: d, eff: 1, crit: false, hp: 0, max: maxHp(me), dot: 'heat' }); msg(ev, `${josa(nameOf(run, s, me), '은', '는')} 불꽃이 되어 사라졌다!`); }
   if (mv.sp === 'recharge') b.recharge = mv.rest || 1;
-  if (mv.sp === 'snowball') b.snowN = 0;
-  if (mv.sp === 'echoVoice') b.echoN = 0;
+  const roll2 = P2(me, 26);   // 굴러가는 눈덩이
+  if (mv.sp === 'snowball') b.snowN = roll2 ? Math.max(0, (b.snowN || 0) - 1) : 0;
+  if (mv.sp === 'echoVoice') b.echoN = roll2 ? Math.max(0, (b.echoN || 0) - 1) : 0;
   if (b.rampage && b.rampage.id === mv.id) b.rampage = null;
 }
 function runMove(run, s, id, ev, opt = {}) {
+  run.cur = s;
   const me = sideMon(run, s), foe = sideMon(run, 1 - s), mv = Object.assign({ id }, MV(id)), b = bt(me), fb = foe ? bt(foe) : {};
   const sp = mv.sp, who = nameOf(run, s, me);
   if (sp === 'dive' || sp === 'charge2') {
@@ -909,16 +1104,26 @@ function runMove(run, s, id, ev, opt = {}) {
       if (fb.protect === 'king') addStages(run, s, { atk: -1 }, ev);
       postMiss(run, s, me, mv, ev); return 'fail';
     }
+    if (P2(foe, 39) && mv.cat === 'atk' && priOf(id) > 0) { pas(ev, 1 - s, 39, true, `까마귀 쫓기! ${fn}에게는 선공 기술이 통하지 않는다!`); postMiss(run, s, me, mv, ev); return 'fail'; }
+    const lie = mv.cat === 'sta' && !opt.reflected && P2(foe, 18) && run.rng() < 0.3;   // 거짓말 탐지기
+    if (lie) { pas(ev, 1 - s, 18, true, `거짓말 탐지기! ${josa(mv.name, '이', '가')} 되돌아갔다!`); return runMove(run, 1 - s, id, ev, Object.assign({}, opt, { reflected: true, sub: true })); }
     if (mv.cat === 'sta' && fb.mcoat && !opt.reflected) {
       msg(ev, `${fn}의 물거울이 ${josa(mv.name, '을', '를')} 되돌렸다!`);
       return runMove(run, 1 - s, id, ev, Object.assign({}, opt, { reflected: true, sub: true }));
     }
-    if (!hitCheck(run, s, me, foe, mv)) { ev.push({ t: 'miss', side: 1 - s }); msg(ev, '하지만 빗나갔다!'); postMiss(run, s, me, mv, ev); return 'miss'; }
+    const ghost = mv.cat === 'atk' && !mv.pierce && P1(foe, 67) ? ((fb.out || 0) === 0 ? 0.5 : D.FORMS[foe.formId].stage >= 1 ? 0.1 : 0) : 0;   // 보이지 않는 신사
+    const hitOK = hitCheck(run, s, me, foe, mv), ghostMiss = hitOK && ghost > 0 && run.rng() < ghost;
+    if (ghostMiss || !hitOK) {
+      ev.push({ t: 'miss', side: 1 - s }); if (ghostMiss) pas(ev, 1 - s, 67, false, `${josa(fn, '은', '는')} 보이지 않아서 공격이 빗나갔다!`); else msg(ev, '하지만 빗나갔다!');
+      if (mv.cat === 'atk' && P2(foe, 67) && (bp(foe).brush || 0) < 3) { bp(foe).brush = (bp(foe).brush || 0) + 1; pas(ev, 1 - s, 67, true); addStages(run, 1 - s, { def: 1 }, ev); }   // 스쳐 지나가기
+      postMiss(run, s, me, mv, ev); return 'miss';
+    }
     if (mv.cat === 'atk' && !mv.pierce && H(foe, 'stealth') && run.rng() < 0.1 * H(foe, 'stealth')) { ev.push({ t: 'miss', side: 1 - s }); msg(ev, `${josa(fn, '은', '는')} 은신망토로 몸을 숨겼다!`); postMiss(run, s, me, mv, ev); return 'miss'; }
     if (mv.cat === 'sta' && fb.sub && !mv.pierce && sp !== 'painSplit') { msg(ev, '분신이 대신 막았다!'); return 'fail'; }
   }
-  if (SNATCH(mv) && foe && foe.hp > 0 && fb.snatch && !opt.snatched) {
-    fb.snatch = 0; msg(ev, `${josa(nameOf(run, 1 - s, foe), '이', '가')} 신호를 낚아챘다!`);
+  const tongue = SNATCH(mv) && foe && foe.hp > 0 && !fb.snatch && !opt.snatched && P2(foe, 28) && run.rng() < 0.25;   // 혀로 낚아채기
+  if (SNATCH(mv) && foe && foe.hp > 0 && (fb.snatch || tongue) && !opt.snatched) {
+    fb.snatch = 0; if (tongue) pas(ev, 1 - s, 28, true, `${josa(nameOf(run, 1 - s, foe), '이', '가')} 혀로 효과를 낚아챘다!`); else msg(ev, `${josa(nameOf(run, 1 - s, foe), '이', '가')} 신호를 낚아챘다!`);
     return runMove(run, 1 - s, id, ev, Object.assign({}, opt, { snatched: true, sub: true }));
   }
   return mv.cat === 'atk' ? attackMove(run, s, me, foe, mv, ev, opt) : statusMove(run, s, me, foe, mv, ev, opt);
@@ -942,8 +1147,9 @@ function attackMove(run, s, me, foe, mv, ev, opt) {
   if (sp === 'feint' && fb.protect) { fb.protect = null; msg(ev, `${fn}의 방어를 뚫었다!`); }
   if (sp === 'fuse') {
     if (run.fuse[1 - s]) return fail('이미 화약이 설치돼 있다!');
-    run.fuse[1 - s] = { n: 3, uid: me.uid, side: s };
-    ev.push({ t: 'guard', side: 1 - s, key: 'fuse', text: `${fn} 쪽에 시한 화약을 설치했다! 2턴 뒤 터진다!` });
+    const fast = P2(me, 56) ? 1 : 0;   // 삼킨 시계
+    run.fuse[1 - s] = { n: 3 - fast, uid: me.uid, side: s };
+    ev.push({ t: 'guard', side: 1 - s, key: 'fuse', text: `${fn} 쪽에 시한 화약을 설치했다! ${2 - fast ? (2 - fast) + '턴 뒤' : '이번 턴 끝에'} 터진다!` });
     return 'ok';
   }
   const o = { half: opt.half };
@@ -963,7 +1169,8 @@ function attackMove(run, s, me, foe, mv, ev, opt) {
   }
   if (sp === 'rampage' && !b.rampage) b.rampage = { id: mv.id, n: rng() < 0.5 ? 1 : 2 };
   else if (sp === 'rampage' && b.rampage) { b.rampage.n--; }
-  const n = mv.hits === 'multi' ? rollHits(run, me) : 1;
+  let n = mv.hits === 'multi' ? rollHits(run, me) : 1;
+  if (n > 1 && P1(foe, 77)) { n = 1; pas(ev, 1 - s, 77, false, '닫힌 철문! 첫 타격만 들어왔다!'); if (D.FORMS[foe.formId].stage >= 1) fb.gate = 1; }
   let total = 0, hits = 0, last = null, over = 0;
   for (let i = 0; i < n; i++) {
     if (foe.hp <= 0 || me.hp <= 0) break;
@@ -971,6 +1178,7 @@ function attackMove(run, s, me, foe, mv, ev, opt) {
     total += r.dmg; hits++; last = r; over = r.over;
     if (r.reflected && me.hp <= 0) break;
   }
+  fb.gate = 0;
   if (n > 1) msg(ev, `${hits}번 맞았다!`);
   if (last && !last.fixed) { if (last.eff > 1) msg(ev, '효과가 굉장했다!'); else if (last.eff < 1) msg(ev, '효과가 별로인 듯하다…'); }
   // ── 맞힌 뒤 ──
@@ -1000,8 +1208,9 @@ function attackMove(run, s, me, foe, mv, ev, opt) {
   if (sp === 'rampage' && b.rampage && b.rampage.n <= 0) { b.rampage = null; if (me.hp > 0) addVol(run, me, s, 'confuse', 0, ev); }
   if (sp === 'payday' && s === 0) { run.btl.payday = (run.btl.payday || 0) + me.level * 3; msg(ev, '동전이 여기저기 흩어졌다!'); }
   if (sp === 'tide') { bp(me).tide = (bp(me).tide || 0) + 1; }
-  if (sp === 'snowball') b.snowN = (b.prev === mv.id ? (b.snowN || 0) : 0) + 1;
-  if (sp === 'echoVoice') b.echoN = (b.prev === mv.id ? (b.echoN || 0) : 0) + 1;
+  const keepRoll = P2(me, 26);
+  if (sp === 'snowball') b.snowN = (b.prev === mv.id ? (b.snowN || 0) : keepRoll ? Math.max(0, (b.snowN || 0) - 1) : 0) + 1;
+  if (sp === 'echoVoice') b.echoN = (b.prev === mv.id ? (b.echoN || 0) : keepRoll ? Math.max(0, (b.echoN || 0) - 1) : 0) + 1;
   if (sp === 'vine') { me.grow = me.grow || {}; me.grow.leaf_vine = Math.min(40, (me.grow.leaf_vine || 0) + 1); }
   if (sp === 'reap' && foe.hp <= 0) { me.grow = me.grow || {}; if ((me.grow.metal_reap || 0) < 20) { me.grow.metal_reap = (me.grow.metal_reap || 0) + 1; msg(ev, `피 먹는 칼날이 강해졌다! (위력 ${Math.min(140, 40 + 5 * me.grow.metal_reap)})`); } }
   if (sp === 'spitUp') { addStages(run, s, { def: -(b.stockDef || 0) }, ev, true); b.stock = 0; b.stockDef = 0; }
@@ -1011,6 +1220,12 @@ function attackMove(run, s, me, foe, mv, ev, opt) {
 }
 // 한 번 때리기 (연속 기술은 여러 번)
 function hitOnce(run, s, me, foe, mv, ev, o, multi) {
+  if (P1(foe, 52) && mv.type === 'fire') {   // 속 빈 호박등: 불꽃 기술은 피해 대신 회복
+    pas(ev, 1 - s, 52, false, `속 빈 호박등이 불꽃을 삼켰다!`);
+    heal(run, 1 - s, foe, maxHp(foe) * bySt(foe, [1 / 8, 1 / 4]), ev);
+    if (P2(foe, 52)) bt(foe).lantern = 1;
+    return { dmg: 0, eff: 1, crit: false, sub: true, over: 0, fixed: true };
+  }
   const fixed = fixedDamage(run, s, me, foe, mv);
   let dmg, eff = 1, crit = false;
   if (fixed != null) dmg = fixed;
@@ -1022,7 +1237,7 @@ function hitOnce(run, s, me, foe, mv, ev, o, multi) {
   const b = bt(me), fb = bt(foe), who = nameOf(run, s, me);
   if (r.dmg > 0 && !r.sub) {
     if (mv.type === 'fire' && (fb.frozen || fb.chill)) { fb.frozen = 0; fb.chill = 0; ev.push({ t: 'vol', side: 1 - s, key: 'chill', end: 1, text: `${nameOf(run, 1 - s, foe)}의 얼음이 녹았다!` }); }
-    if (mv.type === 'fire' && fb.gas && foe.hp > 0) { fb.gas = 0; hurt(run, 1 - s, foe, maxHp(foe) / 4, ev, 'heat', '가스에 불이 붙어 폭발했다!', s); }
+    if (mv.type === 'fire' && fb.gas && foe.hp > 0) { fb.gas = 0; hurt(run, 1 - s, foe, maxHp(foe) / 4 * (P2(me, 74) ? 2 : 1), ev, 'heat', P2(me, 74) ? '늪 가스 폭발! 가스가 크게 터졌다!' : '가스에 불이 붙어 폭발했다!', s); }
     if (mv.sp === 'lance' && r.crit && foe.hp > 0) addVol(run, foe, 1 - s, 'chill', 1, ev, s);
     // 흡수
     const dr = mv.sp === 'leechLife' && (foe.status === 'psn' || foe.status === 'rot') ? 1 : (mv.drain || 0);
@@ -1040,6 +1255,7 @@ function hitOnce(run, s, me, foe, mv, ev, o, multi) {
       if (me.hp > 0 && fb.flameMantle && !me.status && run.rng() < 0.3) inflict(run, me, s, 'brn', ev, true);
       if (me.hp > 0 && fb.frostMantle) addVol(run, me, s, 'chill', 1, ev, 1 - s);
     }
+    pasOnHit(run, s, me, foe, mv, r, ev);
     if (!multi && H(me, 'echo') && foe.hp > 0 && me.hp > 0 && fixed == null && run.rng() < 0.25 * H(me, 'echo')) {
       msg(ev, '메아리 장갑으로 한 번 더!');
       const e2 = calcDamage(run, me, foe, mv, s, 1 - s, { pow: powerOf(run, s, me, foe, mv.id, o) / 2 });
@@ -1052,11 +1268,35 @@ function hitOnce(run, s, me, foe, mv, ev, o, multi) {
   }
   return Object.assign(r, { fixed: fixed != null });
 }
+// 공격이 맞은 뒤: 때린 쪽 패시브 → 맞은 쪽 반격 패시브
+function pasOnHit(run, s, me, foe, mv, r, ev) {
+  const fs = 1 - s, fb = bt(foe), rng = run.rng;
+  if (foe.hp > 0) {
+    if (P2(me, 12) && mv.type === 'fire') addVol(run, foe, fs, 'heat', 1, ev, s);
+    if (P2(me, 16)) fb.bite = 3;
+    if (P2(me, 33) && rng() < 0.2) addVol(run, foe, fs, 'bind', 4, ev, s);
+    if (P2(me, 45) && fb.bleed > 0) addVol(run, foe, fs, 'bleed', 1, ev, s);
+    if (P2(me, 49) && mv.type === 'elec' && run.field && run.field.id === 'rain' && !fb.soak) addVol(run, foe, fs, 'soak', 3, ev, s);
+    if (P1(me, 63) && !foe.status && !fb.drowsy && rng() < bySt(me, [0.1, 0.2])) { pas(ev, s, 63, false); addVol(run, foe, fs, 'drowsy', 2, ev, s); }
+    if (P2(me, 79) && r.crit) addVol(run, foe, fs, 'bleed', 1, ev, s);
+    if (P2(foe, 71) && r.crit) { pas(ev, fs, 71, true, '성난 비늘! 급소를 맞고 더 사나워졌다!'); addStages(run, fs, { atk: 2 }, ev); }
+  }
+  if (P2(me, 63) && foe.status === 'slp' && me.hp > 0) heal(run, s, me, Math.max(1, Math.floor(r.dmg / 4)), ev, `${josa(nameOf(run, s, me), '은', '는')} 잠든 틈에 기운을 빼앗았다!`);
+  if (me.hp > 0 && foe.hp > 0) {
+    if (P1(foe, 22) && rng() < bySt(foe, [0.3, 0.5])) { pas(ev, fs, 22, false, `눈물 연기에 ${josa(nameOf(run, s, me), '이', '가')} 마음이 약해졌다!`); addStages(run, s, { atk: -1 }, ev); }
+    if (P1(foe, 47) && rng() < bySt(foe, [0.3, 0.5])) { pas(ev, fs, 47, false, `끈끈한 털이 ${josa(nameOf(run, s, me), '을', '를')} 붙잡았다!`); addStages(run, s, { spd: -1 }, ev); }
+    if (P2(foe, 75) && !typesOf(me).includes('elec') && !me.status && rng() < 0.2) { pas(ev, fs, 75, true); inflict(run, me, s, 'par', ev); }
+  }
+}
 // 피해 주기: 보호막·분신·반사·버티기를 거쳐 체력을 깎아요
 function dealHit(run, s, me, foe, mv, dmg, ev, o) {
   const ds = 1 - s, fb = bt(foe), fn = nameOf(run, ds, foe);
   let reflect = 0, soul = 0, sub = false;
   if (me.boss && H(foe, 'bshield') && dmg > 0) dmg = Math.max(1, Math.floor(dmg * (1 - BAL.held.boss * H(foe, 'bshield'))));   // 용사의 방패
+  const fp = bp(foe);
+  if (P1(foe, 87) && !fp.shoulder && dmg > 0 && !o.fixed) { fp.shoulder = 1; dmg = Math.max(1, Math.floor(dmg / 2)); pas(ev, ds, 87, false); }   // 무쇠 어깨
+  if (P1(foe, 13) && dmg > Math.floor(maxHp(foe) / 2)) { dmg = Math.floor(maxHp(foe) / 2); pas(ev, ds, 13, false); }   // 포동포동 지방
+  const cut = P1(me, 53);   // 그림자 가위: 보호막(진화 후 분신도) 무시
   if (!mv.pierce) {
     if (fb.mirrorSea) {
       if (me.boss) { reflect = Math.floor(dmg / 2); dmg -= reflect; } else { reflect = dmg; dmg = 0; }
@@ -1066,8 +1306,8 @@ function dealHit(run, s, me, foe, mv, dmg, ev, o) {
     if (fb.protect === 'mirror' && dmg > 0) { const h = Math.floor(dmg / 2); dmg -= h; reflect += h; msg(ev, '반사 장갑이 피해를 되돌렸다!'); }
     if (fb.bide) dmg = Math.floor(dmg * 0.7);
     if (fb.soul && dmg > 0) { soul = Math.floor(dmg / 2); dmg -= soul; }
-    if (fb.shield > 0 && dmg > 0) { const a = Math.min(fb.shield, dmg); fb.shield -= a; dmg -= a; ev.push({ t: 'guard', side: ds, key: 'shield', text: fb.shield > 0 ? '보호막이 피해를 막았다!' : '보호막이 깨졌다!', end: fb.shield > 0 ? 0 : 1 }); }
-    if (fb.sub > 0 && dmg > 0) { fb.sub = Math.max(0, fb.sub - dmg); dmg = 0; sub = true; ev.push({ t: 'guard', side: ds, key: 'sub', text: fb.sub > 0 ? '분신이 대신 맞았다!' : '분신이 대신 맞고 무너졌다!', end: fb.sub > 0 ? 0 : 1 }); }
+    if (fb.shield > 0 && dmg > 0 && !cut) { const a = Math.min(fb.shield, dmg); fb.shield -= a; dmg -= a; ev.push({ t: 'guard', side: ds, key: 'shield', text: fb.shield > 0 ? '보호막이 피해를 막았다!' : '보호막이 깨졌다!', end: fb.shield > 0 ? 0 : 1 }); }
+    if (fb.sub > 0 && dmg > 0 && !(cut && D.FORMS[me.formId].stage >= 1)) { fb.sub = Math.max(0, fb.sub - dmg); dmg = 0; sub = true; ev.push({ t: 'guard', side: ds, key: 'sub', text: fb.sub > 0 ? '분신이 대신 맞았다!' : '분신이 대신 맞고 무너졌다!', end: fb.sub > 0 ? 0 : 1 }); }
   }
   let over = 0;
   if (dmg >= foe.hp) {
@@ -1076,6 +1316,8 @@ function dealHit(run, s, me, foe, mv, dmg, ev, o) {
     else if (mv.sp === 'falseSwipe') { dmg = foe.hp - 1; over = 0; }
     else if (H(foe, 'transcend') && !run.transUsed[foe.uid]) { dmg = Math.max(0, foe.hp - 1); run.transUsed[foe.uid] = true; over = 0; msg(ev, `${josa(fn, '은', '는')} 초월자의 힘으로 버텼다!`); }
     else if (H(foe, 'band') && foe.hp === maxHp(foe) && !run.bandUsed[foe.uid]) { dmg = foe.hp - 1; run.bandUsed[foe.uid] = true; over = 0; msg(ev, `${josa(fn, '은', '는')} 버팀띠로 버텼다!`); }
+    else if (P2(foe, 84) && foe.hp === maxHp(foe) && !fp.rewrite) { dmg = foe.hp - 1; fp.rewrite = 1; over = 0; pas(ev, ds, 84, true, `다시 쓴 결말! ${josa(fn, '은', '는')} 체력 1로 버텼다!`); }
+    else if (P1(foe, 48) && (foe.rats || 0) < bySt(foe, [2, 3])) { dmg = foe.hp - 1; foe.rats = (foe.rats || 0) + 1; over = 0; pas(ev, ds, 48, false, `셋이 한 몸! 쥐 하나가 떨어져 나가며 버텼다! (남은 쥐 ${bySt(foe, [2, 3]) - foe.rats})`); }
   }
   dmg = Math.max(0, Math.min(dmg, foe.hp));
   foe.hp -= dmg;
@@ -1088,9 +1330,11 @@ function dealHit(run, s, me, foe, mv, dmg, ev, o) {
   const p = bp(foe); p.hits = (p.hits || 0) + 1;
   if (fb.etch) fb.etch.sum += dmg;
   if (fb.bide) fb.bide.sum += dmg;
+  if (fb.statue > 0 && P2(foe, 44)) fb.statueDmg = (fb.statueDmg || 0) + dmg;   // 석상의 기억
   ev.push({ t: 'hit', side: ds, dmg, eff: o.eff, crit: o.crit, hp: foe.hp, max: maxHp(foe), multi: o.multi, sub, fixed: o.fixed, loot });
   if (o.crit) msg(ev, '급소에 맞았다!');
   afterDamaged(run, ds, foe, ev, s);
+  if (foe.hp > 0 && dmg > 0) pasHp(run, ds, foe, ev);
   if (reflect > 0 && me.hp > 0) hurt(run, s, me, reflect, ev, 'self', `${josa(nameOf(run, s, me), '은', '는')} 되돌아온 피해를 받았다!`, ds);
   if (soul > 0 && me.hp > 0) hurt(run, s, me, soul, ev, 'self', `영혼 사슬! 피해의 절반이 ${nameOf(run, s, me)}에게 돌아갔다!`, ds);
   return { dmg, eff: o.eff, crit: o.crit, sub, over, reflected: reflect > 0 };
@@ -1121,7 +1365,7 @@ function statusMove(run, s, me, foe, mv, ev, opt) {
     case 'hpcost': { const c = Math.floor(mx * mv.cost); if (me.hp <= c) return fail('체력이 모자라다!'); hurt(run, s, me, c, ev, 'self', `${josa(who, '은', '는')} 피를 끓였다!`); break; }
     case 'protect': {
       if (b.protTurn !== run.turn - 1) b.protN = 0;
-      const ok = b.fate || rng() < 1 / Math.pow(2, b.protN || 0);
+      const ok = b.fate || P2(me, 6) || rng() < 1 / Math.pow(2, b.protN || 0);   // 버터 바른 방패
       b.protTurn = run.turn;
       if (!ok) { b.protN = 0; return fail(); }
       b.protN = (b.protN || 0) + 1; b.protect = mv.kind;
@@ -1314,7 +1558,7 @@ function statusMove(run, s, me, foe, mv, ev, opt) {
       b.bondTurn = run.turn; b.bond = 1; ev.push({ t: 'guard', side: s, key: 'bond', text: `${josa(who, '은', '는')} 상대를 저승길로 데려가려 한다…` }); return 'ok';
     case 'perish': {
       let any = false;
-      for (const x of [0, 1]) { const m = sideMon(run, x); if (m && m.hp > 0 && bt(m).knell == null) { bt(m).knell = 3; any = true; } }
+      for (const x of [0, 1]) { const m = sideMon(run, x); if (m && m.hp > 0 && bt(m).knell == null) { bt(m).knell = x !== s && P2(me, 56) ? 2 : 3; any = true; } }   // 삼킨 시계: 상대 쪽 종은 1턴 빨리
       if (!any) return fail();
       ev.push({ t: 'vol', side: 1 - s, key: 'knell', text: '마지막 종소리가 울린다… 3턴 뒤 둘 다 쓰러진다!' }); return 'ok';
     }
@@ -1395,15 +1639,57 @@ function weakestMove(run, s) {
 function setControl(run, id) { const e = enemyMon(run); if (e && e.bt && e.bt.ctrl && movesOf(e).includes(id)) e.bt.ctrl.id = id; }
 
 // ----- 턴이 끝날 때 -----
+// 턴 끝: 싸우는 캐릭터 하나의 패시브
+function pasTurnEnd(run, s, m, ev) {
+  const b = bt(m), p = bp(m), mx = maxHp(m), nm = nameOf(run, s, m), o = sideMon(run, 1 - s), rng = run.rng;
+  b.hair = 0;
+  if (P1(m, 7) && !(P2(m, 7) && run.field && run.field.id === 'snow')) hurt(run, s, m, mx / 16, ev, 'self', `${josa(nm, '은', '는')} 조금씩 녹아내린다…`);   // 녹아내리는 중
+  if (m.hp <= 0) return;
+  if (P1(m, 15) && (b.moonUp || 0) < 3) { b.moon = (b.moon || 0) + 1; if (b.moon % 2 === 0) { b.moonUp = (b.moonUp || 0) + 1; pas(ev, s, 15, false); addStages(run, s, { spd: 1 }, ev); } }
+  if (P1(m, 17) && m.status === 'slp' && m.hp < mx) heal(run, s, m, mx / 8, ev, `${josa(nm, '은', '는')} 선잠 속에서 기운을 차렸다.`);
+  if (P1(m, 24) && m.hp < mx) heal(run, s, m, mx * bySt(m, [1 / 16, 1 / 10]), ev, `광합성 이끼가 ${nm}의 체력을 채웠다.`);
+  if (P1(m, 28) && D.FORMS[m.formId].stage >= 1 && run.field && run.field.id === 'rain' && m.hp < mx) heal(run, s, m, mx / 16, ev, `${josa(nm, '은', '는')} 빗물을 마시고 기운을 차렸다.`);
+  if (P1(m, 44) && b.statue > 0 && --b.statue === 0) {   // 낮의 석상: 깨어나요
+    pas(ev, s, 44, false, `${josa(nm, '이', '가')} 석상에서 깨어났다!`);
+    addStages(run, s, { def: -2 }, ev, true);
+    addStages(run, s, bySt(m, [{ atk: 1 }, { atk: 1, spd: 1 }, { atk: 2 }]), ev);
+    if (P2(m, 44) && b.statueDmg > 0 && o && o.hp > 0) { pas(ev, s, 44, true); hurt(run, 1 - s, o, b.statueDmg / 2, ev, 'self', '석상의 기억! 받은 피해의 절반을 돌려준다!', s); }
+  }
+  if (P1(m, 56) && o && o.hp > 0) { b.clock = (b.clock || 0) + 1; if (b.clock % 3 === 0) { pas(ev, s, 56, false); hurt(run, 1 - s, o, maxHp(o) * bySt(m, [1 / 10, 1 / 6]), ev, 'self', '째깍째깍… 따르릉! 시계가 울렸다!', s); } }
+  if (P1(m, 71) && (p.nonsense || 0) < bySt(m, [2, 3, 4])) { p.nonsense = (p.nonsense || 0) + 1; pas(ev, s, 71, false); addStages(run, s, { [pick(rng, ['atk', 'def', 'spd'])]: 1 }, ev); }
+  if (P1(m, 76) && o && o.hp > 0 && o.status === 'slp') { pas(ev, s, 76, false); hurt(run, 1 - s, o, maxHp(o) * bySt(m, [1 / 8, 1 / 6]), ev, 'nightmare', `${josa(nameOf(run, 1 - s, o), '은', '는')} 악몽에 시달린다!`, s); }
+  if (P2(m, 86)) { b.root = (b.root || 0) + 1; if (b.root % 3 === 0) { pas(ev, s, 86, true); addStages(run, s, { def: 1 }, ev); } }
+  if (b.plague && --b.plague <= 0) { b.plague = 0; if (m.status === 'psn') { m.status = 'rot'; b.rotN = 0; ev.push({ t: 'status', side: s, st: 'rot', text: `${nm}의 독이 부패로 악화됐다!` }); } }
+}
+// 턴 끝: 대기 중인 동료 · 파티 전체 패시브
+function pasTeamTurnEnd(run, ev) {
+  for (const s of [0, 1]) {
+    const act = sideMon(run, s); if (!act || act.hp <= 0) continue;
+    const mx = maxHp(act), nm = nameOf(run, s, act), ab = bt(act);
+    if (s === 0 && run.party.some(x => x !== act && x.hp > 0 && P2(x, 57))) {   // 물 나르기
+      if (act.status === 'brn') { act.status = null; pas(ev, s, 57, true); ev.push({ t: 'status', side: s, st: null, text: `물 나르기! ${nm}의 화상을 식혀 줬다.` }); }
+      else if (ab.heat > 0) { ab.heat--; pas(ev, s, 57, true, `물 나르기! ${nm}의 과열을 식혀 줬다.`); }
+    }
+    const fg = holder(run, s, 58);
+    if (fg && typesOf(act).includes('leaf') && act.hp < mx) heal(run, s, act, mx * bySt(fg, [1 / 16, 1 / 12]), ev, `숲의 가호가 ${nm}의 상처를 감쌌다.`);
+    const dw = holder(run, s, 83);
+    if (dw && run.turn === 1 && !bp(dw).wave) {   // 새벽물결: 첫 턴이 끝나면 우리 편 전원
+      bp(dw).wave = 1; pas(ev, s, 83, false, '새벽물결이 우리 편을 감쌌다!');
+      for (const x of teamOf(run, s)) if (x.hp > 0 && x.hp < maxHp(x)) { if (x === act) heal(run, s, x, maxHp(x) / 10, ev); else x.hp = Math.min(maxHp(x), x.hp + Math.ceil(maxHp(x) / 10)); }
+    }
+    if (P1(act, 86)) for (const x of teamOf(run, s)) if (x !== act && x.hp > 0 && x.hp < maxHp(x)) x.hp = Math.min(maxHp(x), x.hp + Math.ceil(maxHp(x) / 20));   // 둥지의 온기
+  }
+}
 function endOfTurn(run, ev) {
   if (run.battleOver || run.over) return;
+  run.cur = null;
   const SIDES = [0, 1];
   // 장판
   if (run.field) {
     const F = run.field.id;
     for (const s of SIDES) {
       const m = sideMon(run, s); if (!m || m.hp <= 0) continue;
-      if (F === 'hot' && !typesOf(m).includes('fire')) hurt(run, s, m, maxHp(m) / 16, ev, 'heat', `${josa(nameOf(run, s, m), '은', '는')} 뜨거운 땅에 데었다!`);
+      if (F === 'hot' && !typesOf(m).includes('fire') && !P2(m, 42)) hurt(run, s, m, maxHp(m) / 16, ev, 'heat', `${josa(nameOf(run, s, m), '은', '는')} 뜨거운 땅에 데었다!`);
       if (F === 'meadow' && m.hp < maxHp(m)) heal(run, s, m, maxHp(m) / 16, ev, `${josa(nameOf(run, s, m), '은', '는')} 꽃밭에서 기운을 차렸다.`);
     }
   }
@@ -1411,10 +1697,12 @@ function endOfTurn(run, ev) {
     const m = sideMon(run, s); if (!m || m.hp <= 0) continue;
     const b = bt(m), p = bp(m), nm = nameOf(run, s, m), mx = maxHp(m), fv = b.fever ? 2 : 1;
     const dot = (f, key, text) => { if (m.hp > 0) hurt(run, s, m, mx * f * fv, ev, key, text); };
-    if (m.status === 'psn') dot(1 / 8, 'psn', `${josa(nm, '은', '는')} 독 때문에 아파한다!`);
-    if (m.status === 'brn') dot(1 / 16, 'brn', `${josa(nm, '은', '는')} 화상 때문에 아파한다!`);
-    if (m.status === 'fbt') dot(1 / 16, 'fbt', `${josa(nm, '은', '는')} 동상 때문에 아파한다!`);
-    if (m.status === 'rot') { b.rotN = Math.min(8, (b.rotN || 0) + 1); dot(b.rotN / 16, 'rot', `${josa(nm, '은', '는')} 몸이 썩어 들어간다! (${b.rotN}/16)`); }
+    pasTurnEnd(run, s, m, ev); if (m.hp <= 0) continue;
+    const tank = P2(m, 55);   // 산소 탱크: 독·화상·동상·부패 피해 없음
+    if (m.status === 'psn' && !tank) dot(1 / 8, 'psn', `${josa(nm, '은', '는')} 독 때문에 아파한다!`);
+    if (m.status === 'brn' && !tank) dot(1 / 16, 'brn', `${josa(nm, '은', '는')} 화상 때문에 아파한다!`);
+    if (m.status === 'fbt' && !tank) dot(1 / 16, 'fbt', `${josa(nm, '은', '는')} 동상 때문에 아파한다!`);
+    if (m.status === 'rot' && !tank) { b.rotN = Math.min(8, (b.rotN || 0) + 1); dot(b.rotN / 16, 'rot', `${josa(nm, '은', '는')} 몸이 썩어 들어간다! (${b.rotN}/16)`); }
     if (b.bleed) { dot(0.03 * b.bleed, 'bleed', `${josa(nm, '은', '는')} 피를 흘린다!`); b.bleed--; }
     if (b.seed && m.hp > 0) {
       const o = sideMon(run, 1 - s), d = hurt(run, s, m, mx / 10 * fv, ev, 'seed', `기생 씨앗이 ${nm}의 체력을 빼앗는다!`);
@@ -1440,7 +1728,7 @@ function endOfTurn(run, ev) {
     if (m.hp > 0 && b.etch) { if (--b.etch.n <= 0) { const d = Math.floor(b.etch.sum / (m.boss ? 4 : 2)); b.etch = null; if (d > 0) hurt(run, s, m, d, ev, 'etch', `새겨진 상처가 깨지며 ${josa(nm, '을', '를')} 덮쳤다!`); } }
     if (m.hp > 0 && b.debt) { if (--b.debt <= 0) { b.debt = 0; msg(ev, `${josa(nm, '은', '는')} 외상값을 치렀다!`); addStages(run, s, { atk: -3 }, ev); } }
     // 턴이 지나면 줄어드는 것
-    for (const k of ['shock', 'soak', 'mark', 'blind', 'hush', 'torment', 'trap', 'fever', 'lockon', 'quash', 'soul', 'thorns', 'flameMantle', 'frostMantle', 'bubble', 'mirrorSea', 'aegis', 'fate', 'fear', 'ctrlCD']) if (b[k] > 0) b[k]--;
+    for (const k of ['shock', 'soak', 'mark', 'blind', 'hush', 'torment', 'trap', 'fever', 'lockon', 'quash', 'soul', 'thorns', 'flameMantle', 'frostMantle', 'bubble', 'mirrorSea', 'aegis', 'fate', 'fear', 'ctrlCD', 'bite']) if (b[k] > 0) b[k]--;
     for (const k of ['encore', 'disable', 'siphon']) if (b[k] && --b[k].n <= 0) b[k] = null;
     if (b.confuse > 0) b.confuse--;
     if (b.cool) for (const id in b.cool) if (b.cool[id] > 0) b.cool[id]--;
@@ -1464,6 +1752,7 @@ function endOfTurn(run, ev) {
       if (--tr.n <= 0) { run.turret[s] = null; ev.push({ t: 'guard', side: s, key: 'turret', end: 1, text: '쇠 수호상이 무너졌다.' }); }
     }
   }
+  pasTeamTurnEnd(run, ev);
   if (run.field && !run.field.map && --run.field.turns <= 0) { ev.push({ t: 'field', id: run.field.id, end: 1, text: `${josa(D.FIELDS[run.field.id].name, '이', '가')} 사라졌다.` }); run.field = null; mapField(run, ev); }
   if (run.warp && --run.warp <= 0) { run.warp = 0; ev.push({ t: 'field', id: 'warp', end: 1, text: mapGim(run) === 'strings' ? '꼭두각시 줄이 다시 당겨졌다! 느린 쪽이 먼저 움직인다!' : '뒤틀린 시간이 원래대로 돌아왔다!' }); }
   if (mapGim(run) === 'bolt') thunderStrike(run, ev);
@@ -1617,6 +1906,8 @@ function playerFirst(run, pid, eid) {
   const p = playerMon(run), e = enemyMon(run), pb = bt(p), eb = bt(e);
   if (pb.quash && !eb.quash) return false;
   if (eb.quash && !pb.quash) return true;
+  const pr = P1(p, 32) && (pb.out || 0) < bySt(p, [1, 2, 3]), er = P1(e, 32) && (eb.out || 0) < bySt(e, [1, 2, 3]);   // 늦었다 늦었어
+  if (pr !== er) return pr;
   const pp = priOf(pid), ep = priOf(eid);
   if (pp !== ep) return pp > ep;
   if (fx(run, 'swift')) return true;
@@ -1656,6 +1947,8 @@ function drainQueue(run, ev) {
 const endTurnIfAlive = (run, ev) => { if (!run.needSwitch && !run.battleOver && !run.over && playerMon(run).hp > 0 && enemyMon(run).hp > 0) endOfTurn(run, ev); };
 function doSwitch(run, i, ev, pv) {
   const out = playerMon(run), keep = pv && pv.baton;
+  if (P2(out, 13) && out.hp > 0 && out.hp < maxHp(out)) { out.hp = Math.min(maxHp(out), out.hp + Math.ceil(maxHp(out) / 3)); pas(ev, 0, 13, true, `${josa(formOf(out).name, '은', '는')} 쏙 들어가서 기운을 차렸다.`); }   // 쏙 들어가기
+  const hair = P1(out, 33) && out.hp > 0 ? bySt(out, [0.3, 0.4, 0.5]) : 0;
   const carry = keep ? { shield: out.bt.shield, sub: out.bt.sub, charge: out.bt.charge, aim: out.bt.aim } : null;
   if (out.bt && out.bt.xform) ev.push({ t: 'xform', side: 0, formId: null, text: '' });
   out.bt = {};
@@ -1667,6 +1960,8 @@ function doSwitch(run, i, ev, pv) {
   if (pv && pv.rider === 'cleanse' && (nw.bp.crack || nw.bp.doom)) { nw.bp.crack = 0; nw.bp.doom = 0; msg(ev, `${formOf(nw).name}의 나쁜 효과가 씻겨 나갔다!`); }
   if (pv && pv.rider === 'spd') addStages(run, 0, { spd: 1 }, ev);
   if (keep && Object.values(run.stages[0]).some(v => v)) msg(ev, `${josa(formOf(nw).name, '이', '가')} 기세를 물려받았다!`);
+  if (hair) { nw.bt.hair = hair; pas(ev, 0, 33, false, '머리카락 밧줄이 들어오는 동료를 받쳐 준다!'); }   // 그 턴 받는 피해 감소
+  onEnter(run, 0, ev);
 }
 
 // action: {kind:'move', i} | {kind:'switch', i} | {kind:'ball', ball} | {kind:'run'}
@@ -1707,7 +2002,7 @@ function act(run, action) {
     const f = formOf(e), L = D.LINES[f.line];
     let base = L.kind === 'L' ? BAL.catchLegend : L.kind === '1' ? BAL.catchSingle : BAL.catchBase[f.stage];
     const stB = e.status === 'slp' || e.status === 'par' || e.status === 'fbt' ? 1.5 : e.status ? 1.2 : 1;
-    const chance = b === 'mcube' ? 0.99 : Math.min(1, base * (1 - 0.75 * e.hp / maxHp(e)) * (b === 'gcube' ? 2 : 1) * stB * (fx(run, 'catch') ? 2 : 1) * (run.btl && run.btl.feed ? 1.5 : 1) * (mapGim(run) === 'nest' ? BAL.gim.nest : 1) + 0.03);
+    const chance = b === 'mcube' ? 0.99 : Math.min(1, base * (1 - 0.75 * e.hp / maxHp(e)) * (b === 'gcube' ? 2 : 1) * stB * (fx(run, 'catch') ? 2 : 1) * (run.btl && run.btl.feed ? 1.5 : 1) * (mapGim(run) === 'nest' ? BAL.gim.nest : 1) * (P1(p, 27) ? bySt(p, [1.3, 1.6]) : 1) + 0.03);
     const ok = run.rng() < chance;
     const shakes = ok ? 3 : Math.min(2, Math.floor(run.rng() * 3 * chance + chance * 2));
     ev.push({ t: 'shake', n: shakes, ok });
@@ -1756,14 +2051,33 @@ function expValue(mon) {
   const L = D.LINES[f.line];
   return L.kind === 'L' ? BAL.legendExp : L.kind === '1' ? BAL.singleExp : BAL.stageExp[Math.min(2, f.stage + (L.kind === '2' ? 1 : 0))];
 }
+// 한쪽이 쓰러졌을 때의 패시브. s = 쓰러진 쪽
+function pasFaint(run, s, dead, ev) {
+  const k = sideMon(run, 1 - s), c = run.cur;
+  run.cur = 1 - s;
+  if (k && k.hp > 0) {   // 쓰러뜨린 쪽 (지금 싸우는 캐릭터)
+    if (P2(k, 20)) { pas(ev, 1 - s, 20, true); addStages(run, 1 - s, { atk: 1 }, ev); }
+    if (P1(k, 30) && k.hp < maxHp(k)) { pas(ev, 1 - s, 30, false); heal(run, 1 - s, k, maxHp(k) * bySt(k, [1 / 8, 1 / 6, 1 / 5]), ev); }
+    if (1 - s === 0 && P2(k, 76)) run.btl.dream = 1;
+    if (1 - s === 0 && P2(k, 82)) run.btl.cut = 1;
+  }
+  for (const x of teamOf(run, 1 - s)) if (x.hp > 0 && P1(x, 34)) bp(x).souls = Math.min(bySt(x, [5, 8, 10]), (bp(x).souls || 0) + 1);   // 영혼 등불
+  if (1 - s === 0 && teamHas(run, 0, 62, true)) { pas(ev, 0, 62, true); for (const x of run.party) if (x.hp > 0) x.hp = Math.min(maxHp(x), x.hp + Math.ceil(maxHp(x) / 20)); }   // 진혼곡
+  // 쓰러진 쪽의 패시브
+  if (P1(dead, 51) && k && k.hp > 0) { pas(ev, s, 51, false, '죽음의 울음이 울려 퍼진다…'); run.cur = s; addVol(run, k, 1 - s, 'doom', 3, ev, s); if (D.FORMS[dead.formId].stage >= 1) addStages(run, 1 - s, { atk: -1 }, ev); }
+  if (P1(dead, 54)) { run.btl.ghost = run.btl.ghost || [null, null]; run.btl.ghost[s] = bySt(dead, [{ atk: 1 }, { atk: 1, spd: 1 }]); }
+  if (s === 0) for (const x of run.party) if (x !== dead && x.hp > 0 && P2(x, 77)) { bp(x).grave = (bp(x).grave || 0) + 1; pas(ev, 0, 77, true, `${josa(formOf(x).name, '이', '가')} 열린 묘지에서 힘을 얻었다!`); }
+  run.cur = c;
+}
 function onEnemyFaint(run, ev) {
   const e = enemyMon(run);
   ev.push({ t: 'faint', side: 1, text: `${run.kind === 'wild' ? '야생 ' : ''}${josa(formOf(e).name, '은', '는')} 쓰러졌다!` });
+  pasFaint(run, 1, e, ev);
   const mult = run.kind === 'wild' ? 1 : run.kind === 'trainer' ? 1.3 : 1.8;
   const base = expValue(e) * (e.level + 4) / 5 * mult * (run.btl && run.btl.dare ? 2 : 1);
   for (const m of run.party) {
     if (m.hp <= 0) continue;
-    let x = base * (m === playerMon(run) ? 1 : BAL.benchShare + BAL.benchUp * (run.perks.cheer || 0)) * (1 + 0.1 * (run.perks.expboost || 0)) * (fx(run, 'xp') ? 2 : 1) * (m.bp && m.bp.train ? 1.5 : 1) * (mapGim(run) === 'books' ? BAL.gim.books : 1);
+    let x = base * (m === playerMon(run) ? 1 : (P1(m, 57) ? bySt(m, [0.75, 1]) : BAL.benchShare) + BAL.benchUp * (run.perks.cheer || 0)) * (1 + 0.1 * (run.perks.expboost || 0)) * (fx(run, 'xp') ? 2 : 1) * (m.bp && m.bp.train ? 1.5 : 1) * (mapGim(run) === 'books' ? BAL.gim.books : 1);
     if (m.level < e.level) x *= Math.min(2.5, 1 + 0.12 * (e.level - m.level));
     if (m.level > e.level + 4) x = 0;
     else if (m.level > e.level + 2) x *= 0.25;
@@ -1784,13 +2098,17 @@ function sendNextFoe(run, ev) {
   ev.push({ t: 'send', side: 1, rushLast: last, text: run.rush ? (legend ? `마지막으로 전설 ${josa(formOf(ne).name, '이', '가')} 모습을 드러냈다!` : `${josa(formOf(ne).name, '이', '가')} 뒤이어 길을 막는다! (남은 ${left}마리)`)
     : run.group ? `무리에서 ${josa(formOf(ne).name, '이', '가')} 뛰쳐나왔다! (남은 ${left}마리)` : left === 1 ? `마지막으로 대장 ${josa(formOf(ne).name, '이', '가')} 나섰다!` : `패거리에서 ${josa(formOf(ne).name, '이', '가')} 나섰다! (남은 ${left}마리)` });
   if (run.btl.trample) { const d = run.btl.trample; run.btl.trample = 0; hurt(run, 1, ne, d, ev, 'self', '넘친 번개가 다음 상대에게 꽂혔다!', 0); }
+  if (run.btl.dream && ne.hp > 0) { run.btl.dream = 0; pas(ev, 0, 76, true); addVol(run, ne, 1, 'drowsy', 2, ev, 0); }   // 악몽의 기수
+  if (run.btl.cut && ne.hp > 0) { run.btl.cut = 0; pas(ev, 0, 82, true); const c = run.cur; run.cur = 0; addStages(run, 1, { atk: -1 }, ev); run.cur = c; }   // 끊어진 실
+  onEnter(run, 1, ev);
 }
 // 황금동전은 파티 합쳐 coinMax개까지만 효과가 있어요
 const coinCount = run => Math.min(BAL.held.coinMax, run.party.reduce((a, m) => a + (m.held.coin || 0), 0));
 function winBattle(run, ev) {
   const coins = coinCount(run);
   const mult = run.rush ? BAL.rush.money : { wild: 1 + BAL.group.money * Math.max(0, (run.group || 1) - 1), trainer: 2.5, boss: 3, final: 5 }[run.kind];
-  const money = fx(run, 'poor') ? 0 : Math.floor(BAL.money(run.wave) * mult * (1 + BAL.held.coin * coins) * (fx(run, 'gold') ? 2 : 1) * (run.btl && run.btl.dare ? 2 : 1)) + ((run.btl && run.btl.payday) || 0);
+  const gem = run.party.filter(x => x.hp > 0 && P1(x, 25)).reduce((a, x) => Math.max(a, bySt(x, [0.15, 0.3])), 0);   // 보석 감정사
+  const money = fx(run, 'poor') ? 0 : Math.floor(BAL.money(run.wave) * mult * (1 + BAL.held.coin * coins + gem) * (fx(run, 'gold') ? 2 : 1) * (run.btl && run.btl.dare ? 2 : 1)) + ((run.btl && run.btl.payday) || 0);
   run.money += money;
   ev.push({ t: 'win', money, text: `승리! ${money}원을 얻었다.` });
   if (run.btl && run.btl.loot) { msg(ev, `황금 너클로 이번 전투에서 ${run.btl.loot}원을 벌었다!`); run.btl.loot = 0; }
@@ -1798,10 +2116,26 @@ function winBattle(run, ev) {
     const fish = Math.floor(BAL.money(run.wave) * mult * BAL.gim.fish[1]);
     if (fish > 0) { run.money += fish; ev.push({ t: 'money', amount: fish, text: `낚싯대가 휘었다! 금화 꾸러미를 낚아 올렸다! +${fish}원` }); }
   }
+  pasWin(run, ev);
   battleEndPerks(run, ev);
   checkEvolutions(run, ev);
   run.battleOver = true;
   if (run.kind === 'final' && run.mode === 'classic') { run.over = true; run.won = true; ev.push({ t: 'victory' }); }
+}
+// 이긴 뒤의 패시브 (우리 파티)
+function pasWin(run, ev) {
+  const all = run.party, alive = all.filter(x => x.hp > 0), rng = run.rng, low = () => alive.slice().sort((a, b) => a.hp / maxHp(a) - b.hp / maxHp(b))[0];
+  if (alive.some(x => P1(x, 2) && bp(x).fought) && rng() < 0.1) { run.btl.sock = 1; pas(ev, 0, 2, false, '한 짝 슬쩍! 보상 하나를 덤으로 챙겼다!'); }
+  if (alive.some(x => P1(x, 19)) && rng() < 0.1) { const g = 120 + run.wave * 18; run.money += g; pas(ev, 0, 19, false); ev.push({ t: 'money', amount: g, text: `황금알을 주웠다! +${g}원` }); }
+  if (alive.some(x => P1(x, 11))) { const t = low(); if (t && t.hp < maxHp(t)) { t.hp = Math.min(maxHp(t), t.hp + Math.ceil(maxHp(t) / 10)); pas(ev, 0, 11, false, `할머니께 심부름! ${josa(formOf(t).name, '이', '가')} 기운을 차렸다.`); } }
+  let cured = false;
+  for (const x of alive.filter(y => P1(y, 43))) { const st = D.FORMS[x.formId].stage, l = low(); for (const t of st >= 2 ? alive : st === 1 ? [x, l] : [x]) if (t && t.status) { t.status = null; t.sleep = 0; cured = true; } }
+  if (cured) pas(ev, 0, 43, false, '검역 완료! 상태이상을 고쳤다.');
+  for (const x of alive) if (P2(x, 54) && bp(x).fought) x.capt = 1;   // 선장의 호령: 다음 전투에서
+  const bard = alive.find(x => P1(x, 62)), dead = all.find(x => x.hp <= 0);
+  if (bard && dead && run.lullaby !== run.path.length) { run.lullaby = run.path.length; dead.hp = Math.max(1, Math.floor(maxHp(dead) * bySt(bard, [0.1, 0.2]))); pas(ev, 0, 62, false, `위로의 노래에 ${josa(formOf(dead).name, '이', '가')} 다시 일어났다!`); }
+  const inn = alive.find(x => P1(x, 65));
+  if (inn) { for (const x of alive) { x.hp = Math.min(maxHp(x), x.hp + Math.ceil(maxHp(x) * 0.05)); if (D.FORMS[inn.formId].stage >= 1) { x.status = null; x.sleep = 0; } } pas(ev, 0, 65, false); }
 }
 function battleEndPerks(run, ev) {
   const P = run.perks;
@@ -1827,7 +2161,9 @@ function checkEvolutions(run, ev) {
 }
 function onPlayerFaint(run, ev) {
   ev.push({ t: 'faint', side: 0, text: `${josa(formOf(playerMon(run)).name, '은', '는')} 쓰러졌다!` });
-  const out = playerMon(run); out.bt = {};
+  const out = playerMon(run);
+  pasFaint(run, 0, out, ev);
+  out.bt = {};
   if (!alive(run).length) { run.over = true; ev.push({ t: 'lose' }); }
   else { run.needSwitch = true; ev.push({ t: 'needSwitch' }); }
 }
@@ -1866,14 +2202,15 @@ function effectsOf(run, s) {
 // ---------- 보상 ----------
 function tierOdds(run) {
   const o = (D.TIER_ODDS || [91.7, 8, 0.3]), lk = fx(run, 'lucky') ? 3 : 1;
-  const leg = (o[2] + 0.2 * ((run.perks && run.perks.clover) || 0)) * lk, ep = o[1] * lk;
+  const wish = run.party.filter(x => x.hp > 0 && P1(x, 73)).reduce((a, x) => Math.max(a, bySt(x, [1.2, 1.35, 1.5])), 1);   // 요정의 소원
+  const leg = (o[2] + 0.2 * ((run.perks && run.perks.clover) || 0)) * lk, ep = o[1] * lk * wish;
   return [100 - ep - leg, ep, leg];
 }
 function rollTier(run) {
   const r = run.rng() * 100, o = tierOdds(run);
   return r < o[2] ? 2 : r < o[2] + o[1] ? 1 : 0;
 }
-function rewardCount(run) { return Math.max(2, 3 + Math.min(3, run.perks.basket || 0) + (fx(run, 'bonus') ? 1 : 0) - (fx(run, 'stingy') ? 1 : 0) + (run.btl && run.btl.sniff ? 1 : 0) + (run.group >= BAL.group.bonusAt ? 1 : 0) + (run.rush ? BAL.rush.extra : 0) + (mapGim(run) === 'books' ? 1 : 0) + (mapGim(run) === 'star' ? BAL.star.extra : 0)); }
+function rewardCount(run) { return Math.max(2, 3 + Math.min(3, run.perks.basket || 0) + (fx(run, 'bonus') ? 1 : 0) - (fx(run, 'stingy') ? 1 : 0) + (run.btl && run.btl.sniff ? 1 : 0) + (run.group >= BAL.group.bonusAt ? 1 : 0) + (run.rush ? BAL.rush.extra : 0) + (mapGim(run) === 'books' ? 1 : 0) + (mapGim(run) === 'star' ? BAL.star.extra : 0) + (run.btl && run.btl.sock ? 1 : 0) + (run.kind === 'trainer' && teamHas(run, 0, 29, true) ? 1 : 0)); }
 // 보상이 전부 레전더리인 층: 백 층의 관문 · 전설 보스 · 별똥별 정원
 const allLegendReward = run => !!(run.rush || run.legendBoss || (mapGim(run) === 'star' && run.kind !== 'shop'));
 // 지금 쓸 대상이 없는 회복 도구는 보상에 안 나와요 (예: 상태이상이 없는데 만능 연고)
@@ -1891,15 +2228,18 @@ function itemAvailable(run, id, taken = []) {
   if (id === 'coin' && run.party.reduce((a, m) => a + (m.held.coin || 0), 0) >= BAL.held.coinMax) return false;
   if (id === 'recall' && !run.party.some(m => recallMoves(m).length)) return false;
   if (id === 'gamble' && !run.party.some(m => !m.gamble)) return false;
+  if (id === 'key' && !run.party.some(m => !m.awake)) return false;
   return true;
 }
 function genRewards(run) {
   const out = [], n = rewardCount(run);
   const hurt_ = run.party.some(m => m.hp < maxHp(m) / 2), dead = run.party.some(m => m.hp <= 0);
   const TS = D.ATK_TYPES;
+  const sockSlot = run.btl && run.btl.sock ? n - 1 - (mapGim(run) === 'books' ? 1 : 0) : -1;   // 한 짝 슬쩍: 덤 칸은 일반 보상
+  const inn = teamHas(run, 0, 65, true);
   for (let i = 0; i < n; i++) {
     const ct = i === 0 && run.kind === 'chest' && run.chest ? run.chest.grade : 0;   // 은 상자 = 첫 칸 에픽 이상, 황금 상자 = 첫 칸 레전더리
-    const tier = (i === 0 && run.wave % 10 === 0) || allLegendReward(run) ? 2 : Math.max(ct, rollTier(run));   // 백 층의 관문·전설 보스·별똥별 정원은 전부 레전더리
+    const tier = i === sockSlot ? 0 : (i === 0 && run.wave % 10 === 0) || allLegendReward(run) ? 2 : Math.max(ct, rollTier(run));   // 백 층의 관문·전설 보스·별똥별 정원은 전부 레전더리
     const taken = id => out.includes(id) || (id === 'tstone' && out.some(o => o.startsWith('ts_')));
     if (mapGim(run) === 'books' && i === n - 1) {   // 오래된 책장: 마지막 칸은 기술 노트 (그 등급에 배울 게 없으면 아래 등급)
       let nid = null;
@@ -1908,16 +2248,27 @@ function genRewards(run) {
     }
     let pool = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === tier && itemAvailable(run, id, out) && !taken(id));
     if (!pool.length) pool = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === 0 && itemAvailable(run, id, out) && !taken(id));
-    let id = wpick(run.rng, pool, id => (['potion', 'gpotion', 'spotion'].includes(id)) && hurt_ ? 2 : id === 'revive' && dead ? 3 : D.ITEMS[id].note != null ? D.ITEMS[id].w : 1);
+    let id = wpick(run.rng, pool, id => ((['potion', 'gpotion', 'spotion'].includes(id)) && hurt_ ? 2 : id === 'revive' && dead ? 3 : D.ITEMS[id].note != null ? D.ITEMS[id].w : 1) * (inn && ['rest', 'fullheal', 'lunch'].includes(id) ? 2 : 1) * (id === 'key' ? 1.5 : 1));
     if (id === 'tstone') id = 'ts_' + pick(run.rng, TS);
     if (D.ITEMS[id].note != null) id = 'tm_' + pickNote(run, D.ITEMS[id].note, out);   // 기술 노트: 실제 기술 하나로
     out.push(id);
   }
+  if (run.mimic && D.ITEMS[run.mimic] && !out.includes(run.mimic)) out.push(run.mimic);   // 보물 삼키기: 지난번에 삼켜 둔 칸
   return out;
 }
+// 보상을 골랐거나 넘길 때: 보물 삼키기(미믹 각성)가 고르지 않은 칸 하나를 삼켜 둬요
+function rewardDone(run, list, taken) {
+  if (!teamHas(run, 0, 70, true)) { run.mimic = null; return null; }
+  const rest = (list || []).filter(id => id !== taken && id !== run.mimic && D.ITEMS[id]);
+  run.mimic = rest.length ? pick(run.rng, rest) : null;
+  return run.mimic;
+}
+// 지름길 감각: 지도가 없어도 50% 확률로 다음 지역을 직접 골라요
+const scoutPick = run => teamHas(run, 0, 14) && run.rng() < 0.5;
 function shopPrice(run, kind) {
   const w = run.wave, disc = 1 - 0.2 * (run.perks.coupon || 0);
-  const base = kind === 'reroll' ? BAL.rerollCost(w, run.rerolls) : (BAL.price[kind] || BAL.price.cube1)(w);
+  const brag = kind === 'reroll' ? run.party.filter(x => x.hp > 0 && P1(x, 29)).reduce((a, x) => Math.max(a, bySt(x, [0.1, 0.2, 0.3])), 0) : 0;   // 허풍 협상
+  const base = (kind === 'reroll' ? BAL.rerollCost(w, run.rerolls) : (BAL.price[kind] || BAL.price.cube1)(w)) * (1 - brag);
   return Math.max(1, Math.round(base * disc));
 }
 // ---------- 특별 층: 돼지마차 상점 · 보물상자 ----------
@@ -1931,6 +2282,7 @@ function wagonStock(run) {
   return ids.map((id, i) => [id, i]).sort((x, y) => D.ITEMS[x[0]].tier - D.ITEMS[y[0]].tier || x[1] - y[1]).map(x => x[0]);
 }
 function wagonPrice(run, id) {
+  if (run.wagon && !run.wagon.freeUsed && teamHas(run, 0, 23, true)) return 0;   // 만능 열쇠: 처음 사는 물건 하나는 공짜
   const disc = 1 - 0.2 * Math.min(2, run.perks.coupon || 0);
   return Math.max(1, Math.round(BAL.money(run.wave) * BAL.wagonPrice[D.ITEMS[id].tier] * disc));
 }
@@ -1958,6 +2310,7 @@ function wagonBuy(run, id, idx, slot, pick) {
   const r = applyItem(run, id, idx, slot, pick);
   if (typeof r === 'string') return r;   // 못 쓰면 돈도 안 받아요
   run.money -= price; run.wagon.bought[id] = (run.wagon.bought[id] || 0) + 1;
+  if (price === 0) run.wagon.freeUsed = 1;
   return r;
 }
 function openChest(run) {
@@ -1996,6 +2349,13 @@ function applyItem(run, id, idx, slot, pick) {   // pick: 추억의 일기장으
     run.perks[id] = (run.perks[id] || 0) + 1; return ev;
   }
   if (!m) return '대상을 골라야 해요';
+  if (id === 'key') {   // 각성의 열쇠: 두 번째 패시브를 이번 판 동안 깨워요
+    if (m.awake) return '이미 깨어난 동료예요';
+    m.awake = true;
+    const T = PAS_TEXT[lineOf(m)];
+    ev.push({ t: 'awake', uid: m.uid, text: `${formOf(m).name}의 두 번째 패시브 [${T ? T.p2[0] : ''}]가 깨어났다!` });
+    return ev;
+  }
   if (id === 'gamble') {   // 도박 주사위: 반반 확률로 종족값 1.5배 / 절반. 체력 비율은 그대로
     if (m.gamble) return '이미 도박 주사위를 쓴 동료예요';
     const ratio = m.hp > 0 ? Math.min(1, m.hp / maxHp(m)) : 0, win = run.rng() < 0.5, nm = formOf(m).name;
@@ -2013,12 +2373,18 @@ function applyItem(run, id, idx, slot, pick) {   // pick: 추억의 일기장으
   if (heal_) {
     if (m.hp <= 0) return '기절한 동료에겐 못 써요';
     if (m.hp >= maxHp(m)) return '이미 체력이 가득해요';
-    m.hp = Math.min(maxHp(m), m.hp + Math.ceil(maxHp(m) * heal_)); return ev;
+    m.hp = Math.min(maxHp(m), m.hp + Math.ceil(maxHp(m) * heal_ * (P1(m, 3) ? 1.3 : 1)));
+    if (P2(m, 21)) {   // 광기의 처방: 무작위 효과 하나가 같이
+      const k = ['atk', 'def', 'spd', 'cure'][Math.floor(run.rng() * 4)], nm = formOf(m).name;   // (여기서 pick은 고른 기술 이름이라 직접 골라요)
+      if (k === 'cure') { m.status = null; m.sleep = 0; ev.push({ t: 'msg', text: `광기의 처방! ${nm}의 상태이상까지 나았다!` }); }
+      else { m.boost21 = Object.assign({}, m.boost21); m.boost21[k] = Math.min(2, (m.boost21[k] || 0) + 1); ev.push({ t: 'msg', text: `광기의 처방! ${nm}의 다음 전투 ${STAT_NAME[k]} +${m.boost21[k]}!` }); }
+    }
+    return ev;
   }
   if (id === 'salve') { if (!m.status) return '상태이상이 없어요'; m.status = null; m.sleep = 0; return ev; }
   if (id === 'revive') { if (m.hp > 0) return '기절한 동료에게만 써요'; m.hp = Math.floor(maxHp(m) / 2); return ev; }
   if (id === 'candy' || id === 'candybag') {
-    for (let i = 0; i < (id === 'candy' ? 1 : 3); i++) gainXp(run, m, BAL.xpNeed(m.level) - m.xp, ev);
+    for (let i = 0; i < (id === 'candy' ? 1 : 3) * (P2(m, 73) ? 2 : 1); i++) gainXp(run, m, BAL.xpNeed(m.level) - m.xp, ev);   // 요정 대부의 선물: 2배
     checkEvolutions(run, ev); return ev;
   }
   if (id.startsWith('tm_') || id === 'recall') {   // 기술 노트 · 추억의 일기장: slot = 잊을 기술 자리(기술이 4개일 때)
@@ -2089,5 +2455,5 @@ function unpackRun(str) {
 const ENGINE = { BAL, packRun, unpackRun, mulberry32, newMon, maxHp, stat, formOf, learnset, pickMoves, nextForm, newRun, startWave, act, addCaught,
   genRewards, applyItem, shopPrice, rewardCount, tierOdds, effMult, rollDie, buildDie, curBiome, biomeOptions, pickBiome, isTransition, waveKind, alive, enemyMon, playerMon, checkEvolutions, typeMult: D.typeMult,
   movesOf, moveBlock, usableList, forcedMove, canSwitch, aiChoice, botAction, chooseLearn, setControl, gradeOK, typesOf, speedOf, effectsOf, estDamage, learnMove, recallMoves, moveKind, harmOf, josa, ro,
-  nextCatch, noteWhy, noteCompat, noteCands, pickNote, learnTypes, mapGim, slowFirst, legendsHere, allLegendReward, shinyRate, wagonPrice, wagonLeft, wagonCap, wagonBuy, wagonStock, itemAvailable, openChest, stoneYield, CHEST_NAMES };
+  nextCatch, noteWhy, noteCompat, noteCands, pickNote, learnTypes, rewardDone, scoutPick, P1, P2, lineOf, onEnter, calcDamage, addStages, addVol, inflict, mapGim, slowFirst, legendsHere, allLegendReward, shinyRate, wagonPrice, wagonLeft, wagonCap, wagonBuy, wagonStock, itemAvailable, openChest, stoneYield, CHEST_NAMES };
 if (typeof module !== 'undefined') module.exports = ENGINE;

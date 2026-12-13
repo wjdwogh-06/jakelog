@@ -1,0 +1,195 @@
+// 캐릭터 패시브 검사: 모든 캐릭터가 패시브를 켠 채로 싸워도 오류가 없고, 대표 패시브가 글대로 동작하는지
+// 사용법: node tests/passives.js   → 문제가 없으면 "no errors"
+const fs = require('fs');
+const D = require('../src/data.js');
+const E = require('../src/engine.js');
+const { PASSIVES } = require('../src/passives.js');
+const errs = [];
+const fail = m => errs.push(m);
+const SRC = fs.readFileSync(__dirname + '/../src/engine.js', 'utf8');
+
+// 1) 글이 있는 패시브마다 엔진에 동작이 있어요 (P1/P2 · teamHas · holder 로 번호를 찾아요)
+for (const L of D.LINE_LIST) {
+  const id = L.id;
+  const one = new RegExp(`(P1\\([^,()]+, ${id}\\)|teamHas\\(run, [^,]+, ${id}\\)|holder\\(run, [^,]+, ${id}\\)|lineOf\\([^)]*\\) === ${id}|line === ${id})`);
+  const two = new RegExp(`(P2\\([^,()]+, ${id}\\)|teamHas\\(run, [^,]+, ${id}, true\\)|holder\\(run, [^,]+, ${id}, true\\))`);
+  if (!one.test(SRC)) fail(`${L.forms[0].name}(${id}): 첫 번째 패시브 동작이 엔진에 없음`);
+  if (!two.test(SRC)) fail(`${L.forms[0].name}(${id}): 두 번째 패시브 동작이 엔진에 없음`);
+}
+
+// 도우미: 원하는 캐릭터끼리 싸우는 판
+const finalForm = id => D.LINES[id].forms[D.LINES[id].forms.length - 1].id;
+function duel(myLine, foeLine, o = {}) {
+  const r = E.newRun([1, 2, 3], o.seed || 7);
+  r.wave = (o.wave || 30) - 1; r.biome = o.biome != null ? o.biome : 2; r.nextBiome = r.biome;
+  r.party = r.party.slice(0, 1);
+  const me = E.newMon(o.myForm || finalForm(myLine), o.lv || 40, { seed: 1 }); me.trained = true; me.hp = E.maxHp(me); me.awake = !!o.awake;
+  r.party = [me].concat(o.mates || []); r.active = 0;
+  E.startWave(r);
+  r.kind = o.kind || 'wild'; r.group = 0; r.rush = false; r.legendBoss = false;
+  const foe = E.newMon(o.foeForm || finalForm(foeLine), o.foeLv || 40, { seed: 2 }); foe.bt = {}; foe.bp = {};
+  r.enemy = [foe]; r.ei = 0; r.stages = [{}, {}]; r.field = null; r.warp = 0; r.turn = 0; r.fx = null; r.btl = {};
+  me.bt = {}; me.bp = {}; me.hp = E.maxHp(me);
+  const ev = []; E.onEnter(r, 0, ev); E.onEnter(r, 1, ev);
+  return { r, me, foe, ev };
+}
+const rngFixed = v => () => v;
+
+// 2) 모든 캐릭터: 각성한 채로(우리 편) · 적으로 여러 전투 — 오류 없이, 체력·능력 단계가 정상 범위
+let battles = 0;
+for (const L of D.LINE_LIST) {
+  for (let k = 0; k < 4; k++) {
+    const foes = D.LINE_LIST.filter(x => x.id !== L.id);
+    const F = foes[(L.id * 7 + k * 13) % foes.length];
+    const asEnemy = k % 2 === 1;
+    let d;
+    try {
+      const mates = [E.newMon(finalForm(F.id), 38, { seed: 3 }), E.newMon(finalForm(foes[(k * 5 + L.id) % foes.length].id), 36, { seed: 4 })];
+      mates.forEach(m => { m.trained = true; m.hp = E.maxHp(m); m.awake = true; });
+      d = asEnemy ? duel(F.id, L.id, { seed: 100 + L.id * 4 + k, mates }) : duel(L.id, F.id, { seed: 100 + L.id * 4 + k, awake: true, mates });
+      const { r } = d;
+      for (let t = 0; t < 40 && !r.battleOver && !r.over; t++) {
+        const a = E.botAction(r);
+        E.act(r, a);
+        for (const m of [...r.party, ...r.enemy]) {
+          if (!Number.isInteger(m.hp) || m.hp < 0 || m.hp > E.maxHp(m)) { fail(`${L.forms[0].name} 전투: ${D.FORMS[m.formId].name} 체력 이상 ${m.hp}/${E.maxHp(m)}`); t = 99; break; }
+        }
+        for (const st of r.stages) for (const v of Object.values(st)) if (Math.abs(v) > E.BAL.stageCap) fail(`${L.forms[0].name} 전투: 능력 단계 ${v}`);
+      }
+      battles++;
+    } catch (e) { fail(`${L.forms[0].name}${asEnemy ? '(적)' : ''} 전투 중 오류: ${e.stack.split('\n').slice(0, 3).join(' | ')}`); }
+  }
+}
+
+// 3) 대표 패시브가 글대로
+{ // p2는 각성해야만: 불꽃용사 '약점 간파' (상성 유리 ×1.25)
+  const a = duel(1, 3, { awake: false }), b = duel(1, 3, { awake: true });
+  if (!E.P2(b.me, 1) || E.P2(a.me, 1)) fail('각성 여부로 두 번째 패시브가 켜지고 꺼지지 않음');
+  const mv = Object.assign({ id: 'fire1' }, D.MOVES.fire1);
+  a.r.rng = rngFixed(0.5); b.r.rng = rngFixed(0.5);
+  const da = E.calcDamage(a.r, a.me, a.foe, mv, 0, 1).dmg, db = E.calcDamage(b.r, b.me, b.foe, mv, 0, 1).dmg;
+  if (!(db > da * 1.15 && db < da * 1.35)) fail(`약점 간파 피해 ${da} → ${db}`);
+  const c = duel(1, 3); c.me.hp = Math.floor(E.maxHp(c.me) / 4); c.r.rng = rngFixed(0.5);
+  const dc = E.calcDamage(c.r, c.me, c.foe, mv, 0, 1).dmg; if (!(dc > da * 1.2)) fail(`꺼지지 않는 불꽃 ${da} → ${dc}`);
+}
+{ // 포동포동 지방: 한 번에 최대 체력 절반 넘게 안 잃어요
+  const { r, me, foe } = duel(13, 31, { lv: 10, foeLv: 80 });
+  r.rng = rngFixed(0.01);
+  for (let t = 0; t < 3 && me.hp > 0 && !r.battleOver; t++) {
+    const before = me.hp; E.act(r, { kind: 'move', i: 0 });
+    const lost = before - Math.max(0, me.hp);
+    if (lost > Math.floor(E.maxHp(me) / 2) + Math.ceil(E.maxHp(me) / 8) + 2) fail(`포동포동 지방: 한 번에 ${lost}/${E.maxHp(me)} 잃음`);
+  }
+}
+{ // 할머니 분장: 처음 나오면 상대 공격 −1 / 피의 계약서: 체력 1/10 · 공격 +2(2단)
+  const g = duel(16, 3); if ((g.r.stages[1].atk || 0) !== -1) fail('할머니 분장: 상대 공격이 안 떨어짐');
+  const p = duel(20, 3); if ((p.r.stages[0].atk || 0) !== 2 || p.me.hp !== E.maxHp(p.me) - Math.floor(E.maxHp(p.me) / 10)) fail(`피의 계약서 이상 (공격 ${p.r.stages[0].atk}, 체력 ${p.me.hp}/${E.maxHp(p.me)})`);
+}
+{ // 장판을 까는 패시브: 먹구름 타기(비 5턴) · 꽃다발 선물(꽃밭 5턴) · 영원한 겨울(함박눈 5턴)
+  for (const [id, f, n] of [[49, 'rain', 5], [60, 'meadow', 5], [72, 'snow', 5]]) { const d = duel(id, 3); if (!d.r.field || d.r.field.id !== f || d.r.field.turns !== n) fail(`${id}: 장판 ${JSON.stringify(d.r.field)} (기대 ${f} ${n}턴)`); }
+  const sv = duel(49, 3, { mates: [E.newMon(finalForm(59), 30)] }); if (sv.r.field.turns !== 5 + 3) fail(`별자리 계산: 장판 ${sv.r.field.turns}턴 (기대 8)`);
+}
+{ // 무도회 스텝: 들어올 때 속도 +2(2단) / 낮의 석상: 방어 +2
+  const c = duel(64, 3); if ((c.r.stages[0].spd || 0) !== 2) fail('무도회 스텝 속도');
+  const s = duel(44, 3); if ((s.r.stages[0].def || 0) !== 2) fail('낮의 석상 방어');
+}
+{ // 늦었다 늦었어: 첫 턴은 느려도 먼저 (3단은 3턴)
+  const { r, me, foe } = duel(32, 76, { lv: 20, foeLv: 80 });
+  const ev = E.act(r, { kind: 'move', i: 0 });
+  const first = ev.find(e => e.t === 'use');
+  if (!first || first.side !== 0) fail('늦었다 늦었어: 첫 턴에 먼저 못 움직임');
+}
+{ // 셋이 한 몸: 쓰러질 피해를 2단에서 3번 버텨요
+  const { r, me } = duel(48, 31, { lv: 10, foeLv: 90 });
+  let saved = 0;
+  for (let t = 0; t < 8 && !r.over; t++) {
+    if (r.needSwitch) break;
+    me.hp = 1 + (t % 2); const before = me.rats || 0; E.act(r, { kind: 'move', i: 0 });
+    if ((me.rats || 0) > before) saved++;
+  }
+  if (saved !== 3) fail(`셋이 한 몸: ${saved}번 버팀 (기대 3)`);
+}
+{ // 속 빈 호박등: 불꽃 기술은 피해 대신 회복
+  const { r, me, foe } = duel(52, 12, { lv: 40, foeLv: 40 });
+  me.hp = Math.floor(E.maxHp(me) / 2); const before = me.hp;
+  foe.moves = ['fire1']; r.rng = rngFixed(0.3);
+  E.act(r, { kind: 'move', i: 0 });
+  if (me.hp < before) fail('속 빈 호박등: 불꽃에 체력이 줄어듦');
+}
+{ // 압력 적응(2단): 상대가 내 능력을 못 떨어뜨려요 / 투덜투덜 반골: 떨어뜨리면 공격 +1 / 감시하는 눈(2단): 올린 단계를 하나 지우고 가져와요
+  const a = duel(55, 3); a.r.cur = 1; E.addStages(a.r, 0, { atk: -1, def: -1 }, []); if ((a.r.stages[0].atk || 0) || (a.r.stages[0].def || 0)) fail('압력 적응: 능력이 떨어짐');
+  const b = duel(6, 3); b.r.cur = 1; E.addStages(b.r, 0, { def: -1 }, []); if ((b.r.stages[0].atk || 0) !== 1) fail('투덜투덜 반골: 공격이 안 오름');
+  const c = duel(3, 46); c.r.cur = 0; E.addStages(c.r, 0, { atk: 2 }, []); if ((c.r.stages[0].atk || 0) !== 1 || (c.r.stages[1].atk || 0) !== 1) fail(`감시하는 눈: ${JSON.stringify(c.r.stages)}`);
+}
+{ // 면역: 타는 수염(화상) · 늦잠 금지(각성, 잠) · 겁쟁이 몸집(겁먹음) · 모자 속 눈(눈부심)
+  const a = duel(61, 3); if (E.inflict(a.r, a.me, 0, 'brn', [], true)) fail('타는 수염: 화상에 걸림');
+  const b = duel(32, 3, { awake: true }); if (E.inflict(b.r, b.me, 0, 'slp', [], true)) fail('늦잠 금지: 잠듦');
+  const c = duel(26, 3); if (E.addVol(c.r, c.me, 0, 'fear', 2, [], 1)) fail('겁쟁이 몸집: 겁먹음');
+  const d = duel(40, 3); if (E.addVol(d.r, d.me, 0, 'blind', 2, [], 1)) fail('모자 속 눈: 눈부심');
+}
+{ // 닫힌 철문: 연속 기술은 한 번만
+  const { r, me, foe } = duel(77, 3, { lv: 40, foeLv: 40 });
+  foe.moves = ['normal2']; r.rng = rngFixed(0.01);
+  const ev = E.act(r, { kind: 'move', i: 0 });
+  const hits = ev.filter(e => e.t === 'hit' && e.side === 0 && !e.dot).length;
+  if (hits > 1) fail(`닫힌 철문: ${hits}번 맞음`);
+}
+{ // 첫 문장: 처음 쓰는 공격은 반드시 맞아요 (명중 30짜리도)
+  const { r, me } = duel(84, 3);
+  me.moves = ['ice_coffin'];
+  let miss = 0;
+  for (let sd = 0; sd < 20; sd++) { const d = duel(84, 3, { seed: sd + 1 }); d.me.moves = ['normal1']; d.r.rng = (() => { let k = 0; return () => (k++ === 0 ? 0.99 : 0.5); })(); const ev = E.act(d.r, { kind: 'move', i: 0 }); if (ev.some(e => e.t === 'miss' && e.side === 1)) miss++; }
+  if (miss) fail(`첫 문장: ${miss}번 빗나감`);
+}
+{ // 무쇠 어깨: 처음 받는 공격은 절반
+  const a = duel(87, 31, { lv: 40, foeLv: 60, seed: 3 }), b = duel(87, 31, { lv: 40, foeLv: 60, seed: 3 });
+  b.me.bp.shoulder = 1;
+  a.r.rng = rngFixed(0.4); b.r.rng = rngFixed(0.4);
+  const ha = a.me.hp, hb = b.me.hp; E.act(a.r, { kind: 'move', i: 0 }); E.act(b.r, { kind: 'move', i: 0 });
+  const la = ha - a.me.hp, lb = hb - b.me.hp;
+  if (!(la > 0 && lb > 0 && la < lb * 0.7)) fail(`무쇠 어깨: 첫 피해 ${la}, 보통 ${lb}`);
+}
+{ // 각성의 열쇠: 두 번째 패시브를 깨우고, 모두 깨면 보상에 안 나와요
+  const r = E.newRun([1, 2, 3], 9);
+  if (!E.itemAvailable(r, 'key')) fail('각성의 열쇠가 나올 수 없음');
+  const ev = E.applyItem(r, 'key', 0);
+  if (typeof ev === 'string' || !r.party[0].awake || !ev.some(e => e.t === 'awake')) fail('각성의 열쇠가 안 깨움');
+  if (typeof E.applyItem(r, 'key', 0) !== 'string') fail('각성의 열쇠를 두 번 씀');
+  r.party.forEach(m => m.awake = true);
+  if (E.itemAvailable(r, 'key')) fail('모두 깨었는데 각성의 열쇠가 나옴');
+  const back = E.unpackRun(E.packRun(r)); if (!back.party.every(m => m.awake)) fail('각성이 저장되지 않음');
+}
+{ // 파티 패시브: 보석 감정사(돈 +30%) · 요정의 소원(에픽 ×1.5) · 허풍 협상(리롤 −30%) · 보물인 척(상자 2배)
+  const r = E.newRun([1, 2, 3], 4); const base = E.tierOdds(r)[1], rr = E.shopPrice(r, 'reroll');
+  r.party.push(E.newMon(finalForm(73), 30), E.newMon(finalForm(29), 30));
+  if (Math.abs(E.tierOdds(r)[1] - base * 1.5) > 1e-9) fail('요정의 소원 에픽 확률');
+  if (E.shopPrice(r, 'reroll') !== Math.max(1, Math.round(rr * 0.7))) fail(`허풍 협상 리롤 값 ${E.shopPrice(r, 'reroll')} (기대 ${Math.round(rr * 0.7)})`);
+  let chest = [0, 0];
+  for (let sd = 1; sd <= 3000; sd++) for (const mimic of [0, 1]) { const q = E.newRun([1, 2, 3], sd); if (mimic) q.party.push(E.newMon(finalForm(70), 10)); q.wave = 12; E.startWave(q); if (q.kind === 'chest') chest[mimic]++; }
+  if (!(chest[1] > chest[0] * 1.4)) fail(`보물인 척: 상자 ${chest[0]} → ${chest[1]}`);
+}
+{ // 위대한 사기꾼: 나쁜 면이면 한 번 다시 굴려요
+  let bad = [0, 0];
+  for (let sd = 1; sd <= 1500; sd++) for (const oz of [0, 1]) { const q = E.newRun([1, 2, 3], sd); if (oz) q.party.push(E.newMon(finalForm(80), 10)); q.wave = 3; E.startWave(q); if (q.fx && D.DICE_FX[q.fx].kind === 'bad') bad[oz]++; }
+  if (!(bad[1] < bad[0] * 0.5)) fail(`위대한 사기꾼: 나쁜 면 ${bad[0]} → ${bad[1]}`);
+}
+{ // 가을걷이: 지역을 옮길 때마다 최대 체력이 올라요 (최대 +20%)
+  const r = E.newRun([39, 2, 3], 5);
+  r.party[0] = E.newMon(finalForm(39), 30); r.party[0].hp = E.maxHp(r.party[0]);
+  const m0 = E.maxHp(r.party[0]);
+  for (let w = 0; w < 200; w++) E.startWave(r);
+  if (Math.abs(r.party[0].hpUp - 0.2) > 1e-9) fail(`가을걷이 최대치 ${r.party[0].hpUp}`);
+}
+{ // 지름길 감각: 50% 정도
+  let n = 0; for (let sd = 1; sd <= 2000; sd++) { const q = E.newRun([14, 2, 3], sd); if (E.scoutPick(q)) n++; }
+  if (n < 850 || n > 1150) fail(`지름길 감각 ${n}/2000`);
+}
+{ // 보물 삼키기: 고르지 않은 칸 하나가 다음 보상에 다시
+  const r = E.newRun([1, 2, 3], 6); r.party.push(E.newMon(finalForm(70), 10)); r.party[3].awake = true;
+  const list = ['potion', 'cube5', 'candy'], sw = E.rewardDone(r, list, 'potion');
+  if (!sw || sw === 'potion' || !list.includes(sw)) fail('보물 삼키기: 삼킨 칸 이상');
+  r.wave = 4; r.kind = 'wild'; if (!E.genRewards(r).includes(sw)) fail('보물 삼키기: 다음 보상에 안 나옴');
+}
+
+if (errs.length) { console.log([...new Set(errs)].slice(0, 40).join('\n')); console.log(`(${errs.length}개)`); process.exit(1); }
+console.log(`패시브 ${D.LINE_LIST.length * 2}개 · 전투 ${battles}번 — no errors`);

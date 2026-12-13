@@ -261,7 +261,7 @@ for (let w = 1; w <= 150; w++) { E.startWave(re2); if (w % 50 === 0 && (re2.kind
       const m = E.newMon(f.id, 100);
       for (const [id, mv] of Object.entries(D.MOVES)) {
         if (mv.hidden) continue;
-        const ok = mv.type === 'normal' || L.learn.includes(mv.type);
+        const ok = mv.type === 'normal' || L.learn.includes(mv.type) || L.id === 69;   // 외눈 마도서(금서 탐독)는 어떤 속성이든
         if (E.noteCompat(m, id) !== ok) fail(`${f.name}: 노트 ${id}(${mv.type}) 배울 수 있음=${E.noteCompat(m, id)}, 기대 ${ok}`);
       }
     }

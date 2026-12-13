@@ -13,7 +13,7 @@
    - 난이도·경험치·돈, 강화석·특별 층·돼지마차 값·보물상자·야생 무리 확률: `src/engine.js`의 `BAL`
    - 보상 등급 확률: `src/data.js`의 `TIER_ODDS`, 뽑기 확률: `GACHA_ODDS`
    - 종족값(능력치 합계): `src/data.js`의 `BST_RULE` (아래 "종족값 규칙")
-   - 캐릭터 패시브 글: `src/passives.js` (기획 시트와 같게, 캐릭터 번호가 키). 캐릭터를 추가하면 패시브 2개도 같이 넣어요(`node tests/features.js`가 확인)
+   - 캐릭터 패시브 글: `src/passives.js` (기획 시트와 같게, 캐릭터 번호가 키). 동작은 `src/engine.js`의 `P1(캐릭터, 번호)`·`P2(…)` — 글을 바꾸면 동작도 같게. 캐릭터를 추가하면 패시브 2개도 같이 넣어요(`node tests/features.js`가 확인)
    - 기술(이름·등급·위력·명중·효과)과 효과 사전·장판: `src/moves.js`. 기술 동작은 `src/engine.js`
      기술을 고치면 `node tests/moves.js`를 돌리고, `node tools/skills_export.js`로 `design/skills.*` 정리표도 다시 뽑아요.
      설명(`desc`)은 실제 동작과 똑같이 써요. 선공·후공은 화면이 따로 보여 주니 설명에 쓰지 않아요.
@@ -71,6 +71,7 @@ node tests/stats.js          # 종족값 규칙, "no errors"
 node tests/save.js           # 판 저장·불러오기, "no errors"
 node tests/moves.js          # 기술 243개 전투 검사, "no errors"
 node tests/features.js       # 특별 층·무리·기술 노트·강화석, "no errors"
+node tests/passives.js       # 패시브 166개 동작·전투, "no errors"
 ```
 
 아이템이나 보상을 건드렸다면 `tests/items.py`, 뽑기를 건드렸다면 `tests/gacha.py`, 타이틀·설정·이어하기를 건드렸다면 `tests/save_settings.py`, 도감이나 패시브 글(`src/passives.js`)을 건드렸다면 `tests/dex.py`도 돌려요.
