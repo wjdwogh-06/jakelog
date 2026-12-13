@@ -6,7 +6,7 @@
 
 ## 진행 중
 
-- 없음
+- Claude: 뽑기 기계를 자판기로 바꾸기, 뽑기 등급 5단계(일반·고급·희귀·영웅·전설) — `src/ui.js`, `src/template.html`, `src/data.js`, `src/audio.js`, `tests/gacha.py`
 
 ## 다음 할 일
 
