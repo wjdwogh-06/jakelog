@@ -113,23 +113,25 @@ function learnset(form) {
   if (LS[key]) return LS[key];
   const L = form.line >= 0 ? D.LINES[form.line] : { types: form.types, role: 'bal', kind: '1' };
   const [t1, t2] = L.types, legend = L.kind === 'L', role = L.role;
+  const extra = (L.learn || []).filter(t => !L.types.includes(t) && t !== 'normal');   // 컨셉으로 더 배우는 속성
   const out = [], have = {};
   const add = (lv, id) => { if (!id || !MV(id) || have[id]) return; have[id] = 1; out.push([Math.max(lv, gradeLv(id)), id]); };
   // 뼈대: 주 속성 기본기 + 둘째 속성 기본기
   if (t1 === 'normal') { add(1, 'tackle'); add(1, 'normal1'); add(6, 'normal2'); add(15, 'slam'); add(30, 'normal3'); }
   else { add(1, 'tackle'); add(1, t1 + '1'); add(6, SINGLE[t1]); add(15, t1 + '2'); add(18, MULTI[t1]); add(30, t1 + '3'); }
   if (t2 && t2 !== 'normal') { add(9, t2 + '1'); add(20, t2 + '2'); add(36, t2 + '3'); }
+  extra.forEach((t, i) => { add(12 + i * 3, t + '1'); add(26 + i * 4, t + '2'); });   // 다른 속성은 기본기 두 개만 확정
   // 나머지는 역할에 맞는 기술을 점수로 골라요
   const RW = { atk: { atk: 1.2, buff: 1 }, tank: { guard: 1.4, heal: 1, buff: 0.5 }, spd: { buff: 0.8, debuff: 0.6, atk: 0.5 }, bulk: { heal: 1.3, guard: 0.6 }, bal: { atk: 0.5, buff: 0.5, debuff: 0.5, status: 0.5 } };
   const score = id => {
     const mv = MV(id);
-    let s = mv.type === t1 ? 3 : mv.type === t2 ? 2.2 : 1;
+    let s = mv.type === t1 ? 3 : mv.type === t2 ? 2.2 : extra.includes(mv.type) ? 1.3 : 1;
     s += (RW[role] || RW.bal)[moveKind(mv)] || 0;
     if (role === 'spd' && (mv.pri || 0) > 0) s += 1.2;
     if (mv.sp === 'nothing') s -= 1.5;
     return s + hash01(key + id) * 2.6;
   };
-  const pool = Object.keys(D.MOVES).filter(id => { const mv = MV(id); return !mv.hidden && !have[id] && (mv.type === t1 || mv.type === t2 || mv.type === 'normal') && (mv.grade !== 'legend' || legend); });
+  const pool = Object.keys(D.MOVES).filter(id => { const mv = MV(id); return !mv.hidden && !have[id] && (mv.type === t1 || mv.type === t2 || mv.type === 'normal' || extra.includes(mv.type)) && (mv.grade !== 'legend' || legend); });
   const SLOTS = { common: [3, 11], uncommon: [16, 21, 25, 28], rare: [32, 38, 43, 47], epic: [52, 58, 64], legend: legend ? [70, 78] : [] };
   for (const g of D.GRADE_ORDER) {
     const cand = pool.filter(id => MV(id).grade === g && !have[id]).sort((a, b) => score(b) - score(a));
@@ -176,15 +178,16 @@ function moveValue(m, id) {
 }
 // 새 기술 배우기. 칸이 차 있으면: 화면이 물어보거나(run.askLearn) 가장 약한 기술을 잊어요
 // ---------- 기술 노트 ----------
-// 노트로 배울 수 있는 기술: 자기 속성 기술 + 그 캐릭터가 원래 배우는 기술(learnset)만. 레벨·전설 제한은 noteWhy에서
+// 노트로 배울 수 있는 기술: 그 캐릭터가 배울 수 있는 속성(LINE_LEARN, 1~3개) + 노말(누구나 배우는 기본기) + 원래 배우는 기술. 레벨·전설 제한은 noteWhy에서
+const learnTypes = f => { const L = f.line >= 0 ? D.LINES[f.line] : null; return L && L.learn ? L.learn : f.types; };
 function noteCompat(m, id) {
   const mv = MV(id), f = formOf(m);
   if (!mv || mv.hidden) return false;
-  if (f.types.includes(mv.type)) return true;
+  if (mv.type === 'normal' || learnTypes(f).includes(mv.type)) return true;
   return learnset(f).some(([, x]) => x === id);
 }
 function noteWhy(m, id) {   // 지금 못 배우면 이유, 배울 수 있으면 ''
-  if (!noteCompat(m, id)) return '속성이 안 맞아요';
+  if (!noteCompat(m, id)) return '못 배우는 속성이에요';
   if (m.moves.includes(id)) return '이미 알아요';
   const g = D.MOVE_GRADES[MV(id).grade];
   if (g.legendOnly && !isLegendMon(m)) return '전설 캐릭터만';
@@ -194,6 +197,12 @@ function noteWhy(m, id) {   // 지금 못 배우면 이유, 배울 수 있으면
 // 이 보상 등급에서 나올 수 있는 노트 기술: 파티의 누군가가 지금 배울 수 있는 것만
 function noteCands(run, tier, skip = []) {
   return Object.keys(D.MOVES).filter(id => { const mv = MV(id); return !mv.hidden && D.NOTE_TIER[mv.grade] === tier && !skip.includes('tm_' + id) && run.party.some(m => !noteWhy(m, id)); });
+}
+// 노트 기술 하나 고르기: 속성을 먼저 고르고(파티가 배울 수 있는 속성끼리 똑같이) 그 속성 안에서 기술 하나. 노말이 너무 자주 나오지 않게
+function pickNote(run, tier, skip = []) {
+  const c = noteCands(run, tier, skip); if (!c.length) return null;
+  const types = [...new Set(c.map(id => MV(id).type))], t = pick(run.rng, types);
+  return pick(run.rng, c.filter(id => MV(id).type === t));
 }
 function learnMove(run, mon, id, ev) {
   if (mon.moves.includes(id) || !gradeOK(mon, id)) return false;
@@ -1837,7 +1846,7 @@ function genRewards(run) {
     if (!pool.length) pool = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === 0 && itemAvailable(run, id, out) && !taken(id));
     let id = wpick(run.rng, pool, id => (['potion', 'gpotion', 'spotion'].includes(id)) && hurt_ ? 2 : id === 'revive' && dead ? 3 : D.ITEMS[id].note != null ? D.ITEMS[id].w : 1);
     if (id === 'tstone') id = 'ts_' + pick(run.rng, TS);
-    if (D.ITEMS[id].note != null) id = 'tm_' + pick(run.rng, noteCands(run, D.ITEMS[id].note, out));   // 기술 노트: 실제 기술 하나로
+    if (D.ITEMS[id].note != null) id = 'tm_' + pickNote(run, D.ITEMS[id].note, out);   // 기술 노트: 실제 기술 하나로
     out.push(id);
   }
   return out;
@@ -1854,7 +1863,7 @@ function wagonStock(run) {
   const ids = Object.keys(D.ITEMS).filter(id => { const it = D.ITEMS[id]; return !it.noPool && !it.noWagon && it.note == null && id !== 'tstone' && !WAGON_SKIP.includes(id); });
   const a = pick(run.rng, D.ATK_TYPES), b = pick(run.rng, D.ATK_TYPES.filter(t => t !== a));
   ids.push('ts_' + a, 'ts_' + b);   // 속성 강화석은 두 가지
-  for (const tier of [0, 1, 2]) { const c = noteCands(run, tier, ids); if (c.length) ids.push('tm_' + pick(run.rng, c)); }   // 기술 노트는 등급마다 한 장
+  for (const tier of [0, 1, 2]) { const n = pickNote(run, tier, ids); if (n) ids.push('tm_' + n); }   // 기술 노트는 등급마다 한 장
   return ids.map((id, i) => [id, i]).sort((x, y) => D.ITEMS[x[0]].tier - D.ITEMS[y[0]].tier || x[1] - y[1]).map(x => x[0]);
 }
 function wagonPrice(run, id) {
@@ -2016,5 +2025,5 @@ function unpackRun(str) {
 const ENGINE = { BAL, packRun, unpackRun, mulberry32, newMon, maxHp, stat, formOf, learnset, pickMoves, nextForm, newRun, startWave, act, addCaught,
   genRewards, applyItem, shopPrice, rewardCount, tierOdds, effMult, rollDie, buildDie, curBiome, biomeOptions, pickBiome, isTransition, waveKind, alive, enemyMon, playerMon, checkEvolutions, typeMult: D.typeMult,
   movesOf, moveBlock, usableList, forcedMove, canSwitch, aiChoice, botAction, chooseLearn, setControl, gradeOK, typesOf, speedOf, effectsOf, estDamage, learnMove, recallMoves, moveKind, harmOf, josa, ro,
-  nextCatch, noteWhy, noteCompat, noteCands, wagonPrice, wagonLeft, wagonCap, wagonBuy, wagonStock, itemAvailable, openChest, stoneYield, CHEST_NAMES };
+  nextCatch, noteWhy, noteCompat, noteCands, pickNote, learnTypes, wagonPrice, wagonLeft, wagonCap, wagonBuy, wagonStock, itemAvailable, openChest, stoneYield, CHEST_NAMES };
 if (typeof module !== 'undefined') module.exports = ENGINE;

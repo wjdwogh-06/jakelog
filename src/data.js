@@ -162,8 +162,8 @@ function stageBST(kind, cost, stage) {
   return r5(top * BST_RULE.ratio[kind][stage]);
 }
 // 역할 비율대로 나누고, 규칙(최소·최대·40%)을 넘친 만큼 다른 능력치로 옮겨요. 합계는 정확히 bst.
-function makeStats(bst, role) {
-  const w = ROLE_W[role], hi = Math.min(BST_RULE.stat[1], Math.floor(bst * BST_RULE.share)), lo = BST_RULE.stat[0];
+function makeStats(bst, role) {   // role: 역할 이름 또는 비율 [체력, 공격, 방어, 속도]
+  const w = Array.isArray(role) ? role : ROLE_W[role], hi = Math.min(BST_RULE.stat[1], Math.floor(bst * BST_RULE.share)), lo = BST_RULE.stat[0];
   let v = w.map(x => bst * x / w.reduce((a, b) => a + b, 0));
   for (let k = 0; k < 8; k++) {
     let extra = 0;
@@ -181,17 +181,57 @@ function makeStats(bst, role) {
 }
 
 // 비어 있는 자리(지운 캐릭터)가 있는 배열이에요. 전부 훑을 때는 LINE_LIST를 쓰세요 (for…of LINES 금지)
+// 캐릭터마다 기술로 배울 수 있는 속성 (1~3개, 자기 속성 포함). 노말 기술은 누구나 배우는 기본기라 따로 안 적어요.
+// 레벨업으로 배우는 기술·기술 노트 모두 이 속성 안에서만 (자기 속성이 아닌 속성은 기본기 몇 개만 레벨업으로 배워요)
+const LINE_LEARN = {
+  1: 'fire metal', 2: 'normal shadow', 3: 'leaf water', 6: 'normal metal fire', 7: 'ice water', 11: 'normal leaf',
+  12: 'fire', 13: 'water ice', 14: 'leaf water', 15: 'shadow ice', 16: 'shadow normal leaf', 17: 'metal shadow',
+  18: 'leaf normal', 19: 'water normal ice', 20: 'shadow fire', 21: 'elec metal fire', 22: 'normal shadow water', 23: 'shadow metal',
+  24: 'leaf metal', 25: 'shadow normal fire', 26: 'ice water', 27: 'normal shadow water', 28: 'water leaf', 29: 'normal metal',
+  30: 'fire leaf', 31: 'normal metal fire', 32: 'normal elec metal', 33: 'leaf normal metal', 34: 'shadow fire', 35: 'metal ice fire',
+  36: 'metal normal', 37: 'shadow leaf', 38: 'water elec shadow', 39: 'leaf shadow', 40: 'shadow fire leaf', 41: 'normal leaf',
+  42: 'normal ice elec', 43: 'shadow leaf', 44: 'metal water shadow', 45: 'shadow fire', 46: 'shadow normal elec', 47: 'shadow leaf',
+  48: 'normal shadow', 49: 'water elec ice', 50: 'fire metal elec', 51: 'shadow ice', 52: 'leaf fire shadow', 53: 'shadow',
+  54: 'water shadow metal', 55: 'water metal elec', 56: 'water metal', 57: 'water', 58: 'leaf shadow', 59: 'normal elec ice',
+  60: 'normal leaf metal', 61: 'normal ice fire', 62: 'shadow normal', 63: 'ice shadow', 64: 'normal leaf', 65: 'leaf fire',
+  66: 'metal normal ice', 67: 'normal shadow', 68: 'leaf shadow', 69: 'shadow elec fire', 70: 'metal shadow', 71: 'shadow fire',
+  72: 'ice water', 73: 'normal elec leaf', 74: 'fire leaf water', 75: 'normal elec metal', 76: 'shadow water', 77: 'metal shadow',
+  78: 'leaf normal shadow', 79: 'metal fire', 80: 'elec normal fire', 81: 'fire metal', 82: 'shadow metal', 83: 'water ice fire',
+  84: 'normal fire elec', 85: 'ice shadow', 86: 'leaf water', 87: 'metal', 88: 'elec water ice',
+};
+// 캐릭터마다 능력치를 나누는 비율 [체력, 공격, 방어, 속도] — 컨셉·속성·생김새로 정했어요(예: 기사 = 방어, 도둑 = 속도, 거인 = 체력).
+// 합계는 종족값 규칙(BST_RULE)이 정하고, 이 비율은 그 합계를 어떻게 나눌지만 정해요. 없으면 역할(ROLE_W) 비율
+const LINE_W = {
+  1: [0.95, 1.35, 1.05, 0.85], 2: [0.85, 1.05, 0.7, 1.5], 3: [1.1, 0.95, 1.1, 0.85], 6: [1.15, 0.85, 1.45, 0.55], 7: [0.85, 1.4, 0.75, 1],
+  11: [0.9, 1, 0.8, 1.4], 12: [0.85, 1.45, 0.75, 1.15], 13: [1.6, 0.85, 1.05, 0.6], 14: [1, 1, 0.95, 1.05], 15: [0.85, 1.1, 0.75, 1.4],
+  16: [1.05, 1.4, 0.85, 0.9], 17: [1.2, 0.95, 1.5, 0.45], 18: [0.95, 0.95, 1, 1.1], 19: [1.45, 1.1, 0.95, 0.7], 20: [0.85, 1.4, 0.8, 1.15],
+  21: [0.8, 1.45, 0.8, 1.1], 22: [1, 0.95, 0.95, 1.1], 23: [0.8, 1.05, 0.7, 1.55], 24: [1.3, 1, 1.4, 0.45], 25: [0.9, 1.15, 0.8, 1.35],
+  26: [1.5, 1, 1.15, 0.6], 27: [0.95, 0.95, 0.85, 1.4], 28: [1.1, 0.95, 0.9, 1.1], 29: [0.85, 1.2, 0.8, 1.35], 30: [1.1, 1.35, 0.95, 0.95],
+  31: [1.15, 1.5, 0.95, 0.6], 32: [0.85, 1, 0.75, 1.55], 33: [1.05, 1.05, 0.95, 1], 34: [0.8, 1.45, 0.8, 1.1], 35: [1.15, 1.15, 1.35, 0.5],
+  36: [0.9, 0.95, 1.45, 0.85], 37: [0.9, 1.4, 0.9, 0.95], 38: [1.15, 1.4, 0.9, 0.7], 39: [1.05, 0.95, 1.15, 0.85], 40: [0.8, 1.2, 0.75, 1.4],
+  41: [1.45, 1.25, 0.95, 0.55], 42: [0.95, 1.2, 0.85, 1.3], 43: [0.9, 1.35, 0.85, 1.05], 44: [1.15, 0.95, 1.5, 0.5], 45: [0.85, 1.3, 0.75, 1.4],
+  46: [0.95, 1.15, 1.05, 0.95], 47: [0.85, 1.1, 0.85, 1.35], 48: [1.2, 0.95, 0.9, 1.05], 49: [1.05, 1.15, 0.95, 0.95], 50: [0.95, 1.5, 1.05, 0.7],
+  51: [0.85, 1.4, 0.75, 1.1], 52: [1.5, 1, 1.1, 0.6], 53: [0.75, 1.1, 0.7, 1.55], 54: [1, 1.4, 0.85, 0.95], 55: [1.25, 0.95, 1.45, 0.5],
+  56: [1.4, 1.15, 1, 0.6], 57: [1.15, 0.95, 1, 0.95], 58: [1.3, 0.95, 1.3, 0.6], 59: [0.95, 1.1, 0.9, 1.05], 60: [1.5, 1.15, 1, 0.55],
+  61: [0.9, 1.45, 0.8, 0.95], 62: [0.75, 1.05, 0.85, 1.45], 63: [0.95, 1, 1, 1.1], 64: [1, 1.15, 0.8, 1.35], 65: [1.55, 0.85, 1.2, 0.5],
+  66: [1.05, 1.1, 1.4, 0.65], 67: [0.9, 1.05, 0.8, 1.45], 68: [0.85, 1.15, 0.8, 1.35], 69: [0.8, 1.5, 0.85, 0.95], 70: [1.05, 1.15, 1.45, 0.45],
+  71: [1.1, 1.45, 0.9, 0.85], 72: [0.9, 1.4, 0.85, 1.05], 73: [1.45, 1, 1.05, 0.7], 74: [0.85, 1.15, 0.75, 1.4], 75: [0.85, 1.1, 0.75, 1.5],
+  76: [0.9, 1.25, 0.75, 1.4], 77: [1.15, 1, 1.5, 0.5], 78: [1, 1, 0.95, 1.05], 79: [0.85, 1.45, 0.9, 1.1], 80: [1, 1.15, 0.95, 0.95],
+  81: [1.3, 1.4, 0.95, 0.55], 82: [0.9, 1.15, 0.85, 1.4], 83: [1.45, 1, 1.05, 0.7], 84: [1, 1, 1, 1], 85: [0.85, 1.2, 0.85, 1.35],
+  86: [1.5, 0.95, 1.2, 0.45], 87: [1.05, 1.2, 1.45, 0.5], 88: [0.9, 1.45, 0.8, 1.15],
+};
 const LINES = [];
 LINES_RAW.forEach((r, i) => {
   if (!r) return;
   const [names, types, cost, role, evo = [], art, formKeys] = r;
   const kind = cost === 8 ? 'L' : names.length === 1 ? '1' : String(names.length);
+  const learn = LINE_LEARN[i] ? LINE_LEARN[i].split(' ') : types.slice(), w = LINE_W[i] || ROLE_W[role];
   LINES[i] = {
-    id: i, kind, types, cost, role, evo, art: art && !art.startsWith('img:') ? art : null,
+    id: i, kind, types, cost, role, evo, learn, w, art: art && !art.startsWith('img:') ? art : null,
     forms: names.map((name, st) => ({
       // 기존 단일형의 저장·도감 ID는 유지하고 진화 순서는 stage로 판정한다.
       id: `${i}-${formKeys ? formKeys[st] : st}`, line: i, stage: st, name, types,
-      base: makeStats(stageBST(kind, cost, st), role),
+      base: makeStats(stageBST(kind, cost, st), w),
       art: art && !art.startsWith('img:') ? `${art}${st + 1}` : null,
       img: art && art.startsWith('img:') ? (k => k[Math.min(st, k.length - 1)])(art.slice(4).split(',')) : null,
     })),
@@ -348,4 +388,4 @@ for (const t of ATK_TYPES)
 const DICE_MIX = { good: 8, bad: 4, field: 4 };   // 판마다 주사위 16면 구성 (32종 중에서 뽑음)
 const DICE_KIND = { good: { name: '좋음', color: '#2c8a4e' }, bad: { name: '나쁨', color: '#c0392b' }, field: { name: '필드', color: '#1f8a99' } };
 
-if (typeof module !== 'undefined') module.exports = { ...MOVE_DATA, ATK_TYPES, BST_RULE, ROLE_W, stageBST, makeStats, ART_LINES, LINE_LIST, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, LINES, FORMS, START_UNLOCKED, BIOMES, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, GACHA_GRADES, lineGrade, NOTE_TIER };
+if (typeof module !== 'undefined') module.exports = { ...MOVE_DATA, ATK_TYPES, BST_RULE, ROLE_W, LINE_LEARN, LINE_W, stageBST, makeStats, ART_LINES, LINE_LIST, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, LINES, FORMS, START_UNLOCKED, BIOMES, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, GACHA_GRADES, lineGrade, NOTE_TIER };

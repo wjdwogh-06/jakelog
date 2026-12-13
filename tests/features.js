@@ -94,10 +94,7 @@ for (const id of Object.keys(D.MOVES)) {
   const mv = D.MOVES[id]; if (mv.hidden) continue;
   if ((D.NOTE_TIER[mv.grade] === 2) !== (mv.grade === 'legend')) fail('레전더리 노트에 전설 아닌 기술 ' + id);
 }
-for (const L of D.LINE_LIST) for (const f of L.forms) {
-  const m = E.newMon(f.id, 80), ls = E.learnset(f).map(x => x[1]);
-  for (const id of Object.keys(D.MOVES)) if (E.noteCompat(m, id) && !f.types.includes(D.MOVES[id].type) && !ls.includes(id)) fail(`자기 속성도 아니고 원래 배우는 기술도 아닌데 노트로 배움: ${f.name} ${id}`);
-}
+// (노트로 배울 수 있는 기술 = 그 캐릭터의 배울 속성 + 노말 → 13번에서 검사)
 const xr = E.newRun([1, 2, 3], 77); xr.party.forEach(m => { m.level = 60; m.hp = E.maxHp(m); });
 for (let i = 0; i < 400; i++) for (const id of E.genRewards(xr)) if (id.startsWith('tm_') && D.ITEMS[id].tier === 2 && D.MOVES[id.slice(3)].grade !== 'legend') fail('레전더리 보상 노트가 전설 기술이 아님 ' + id);
 for (const [id, k] of [['ring', 'atk'], ['cloak', 'def'], ['feather', 'spd']]) {
@@ -244,6 +241,35 @@ for (let w = 1; w <= 150; w++) { E.startWave(re2); if (w % 50 === 0 && (re2.kind
   if (up < 160 || up > 240) fail(`도박 주사위 성공 ${up}/400 — 반반이 아님`);
   const r = E.newRun([1, 2, 3], 5); E.applyItem(r, 'gamble', 1); const g = r.party[1].gamble;
   const back = E.unpackRun(E.packRun(r)); if (back.party[1].gamble !== g) fail('도박 주사위 결과가 저장·불러오기에서 사라짐');
+}
+
+// 13) 캐릭터마다 배울 수 있는 속성(1~3개, 자기 속성 포함)과 능력치 비율. 레벨업 기술·노트 모두 그 속성 + 노말 안에서만
+{
+  const T = new Set(Object.keys(D.TYPES));
+  const ws = new Set();
+  for (const L of D.LINE_LIST) {
+    const nm = L.forms[0].name;
+    if (!Array.isArray(L.learn) || L.learn.length < 1 || L.learn.length > 3) fail(`${nm}: 배울 속성이 1~3개가 아님 (${L.learn})`);
+    if (new Set(L.learn).size !== L.learn.length || L.learn.some(t => !T.has(t))) fail(`${nm}: 배울 속성 이상 (${L.learn})`);
+    if (L.types.some(t => !L.learn.includes(t))) fail(`${nm}: 자기 속성을 못 배움`);
+    if (!D.LINE_LEARN[L.id] || !D.LINE_W[L.id]) fail(`${nm}: 배울 속성·능력치 비율 표에 없음`);
+    if (!L.w || L.w.length !== 4 || L.w.some(x => !(x > 0))) fail(`${nm}: 능력치 비율 이상`);
+    ws.add(L.w.join());
+    for (const f of L.forms) {
+      for (const [, id] of E.learnset(f)) { const t = D.MOVES[id].type; if (t !== 'normal' && !L.learn.includes(t)) fail(`${f.name}: 못 배우는 속성 기술 ${id}`); }
+      const m = E.newMon(f.id, 100);
+      for (const [id, mv] of Object.entries(D.MOVES)) {
+        if (mv.hidden) continue;
+        const ok = mv.type === 'normal' || L.learn.includes(mv.type);
+        if (E.noteCompat(m, id) !== ok) fail(`${f.name}: 노트 ${id}(${mv.type}) 배울 수 있음=${E.noteCompat(m, id)}, 기대 ${ok}`);
+      }
+    }
+  }
+  if (ws.size < D.LINE_LIST.length * 0.7) fail(`능력치 비율이 너무 비슷함 (${ws.size}가지)`);
+  // 노트는 속성을 먼저 고르니 노말이 절반을 넘지 않아요
+  let nn = 0, tot = 0;
+  for (let sd = 1; sd <= 300; sd++) { const r = E.newRun([1, 2, 3], sd); for (const tier of [0, 1]) { const id = E.pickNote(r, tier); if (id) { tot++; if (D.MOVES[id].type === 'normal') nn++; } } }
+  if (nn / tot > 0.4) fail(`노트에 노말이 너무 많음 ${nn}/${tot}`);
 }
 
 if (errs.length) { console.log(errs.join('\n')); process.exit(1); }

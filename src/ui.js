@@ -266,10 +266,12 @@ function openDexLine(line, back, stage) {
       <div class="dxP"><div class="dxPh"><span class="dxN">1</span><b>${esc(P.p1[0])}</b></div><div class="dxPd">${esc(P.p1[1])}</div>${dexEvoHtml(L, P.p1[2], stage)}</div>
       <div class="dxP lk"><div class="dxPh"><span class="dxN">2</span><b>${esc(P.p2[0])}</b><span class="dxKey">각성의 열쇠로 깨움</span></div><div class="dxPd">${esc(P.p2[1])}</div></div>`;
     const ls = E.learnset(f), have = new Set(ls.map(([, id]) => id));
-    const notes = Object.keys(MOVES).filter(id => { const mv = MOVES[id]; return !mv.hidden && !have.has(id) && L.types.includes(mv.type) && (mv.grade !== 'legend' || L.kind === 'L'); }).length;
-    body += `<div class="ist">기술 <small>레벨 업으로 ${ls.length}개 · 눌러서 설명 보기</small></div>
+    const lt = L.learn || L.types, notes = Object.keys(MOVES).filter(id => { const mv = MOVES[id]; return !mv.hidden && !have.has(id) && (lt.includes(mv.type) || mv.type === 'normal') && (mv.grade !== 'legend' || L.kind === 'L'); }).length;
+    body += `<div class="ist">배울 수 있는 속성 <small>노말은 누구나 배우는 기본기</small></div>
+      <div class="dxLearn">${lt.map(t => `${chip(t)}${L.types.includes(t) ? '' : '<small>컨셉</small>'}`).join('')}${lt.includes('normal') ? '' : `<span class="dxNrm">+ ${chip('normal')}</span>`}</div>
+      <div class="ist">기술 <small>레벨 업으로 ${ls.length}개 · 눌러서 설명 보기</small></div>
       <div class="dxMoves">${ls.map(([lv, id]) => { const mv = MOVES[id], G = MOVE_GRADES[mv.grade]; return `<button class="dxMv nt" data-mv="${id}"><span class="lv">Lv${lv}</span><span class="ti" style="background:${TYPES[mv.type].color}"><img alt="" src="${typeIconURL(mv.type)}"></span><span class="t"><b>${esc(mv.name)}</b><span class="gt" style="background:${G.color}">${G.name}</span><small>${moveSub(mv)}</small></span><span class="mvd">${esc(mv.desc)}</span></button>`; }).join('')}</div>
-      <p class="dim" style="margin:4px 0 0">기술 노트로 ${L.types.map(t => TYPES[t].name).join('·')} 속성 기술 ${notes}개를 더 배울 수 있어요.</p>`;
+      <p class="dim" style="margin:4px 0 0">기술 노트로 ${[...lt, ...(lt.includes('normal') ? [] : ['normal'])].map(t => TYPES[t].name).join('·')} 속성 기술 ${notes}개를 더 배울 수 있어요.</p>`;
   }
   body += `<div class="ist">강화석</div>
     <div class="stRow dxStone"><img class="pix" alt="" src="${stoneIcon(line)}"><b>${n}개</b>${open ? '<span class="ulc ok">★ 이로치 해방함</span>' : `<span class="stBar" title="이로치 해방까지"><i style="width:${Math.min(100, n / SHINY_COST * 100)}%"></i></span><small>${n}/${SHINY_COST}</small>`}<button class="pb nt" id="bDexStone">해방</button></div>
@@ -1622,7 +1624,7 @@ $('bHow').onclick = () => {
     <p>⑥ 지역은 10곳. 10웨이브마다 열린 길 중 하나로 이동해요. 길마다 열릴 확률이 다르고, ★희귀 지역에서만 나오는 캐릭터가 있어요. 희귀 보상 '지도'가 있으면 갈 곳을 직접 골라요. 웨이브 숫자를 누르면 지도를 볼 수 있어요.</p>
     <p>⑥-2 21층부터 가끔(야생 층의 5%) 야생 무리가 나와요. 보통 2마리, 아주 드물게 7마리까지! 앞의 하나를 잡거나 쓰러뜨리면 다음이 나오고, 이기면 돈을 더 받아요(4마리 이상이면 보상 칸 +1).</p>
     <p>⑥-3 아주 드물게 싸우지 않는 층이 나와요. 돼지마차 상점(0.1%): 모든 물건을 돈으로 팔지만 아주 비싸요(물건마다 한 번에 9개까지). 보물상자(0.5%): 나무·은·황금 상자에서 돈이 쏟아지고, 은·황금 상자는 그 층 보상도 좋아져요.</p>
-    <p>⑥-4 보상에 '기술 노트'가 나와요. 어떤 기술인지는 무작위지만 보상 칸에 바로 보여요. 일반·고급 기술은 일반 보상, 희귀·영웅은 에픽, 전설은 레전더리 보상이에요. 자기 속성 기술이나 그 캐릭터가 원래 배우는 기술만 배울 수 있고, 파티가 지금 배울 수 있는 기술만 나와요. 기술이 4개면 잊을 기술을 골라요.</p>
+    <p>⑥-4 보상에 '기술 노트'가 나와요. 어떤 기술인지는 무작위지만 보상 칸에 바로 보여요. 일반·고급 기술은 일반 보상, 희귀·영웅은 에픽, 전설은 레전더리 보상이에요. 캐릭터마다 배울 수 있는 속성이 1~3개 정해져 있고(도감에서 확인), 노말 기술은 누구나 배워요. 파티가 지금 배울 수 있는 기술만 나와요. 기술이 4개면 잊을 기술을 골라요.</p>
     <p>⑥-5 야생에서 잡을 때마다 그 캐릭터의 강화석이 쌓여요(판이 끝나도 남아요). 타이틀의 '도감'에서 확인하고, 999개로 이로치(색이 다른 모습)를 해방하면 시작할 때 켜고 끌 수 있어요. 고유 패시브 해방은 곧 열려요.</p>
     <p>⑥-6 타이틀의 '도감'에서 캐릭터를 누르면 진화 모습별 능력치, 패시브 2개(전투 효과는 곧 들어가요), 배우는 기술, 모은 강화석, 나오는 지역을 볼 수 있어요. 동료 고르기 화면의 '도감' 버튼도 같아요.</p>
     <p>⑦ 전투 첫 턴의 교체는 공짜. 상성을 보고 선두를 바꾸세요.</p>
