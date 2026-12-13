@@ -6,7 +6,7 @@
 
 ## 진행 중
 
-- 없음
+- Claude: 일반 모드 100층 '백 층의 관문'(지난 지역 주인 2 + 전설 1 연속 보스, 보상 전부 레전더리) — `src/engine.js`, `src/ui.js`, `src/template.html`, `tests/features.js`
 
 ## 다음 할 일
 
