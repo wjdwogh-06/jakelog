@@ -20,13 +20,13 @@ async def main():
         # 새 캐릭터 고르기
         await pg.evaluate("()=>{ for (const c of [...document.querySelectorAll('#slots .f')]) c.click(); document.querySelectorAll('#startGrid .cell.sel').forEach(c=>c.click()); }")
         await pg.wait_for_timeout(100)
-        for lid in [4, 1, 3]:
+        for lid in [11, 1, 3]:
             await pg.evaluate(f"()=>{{ const c=document.querySelector('#startGrid .cell[data-l=\"{lid}\"]'); c.scrollIntoView(); c.click(); }}")
             await pg.wait_for_timeout(120)
         await pg.screenshot(path=OUT + 'art_start.png')
         await pg.click('#bGo'); await pg.wait_for_timeout(1500)
         # 적을 양말도적으로 바꿔 두 캐릭터를 같이 보기
-        await pg.evaluate("()=>{ const r=__dot.run; r.enemy[0].formId='2-0'; r.party[r.active].formId='4-0'; __dot.scene.enemy='2-0'; __dot.scene.player='4-0'; }")
+        await pg.evaluate("()=>{ const r=__dot.run; r.enemy[0].formId='2-0'; r.party[r.active].formId='11-0'; __dot.scene.enemy='2-0'; __dot.scene.player='11-0'; }")
         for i in range(40):
             st = await pg.evaluate("()=>document.getElementById('dLay').classList.contains('on')?'dice':(document.querySelector('#moves .mv[data-i]:not([disabled])')?'ready':'wait')")
             if st == 'ready': break

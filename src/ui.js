@@ -75,6 +75,14 @@ function layout(W, H) {
 // ---------- 타이틀 ----------
 // 캐릭터 목록을 새로 짠 뒤(로스터 2) 예전 번호의 해금·도감 기록은 정리
 if (meta.rosterV !== 2) { meta.unlocked = START_UNLOCKED.slice(); meta.seen = []; meta.caught = []; meta.artGot = []; meta.rosterV = 2; saveMeta(); }
+// 지운 캐릭터(번호만 남은 빈자리)의 해금·강화석·이로치·도감 기록은 지워요. 기본 스타터는 늘 해금
+{
+  const ok = id => !!LINES[id], okF = id => !!FORMS[id];
+  meta.unlocked = meta.unlocked.filter(ok); for (const id of START_UNLOCKED) addUniq(meta.unlocked, id);
+  meta.artGot = (meta.artGot || []).filter(ok); meta.shinyOpen = meta.shinyOpen.filter(ok); meta.shinyOn = meta.shinyOn.filter(ok);
+  for (const k of Object.keys(meta.stones)) if (!ok(+k)) delete meta.stones[k];
+  meta.seen = meta.seen.filter(okF); meta.caught = meta.caught.filter(okF); saveMeta();
+}
 // 직접 그린 캐릭터는 처음 한 번 선물로 해금
 meta.artGot = meta.artGot || [];
 for (const id of ART_LINES) if (!meta.artGot.includes(id)) { meta.artGot.push(id); if (!meta.unlocked.includes(id)) meta.unlocked.push(id); saveMeta(); }
@@ -87,7 +95,7 @@ function showTip() { const el = $('tTip'); if (!el) return; el.textContent = '�
 setInterval(() => { if ($('sTitle').classList.contains('on')) showTip(); }, 6000);
 function renderTitle() {
   showTip();
-  $('metaLine').innerHTML = `<div><b>${meta.best}<small style="font-size:12px">/200</small></b><span>일반 최고 · 무한 ${meta.bestEndless || 0}</span></div><div><b>${meta.unlocked.length}<small style="font-size:12px">/${LINES.length}</small></b><span>보유 스타터</span></div><div><b>${pullsLeft()}</b><span>뽑기 가능 횟수</span></div>`;
+  $('metaLine').innerHTML = `<div><b>${meta.best}<small style="font-size:12px">/200</small></b><span>일반 최고 · 무한 ${meta.bestEndless || 0}</span></div><div><b>${meta.unlocked.length}<small style="font-size:12px">/${LINE_LIST.length}</small></b><span>보유 스타터</span></div><div><b>${pullsLeft()}</b><span>뽑기 가능 횟수</span></div>`;
   $('tixBadge').textContent = pullsLeft() ? pullsLeft() : '';
   const sv = savedRun();
   $('bCont').hidden = !sv;
@@ -97,21 +105,23 @@ function renderTitle() {
 }
 $('bCont').onclick = () => continueRun();
 const tcx = $('titleCv').getContext('2d');
+// 타이틀에서 진화 3단을 보여 주는 캐릭터 (아기 불씨 → 불꽃공주 → 불꽃여왕)
+const TITLE_LINE = 12;
 function drawTitle(t) {
   const { W, H } = titleDim, c = tcx; c.imageSmoothingEnabled = false;
   const py = Math.round(H * 0.84);
   const bg = getScene(0, W, H, [{ x: Math.round(W / 2), y: py, rx: Math.round(W * 0.42), ry: 8 }]);
   c.drawImage(bg.c, 0, 0); sceneAnim(c, 0, W, H, t, bg.anim);
   const sc = W >= 170 ? 2 : 1;
-  ['0-0', '0-1', '0-2'].forEach((id, i) => {
-    const s = sprite(id), f = Math.floor(t / 400 + i) % 2, w = 32 * sc;
+  LINES[TITLE_LINE].forms.slice().sort((a, b) => a.stage - b.stage).map(x => x.id).forEach((id, i) => {
+    const s = sprite(id), f = Math.floor(t / 400 + i) % s.frames.length, w = s.size > 32 ? s.size * sc / 4 : 32 * sc;   // 큰 그림은 정수배(1/2·1/4)로 줄여요
     const x = clamp(Math.round(W / 2 + (i - 1) * W * 0.33 - w / 2), 0, W - w), y = Math.round(py - w + 3 + Math.round(Math.sin(t / 300 + i) * 1));
     c.drawImage(s.frames[f], x, y, w, w);
   });
 }
 
 // ---------- 스타터 선택 ----------
-let picks = [], infoLine = 0, filter = 'all';
+let picks = [], infoLine = START_UNLOCKED[0], filter = 'all';
 const lineUnlocked = id => meta.unlocked.includes(id);
 function renderModes() { document.querySelectorAll('#modes .md').forEach(b => b.classList.toggle('on', b.dataset.m === (meta.mode || 'classic'))); }
 $('modes').addEventListener('click', e => { const b = e.target.closest('.md'); if (!b) return; meta.mode = b.dataset.m; saveMeta(); renderModes(); SFX.play('select'); });
@@ -123,7 +133,7 @@ function renderStart() {
   const used = picks.reduce((a, id) => a + LINES[id].cost, 0);
   $('budget').textContent = used;
   $('blocks').innerHTML = Array.from({ length: 10 }, (_, i) => `<i class="${i < used ? 'on' : ''}"></i>`).join('');
-  $('startGrid').innerHTML = LINES.filter(L => filter === 'all' || L.types.includes(filter)).map(L => {
+  $('startGrid').innerHTML = LINE_LIST.filter(L => filter === 'all' || L.types.includes(filter)).map(L => {
     const un = lineUnlocked(L.id), sel = picks.includes(L.id);
     return `<button class="cell ${sel ? 'sel' : ''} ${un ? '' : 'lock'} ${infoLine === L.id ? 'ins' : ''}" data-l="${L.id}"><span class="cs" style="${lineGrade(L) ? `background:${TIER_COLORS[lineGrade(L)]};color:#fff` : ''}">${L.cost}</span>${un && shinyOn(L.id) ? '<b class="shyc">★</b>' : ''}<img class="pix" alt="" src="${spriteURL(L.forms[0].id, !un, un && shinyOn(L.id))}"><div class="nm">${un ? esc(L.forms[0].name) : '???'}</div></button>`;
   }).join('');
@@ -195,9 +205,9 @@ function shinyReveal(line, back) {
 }
 // 타이틀: 모든 캐릭터의 강화석
 function openStones() {
-  const rows = LINES.map(L => ({ L, n: meta.stones[L.id] || 0 })).sort((a, b) => (meta.shinyOpen.includes(b.L.id) - meta.shinyOpen.includes(a.L.id)) || b.n - a.n || a.L.id - b.L.id);
+  const rows = LINE_LIST.map(L => ({ L, n: meta.stones[L.id] || 0 })).sort((a, b) => (meta.shinyOpen.includes(b.L.id) - meta.shinyOpen.includes(a.L.id)) || b.n - a.n || a.L.id - b.L.id);
   const total = rows.reduce((a, r) => a + r.n, 0);
-  openSheet(`<h3><img class="ico" alt="" src="${iconURL('cs_elec')}">강화석 <span style="font-size:12px;color:#6b5d44">모두 ${total}개 · 이로치 ${meta.shinyOpen.length}/${LINES.length}</span></h3>
+  openSheet(`<h3><img class="ico" alt="" src="${iconURL('cs_elec')}">강화석 <span style="font-size:12px;color:#6b5d44">모두 ${total}개 · 이로치 ${meta.shinyOpen.length}/${LINE_LIST.length}</span></h3>
     <div class="stList">${rows.map(({ L, n }) => { const un = lineUnlocked(L.id), open = meta.shinyOpen.includes(L.id), seen = un || n > 0; return `<button class="pb nt stI" data-l="${L.id}"><img class="pix" alt="" src="${spriteURL(L.forms[0].id, !seen, open && shinyOn(L.id))}"><span><b>${seen ? esc(L.forms[0].name) : '???'}${open ? ' <em>★</em>' : ''}</b><span class="stBar"><i style="width:${open ? 100 : Math.min(100, n / SHINY_COST * 100)}%"></i></span></span><small><img class="pix" alt="" src="${stoneIcon(L.id)}">${n}</small></button>`; }).join('')}</div>
     ${stoneHowHtml()}
     <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
@@ -1143,7 +1153,7 @@ function gameOver(won) {
     <p style="margin:0">${run.tickets ? `이번 판에서 뽑기 ${run.tickets}회분을 얻었어요. 타이틀의 뽑기에서 새 스타터를 뽑아보세요!` : '이번 판엔 뽑기권을 못 얻었어요. 보상에서 뽑기권을 골라 모아보세요.'}</p>`;
   show('sEnd');
 }
-$('bAgain').onclick = () => { picks = picks.filter(lineUnlocked); infoLine = picks[0] || 0; renderModes(); renderFilters(); renderStart(); show('sStart'); SFX.bgm('title'); };
+$('bAgain').onclick = () => { picks = picks.filter(lineUnlocked); infoLine = picks[0] != null ? picks[0] : START_UNLOCKED[0]; renderModes(); renderFilters(); renderStart(); show('sStart'); SFX.bgm('title'); };
 $('bHome').onclick = () => { renderTitle(); show('sTitle'); SFX.bgm('title'); };
 
 
@@ -1221,8 +1231,8 @@ function pull(n) {
   meta.tickets[key]--;
   const res = [];
   for (let i = 0; i < n; i++) {
-    let g = rollGrade(), pool = LINES.filter(L => lineGrade(L) === g);
-    while (!pool.length && g > 0) { g--; pool = LINES.filter(L => lineGrade(L) === g); }
+    let g = rollGrade(), pool = LINE_LIST.filter(L => lineGrade(L) === g);
+    while (!pool.length && g > 0) { g--; pool = LINE_LIST.filter(L => lineGrade(L) === g); }
     const L = pool[Math.floor(Math.random() * pool.length)];
     const isNew = !meta.unlocked.includes(L.id), sh = isNew ? 0 : [1, 3, 10][g];
     if (isNew) meta.unlocked.push(L.id); else meta.shards += sh;
@@ -1250,7 +1260,7 @@ $('bBack2').onclick = () => { $('gRes').classList.remove('on'); renderTitle(); s
 { const ro2 = new ResizeObserver(fitGacha); ro2.observe($('gStage')); }
 
 // ---------- 타이틀 버튼 ----------
-function goStart() { if (!picks.length) picks = [0, 1, 2]; SFX.play('select'); renderModes(); renderFilters(); renderStart(); show('sStart'); }
+function goStart() { picks = picks.filter(id => LINES[id] && lineUnlocked(id)); if (!picks.length) picks = START_UNLOCKED.slice(); SFX.play('select'); renderModes(); renderFilters(); renderStart(); show('sStart'); }
 $('bNew').onclick = () => {
   const sv = savedRun();
   if (!sv) return goStart();

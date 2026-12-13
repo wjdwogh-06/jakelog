@@ -8,7 +8,7 @@ const fail = m => errs.push(m);
 // 1) 특별 층·무리가 정해진 확률 근처로 나오고, 상태가 올바른지
 const cnt = { shop: 0, chest: 0, group: 0, wild21: 0, sizes: {} };
 for (let s = 1; s <= 400; s++) {
-  const r = E.newRun([0, 1, 2], s * 131);
+  const r = E.newRun([1, 2, 3], s * 131);
   for (let w = 0; w < 60; w++) {
     E.startWave(r);
     if (r.kind === 'shop') { cnt.shop++; if (r.enemy.length || !r.wagon || !r.wagon.stock.length || r.fx) fail(`돼지마차 층 상태 이상 (${r.wave}층)`); if (r.wave === 1) fail('1층에 돼지마차'); }
@@ -42,7 +42,7 @@ for (const id of Object.keys(D.MOVES)) {
   if (!it) { fail('기술 노트 없음 ' + id); continue; }
   if (it.tier !== D.NOTE_TIER[mv.grade]) fail('기술 노트 등급 이상 ' + id);
 }
-const nr = E.newRun([0, 1, 2], 99); nr.party.forEach(m => { m.level = 55; m.hp = E.maxHp(m); });
+const nr = E.newRun([1, 2, 3], 99); nr.party.forEach(m => { m.level = 55; m.hp = E.maxHp(m); });
 for (const t of [0, 1, 2]) for (const id of E.noteCands(nr, t)) if (!nr.party.some(m => !E.noteWhy(m, id))) fail('아무도 못 배우는 노트 후보 ' + id);
 for (let s = 0; s < 300; s++) for (const id of E.genRewards(nr)) if (id.startsWith('tm_') && !nr.party.some(m => !E.noteWhy(m, id.slice(3)))) fail('배울 사람 없는 노트 보상 ' + id);
 const lm = nr.party[0]; lm.moves = ['tackle', 'elec1', 'metal1', 'normal1'];
@@ -55,7 +55,7 @@ const legendNote = Object.keys(D.MOVES).find(id => D.MOVES[id].grade === 'legend
 lm.level = 99; if (!E.noteWhy(lm, legendNote)) fail('전설 캐릭터가 아닌데 전설 기술 노트를 배울 수 있음');
 
 // 3) 돼지마차: 9개 한도·겹치기 한도·못 쓰면 돈 안 받음·할인
-const wr = E.newRun([0, 1, 2], 7); wr.wave = 50; wr.money = 1e7; wr.party.forEach(m => m.hp = E.maxHp(m));
+const wr = E.newRun([1, 2, 3], 7); wr.wave = 50; wr.money = 1e7; wr.party.forEach(m => m.hp = E.maxHp(m));
 wr.wagon = { bought: {}, stock: ['ring', 'lunch', 'potion', 'mcube', 'piggy1', 'coupon', 'ticket1', 'bshield', 'coin'] };
 for (let i = 0; i < 12; i++) E.wagonBuy(wr, 'ring', i % wr.party.length);
 if (wr.wagon.bought.ring !== 9) fail('공격반지 9개 한도 ' + wr.wagon.bought.ring);
@@ -69,7 +69,7 @@ for (const id of wr.wagon.stock) { const left = E.wagonLeft(wr, id); if (!(left 
 if (!(E.wagonPrice(wr, 'mcube') > E.wagonPrice(wr, 'ring'))) fail('레전더리가 일반보다 싸요');
 
 // 4) 무리: 앞의 하나를 잡으면 다음이 나오고, 잡은 동료는 전투 뒤 차례로 들어가요
-const gr2 = E.newRun([0, 1, 2], 1234); gr2.wave = 31; E.BAL.group.rate = 1;
+const gr2 = E.newRun([1, 2, 3], 1234); gr2.wave = 31; E.BAL.group.rate = 1;
 E.startWave(gr2); E.BAL.group.rate = 0.05;
 if (gr2.kind === 'wild' && gr2.group >= 2) {
   gr2.bag.mcube = 9; gr2.rng = (() => { let k = 0; return () => (k++ % 2 ? 0.3 : 0.001); })();
@@ -82,9 +82,9 @@ if (gr2.kind === 'wild' && gr2.group >= 2) {
 } else fail('무리를 만들지 못함');
 
 // 5) 강화석 · 이로치 시작
-if (E.stoneYield('0-0', false, 10, false) !== 3) fail('강화석: 1단 기본 3개가 아님');
-if (E.stoneYield('0-0', true, 60, true) !== (3 + 2) * 5 + 10) fail('강화석: 색이 다른 개체·처음 보너스 계산 이상');
-const sr = E.newRun([0, 1, 2], 5, 'classic', { shiny: [1] });
+if (E.stoneYield('12-1', false, 10, false) !== 3) fail('강화석: 1단 기본 3개가 아님');
+if (E.stoneYield('12-1', true, 60, true) !== (3 + 2) * 5 + 10) fail('강화석: 색이 다른 개체·처음 보너스 계산 이상');
+const sr = E.newRun([1, 2, 3], 5, 'classic', { shiny: [2] });
 if (!sr.party[1].shiny || sr.party[0].shiny && sr.party[2].shiny) fail('이로치로 시작하기가 안 됨');
 try { JSON.parse(E.packRun(sr)); } catch (e) { fail('저장 안 됨 ' + e.message); }
 
@@ -94,11 +94,11 @@ for (const id of Object.keys(D.MOVES)) {
   const mv = D.MOVES[id]; if (mv.hidden) continue;
   if ((D.NOTE_TIER[mv.grade] === 2) !== (mv.grade === 'legend')) fail('레전더리 노트에 전설 아닌 기술 ' + id);
 }
-for (const L of D.LINES) for (const f of L.forms) {
+for (const L of D.LINE_LIST) for (const f of L.forms) {
   const m = E.newMon(f.id, 80), ls = E.learnset(f).map(x => x[1]);
   for (const id of Object.keys(D.MOVES)) if (E.noteCompat(m, id) && !f.types.includes(D.MOVES[id].type) && !ls.includes(id)) fail(`자기 속성도 아니고 원래 배우는 기술도 아닌데 노트로 배움: ${f.name} ${id}`);
 }
-const xr = E.newRun([0, 1, 2], 77); xr.party.forEach(m => { m.level = 60; m.hp = E.maxHp(m); });
+const xr = E.newRun([1, 2, 3], 77); xr.party.forEach(m => { m.level = 60; m.hp = E.maxHp(m); });
 for (let i = 0; i < 400; i++) for (const id of E.genRewards(xr)) if (id.startsWith('tm_') && D.ITEMS[id].tier === 2 && D.MOVES[id.slice(3)].grade !== 'legend') fail('레전더리 보상 노트가 전설 기술이 아님 ' + id);
 for (const [id, k] of [['ring', 'atk'], ['cloak', 'def'], ['feather', 'spd']]) {
   const m = xr.party[0]; m.held = {}; const a0 = E.stat(m, k);
@@ -106,13 +106,13 @@ for (const [id, k] of [['ring', 'atk'], ['cloak', 'def'], ['feather', 'spd']]) {
   if (Math.abs(a1 / a0 - 1.05) > 1e-9) fail(`${id} 1개 효과가 5%가 아님 (${a1 / a0})`);
   if (D.ITEMS[id].held !== 10) fail(id + ' 겹치기 한도가 10이 아님');
 }
-const cr = E.newRun([0, 1, 2], 78); cr.party.forEach(m => m.hp = E.maxHp(m));
+const cr = E.newRun([1, 2, 3], 78); cr.party.forEach(m => m.hp = E.maxHp(m));
 for (let i = 0; i < 3; i++) if (typeof E.applyItem(cr, 'coin', 0) === 'string') fail('황금동전 3개까지 못 지님');
 if (typeof E.applyItem(cr, 'coin', 1) !== 'string') fail('황금동전이 파티 합쳐 3개를 넘음');
 for (let i = 0; i < 300; i++) if (E.genRewards(cr).includes('coin')) { fail('황금동전 3개인데 보상에 또 나옴'); break; }
 // 보스 피해: 같은 난수로 한 번은 방패 없이, 한 번은 3개로
 function bossHit(guard) {
-  const r = E.newRun([1, 0, 2], 4242); r.askLearn = false; r.wave = 9; E.startWave(r);
+  const r = E.newRun([1, 2, 3], 4242); r.askLearn = false; r.wave = 9; E.startWave(r);
   for (const m of r.party) { m.level = 60; m.hp = E.maxHp(m); m.held = {}; }
   const p = E.playerMon(r); p.moves = ['guard_up'].filter(x => D.MOVES[x]).concat(['tackle']); if (guard) p.held.bshield = 3;
   const e = E.enemyMon(r); e.level = 60; e.hp = E.maxHp(e); e.moves = ['tackle']; e.held = {};
@@ -123,7 +123,7 @@ function bossHit(guard) {
 const h0 = bossHit(false), h3 = bossHit(true);
 if (!(h0 > 0) || Math.abs(h3 - Math.floor(h0 * 0.85)) > 1) fail(`용사의 방패 3개가 보스 피해를 15% 줄이지 않음 (${h0} → ${h3})`);
 // 황금 너클: 깎은 체력 × 50% × 개수만큼 돈
-const kr = E.newRun([1, 0, 2], 4343); kr.askLearn = false; E.startWave(kr);
+const kr = E.newRun([1, 2, 3], 4343); kr.askLearn = false; E.startWave(kr);
 for (const m of kr.party) { m.level = 40; m.hp = E.maxHp(m); m.held = {}; }
 const kp = E.playerMon(kr); kp.held.knuckle = 2; kp.moves = ['tackle'];
 const ke = E.enemyMon(kr); ke.level = 40; ke.hp = E.maxHp(ke); ke.moves = ['tackle'];
@@ -132,9 +132,25 @@ const dealt = kev.filter(x => x.t === 'hit' && x.side === 1 && !x.dot).reduce((a
 const won = kev.filter(x => x.t === 'win').reduce((a, x) => a + x.money, 0);
 if (!(dealt > 0) || kr.money - km - won !== dealt) fail(`황금 너클 돈이 안 맞음 (${kr.money - km - won} / ${dealt})`);
 // 예전 저장에 남은 없앤 보상
-const oldS = JSON.parse(E.packRun(E.newRun([0, 1, 2], 5))); oldS.perks = { freeroll: 2, piggy2: 1, piggy3: 1, lunch: 1 }; oldS.wagon = { bought: {}, stock: ['stone', 'ring', 'book'] };
+const oldS = JSON.parse(E.packRun(E.newRun([1, 2, 3], 5))); oldS.perks = { freeroll: 2, piggy2: 1, piggy3: 1, lunch: 1 }; oldS.wagon = { bought: {}, stock: ['stone', 'ring', 'book'] };
 const ol = E.unpackRun(JSON.stringify(oldS));
 if (!ol || JSON.stringify(ol.perks) !== '{"lunch":1}' || ol.wagon.stock.join() !== 'ring') fail('예전 저장의 없앤 보상이 안 지워짐 ' + (ol && JSON.stringify(ol.perks)));
+
+// 7) 지운 캐릭터: 번호 자리만 남고, 지역·스타터에 없고, 예전 저장에서 빠져요
+const GONE = [0, 4, 5, 8, 9, 10];
+for (const id of GONE) {
+  if (D.LINES[id]) fail('지운 캐릭터가 남아 있음 ' + id);
+  if (D.BIOMES.some(b => Object.values(b.pool).some(ids => ids.includes(id)))) fail('지운 캐릭터가 지역에 나옴 ' + id);
+  if (D.START_UNLOCKED.includes(id)) fail('지운 캐릭터가 기본 스타터 ' + id);
+}
+if (Object.keys(D.FORMS).some(f => GONE.includes(+f.split('-')[0]))) fail('지운 캐릭터 모습이 남음');
+for (const b of D.BIOMES) if ((b.pool.c || []).length < 2) fail('흔한 캐릭터가 2종 미만인 지역 ' + b.name);
+const gs = JSON.parse(E.packRun(E.newRun([1, 2, 3], 9)));
+const keep = gs.party[1]; gs.party[0].formId = '0-0'; gs.party[2].formId = '9-1'; gs.active = 0;
+const gl = E.unpackRun(JSON.stringify(gs));
+if (!gl || gl.party.length !== 1 || gl.party[0].formId !== keep.formId || gl.active !== 0) fail('예전 저장에서 지운 캐릭터가 안 빠짐');
+gs.party = [gs.party[0]];
+if (E.unpackRun(JSON.stringify(gs)) !== null) fail('지운 캐릭터만 있는 저장을 불러옴');
 
 if (errs.length) { console.log(errs.join('\n')); process.exit(1); }
 console.log(`특별 층 돼지마차 ${cnt.shop} · 보물상자 ${cnt.chest} · 무리 ${(gr * 100).toFixed(1)}% ${JSON.stringify(cnt.sizes)} — no errors`);

@@ -1,4 +1,4 @@
-# 직접 그린 진화형(양산 뱀파이어 → 박쥐날개 뱀파이어): 전투 화면 + 진화 연출
+# 직접 그린 진화형(견습 악마 → 계약 악마): 전투 화면 + 진화 연출
 import os, pathlib, asyncio
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
 GAME = (_ROOT / 'index.html').as_uri()
@@ -14,7 +14,7 @@ async def main():
         await pg.goto(GAME); await pg.wait_for_timeout(300)
         await pg.click('#bNew'); await pg.wait_for_timeout(200)
         await pg.evaluate("()=>{ for (const c of [...document.querySelectorAll('#slots .f')]) c.click(); document.querySelectorAll('#startGrid .cell.sel').forEach(c=>c.click()); }")
-        await pg.evaluate("()=>{ const c=document.querySelector('#startGrid .cell[data-l=\"9\"]'); c.scrollIntoView(); c.click(); }")
+        await pg.evaluate("()=>{ const c=document.querySelector('#startGrid .cell[data-l=\"20\"]'); c.scrollIntoView(); c.click(); }")
         await pg.wait_for_timeout(200)
         await pg.screenshot(path=OUT + 'evo_start.png')
         await pg.click('#bGo')
@@ -23,11 +23,11 @@ async def main():
             if st == 'ready': break
             if st == 'dice': await pg.evaluate("document.getElementById('dLay').click()")
             await pg.wait_for_timeout(150)
-        await pg.evaluate("()=>{ const r=__dot.run; r.party[r.active].formId='9-0'; __dot.scene.player='9-0'; r.enemy[0].formId='9-1'; __dot.scene.enemy='9-1'; }")
+        await pg.evaluate("()=>{ const r=__dot.run; r.party[r.active].formId='20-1'; __dot.scene.player='20-1'; r.enemy[0].formId='20-0'; __dot.scene.enemy='20-0'; }")
         await pg.wait_for_timeout(300)
         await pg.screenshot(path=OUT + 'evo_battle1.png')
         await pg.evaluate("()=>{ const r=__dot.run; r.enemy[0].formId='2-0'; __dot.scene.enemy='2-0'; }")
-        await pg.evaluate("()=>{ const r=__dot.run, m=r.party[r.active]; m.formId='9-0'; __dot.scene.player='9-0'; m.level=19; m.xp=__dot.E.BAL.xpNeed(19)-1; r.enemy.forEach(e=>e.hp=1); }")
+        await pg.evaluate("()=>{ const r=__dot.run, m=r.party[r.active]; m.formId='20-1'; __dot.scene.player='20-1'; m.level=19; m.xp=__dot.E.BAL.xpNeed(19)-1; r.enemy.forEach(e=>e.hp=1); }")
         await pg.evaluate("document.querySelector('#moves .mv[data-i]:not([disabled])').click()")
         for i in range(80):
             on = await pg.evaluate("()=>document.getElementById('evo').classList.contains('on')")

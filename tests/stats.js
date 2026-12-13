@@ -16,7 +16,7 @@ function checkStats(name, b) {
   return t;
 }
 
-for (const L of D.LINES) {
+for (const L of D.LINE_LIST) {
   const totals = L.forms.map(f => checkStats(f.name, f.base));
   const last = L.forms.length - 1;
   L.forms.forEach((f, st) => {
@@ -44,4 +44,4 @@ if (sum(D.FORMS.boss.base) !== R.boss) errs.push(`최종보스 합계 ${sum(D.FO
 checkStats('최종보스', D.FORMS.boss.base);
 
 if (errs.length) { console.log(errs.join('\n')); process.exit(1); }
-console.log(`${D.LINES.length}라인 ${Object.keys(D.FORMS).length}형태 검사 — no errors`);
+console.log(`${D.LINE_LIST.length}라인 ${Object.keys(D.FORMS).length}형태 검사 — no errors`);

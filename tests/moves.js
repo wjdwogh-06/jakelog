@@ -24,7 +24,7 @@ function check(run, ev, tag) {
   try { JSON.parse(E.packRun(run)); } catch (e) { errs.push(`${tag}: 저장 안 됨 ${e.message}`); }
 }
 function setup(seed, myMove, foeMove, kind) {
-  const run = E.newRun([1, 0, 2], seed);
+  const run = E.newRun([1, 2, 3], seed);
   run.askLearn = false;
   if (kind === 'trainer') run.wave = 4; else if (kind === 'boss') run.wave = 9;
   E.startWave(run);
@@ -93,7 +93,7 @@ for (const id of ids) {
 }
 {
   // 배울 기술 목록: 모든 라인이 레벨 순서·등급 레벨을 지키는지
-  for (const L of D.LINES) {
+  for (const L of D.LINE_LIST) {
     const ls = E.learnset(L.forms[0]);
     if (ls.length < 12) errs.push(`${L.forms[0].name}: 배울 기술이 너무 적음 ${ls.length}`);
     for (const [lv, id] of ls) { const g = D.MOVE_GRADES[D.MOVES[id].grade]; if (lv < g.lv) errs.push(`${id}: 등급보다 일찍 배움`); if (g.legendOnly && L.kind !== 'L') errs.push(`${id}: 전설 기술을 일반 캐릭터가 배움`); }

@@ -323,7 +323,7 @@ function biomeEntries(biome, w, tiers = 'curs') {
   for (const t of tiers) for (const id of biome.pool[t] || []) {
     let wt = TIER_W[t];
     if (t === 's') wt = w >= 21 ? (biome.rare ? 0.8 : 0.3) : 0;
-    if (wt > 0) out.push({ id, wt });
+    if (wt > 0 && D.LINES[id]) out.push({ id, wt });   // 지운 캐릭터 번호는 건너뛰어요
   }
   return out;
 }
@@ -1928,8 +1928,19 @@ function unpackRun(str) {
   let o;
   try { o = JSON.parse(str); } catch (e) { return null; }
   if (!o || (o.saveV !== SAVE_VER && o.saveV !== 1) || !Array.isArray(o.party) || !o.party.length) return null;
+  if (!D.BIOMES[o.biome]) return null;
+  // 지운 캐릭터는 파티·잡은 줄·적에서 빼요. 파티가 다 지워졌으면 이어할 수 없어요
+  const cur = o.party[o.active];
+  o.party = o.party.filter(m => D.FORMS[m.formId]);
+  if (!o.party.length) return null;
+  o.active = Math.max(0, o.party.indexOf(cur));
+  if (!(o.party[o.active].hp > 0)) { const a = o.party.findIndex(m => m.hp > 0); if (a >= 0) o.active = a; }
+  if (o.enemy) o.enemy = o.enemy.filter(m => D.FORMS[m.formId]);
+  if (o.caughtQ) o.caughtQ = o.caughtQ.filter(m => m && D.FORMS[m.formId]);
+  if (o.pendingCatch && !D.FORMS[o.pendingCatch.formId]) o.pendingCatch = null;
+  if (o.caughtLines) o.caughtLines = o.caughtLines.filter(id => D.LINES[id]);
+  if (o.enemy && o.ei >= o.enemy.length) o.ei = 0;
   const mons = [...o.party, ...(o.enemy || [])];
-  if (mons.some(m => !D.FORMS[m.formId]) || !D.BIOMES[o.biome]) return null;   // 캐릭터·지역 목록이 바뀐 옛 저장
   if (o.saveV === 1) for (const m of mons) m.moves = pickMoves(D.FORMS[m.formId], m.level, m.uid);   // 옛 기술 28개 → 새 기술로 (적도)
   for (const m of mons) {
     m.moves = (m.moves || []).filter(id => MV(id) && !MV(id).hidden); if (!m.moves.length) m.moves = ['tackle'];

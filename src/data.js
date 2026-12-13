@@ -44,17 +44,18 @@ const ROLE_W = {
 const LINES_RAW = [
   // 기획자가 직접 정한 캐릭터만 (임의로 만든 임시 캐릭터는 모두 삭제)
   // [이름들, 속성, 코스트, 역할, 진화 레벨, 그림] — 진화형 그림은 'img:1단,2단,3단'처럼 쉼표로
-  [['삐삐컴', '안테컴', '서버타워'], ['elec', 'metal'], 3, 'bal', [16, 32], 'pc'],
+  // 지운 캐릭터는 null로 자리만 남겨요(뒤 번호·저장·강화석이 밀리지 않게). LINES의 그 자리는 비어 있어요
+  null,   // 0 삭제 (삐삐컴 계열) — 저장 번호를 지키려고 자리만 비워 둬요. 최종보스 그림(pc3)은 그대로
   [['불꽃용사'], ['fire', 'metal'], 4, 'atk', [], 'img:flame_knight'],
   [['양말도적'], ['normal'], 2, 'spd', [], 'img:sock_rogue'],
   [['유자공작'], ['leaf'], 3, 'bal', [], 'img:yuzu_duke'],
-  [['망토 뱀파이어'], ['shadow'], 5, 'atk', [], 'img:vampire'],
-  [['초보 모험가'], ['normal'], 2, 'bal', [], 'img:novice_adventurer'],
+  null,   // 4 삭제 (망토 뱀파이어)
+  null,   // 5 삭제 (초보 모험가)
   [['토스트 성기사'], ['normal', 'metal'], 3, 'tank'],          // 그림 대기 (컨셉: 투덜이 토스트 성기사)
   [['아이스크림 마법사'], ['ice', 'water'], 4, 'atk'],          // 그림 대기 (컨셉: 녹아내린 아이스크림 마법사)
-  [['요술사'], ['shadow'], 4, 'spd', [], 'img:sorcerer'],
-  [['양산 뱀파이어', '박쥐날개 뱀파이어'], ['shadow'], 4, 'atk', [20], 'img:vampire_girl,vampire_bat'],
-  [['얼음 마법사'], ['ice'], 4, 'atk', [], 'img:ice_wizard'],
+  null,   // 8 삭제 (요술사)
+  null,   // 9 삭제 (양산 뱀파이어 계열)
+  null,   // 10 삭제 (얼음 마법사)
   [['빨간망토'], ['normal'], 2, 'spd', [], 'img:red_hood'],
   [['아기 불씨', '불꽃공주', '불꽃여왕'], ['fire'], 5, 'atk', [16, 32], 'img:little_ember,ember,flame_queen', [1, 0, 2]],
   [['뭉치'], ['water', 'ice'], 2, 'bulk', [], 'img:puffin'],
@@ -117,7 +118,7 @@ const LINES_RAW = [
   [['미믹'], ['metal', 'shadow'], 3, 'tank', [], 'img:mimic'],
 ];
 // 직접 그린 도트 캐릭터 라인 번호
-const ART_LINES = LINES_RAW.flatMap((row, id) => row[5]?.startsWith('img:') ? [id] : []);
+const ART_LINES = LINES_RAW.flatMap((row, id) => row?.[5]?.startsWith('img:') ? [id] : []);
 // ===== 상태이상 =====
 // 큰 상태이상 (한 번에 하나). 설명은 moves.js의 EFFECTS
 const STATUS = {};
@@ -160,10 +161,13 @@ function makeStats(bst, role) {
   return { hp, atk, def, spd };
 }
 
-const LINES = LINES_RAW.map((r, i) => {
+// 비어 있는 자리(지운 캐릭터)가 있는 배열이에요. 전부 훑을 때는 LINE_LIST를 쓰세요 (for…of LINES 금지)
+const LINES = [];
+LINES_RAW.forEach((r, i) => {
+  if (!r) return;
   const [names, types, cost, role, evo = [], art, formKeys] = r;
   const kind = cost === 8 ? 'L' : names.length === 1 ? '1' : String(names.length);
-  return {
+  LINES[i] = {
     id: i, kind, types, cost, role, evo, art: art && !art.startsWith('img:') ? art : null,
     forms: names.map((name, st) => ({
       // 기존 단일형의 저장·도감 ID는 유지하고 진화 순서는 stage로 판정한다.
@@ -174,38 +178,39 @@ const LINES = LINES_RAW.map((r, i) => {
     })),
   };
 });
+const LINE_LIST = LINES.filter(Boolean);
 const FORMS = {};
-for (const L of LINES) for (const f of L.forms) FORMS[f.id] = f;
+for (const L of LINE_LIST) for (const f of L.forms) FORMS[f.id] = f;
 FORMS['boss'] = { id: 'boss', line: -1, stage: 2, name: FINAL_BOSS.name, types: FINAL_BOSS.types,
   base: makeStats(BST_RULE.boss, FINAL_BOSS.role), art: null };
 
 // 처음부터 해금된 스타터 (라인 번호)
-const START_UNLOCKED = [0, 2, 5];
+const START_UNLOCKED = [1, 2, 3];
 
 // ===== 바이옴 8개 (10웨이브마다 이동) =====
 // next: [도착 바이옴, 등장 확률] — 1 = 항상 길이 열림, 0.5 = 반반, 0.15~0.2 = 잘 안 열리는 희귀 길
 // pool: 등장 캐릭터(라인 번호) — c 흔함 / u 가끔 / r 드묾 / s 아주 드묾(전설, 21웨이브부터) · 캐릭터가 늘면 여기에 추가
 const BIOMES = [
   { name: '새벽 들판', art: 'dawn', types: ['leaf', 'water', 'normal'], sky: ['#4b5a8c', '#efb98c'], ground: '#47663f', ground2: '#3a553a',
-    pos: [50, 120], next: [[1, 1], [3, 0.5], [6, 0.15]], pool: { c: [5, 3, 11, 39, 57], u: [2, 0, 14, 28, 29, 32, 33, 49, 60, 64, 65], r: [1, 10, 18, 42], s: [] } },
+    pos: [50, 120], next: [[1, 1], [3, 0.5], [6, 0.15]], pool: { c: [3, 11, 39, 57], u: [2, 14, 28, 29, 32, 33, 49, 60, 64, 65], r: [1, 18, 42], s: [] } },
   { name: '광산 마을', art: 'mine', types: ['fire', 'metal', 'normal'], sky: ['#1b2138', '#6e5052'], ground: '#463a32', ground2: '#30282a',
-    pos: [150, 35], next: [[2, 1], [5, 0.5], [6, 0.15]], pool: { c: [6, 7, 18, 66], u: [3, 1, 17, 22, 35, 36, 48, 59], r: [4, 12, 21, 56, 61], s: [] } },
+    pos: [150, 35], next: [[2, 1], [5, 0.5], [6, 0.15]], pool: { c: [6, 7, 18, 66], u: [3, 1, 17, 22, 35, 36, 48, 59], r: [12, 21, 56, 61], s: [] } },
   { name: '폐광 갱도', art: 'shaft', types: ['elec', 'metal'], sky: ['#15131b', '#2c2834'], ground: '#302b38', ground2: '#1e1b24',
-    pos: [150, 120], next: [[4, 1], [5, 0.5], [7, 0.15]], pool: { c: [0, 2, 47], u: [6, 1, 17, 21, 25, 41, 60], r: [4, 15, 31, 55, 70], s: [] } },
+    pos: [150, 120], next: [[4, 1], [5, 0.5], [7, 0.15]], pool: { c: [2, 47, 21], u: [6, 1, 17, 25, 41, 60], r: [15, 31, 55, 70], s: [] } },
   { name: '안개 항구', art: 'harbor', types: ['water', 'ice'], sky: ['#101828', '#3a475c'], ground: '#3c3026', ground2: '#2e241c',
-    pos: [50, 205], next: [[4, 1], [0, 0.5], [8, 0.35], [7, 0.2, -40]], pool: { c: [7, 5, 10, 13, 57], u: [2, 19, 23, 27, 28, 38, 49, 55], r: [3, 9, 22, 54, 56], s: [] } },
+    pos: [50, 205], next: [[4, 1], [0, 0.5], [8, 0.35], [7, 0.2, -40]], pool: { c: [7, 13, 57], u: [2, 19, 23, 27, 28, 38, 49, 55], r: [3, 22, 54, 56], s: [] } },
   { name: '검은 숲', art: 'darkwood', types: ['shadow', 'leaf'], sky: ['#0c0f18', '#26303c'], ground: '#1c2820', ground2: '#141c18',
-    pos: [150, 205], next: [[3, 1], [2, 0.5], [8, 0.5], [7, 0.15]], pool: { c: [4, 2, 16, 23, 47, 65], u: [3, 5, 8, 9, 11, 14, 40, 68], r: [7, 15, 24, 34, 37, 45, 52, 58], s: [] } },
+    pos: [150, 205], next: [[3, 1], [2, 0.5], [8, 0.5], [7, 0.15]], pool: { c: [2, 16, 23, 47, 65], u: [3, 11, 14, 40, 68], r: [7, 15, 24, 34, 37, 45, 52, 58], s: [] } },
   { name: '대장간 협곡', art: 'forge', types: ['fire', 'metal'], sky: ['#1c0b0e', '#7e3018'], ground: '#2a1e1c', ground2: '#221816',
-    pos: [250, 35], next: [[2, 1], [1, 0.5], [6, 0.2]], pool: { c: [1, 6], u: [0, 12, 66], r: [4, 17, 20, 30, 31, 45, 50], s: [] } },
+    pos: [250, 35], next: [[2, 1], [1, 0.5], [6, 0.2]], pool: { c: [1, 6], u: [12, 66], r: [17, 20, 30, 31, 45, 50], s: [] } },
   { name: '얼어붙은 고개', art: 'pass', rare: true, types: ['ice', 'normal'], sky: ['#1a2a4e', '#70809e'], ground: '#c2d0e8', ground2: '#9aaccc',
-    pos: [50, 35], next: [[1, 1], [0, 0.5]], pool: { c: [7, 6, 13], u: [3, 10, 26, 35, 59, 61, 63], r: [2, 8, 19, 38, 42, 51], s: [] } },
+    pos: [50, 35], next: [[1, 1], [0, 0.5]], pool: { c: [7, 6, 13], u: [3, 26, 35, 59, 61, 63], r: [2, 19, 38, 42, 51], s: [] } },
   { name: '폐허 성채', art: 'ruins', rare: true, types: ['elec', 'shadow'], sky: ['#141426', '#2e2e4a'], ground: '#2c2c38', ground2: '#22222c',
-    pos: [250, 160], next: [[4, 1], [2, 0.5]], pool: { c: [0, 4, 9, 17, 53], u: [2, 8, 15, 20, 44, 46, 62, 63], r: [1, 19, 30, 34, 37, 43, 67, 69], s: [] } },
+    pos: [250, 160], next: [[4, 1], [2, 0.5]], pool: { c: [17, 53, 15], u: [2, 20, 44, 46, 62, 63], r: [1, 19, 30, 34, 37, 43, 67, 69], s: [] } },
   { name: '잿빛 마을', art: 'ashtown', types: ['shadow', 'normal', 'fire'], sky: ['#0b0917', '#43354c'], ground: '#3b3743', ground2: '#2f2c36',
-    pos: [150, 275], next: [[9, 1], [7, 0.15]], pool: { c: [16, 11, 23, 22, 48, 62], u: [27, 15, 9, 8, 32, 29, 39, 51, 52], r: [34, 4, 20, 21, 40, 43, 67], s: [] } },
+    pos: [150, 275], next: [[9, 1], [7, 0.15]], pool: { c: [16, 11, 23, 22, 48, 62], u: [27, 15, 32, 29, 39, 51, 52], r: [34, 20, 21, 40, 43, 67], s: [] } },
   { name: '지하 미궁', art: 'dungeon', types: ['metal', 'shadow', 'fire'], sky: ['#0d0b12', '#2e2a34'], ground: '#322e38', ground2: '#2c2832',
-    pos: [250, 240], next: [[2, 1], [7, 0.2]], pool: { c: [31, 36, 35, 25, 53], u: [17, 24, 20, 6, 37, 41, 46, 70], r: [30, 34, 4, 1, 44, 69], s: [] } },
+    pos: [250, 240], next: [[2, 1], [7, 0.2]], pool: { c: [31, 36, 35, 25, 53], u: [17, 24, 20, 6, 37, 41, 46, 70], r: [30, 34, 1, 44, 69], s: [] } },
 ];
 const TRAINERS = ['요리사 민지', '고물장수 철수', '등산가 보람', '낚시꾼 태오', '해커 유나', '마법학도 하린', '경비원 동석', '제빵사 수아'];
 
@@ -314,4 +319,4 @@ for (const t of ATK_TYPES)
 const DICE_MIX = { good: 8, bad: 4, field: 4 };   // 판마다 주사위 16면 구성 (32종 중에서 뽑음)
 const DICE_KIND = { good: { name: '좋음', color: '#2c8a4e' }, bad: { name: '나쁨', color: '#c0392b' }, field: { name: '필드', color: '#1f8a99' } };
 
-if (typeof module !== 'undefined') module.exports = { ...MOVE_DATA, ATK_TYPES, BST_RULE, ROLE_W, stageBST, makeStats, ART_LINES, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, LINES, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, lineGrade, NOTE_TIER };
+if (typeof module !== 'undefined') module.exports = { ...MOVE_DATA, ATK_TYPES, BST_RULE, ROLE_W, stageBST, makeStats, ART_LINES, LINE_LIST, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, LINES, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, lineGrade, NOTE_TIER };

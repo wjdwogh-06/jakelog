@@ -37,7 +37,7 @@ function playWave(run, trace) {
   trace.push([run.wave, run.biome, run.fx, run.money, run.party.map(m => `${m.formId}:${m.level}:${m.hp}:${m.moves.join('/')}`).join(',')].join('|'));
 }
 
-for (const [seed, starters, at] of [[11, [0, 1, 2], 7], [222, [4, 5, 3], 2], [3333, [8, 9, 10], 3], [44444, [0, 2, 5], 2]]) {
+for (const [seed, starters, at] of [[11, [1, 2, 3], 7], [222, [12, 11, 39], 2], [3333, [15, 20, 26], 3], [44444, [2, 13, 57], 2]]) {
   const run = E.newRun(starters, seed);
   const a = [], b = [];
   let snap = null;
@@ -66,7 +66,7 @@ for (const bad of ['', '{', '{"saveV":1,"party":[]}', '{"saveV":1,"party":[{"for
 
 // 예전 저장(형식 1, 기술 28개 시절)도 불러와서 이어 싸울 수 있어야 해요
 for (let seed = 1; seed <= 30; seed++) {
-  const r = E.newRun([0, 1, 2], seed * 97); E.startWave(r);
+  const r = E.newRun([1, 2, 3], seed * 97); E.startWave(r);
   const o = JSON.parse(E.packRun(r));
   o.saveV = 1;
   for (const k of ['stages', 'field', 'warp', 'fuse', 'turret', 'btl', 'pivot', 'queue']) delete o[k];

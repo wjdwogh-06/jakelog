@@ -28,7 +28,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**CHROME, args=['--no-sandbox'])
         allerr = []
-        for dpr, h, en, pl, sh, nm in [(3, 844, '2-0', '4-0', False, 'lay_a.png'), (2, 844, '4-0', '1-0', False, 'lay_b.png'), (3, 667, '3-0', '0-0', False, 'lay_c.png'), (3, 844, '2-0', '4-0', True, 'lay_shiny.png'), (3, 844, '0-2', '0-1', True, 'lay_shiny_pc.png'), (3, 844, '8-0', '8-0', False, 'lay_sorc.png'), (2, 844, '8-0', '4-0', False, 'lay_sorc2.png'), (3, 844, '10-0', '10-0', False, 'lay_icewiz.png')]:
+        for dpr, h, en, pl, sh, nm in [(3, 844, '2-0', '11-0', False, 'lay_a.png'), (2, 844, '11-0', '1-0', False, 'lay_b.png'), (3, 667, '3-0', '1-0', False, 'lay_c.png'), (3, 844, '2-0', '11-0', True, 'lay_shiny.png'), (3, 844, '7-0', '6-0', True, 'lay_shiny_auto.png'), (3, 844, '15-0', '15-0', False, 'lay_jester.png'), (2, 844, '15-0', '11-0', False, 'lay_jester2.png'), (3, 844, '26-0', '26-0', False, 'lay_yeti.png')]:
             e, k = await shot(b, dpr, h, en, pl, sh, nm); allerr += e; print(nm, 'canvas', k)
         print('\n'.join(allerr) or 'no errors')
         await b.close()
