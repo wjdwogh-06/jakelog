@@ -152,5 +152,29 @@ if (!gl || gl.party.length !== 1 || gl.party[0].formId !== keep.formId || gl.act
 gs.party = [gs.party[0]];
 if (E.unpackRun(JSON.stringify(gs)) !== null) fail('지운 캐릭터만 있는 저장을 불러옴');
 
+// 8) 추억의 일기장 · 응원 깃발
+const rr = E.newRun([1, 2, 3], 31); rr.party.forEach(m => { m.level = 30; m.hp = E.maxHp(m); });
+const rm = rr.party[0]; rm.moves = rm.moves.slice(0, 4); while (rm.moves.length < 4) rm.moves.push(['tackle', 'normal1', 'fire1', 'metal1'].find(x => !rm.moves.includes(x)));
+const nn = E.noteCands(rr, 0).find(x => !E.noteWhy(rm, x));
+const gone = rm.moves[1]; E.applyItem(rr, 'tm_' + nn, 0, 1);
+if (!(rm.past || []).includes(gone)) fail('잊은 기술이 기록되지 않음');
+const rc = E.recallMoves(rm);
+if (!rc.includes(gone) || rc.some(x => rm.moves.includes(x))) fail('다시 배울 기술 목록 이상');
+if (typeof E.applyItem(rr, 'recall', 0, 0) !== 'string') fail('기술을 안 고르고 일기장을 씀');
+if (typeof E.applyItem(rr, 'recall', 0, 0, rm.moves[2]) !== 'string') fail('이미 아는 기술을 다시 배움');
+const rr2 = E.applyItem(rr, 'recall', 0, 2, gone);
+if (typeof rr2 === 'string' || rm.moves[2] !== gone || rm.past.includes(gone)) fail('일기장으로 다시 못 배움: ' + rr2);
+if (D.ITEMS.recall.tier !== 1 || D.ITEMS.cheer.tier !== 1) fail('일기장·깃발이 에픽이 아님');
+function benchGain(cheer) {
+  const r = E.newRun([1, 2, 3], 515); r.askLearn = false; E.startWave(r);
+  r.party.forEach(m => { m.level = 10; m.xp = 0; m.hp = E.maxHp(m); }); r.perks.cheer = cheer;
+  const e = E.enemyMon(r); e.level = 12; e.hp = 1; r.rng = () => 0.5;
+  const b = r.party[1], x0 = b.xp; E.act(r, { kind: 'move', i: 0 });
+  let tot = b.xp - x0; for (let L = 10; L < b.level; L++) tot += E.BAL.xpNeed(L);
+  return tot;
+}
+const g0 = benchGain(0), g3 = benchGain(3);
+if (!(g0 > 0) || Math.abs(g3 / g0 - 1.9) > 0.15) fail(`응원 깃발 3개 경험치 비율 이상 (${g0} → ${g3})`);
+
 if (errs.length) { console.log(errs.join('\n')); process.exit(1); }
 console.log(`특별 층 돼지마차 ${cnt.shop} · 보물상자 ${cnt.chest} · 무리 ${(gr * 100).toFixed(1)}% ${JSON.stringify(cnt.sizes)} — no errors`);

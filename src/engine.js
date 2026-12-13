@@ -9,7 +9,7 @@ const BAL = {
   bossHp: w => Math.min(2.6, 1.3 + w / 60), finalHp: 2.6, endlessBossHp: w => 2.6 + (w - 200) / 100,
   xpNeed: L => 6 * L + 6,
   stageExp: [40, 65, 90], singleExp: 75, legendExp: 110,
-  benchShare: 0.5,
+  benchShare: 0.5, benchUp: 0.15,   // 싸우지 않은 동료 경험치 비율 · 응원 깃발 1개당 +15%p
   money: w => 15 + w * 3,
   rerollCost: (w, n) => (10 + 2 * w) * (1 + n),
   interestCap: w => 60 + w * 12,
@@ -200,17 +200,29 @@ function learnMove(run, mon, id, ev) {
   let wi = 0;
   mon.moves.forEach((x, i) => { if (moveValue(mon, x) < moveValue(mon, mon.moves[wi])) wi = i; });
   if (moveValue(mon, mon.moves[wi]) >= moveValue(mon, id)) return false;
-  const old = mon.moves[wi]; mon.moves[wi] = id;
+  const old = mon.moves[wi]; mon.moves[wi] = id; forget(mon, old);
   if (ev) ev.push({ t: 'msg', text: `${josa(nm, '은', '는')} ${josa(MV(old).name, '을', '를')} 잊고 ${josa(MV(id).name, '을', '를')} 배웠다!` });
   return old;
 }
 // 화면에서 고른 결과: slot = 잊을 칸 (-1 이면 안 배움)
+// 잊은 기술 기록: 추억의 일기장으로 다시 배워요 (최근 24개까지)
+function forget(m, id) {
+  if (!id) return;
+  m.past = (m.past || []).filter(x => x !== id); m.past.push(id);
+  if (m.past.length > 24) m.past.shift();
+}
+// 다시 배울 수 있는 기술: 예전에 잊은 기술 + 지금 레벨까지 원래 배우는 기술 (지금 아는 것·등급 레벨 제한 빼고)
+function recallMoves(m) {
+  const ls = learnset(formOf(m)).filter(([lv]) => lv <= m.level).map(([, id]) => id);
+  const all = [...(m.past || []).slice().reverse(), ...ls];
+  return all.filter((id, i) => all.indexOf(id) === i && MV(id) && !MV(id).hidden && !m.moves.includes(id) && gradeOK(m, id));
+}
 function chooseLearn(run, uid, id, slot, name) {
   const m = run.party.find(x => x.uid === uid), ev = [];
   if (!m || m.moves.includes(id)) return ev;
   const nm = name || formOf(m).name;   // 진화 장면 전이면 진화 전 이름으로
   if (slot == null || slot < 0 || slot >= m.moves.length) { ev.push({ t: 'msg', text: `${josa(nm, '은', '는')} ${josa(MV(id).name, '을', '를')} 배우지 않았다.` }); return ev; }
-  const old = m.moves[slot]; m.moves[slot] = id;
+  const old = m.moves[slot]; m.moves[slot] = id; forget(m, old);
   ev.push({ t: 'msg', text: `${josa(nm, '은', '는')} ${josa(MV(old).name, '을', '를')} 잊고 ${josa(MV(id).name, '을', '를')} 배웠다!` });
   return ev;
 }
@@ -1105,6 +1117,7 @@ function statusMove(run, s, me, foe, mv, ev, opt) {
     case 'sketch': {
       const t = fb.last, slot = me.moves.indexOf(mv.id);
       if (!t || slot < 0 || b.xform || MV(t).hidden || MV(t).grade === 'legend' || !gradeOK(me, t) || me.moves.includes(t)) return fail();
+      if (s === 0) forget(me, mv.id);
       me.moves[slot] = t;
       ev.push({ t: 'learned', side: s, text: `${josa(who, '은', '는')} ${josa(MV(t).name, '을', '를')} 베껴 썼다! (이번 판 동안)` });
       return 'ok';
@@ -1667,7 +1680,7 @@ function onEnemyFaint(run, ev) {
   const base = expValue(e) * (e.level + 4) / 5 * mult * (run.btl && run.btl.dare ? 2 : 1);
   for (const m of run.party) {
     if (m.hp <= 0) continue;
-    let x = base * (m === playerMon(run) ? 1 : BAL.benchShare) * (1 + 0.1 * (run.perks.expboost || 0)) * (fx(run, 'xp') ? 2 : 1) * (m.bp && m.bp.train ? 1.5 : 1);
+    let x = base * (m === playerMon(run) ? 1 : BAL.benchShare + BAL.benchUp * (run.perks.cheer || 0)) * (1 + 0.1 * (run.perks.expboost || 0)) * (fx(run, 'xp') ? 2 : 1) * (m.bp && m.bp.train ? 1.5 : 1);
     if (m.level < e.level) x *= Math.min(2.5, 1 + 0.12 * (e.level - m.level));
     if (m.level > e.level + 4) x = 0;
     else if (m.level > e.level + 2) x *= 0.25;
@@ -1785,6 +1798,7 @@ function itemAvailable(run, id, taken = []) {
   if (it.party && (run.perks[id] || 0) >= it.party) return false;
   if (NEEDS[id] && !run.party.some(NEEDS[id])) return false;
   if (id === 'coin' && run.party.reduce((a, m) => a + (m.held.coin || 0), 0) >= BAL.held.coinMax) return false;
+  if (id === 'recall' && !run.party.some(m => recallMoves(m).length)) return false;
   return true;
 }
 function genRewards(run) {
@@ -1830,6 +1844,7 @@ function wagonCap(run, id) {
   if (id === 'coin') return Math.max(0, BAL.held.coinMax - run.party.reduce((a, m) => a + (m.held.coin || 0), 0));
   if (it.held) return run.party.reduce((a, m) => a + Math.max(0, it.held - (m.held[id] || 0)), 0);
   if (id.startsWith('tm_')) return run.party.filter(m => !noteWhy(m, id.slice(3))).length;
+  if (id === 'recall') return run.party.filter(m => recallMoves(m).length).length;
   if (NEEDS[id]) return it.target ? run.party.filter(NEEDS[id]).length : run.party.some(NEEDS[id]) ? 1 : 0;
   return Infinity;
 }
@@ -1838,12 +1853,12 @@ function wagonLeft(run, id) {
   if (!run.wagon) return 0;
   return Math.max(0, Math.min(BAL.wagonMax - (run.wagon.bought[id] || 0), wagonCap(run, id)));
 }
-function wagonBuy(run, id, idx, slot) {
+function wagonBuy(run, id, idx, slot, pick) {
   if (!run.wagon || !run.wagon.stock.includes(id)) return '지금은 살 수 없어요';
   if (wagonLeft(run, id) <= 0) return (run.wagon.bought[id] || 0) >= BAL.wagonMax ? `한 번에 ${BAL.wagonMax}개까지만 팔아요` : '지금은 더 쓸 데가 없어요';
   const price = wagonPrice(run, id);
   if (run.money < price) return '돈이 모자라요';
-  const r = applyItem(run, id, idx, slot);
+  const r = applyItem(run, id, idx, slot, pick);
   if (typeof r === 'string') return r;   // 못 쓰면 돈도 안 받아요
   run.money -= price; run.wagon.bought[id] = (run.wagon.bought[id] || 0) + 1;
   return r;
@@ -1865,7 +1880,7 @@ function stoneYield(formId, shiny, wave, first) {
   return n;
 }
 // 아이템 적용. 실패하면 사유 문자열 반환
-function applyItem(run, id, idx, slot) {
+function applyItem(run, id, idx, slot, pick) {   // pick: 추억의 일기장으로 고른 기술
   const it = D.ITEMS[id], m = idx != null ? run.party[idx] : null, ev = [];
   if (!it) return '없는 아이템이에요';
   if (id === 'cube5') { run.bag.cube += 5; return ev; }
@@ -1901,14 +1916,16 @@ function applyItem(run, id, idx, slot) {
     for (let i = 0; i < (id === 'candy' ? 1 : 3); i++) gainXp(run, m, BAL.xpNeed(m.level) - m.xp, ev);
     checkEvolutions(run, ev); return ev;
   }
-  if (id.startsWith('tm_')) {   // 기술 노트: slot = 잊을 기술 자리(기술이 4개일 때)
-    const mv = id.slice(3), why = noteWhy(m, mv), nm = formOf(m).name;
-    if (why) return why;
+  if (id.startsWith('tm_') || id === 'recall') {   // 기술 노트 · 추억의 일기장: slot = 잊을 기술 자리(기술이 4개일 때)
+    const mv = id === 'recall' ? pick : id.slice(3), nm = formOf(m).name;
+    if (id === 'recall') { if (!mv || !recallMoves(m).includes(mv)) return '다시 배울 수 없는 기술이에요'; }
+    else { const why = noteWhy(m, mv); if (why) return why; }
     if (m.moves.length >= 4) {
       if (slot == null || slot < 0 || slot >= m.moves.length) return '잊을 기술을 골라야 해요';
-      const old = m.moves[slot]; m.moves[slot] = mv;
-      ev.push({ t: 'learned', side: 0, text: `${josa(nm, '은', '는')} ${josa(MV(old).name, '을', '를')} 잊고 ${josa(MV(mv).name, '을', '를')} 배웠다!` });
-    } else { m.moves.push(mv); ev.push({ t: 'learned', side: 0, text: `${josa(nm, '은', '는')} ${josa(MV(mv).name, '을', '를')} 배웠다!` }); }
+      const old = m.moves[slot]; m.moves[slot] = mv; forget(m, old);
+      ev.push({ t: 'learned', side: 0, text: `${josa(nm, '은', '는')} ${josa(MV(old).name, '을', '를')} 잊고 ${josa(MV(mv).name, '을', '를')} ${id === 'recall' ? '다시 ' : ''}배웠다!` });
+    } else { m.moves.push(mv); ev.push({ t: 'learned', side: 0, text: `${josa(nm, '은', '는')} ${josa(MV(mv).name, '을', '를')} ${id === 'recall' ? '다시 ' : ''}배웠다!` }); }
+    if (m.past) m.past = m.past.filter(x => x !== mv);
     return ev;
   }
   return ev;
@@ -1966,6 +1983,6 @@ function unpackRun(str) {
 
 const ENGINE = { BAL, packRun, unpackRun, mulberry32, newMon, maxHp, stat, formOf, learnset, pickMoves, nextForm, newRun, startWave, act, addCaught,
   genRewards, applyItem, shopPrice, rewardCount, tierOdds, effMult, rollDie, buildDie, curBiome, biomeOptions, pickBiome, isTransition, waveKind, alive, enemyMon, playerMon, checkEvolutions, typeMult: D.typeMult,
-  movesOf, moveBlock, usableList, forcedMove, canSwitch, aiChoice, botAction, chooseLearn, setControl, gradeOK, typesOf, speedOf, effectsOf, estDamage, learnMove, moveKind, harmOf, josa, ro,
+  movesOf, moveBlock, usableList, forcedMove, canSwitch, aiChoice, botAction, chooseLearn, setControl, gradeOK, typesOf, speedOf, effectsOf, estDamage, learnMove, recallMoves, moveKind, harmOf, josa, ro,
   nextCatch, noteWhy, noteCompat, noteCands, wagonPrice, wagonLeft, wagonCap, wagonBuy, openChest, stoneYield, CHEST_NAMES };
 if (typeof module !== 'undefined') module.exports = ENGINE;

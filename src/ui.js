@@ -799,9 +799,10 @@ async function wagonPick(id) {
   if (left <= 0) return toast((run.wagon.bought[id] || 0) >= E.BAL.wagonMax ? `이번엔 ${E.BAL.wagonMax}개까지만 팔아요` : '지금은 쓸 데가 없어요', true);
   if (run.money < pr) return toast(`돈이 모자라요 (${pr - run.money}원 부족)`, true);
   let idx = null, slot = null;
-  if (id.startsWith('tm_')) { const sel = await chooseNote(id); if (!sel) return openWagon(true); idx = sel.idx; slot = sel.slot; }
+  let pick = null;
+  if (id.startsWith('tm_') || id === 'recall') { const sel = id === 'recall' ? await chooseRecall() : await chooseNote(id); if (!sel) return openWagon(true); idx = sel.idx; slot = sel.slot; pick = sel.pick; }
   else if (it.target) { idx = await wagonTarget(id); if (idx == null) return openWagon(true); }
-  const r = E.wagonBuy(run, id, idx, slot);
+  const r = E.wagonBuy(run, id, idx, slot, pick);
   if (typeof r === 'string') { toast(r, true); return openWagon(true); }
   SFX.play('coin'); renderHud(); toast(`${it.name} 샀어요! · ${pickLine(PIG_BUY)}`);
   const tk = r.find(e => e.t === 'ticket'); if (tk) { meta.tickets['t' + tk.n]++; saveMeta(); }
@@ -1107,11 +1108,42 @@ function chooseNote(id) {
     who();
   });
 }
+// 추억의 일기장: 누구 → 다시 배울 기술 → (기술이 4개면) 잊을 기술. 취소하면 null
+function chooseRecall() {
+  return new Promise(res => {
+    const who = () => {
+      openSheet(`<h3>${icon('recall')}누가 기술을 떠올릴까?</h3><p>${esc(ITEMS.recall.desc)}</p>${run.party.map((m, i) => {
+        const n = E.recallMoves(m).length, f = E.formOf(m);
+        return `<button class="pb pm nt ${n ? '' : 'dim'}" data-i="${i}"><div class="sp"><img class="pix" alt="" src="${spriteURL(f.id, false, m.shiny)}"></div><div><div class="nm"><span>${esc(f.name)} ${n ? `<small class="ok">${n}개 떠올릴 수 있어요</small>` : '<small class="nok">떠올릴 기술 없음</small>'}</span><span>Lv${m.level}</span></div><div class="ml">${m.moves.map(id => `<b style="color:${MOVE_GRADES[MOVES[id].grade].color}">${esc(MOVES[id].name)}</b>`).join(' · ')}</div></div></button>`;
+      }).join('')}<button class="pb dk nt" id="pBack" style="width:100%">돌아가기</button>`, true);
+      $('pBack').onclick = () => { SFX.play('back'); res(null); };
+      $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = () => {
+        const i = +b.dataset.i, m = run.party[i], list = E.recallMoves(m);
+        if (!list.length) return toast('떠올릴 기술이 없어요', true);
+        SFX.play('select'); pickMove(i, m, list);
+      });
+    };
+    const pickMove = (i, m, list) => {
+      const past = m.past || [];
+      openSheet(`<h3>${esc(josa(E.formOf(m).name, '이', '가'))} 다시 배울 기술</h3>${list.map(id => `<button class="pb nt lm" data-rc="${id}">${past.includes(id) ? '<div class="ist">예전에 잊은 기술</div>' : ''}${moveCard(id)}</button>`).join('')}<button class="pb dk nt" id="pBack" style="width:100%">다른 동료 고르기</button>`, true);
+      $('pBack').onclick = () => { SFX.play('back'); who(); };
+      $('sheet').querySelectorAll('[data-rc]').forEach(x => x.onclick = () => {
+        const mv = x.dataset.rc;
+        if (m.moves.length < 4) return res({ idx: i, slot: null, pick: mv });
+        SFX.play('select');
+        openSheet(`<h3>${esc(josa(E.formOf(m).name, '이', '가'))} 잊을 기술을 골라요</h3><div class="ist">다시 배울 기술</div>${moveCard(mv)}<div class="ist">지금 기술</div>${m.moves.map((y, k) => `<button class="pb nt lm" data-l="${k}">${moveCard(y)}</button>`).join('')}<button class="pb dk nt" id="pBack" style="width:100%">다른 기술 고르기</button>`, true);
+        $('pBack').onclick = () => { SFX.play('back'); pickMove(i, m, list); };
+        $('sheet').querySelectorAll('[data-l]').forEach(y => y.onclick = () => res({ idx: i, slot: +y.dataset.l, pick: mv }));
+      });
+    };
+    who();
+  });
+}
 async function takeReward(id) {
-  if (id.startsWith('tm_')) {
-    const sel = await chooseNote(id);
+  if (id.startsWith('tm_') || id === 'recall') {
+    const sel = id === 'recall' ? await chooseRecall() : await chooseNote(id);
     if (!sel) return showRewards(false);
-    const r = E.applyItem(run, id, sel.idx, sel.slot);
+    const r = E.applyItem(run, id, sel.idx, sel.slot, sel.pick);
     if (typeof r === 'string') { toast(r, true); return showRewards(false); }
     closeSheet(); SFX.play('buff'); fxLearnNote(); for (const e of r) { await say(e.text); await wait(400); }
     renderCard(0); renderMoves(); return nextWave();

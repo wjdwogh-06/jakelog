@@ -251,6 +251,8 @@ const ITEMS = {
   echo:     { name: '메아리 장갑',    tier: 1, target: true, held: 2, mine: 1, desc: '지닌 도구: 공격 후 25% 확률로 절반 위력 추가타 (최대 2중첩)' },
   clover:   { name: '행운의 네잎클로버', tier: 1, target: false, party: 5, desc: '보상에서 레전더리가 나올 확률 +0.2%p (최대 5중첩)' },
   coupon:   { name: '할인 쿠폰',      tier: 1, target: false, party: 2, mine: 1, desc: '파티 효과: 상점·리롤 가격 20% 할인 (최대 2중첩)' },
+  recall:   { name: '추억의 일기장',  tier: 1, target: true,  desc: '동료 한 명이 예전에 잊었거나 지금 레벨까지 배울 수 있던 기술 하나를 골라 다시 배운다' },
+  cheer:    { name: '응원 깃발',      tier: 1, target: false, party: 3, desc: '파티 효과: 싸우지 않은 동료가 받는 경험치 +15%p (기본 50%, 최대 3중첩)' },
   ticket5:  { name: '뽑기 5회권',     tier: 1, target: false, desc: '타이틀의 뽑기에서 5번 뽑는다 (바로 보관함에 저장)' },
   bshield:  { name: '용사의 방패',    tier: 1, target: true, held: 3, desc: '지닌 도구: 보스에게 받는 피해 5% 감소 (최대 3중첩)' },
   // ----- 레전더리 -----

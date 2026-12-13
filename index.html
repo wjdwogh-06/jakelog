@@ -1055,6 +1055,8 @@ const ITEMS = {
   echo:     { name: '메아리 장갑',    tier: 1, target: true, held: 2, mine: 1, desc: '지닌 도구: 공격 후 25% 확률로 절반 위력 추가타 (최대 2중첩)' },
   clover:   { name: '행운의 네잎클로버', tier: 1, target: false, party: 5, desc: '보상에서 레전더리가 나올 확률 +0.2%p (최대 5중첩)' },
   coupon:   { name: '할인 쿠폰',      tier: 1, target: false, party: 2, mine: 1, desc: '파티 효과: 상점·리롤 가격 20% 할인 (최대 2중첩)' },
+  recall:   { name: '추억의 일기장',  tier: 1, target: true,  desc: '동료 한 명이 예전에 잊었거나 지금 레벨까지 배울 수 있던 기술 하나를 골라 다시 배운다' },
+  cheer:    { name: '응원 깃발',      tier: 1, target: false, party: 3, desc: '파티 효과: 싸우지 않은 동료가 받는 경험치 +15%p (기본 50%, 최대 3중첩)' },
   ticket5:  { name: '뽑기 5회권',     tier: 1, target: false, desc: '타이틀의 뽑기에서 5번 뽑는다 (바로 보관함에 저장)' },
   bshield:  { name: '용사의 방패',    tier: 1, target: true, held: 3, desc: '지닌 도구: 보스에게 받는 피해 5% 감소 (최대 3중첩)' },
   // ----- 레전더리 -----
@@ -1135,7 +1137,7 @@ const BAL = {
   bossHp: w => Math.min(2.6, 1.3 + w / 60), finalHp: 2.6, endlessBossHp: w => 2.6 + (w - 200) / 100,
   xpNeed: L => 6 * L + 6,
   stageExp: [40, 65, 90], singleExp: 75, legendExp: 110,
-  benchShare: 0.5,
+  benchShare: 0.5, benchUp: 0.15,   // 싸우지 않은 동료 경험치 비율 · 응원 깃발 1개당 +15%p
   money: w => 15 + w * 3,
   rerollCost: (w, n) => (10 + 2 * w) * (1 + n),
   interestCap: w => 60 + w * 12,
@@ -1326,17 +1328,29 @@ function learnMove(run, mon, id, ev) {
   let wi = 0;
   mon.moves.forEach((x, i) => { if (moveValue(mon, x) < moveValue(mon, mon.moves[wi])) wi = i; });
   if (moveValue(mon, mon.moves[wi]) >= moveValue(mon, id)) return false;
-  const old = mon.moves[wi]; mon.moves[wi] = id;
+  const old = mon.moves[wi]; mon.moves[wi] = id; forget(mon, old);
   if (ev) ev.push({ t: 'msg', text: `${josa(nm, '은', '는')} ${josa(MV(old).name, '을', '를')} 잊고 ${josa(MV(id).name, '을', '를')} 배웠다!` });
   return old;
 }
 // 화면에서 고른 결과: slot = 잊을 칸 (-1 이면 안 배움)
+// 잊은 기술 기록: 추억의 일기장으로 다시 배워요 (최근 24개까지)
+function forget(m, id) {
+  if (!id) return;
+  m.past = (m.past || []).filter(x => x !== id); m.past.push(id);
+  if (m.past.length > 24) m.past.shift();
+}
+// 다시 배울 수 있는 기술: 예전에 잊은 기술 + 지금 레벨까지 원래 배우는 기술 (지금 아는 것·등급 레벨 제한 빼고)
+function recallMoves(m) {
+  const ls = learnset(formOf(m)).filter(([lv]) => lv <= m.level).map(([, id]) => id);
+  const all = [...(m.past || []).slice().reverse(), ...ls];
+  return all.filter((id, i) => all.indexOf(id) === i && MV(id) && !MV(id).hidden && !m.moves.includes(id) && gradeOK(m, id));
+}
 function chooseLearn(run, uid, id, slot, name) {
   const m = run.party.find(x => x.uid === uid), ev = [];
   if (!m || m.moves.includes(id)) return ev;
   const nm = name || formOf(m).name;   // 진화 장면 전이면 진화 전 이름으로
   if (slot == null || slot < 0 || slot >= m.moves.length) { ev.push({ t: 'msg', text: `${josa(nm, '은', '는')} ${josa(MV(id).name, '을', '를')} 배우지 않았다.` }); return ev; }
-  const old = m.moves[slot]; m.moves[slot] = id;
+  const old = m.moves[slot]; m.moves[slot] = id; forget(m, old);
   ev.push({ t: 'msg', text: `${josa(nm, '은', '는')} ${josa(MV(old).name, '을', '를')} 잊고 ${josa(MV(id).name, '을', '를')} 배웠다!` });
   return ev;
 }
@@ -2231,6 +2245,7 @@ function statusMove(run, s, me, foe, mv, ev, opt) {
     case 'sketch': {
       const t = fb.last, slot = me.moves.indexOf(mv.id);
       if (!t || slot < 0 || b.xform || MV(t).hidden || MV(t).grade === 'legend' || !gradeOK(me, t) || me.moves.includes(t)) return fail();
+      if (s === 0) forget(me, mv.id);
       me.moves[slot] = t;
       ev.push({ t: 'learned', side: s, text: `${josa(who, '은', '는')} ${josa(MV(t).name, '을', '를')} 베껴 썼다! (이번 판 동안)` });
       return 'ok';
@@ -2793,7 +2808,7 @@ function onEnemyFaint(run, ev) {
   const base = expValue(e) * (e.level + 4) / 5 * mult * (run.btl && run.btl.dare ? 2 : 1);
   for (const m of run.party) {
     if (m.hp <= 0) continue;
-    let x = base * (m === playerMon(run) ? 1 : BAL.benchShare) * (1 + 0.1 * (run.perks.expboost || 0)) * (fx(run, 'xp') ? 2 : 1) * (m.bp && m.bp.train ? 1.5 : 1);
+    let x = base * (m === playerMon(run) ? 1 : BAL.benchShare + BAL.benchUp * (run.perks.cheer || 0)) * (1 + 0.1 * (run.perks.expboost || 0)) * (fx(run, 'xp') ? 2 : 1) * (m.bp && m.bp.train ? 1.5 : 1);
     if (m.level < e.level) x *= Math.min(2.5, 1 + 0.12 * (e.level - m.level));
     if (m.level > e.level + 4) x = 0;
     else if (m.level > e.level + 2) x *= 0.25;
@@ -2911,6 +2926,7 @@ function itemAvailable(run, id, taken = []) {
   if (it.party && (run.perks[id] || 0) >= it.party) return false;
   if (NEEDS[id] && !run.party.some(NEEDS[id])) return false;
   if (id === 'coin' && run.party.reduce((a, m) => a + (m.held.coin || 0), 0) >= BAL.held.coinMax) return false;
+  if (id === 'recall' && !run.party.some(m => recallMoves(m).length)) return false;
   return true;
 }
 function genRewards(run) {
@@ -2956,6 +2972,7 @@ function wagonCap(run, id) {
   if (id === 'coin') return Math.max(0, BAL.held.coinMax - run.party.reduce((a, m) => a + (m.held.coin || 0), 0));
   if (it.held) return run.party.reduce((a, m) => a + Math.max(0, it.held - (m.held[id] || 0)), 0);
   if (id.startsWith('tm_')) return run.party.filter(m => !noteWhy(m, id.slice(3))).length;
+  if (id === 'recall') return run.party.filter(m => recallMoves(m).length).length;
   if (NEEDS[id]) return it.target ? run.party.filter(NEEDS[id]).length : run.party.some(NEEDS[id]) ? 1 : 0;
   return Infinity;
 }
@@ -2964,12 +2981,12 @@ function wagonLeft(run, id) {
   if (!run.wagon) return 0;
   return Math.max(0, Math.min(BAL.wagonMax - (run.wagon.bought[id] || 0), wagonCap(run, id)));
 }
-function wagonBuy(run, id, idx, slot) {
+function wagonBuy(run, id, idx, slot, pick) {
   if (!run.wagon || !run.wagon.stock.includes(id)) return '지금은 살 수 없어요';
   if (wagonLeft(run, id) <= 0) return (run.wagon.bought[id] || 0) >= BAL.wagonMax ? `한 번에 ${BAL.wagonMax}개까지만 팔아요` : '지금은 더 쓸 데가 없어요';
   const price = wagonPrice(run, id);
   if (run.money < price) return '돈이 모자라요';
-  const r = applyItem(run, id, idx, slot);
+  const r = applyItem(run, id, idx, slot, pick);
   if (typeof r === 'string') return r;   // 못 쓰면 돈도 안 받아요
   run.money -= price; run.wagon.bought[id] = (run.wagon.bought[id] || 0) + 1;
   return r;
@@ -2991,7 +3008,7 @@ function stoneYield(formId, shiny, wave, first) {
   return n;
 }
 // 아이템 적용. 실패하면 사유 문자열 반환
-function applyItem(run, id, idx, slot) {
+function applyItem(run, id, idx, slot, pick) {   // pick: 추억의 일기장으로 고른 기술
   const it = D.ITEMS[id], m = idx != null ? run.party[idx] : null, ev = [];
   if (!it) return '없는 아이템이에요';
   if (id === 'cube5') { run.bag.cube += 5; return ev; }
@@ -3027,14 +3044,16 @@ function applyItem(run, id, idx, slot) {
     for (let i = 0; i < (id === 'candy' ? 1 : 3); i++) gainXp(run, m, BAL.xpNeed(m.level) - m.xp, ev);
     checkEvolutions(run, ev); return ev;
   }
-  if (id.startsWith('tm_')) {   // 기술 노트: slot = 잊을 기술 자리(기술이 4개일 때)
-    const mv = id.slice(3), why = noteWhy(m, mv), nm = formOf(m).name;
-    if (why) return why;
+  if (id.startsWith('tm_') || id === 'recall') {   // 기술 노트 · 추억의 일기장: slot = 잊을 기술 자리(기술이 4개일 때)
+    const mv = id === 'recall' ? pick : id.slice(3), nm = formOf(m).name;
+    if (id === 'recall') { if (!mv || !recallMoves(m).includes(mv)) return '다시 배울 수 없는 기술이에요'; }
+    else { const why = noteWhy(m, mv); if (why) return why; }
     if (m.moves.length >= 4) {
       if (slot == null || slot < 0 || slot >= m.moves.length) return '잊을 기술을 골라야 해요';
-      const old = m.moves[slot]; m.moves[slot] = mv;
-      ev.push({ t: 'learned', side: 0, text: `${josa(nm, '은', '는')} ${josa(MV(old).name, '을', '를')} 잊고 ${josa(MV(mv).name, '을', '를')} 배웠다!` });
-    } else { m.moves.push(mv); ev.push({ t: 'learned', side: 0, text: `${josa(nm, '은', '는')} ${josa(MV(mv).name, '을', '를')} 배웠다!` }); }
+      const old = m.moves[slot]; m.moves[slot] = mv; forget(m, old);
+      ev.push({ t: 'learned', side: 0, text: `${josa(nm, '은', '는')} ${josa(MV(old).name, '을', '를')} 잊고 ${josa(MV(mv).name, '을', '를')} ${id === 'recall' ? '다시 ' : ''}배웠다!` });
+    } else { m.moves.push(mv); ev.push({ t: 'learned', side: 0, text: `${josa(nm, '은', '는')} ${josa(MV(mv).name, '을', '를')} ${id === 'recall' ? '다시 ' : ''}배웠다!` }); }
+    if (m.past) m.past = m.past.filter(x => x !== mv);
     return ev;
   }
   return ev;
@@ -3092,7 +3111,7 @@ function unpackRun(str) {
 
 const ENGINE = { BAL, packRun, unpackRun, mulberry32, newMon, maxHp, stat, formOf, learnset, pickMoves, nextForm, newRun, startWave, act, addCaught,
   genRewards, applyItem, shopPrice, rewardCount, tierOdds, effMult, rollDie, buildDie, curBiome, biomeOptions, pickBiome, isTransition, waveKind, alive, enemyMon, playerMon, checkEvolutions, typeMult: D.typeMult,
-  movesOf, moveBlock, usableList, forcedMove, canSwitch, aiChoice, botAction, chooseLearn, setControl, gradeOK, typesOf, speedOf, effectsOf, estDamage, learnMove, moveKind, harmOf, josa, ro,
+  movesOf, moveBlock, usableList, forcedMove, canSwitch, aiChoice, botAction, chooseLearn, setControl, gradeOK, typesOf, speedOf, effectsOf, estDamage, learnMove, recallMoves, moveKind, harmOf, josa, ro,
   nextCatch, noteWhy, noteCompat, noteCands, wagonPrice, wagonLeft, wagonCap, wagonBuy, openChest, stoneYield, CHEST_NAMES };
 
 const PC_ART = {"pal": {"k": "#26232e", "c": "#e9dcb5", "C": "#c4b285", "D": "#9c8a60", "w": "#fff7de", "s": "#2c5953", "S": "#3f7a70", "g": "#8fd6c4", "e": "#0f2624", "b": "#9a6431", "B": "#68411d", "r": "#e0544c", "G": "#62d68f", "t": "#5fe0cc", "L": "#3a3944", "l": "#5d5c6a", "y": "#ffe45c", "Y": "#fff6b0", "a": "#8d8e9c", "m": "#b3b8c4", "M": "#6f7484"}, "sprites": {"pc1": [["................................", "................................", "................................", "................................", "................................", "................................", "................................", "....y......................y....", ".....y....................y.....", "...y........................y...", "......kkkkkkkkkkkkkkkkkkkk......", ".....kbbkwwwwwwwwwwwwwCkbbk.....", "....kbbBkckkkkkkkkkkkkCkBbbk....", "...kbBbBkckggsssssssskCkBbBbk...", "...kbbbBkckgesssssseskCkBbbbk...", "...kbbbBkckssessssesskCkBbbbk...", "...kbbbBkckseesssseeskCkBbbbk...", "....kbbbkcksssssssssskCkbbbk....", "....kbbkkcksssssssssskCkkbbk....", ".....kk.kckSSSeeeeSSSkCk.kk.....", "........kckSSSSSSSSSSkCk........", "........kckkkkkkkkkkkkCk........", ".......kkccccccccwwwwwCk........", "......kLkcttcrccckkkkkCk........", "....kkLkkCCCCCCCCCCCCCCk........", "kkkkLLk.kkkkkkkkkkkkkkkk........", "ammLkk....kLlk....kLlk..........", "kmmk......kLLk....kLLk..........", "ammk......kLLk....kLLk..........", "kkk......kLLLLk..kLLLLk.........", "..........kkkk....kkkk..........", "................................"], ["................................", "................................", "................................", "................................", "................................", "................................", "...Y.......................Y....", "....Y.......................Y...", "................................", ".....y....................Y.....", "......kkkkkkkkkkkkkkkkkkkk......", ".....kbbkwwwwwwwwwwwwwCkbbk.....", "....kbbBkckkkkkkkkkkkkCkBbbk....", "...kbBbBkckggsssssssskCkBbBbk...", "...kbbbBkckgssssssssskCkBbbbk...", "...kbbbBkcksesssssseskCkBbbbk...", "...kbbbBkckssessssesskCkBbbbk...", "....kbbbkckseesssseeskCkbbbk....", "....kbbkkcksssssssssskCkkbbk....", ".....kk.kckSSSeeeeSSSkCk.kk.....", "........kckSSSSSSSSSSkCk........", "........kckkkkkkkkkkkkCk........", ".......kkccccccccwwwwwCk........", "......kLkcttcrccckkkkkCk........", "....kkLkkCCCCCCCCCCCCCCk........", "kkkkLLk.kkkkkkkkkkkkkkkk........", "ammLkk....kLlk....kLlk..........", "kmmk......kLLk....kLLk..........", "ammk......kLLk....kLLk..........", "kkk......kLLLLk..kLLLLk.........", "..........kkkk....kkkk..........", "................................"]], "pc2": [[".......kmmk..........kmmk.......", ".......kmmk..........kmmk.......", "........kkak........kakk........", "..........kakkkkkkkkak..........", "...........kaMmmmmMak...........", "............kMMMMMMk............", "......kkkkkkkkkkkkkkkkkkkk......", ".....kkwwwwwwwwwwwwwwwwwCk......", "....kDkckkkkkkkkkkkkkkkcCk......", "...kDDkckgggsssssssssskcCk......", "..kDDDkckgsssssssssssskcCk......", "..kDttkckssssssssssssskcCk......", "..kDDtkcksssesssssessskcCk......", "..kDDtkcksssesssssessskcCkk.....", "..kDDtkckssssssssssssskcCkLk....", "..kDtLkckssssseeessssskcCkLk....", "..kDLDkckSSSSSSSSSSSSSkcCkkLk...", "..kDLDkckSSSSSSSSSSSSSkcCkkLk...", "..kLttkckkkkkkkkkkkkkkkcCkkLk...", "..kLDDkccccccccccwwwwwwcCkkLk...", "..kLDDkccttcrcccckkkkkkcCkkLk...", "..kLDDkCCCCCCCCCCCCCCCCCCkkLk...", "..kLkkkkkkkkkkkkkkkkkkkkkkkLk...", "..kLk....kLlk......kLlk...kLk...", "..kLk....kLLk......kLLk..kLLLk..", ".kmmmk...kLLk......kLLk..kLLLk..", "ykmmmk...kLLk......kLLk...kkk...", ".kakak...kLLk......kLLk.........", ".yk.ky...kLLk......kLLk.........", "........kLLLLk....kLLLLk........", ".........kkkk......kkkk.........", "................................"], ["........kk............kk........", ".......kmmk..........kmmk.......", ".......kmmak........kammk.......", "........kkkakkkkkkkkakkk........", "...........kaMmmmmMak...........", "............kMMMMMMk............", "......kkkkkkkkkkkkkkkkkkkk......", ".....kkwwwwwwwwwwwwwwwwwCk......", "....kDkckkkkkkkkkkkkkkkcCk......", "...kDDkckgggsssssssssskcCk......", "..kDDDkckgsssssssssssskcCk......", "..kDttkckssssssssssssskcCk......", "..kDDtkckssssssssssssskcCk......", "..kDDtkcksseeessseeesskcCkk.....", "..kDDtkckssssssssssssskcCkLk....", "..kDtLkckssssseeessssskcCkLk....", "..kDLDkckSSSSSSSSSSSSSkcCkkLk...", "..kDLDkckSSSSSSSSSSSSSkcCkkLk...", "..kLttkckkkkkkkkkkkkkkkcCkkLk...", "..kLDDkccccccccccwwwwwwcCkkLk...", "..kLDDkccttcrcccckkkkkkcCkkLk...", "..kLDDkCCCCCCCCCCCCCCCCCCkkLk...", "..kLkkkkkkkkkkkkkkkkkkkkkkkLk...", "..kLk....kLlk......kLlk...kLk...", "..kLk....kLLk......kLLk..kLLLk..", ".ymmmk...kLLk......kLLk..kLLLk..", ".kmmmk...kLLk......kLLk...kkk...", ".kakaky..kLLk......kLLk.........", "..k.k....kLLk......kLLk.........", "y....y..kLLLLk....kLLLLk........", ".........kkkk......kkkk.........", "................................"]], "pc3": [["......kmmY...Y...Y...Ykmmk......", "......kmmk.y...y...y..kmmk......", ".......kkak..........kakk.......", "........kak..........kak........", "........kkkkkkkkkkkkkkkk........", "........kwwwwwkkkkkkkkwk........", "........kcccccktststskck........", "........kcGcrcksssssskck........", "........kccccckkkkkkkkck........", "........kkkkkkkkkkkkkkkk........", "......kkkkkkkkkkkkkkkkkkkk......", "kkkkkkkwwwwwwwwwwwwwwwwwCkkkkkkk", "kwwwwkkcckkkkkkkkkkkkkkcCkkwwwwk", "kkkkkkkcckggsssssssssskcCkkkkkkk", "kkgskkkcckgsessssssesskcCkkkgskk", "kksskkkccksseesssseesskcCkkksskk", "kkkkkkkccksssssssssssskcCkkkkkkk", "ktcGckkccksssseeeesssskcCkktcGck", "kkkkkMkcckSSSSSSSSSSSSkcCkMkkkkk", "....kMkcckkkkkkkkkkkkkkcCkMk....", "...kMkkcttccccccccccccccCkkMk...", "..kmmkkkkkkkkkkkkkkkkkkkkkkmmk..", "..kmmk..kckckckccwwwwwck..kmmk..", "..kmmk..kckckckcckkkkkck..kmmk..", ".kmmmmk.kCkCkCkCCCCCCCCk.kmmmmk.", ".kmmmmkkLkkkkkkkkkkkkkkk.kmmmmk.", "..kkkkkLk.kMMk....kMMk....kkkk..", "...kkkLk..kmMk....kMmk..........", "..kmmLk...kMMk....kMMk..........", "..kmmk...kkMMk....kMMkk.........", "...kk...kMMMMMk..kMMMMMk........", ".........kkkkk....kkkkk........."], ["......kmmk..y...y...y.kmmk......", "......kmmkY...Y...Y...Ymmk......", ".......kkak..........kakk.......", "........kak..........kak........", "........kkkkkkkkkkkkkkkk........", "........kwwwwwkkkkkkkkwk........", "........kcccccktssstskck........", "........kcGcGcksstssskck........", "........kccccckkkkkkkkck........", "........kkkkkkkkkkkkkkkk........", "......kkkkkkkkkkkkkkkkkkkk......", "kkkkkkkwwwwwwwwwwwwwwwwwCkkkkkkk", "kwwwwkkcckkkkkkkkkkkkkkcCkkwwwwk", "kkkkkkkcckggsssssssssskcCkkkkkkk", "kkgskkkcckgsessssssesskcCkkkgskk", "kksskkkccksseesssseesskcCkkksskk", "kkkkkkkccksssssssssssskcCkkkkkkk", "ktcrckkccksssseeeesssskcCkktcrck", "kkkkkMkcckSSSSSSSSSSSSkcCkMkkkkk", "....kMkcckkkkkkkkkkkkkkcCkMk....", "...kMkkcttccccccccccccccCkkMk...", "..kmmkkkkkkkkkkkkkkkkkkkkkkmmk..", "..kmmk..kckckckccwwwwwck..kmmk..", "..kmmk..kckckckcckkkkkck..kmmk..", ".kmmmmk.kCkCkCkCCCCCCCCk.kmmmmk.", ".kmmmmkkLkkkkkkkkkkkkkkk.kmmmmk.", "..kkkkkLk.kMMk....kMMk....kkkk..", "...kkkLk..kmMk....kMmk..........", "..kmmLk...kMMk....kMMk..........", "..kmmk...kkMMk....kMMkk.........", "...kk...kMMMMMk..kMMMMMk........", ".........kkkkk....kkkkk........."]]}};
@@ -3128,6 +3147,7 @@ const ICON_SHAPES = {
   lunch:  ['...kkkk...', '...k..k...', 'kkkkkkkkkk', 'kbwbwbwbwk', 'kwbwbwbwbk', 'kkkkkkkkkk', 'kaaaaaaaak', 'kaaaaaaack', 'kcccccccck', 'kkkkkkkkkk'],
   hshield:['.kkkkkkkk.', 'kwbbyybbck', 'kbaayyaack', 'kayyyyyyck', 'kayyyyyyck', 'kaaayyaack', '.kaayyack.', '.kaayyack.', '..kaacck..', '...kkkk...'],
   knuck:  ['..........', 'kkkkkkkkkk', 'kbbkbbkbbk', 'kb.kb.kb.k', 'kaakaakaak', 'kbaaaaaack', '.kaaaaack.', '..kaaack..', '..kkkkkk..', '..........'],
+  flag:   ['kk........', 'kmkkkkkkk.', 'kmabaaaaak', 'kmaawwaaak', 'kmawwwwaak', 'kmaawwaack', 'kmkkkkkkkk', 'kmk.......', 'kmk.......', 'kkk.......'],
   arrow:  ['....kk....', '...kbak...', '..kbaaak..', '.kbaaaaak.', 'kkkkaakkkk', '...kaak...', '...kaak...', '...kaak...', '...kcck...', '...kkkk...'],
   glasses:['..........', '..........', '..........', 'kkkk..kkkk', 'kwakkkkwak', 'kaak..kaak', 'kkkk..kkkk', '..........', '..........', '..........'],
   jar:    ['..kkkkkk..', '..kkyykk..', '.kbaaaaak.', 'kbaaaaaaak', 'kaaaayaaak', 'kaaayyyaak', 'kaaaayaaak', 'kaaaaaaack', '.kaaaacck.', '..kkkkkk..'],
@@ -3173,6 +3193,8 @@ const ICON_PAL = {
   charm:    ['charm',  { r: '#e0544c' }],
   coin:     ['coin',   { a: '#f2c230', b: '#fff0a0', c: '#b58612' }],
   fang:     ['fang',   { r: '#e0544c' }],
+  recall:   ['book',   { a: '#e07aa8', b: '#ffc4dc', c: '#9c3f6a', y: '#f2c230' }],
+  cheer:    ['flag',   { a: '#f2c230', b: '#fff0a0', c: '#b58612', m: '#9a6431', w: '#e0544c' }],
   bshield:  ['hshield',{ a: '#c0392b', b: '#ff7a6a', c: '#7a1f18', y: '#f2c230', w: '#ffffff' }],
   knuckle:  ['knuck',  { a: '#f2c230', b: '#fff0a0', c: '#b58612' }],
   berry:    ['berry',  { a: '#e0344c', b: '#ff8a9a', c: '#8f1f30', g: '#4fae4a' }],
@@ -5481,9 +5503,10 @@ async function wagonPick(id) {
   if (left <= 0) return toast((run.wagon.bought[id] || 0) >= E.BAL.wagonMax ? `이번엔 ${E.BAL.wagonMax}개까지만 팔아요` : '지금은 쓸 데가 없어요', true);
   if (run.money < pr) return toast(`돈이 모자라요 (${pr - run.money}원 부족)`, true);
   let idx = null, slot = null;
-  if (id.startsWith('tm_')) { const sel = await chooseNote(id); if (!sel) return openWagon(true); idx = sel.idx; slot = sel.slot; }
+  let pick = null;
+  if (id.startsWith('tm_') || id === 'recall') { const sel = id === 'recall' ? await chooseRecall() : await chooseNote(id); if (!sel) return openWagon(true); idx = sel.idx; slot = sel.slot; pick = sel.pick; }
   else if (it.target) { idx = await wagonTarget(id); if (idx == null) return openWagon(true); }
-  const r = E.wagonBuy(run, id, idx, slot);
+  const r = E.wagonBuy(run, id, idx, slot, pick);
   if (typeof r === 'string') { toast(r, true); return openWagon(true); }
   SFX.play('coin'); renderHud(); toast(`${it.name} 샀어요! · ${pickLine(PIG_BUY)}`);
   const tk = r.find(e => e.t === 'ticket'); if (tk) { meta.tickets['t' + tk.n]++; saveMeta(); }
@@ -5789,11 +5812,42 @@ function chooseNote(id) {
     who();
   });
 }
+// 추억의 일기장: 누구 → 다시 배울 기술 → (기술이 4개면) 잊을 기술. 취소하면 null
+function chooseRecall() {
+  return new Promise(res => {
+    const who = () => {
+      openSheet(`<h3>${icon('recall')}누가 기술을 떠올릴까?</h3><p>${esc(ITEMS.recall.desc)}</p>${run.party.map((m, i) => {
+        const n = E.recallMoves(m).length, f = E.formOf(m);
+        return `<button class="pb pm nt ${n ? '' : 'dim'}" data-i="${i}"><div class="sp"><img class="pix" alt="" src="${spriteURL(f.id, false, m.shiny)}"></div><div><div class="nm"><span>${esc(f.name)} ${n ? `<small class="ok">${n}개 떠올릴 수 있어요</small>` : '<small class="nok">떠올릴 기술 없음</small>'}</span><span>Lv${m.level}</span></div><div class="ml">${m.moves.map(id => `<b style="color:${MOVE_GRADES[MOVES[id].grade].color}">${esc(MOVES[id].name)}</b>`).join(' · ')}</div></div></button>`;
+      }).join('')}<button class="pb dk nt" id="pBack" style="width:100%">돌아가기</button>`, true);
+      $('pBack').onclick = () => { SFX.play('back'); res(null); };
+      $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = () => {
+        const i = +b.dataset.i, m = run.party[i], list = E.recallMoves(m);
+        if (!list.length) return toast('떠올릴 기술이 없어요', true);
+        SFX.play('select'); pickMove(i, m, list);
+      });
+    };
+    const pickMove = (i, m, list) => {
+      const past = m.past || [];
+      openSheet(`<h3>${esc(josa(E.formOf(m).name, '이', '가'))} 다시 배울 기술</h3>${list.map(id => `<button class="pb nt lm" data-rc="${id}">${past.includes(id) ? '<div class="ist">예전에 잊은 기술</div>' : ''}${moveCard(id)}</button>`).join('')}<button class="pb dk nt" id="pBack" style="width:100%">다른 동료 고르기</button>`, true);
+      $('pBack').onclick = () => { SFX.play('back'); who(); };
+      $('sheet').querySelectorAll('[data-rc]').forEach(x => x.onclick = () => {
+        const mv = x.dataset.rc;
+        if (m.moves.length < 4) return res({ idx: i, slot: null, pick: mv });
+        SFX.play('select');
+        openSheet(`<h3>${esc(josa(E.formOf(m).name, '이', '가'))} 잊을 기술을 골라요</h3><div class="ist">다시 배울 기술</div>${moveCard(mv)}<div class="ist">지금 기술</div>${m.moves.map((y, k) => `<button class="pb nt lm" data-l="${k}">${moveCard(y)}</button>`).join('')}<button class="pb dk nt" id="pBack" style="width:100%">다른 기술 고르기</button>`, true);
+        $('pBack').onclick = () => { SFX.play('back'); pickMove(i, m, list); };
+        $('sheet').querySelectorAll('[data-l]').forEach(y => y.onclick = () => res({ idx: i, slot: +y.dataset.l, pick: mv }));
+      });
+    };
+    who();
+  });
+}
 async function takeReward(id) {
-  if (id.startsWith('tm_')) {
-    const sel = await chooseNote(id);
+  if (id.startsWith('tm_') || id === 'recall') {
+    const sel = id === 'recall' ? await chooseRecall() : await chooseNote(id);
     if (!sel) return showRewards(false);
-    const r = E.applyItem(run, id, sel.idx, sel.slot);
+    const r = E.applyItem(run, id, sel.idx, sel.slot, sel.pick);
     if (typeof r === 'string') { toast(r, true); return showRewards(false); }
     closeSheet(); SFX.play('buff'); fxLearnNote(); for (const e of r) { await say(e.text); await wait(400); }
     renderCard(0); renderMoves(); return nextWave();
