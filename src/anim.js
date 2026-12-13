@@ -483,7 +483,32 @@ function motFx(P, out, list, mk, fi) {
 // fx 좌표는 무대 칸. rot: 통째 회전(rp 없으면 뒤쪽 발끝 기준, 'c' 가운데, 'b' 발밑 가운데)
 const UP = { 2: [0, -1], 3: [0, -1], 4: [0, -1], 5: [0, -1] };
 const DOWN = n => ({ 2: [0, n], 3: [0, n], 4: [0, n], 5: [0, n] });
+// 몸통·머리를 따로 옆으로 밀면 그림이 가로로 잘려 어긋나 보여서, 몸·머리·뒷팔은 늘 같이 움직이고(위아래 2칸까지만 웅크림),
+// 다리는 위아래로만, 물건·떠 있는 캐릭터는 통째로만 움직임. 손·무기·턱처럼 따로 정한 부위만 따로 움직임
 function motionPoses(P, name) {
+  const M = motionPoses0(P, name); if (!M) return M;
+  const r = P.rig, rigid = r.kind === 'object' || r.kind === 'float' || !!r.rigid;
+  const cl = (v, a, b) => Math.max(a, Math.min(b, v | 0));
+  for (const q of M.f) {
+    if (!q.p) continue;
+    const p = q.p, bd = p[2] || p[3] || [0, 0], hd = p[3] || bd, v = rigid ? 0 : cl(bd[1], -2, 2), np = {};
+    const gx = Math.round(((bd[0] || 0) + (hd[0] || 0)) / 2), gy = rigid ? cl(bd[1], -2, 2) : 0;   // 기울이던 만큼은 몸 전체를 옮김
+    if (gx || gy) q.g = [(q.g || [0, 0])[0] + gx, (q.g || [0, 0])[1] + gy];
+    for (const k of Object.keys(p)) {
+      const d = p[k]; if (!d) continue;
+      if (k === '2' || k === '3' || k === '5') continue;
+      if (k === '1') { if (!rigid && d[1]) np[1] = [0, cl(d[1], -1, 1)]; continue; }          // 다리는 위아래 1칸까지만 (더 벌리면 다리에 걸친 것이 떨어져 보임)
+      if (k === '4') continue;                                                     // 팔은 옮기지 않음 (옮기면 어깨에서 끊겨 보임)
+      const Lm = P.limb[k];
+      if (Lm && !(k === 'jaw' || Lm.def.move || (Lm.def.flap && Lm.z === 'back'))) continue;   // 손·발톱·들고 있는 것도 그대로 (턱·날개·move 표시만)
+      np[k] = d;
+    }
+    if (v) { np[2] = [0, v]; np[3] = [0, v]; np[5] = [0, v]; if (!np[4]) np[4] = [0, v]; }
+    q.p = np;
+  }
+  return M;
+}
+function motionPoses0(P, name) {
   const r = P.rig, kind = r.kind || 'biped', B = P.box;
   const G = q => q.g || [0, 0];
   const at = (pt, q, k = 3) => { const g = G(q), d = (q.p || {})[k] || [0, 0]; return [MOT.OX + pt[0] + g[0] + d[0], MOT.OY + pt[1] + g[1] + d[1]]; };
@@ -502,6 +527,11 @@ function motionPoses(P, name) {
   const midY = Math.round(lerp(B[1], B[3], 0.45)), cx = Math.round((B[0] + B[2]) / 2);
   const front = (q, dy = 0) => [MOT.OX + B[0] + G(q)[0] - 4, MOT.OY + midY + G(q)[1] + dy];
   const speed = q => ['speed', MOT.OX + B[2] + G(q)[0] - 6, MOT.OY + B[1] + G(q)[1] + 10, MOT.OX + B[2] + G(q)[0] + 14, MOT.OY + B[3] + G(q)[1] - 8, 5];
+  const edgeAt = pt => {                                   // 그 높이에서 몸의 맨 앞 칸 (입·눈이 얼굴 안쪽이어도 효과는 몸 밖에서 시작)
+    let m = pt[0];
+    for (let y = Math.max(0, pt[1] - 2); y <= Math.min(P.N - 1, pt[1] + 2); y++) for (let x = 0; x < m; x++) if (P.src[y * P.N + x]) { m = x; break; }
+    return [Math.min(pt[0], m), pt[1]];
+  };
   const jawOf = () => { const J = P.limb.jaw; return J && J.n > 2 ? J : null; };
   const jawPose = k => {                                     // 턱 벌리기 (돌리거나 drop 이면 아래로 내림)
     const J = jawOf(); if (!J) return {};
@@ -603,7 +633,7 @@ function motionPoses(P, name) {
       st = 'lunge';
     }
     if (st === 'tongue') {
-      const mo = P.mouth, len = [0, 0, 14, 30, 40, 26, 12, 0, 0];
+      const mo = edgeAt(P.mouth), len = [0, 0, 14, 30, 40, 26, 12, 0, 0];
       const f = [{ p: { 3: [2, 0], 2: [1, 0] } }, { g: [1, 0], p: { 3: [3, -1], 2: [1, 0] } }, { g: [-3, 0], p: { 3: [-2, 0] } }, { g: [-4, 0], p: { 3: [-2, 0] } }, { g: [-4, 0], p: { 3: [-2, 0] } }, { g: [-4, 0], p: { 3: [-1, 0] } }, { g: [-2, 0] }, { g: [-1, 0] }, {}];
       return { ms: 70, hit: 4, f: fxOn(f, (q, i) => { if (!len[i]) return; const c = at(mo, q, 3), fx = [['tongue', c[0], c[1], len[i]]]; if (i === 4) fx.push(['star', c[0] - len[i] - 4, c[1], 4]); return fx; }) };
     }
@@ -621,14 +651,15 @@ function motionPoses(P, name) {
     if (st === 'bolt') {                                     // 주문 손짓: 손·지팡이를 앞으로 내밀며 끝이 번쩍 (날아가는 것 없음. 맞는 효과는 전투 화면이 그림)
       const Lm = partOf(A || 'hand') || partOf('arm');
       const PP = d => (!Lm ? {} : Lm.id === 4 ? { 4: d } : { [Lm.name]: d }), sit = !Lm;
-      const f = [
+      const f0 = [
         { p: { 3: [1, 0], 2: [1, 0], ...PP([2, -1]) } }, { g: [1, 0], p: { 3: [2, 0], 2: [1, 0], ...PP([3, -1]) }, G: 1 },
         { g: [-3, 0], p: { 3: [-1, 0], ...PP([-4, 0]) }, G: 2 }, { g: [-5, 0], p: { 3: [-2, 0], 2: [-1, 0], ...PP([-6, 0]) }, G: 4, bright: 1 },
         { g: [-5, 0], p: { 3: [-2, 0], 2: [-1, 0], ...PP([-6, 0]) }, G: 3 }, { g: [-3, 0], p: PP([-3, 0]) }, { g: [-1, 0] }, {}];
+      const f = sit ? f0.map(q => ({ ...q, g: [Math.max(-1, (q.g || [0, 0])[0]), 0], p: undefined })) : f0;   // 앉아 있으면 제자리에서 손짓만
       return { ms: 70, hit: 3, f: fxOn(f, q => { if (!q.G) return; const c = Lm && (Lm.tip || Lm.front) ? ptOf(Lm, Lm.tip || Lm.front, q) : r.boltFrom ? at(r.boltFrom, q, 2) : front(q, -6), s2 = q.G; delete q.G; return [['spark', c[0], c[1], s2]]; }) };
     }
     if (st === 'spray') {
-      const mo = P.mouth, len = [0, 0, 18, 36, 54, 54, 30, 0, 0];
+      const mo = edgeAt(P.mouth), len = [0, 0, 18, 36, 54, 54, 30, 0, 0];
       const f = [withJaw({ p: { 3: [2, -1] } }, 0.5), withJaw({ g: [1, 0], p: { 3: [3, -2] } }, 1), withJaw({ g: [1, 0], p: { 3: [-1, 1] } }, 1), withJaw({ g: [2, 0], p: { 3: [-1, 1] } }, 1), withJaw({ g: [2, 0], p: { 3: [-1, 1] } }, 1), withJaw({ g: [2, 0], p: { 3: [-1, 1] } }, 1), withJaw({ g: [1, 0] }, 0.5), { g: [1, 0] }, {}];
       return { ms: 70, hit: 4, f: fxOn(f, (q, i) => { if (!len[i]) return; const c = at(mo, q, 3); return [['cone', c[0] - 1, c[1], len[i], 0.22, Math.round(len[i] / 3), 1]]; }) };
     }
@@ -655,7 +686,8 @@ function motionPoses(P, name) {
       return { ms: 70, hit: 3, f: fxOn(f, q => { if (!q.star) return; const c = front(q, -4), s2 = q.star; delete q.star; return [['star', c[0] - 2, c[1], s2]]; }) };
     }
     if (st === 'stomp') {                                    // 제자리에서 들썩였다 쿵 (앉아 있거나 덩치 큰 캐릭터)
-      const f = [{ p: DOWN(2) }, { g: [0, -3], p: { 1: [0, 3] } }, { g: [0, -6], p: { 1: [0, 4] } }, { g: [-2, 0], p: DOWN(3), dust: 1, R: 12 }, { g: [-2, 0], p: DOWN(2), dust: 2, R: 22 }, { g: [-1, 0], p: DOWN(1), dust: 3, R: 30 }, { g: [0, -1] }, {}];
+      const lo = r.seated ? 2 : 1;                           // 앉아 있으면 살짝만 들썩
+      const f = [{ p: DOWN(2) }, { g: [0, -Math.round(3 / lo)], p: { 1: [0, 3] } }, { g: [0, -Math.round(6 / lo)], p: { 1: [0, 4] } }, { g: [-2, 0], p: DOWN(3), dust: 1, R: 12 }, { g: [-2, 0], p: DOWN(2), dust: 2, R: 22 }, { g: [-1, 0], p: DOWN(1), dust: 3, R: 30 }, { g: [0, -1] }, {}];
       return { ms: 70, hit: 3, f: fxOn(f, q => { if (!q.R) return; const s2 = q.R; delete q.R; const y = MOT.OY + B[3] + G(q)[1]; return [['ring', MOT.OX + B[0] + G(q)[0] - 4, y, s2, 150, 210, 1.4], ['ring', MOT.OX + B[0] + G(q)[0] - 4, y, Math.max(4, s2 - 8), 155, 205, 1.2]]; }) };
     }
     if (st === 'charge') {                                   // 몸을 뒤로 모았다가 크게 들이받기 (덩치 큰 최종 단계)
@@ -675,8 +707,8 @@ function motionPoses(P, name) {
     if (st === 'peck') {
       const f = [
         { p: { 3: [2, -1] } }, { p: { 3: [3, -2], 2: [1, 0] } },
-        { g: [-6, 0], p: { 3: [-3, 2], 2: [-1, 0] } }, { g: [-10, 0], p: { 3: [-6, 4], 2: [-2, 1] }, star: 4 },
-        { g: [-10, 0], p: { 3: [-6, 4], 2: [-2, 1] }, star: 2 }, { g: [-8, 0], p: { 3: [-3, 2] } }, { g: [-4, 0], p: { 3: [-1, 1] } }, { g: [-1, 0] }, {}];
+        { g: [-6, 1], p: { 3: [-3, 2], 2: [-1, 0] } }, { g: [-10, 3], p: { 3: [-6, 4], 2: [-2, 1] }, star: 4 },
+        { g: [-10, 3], p: { 3: [-6, 4], 2: [-2, 1] }, star: 2 }, { g: [-8, 1], p: { 3: [-3, 2] } }, { g: [-4, 0], p: { 3: [-1, 1] } }, { g: [-1, 0] }, {}];
       return { ms: 70, hit: 3, f: fxOn(f, q => { if (!q.star) return; const c = at(P.mouth, q, 3), s = q.star; delete q.star; return [['star', c[0] - 5, c[1] + 1, s]]; }) };
     }
     if (st === 'slam') {
@@ -722,7 +754,7 @@ function motionPoses(P, name) {
       st = 'aura';
     }
     if (st === 'roar' || st === 'breath') {
-      const mo = P.mouth, br = st === 'breath';
+      const mo = edgeAt(P.mouth), br = st === 'breath';
       const f = [withJaw({ p: { 3: [2, -1] } }, 0.4), withJaw({ p: { 3: [3, -2] } }, 1), withJaw({ g: [-1, 0], p: { 3: [-1, 0] } }, 1), withJaw({ g: [1, 0], p: { 3: [-1, 0] } }, 1), withJaw({ g: [-1, 0], p: { 3: [-1, 0] } }, 1), withJaw({ g: [1, 0], p: { 3: [-1, 0] } }, 1), withJaw({}, 0.5), {}];
       const rings = [0, 0, [6], [6, 14], [14, 22], [22, 30], [30], 0], blen = [0, 0, 16, 32, 46, 52, 30, 0];
       return { ms: 80, hit: 3, f: fxOn(f, (q, i) => { const c = at(mo, q, 3); if (br) return blen[i] ? [['cone', c[0] - 1, c[1], blen[i], 0.3, Math.round(blen[i] / 2.5), 0]] : null; return rings[i] ? rings[i].map(rad => ['ring', c[0] - 2, c[1], rad, 125, 235, 1.8]) : null; }) };
@@ -741,7 +773,8 @@ function motionPoses(P, name) {
       const ey = r.eye || P.eye, gs = [0, 2, 4, 3, 3, 2, 2, 0], bw = [0, 0, 0, 2, 3, 1, 0, 0];
       const f = [{ p: { 3: [1, 0] } }, { p: { 3: [-1, 0] } }, { p: { 3: [-1, 0] }, bright: 1 }, { p: { 3: [-1, 0] } }, { p: { 3: [-1, 0] } }, { p: { 3: [-1, 0] } }, {}, {}];
       f[f.length - 1] = {};
-      return { ms: 80, hit: 3, f: fxOn(f, (q, i) => { const c = at(ey, q, r.eyePart || 3), fx = []; if (bw[i]) fx.push(['beam', c[0] - 3, c[1], Math.max(0, c[0] - 3 - [0, 0, 0, 18, 34, 40][i]), bw[i] - 1]); if (gs[i]) fx.push(['spark', c[0], c[1], gs[i]]); return fx; }) };
+      const ee = edgeAt(ey);
+      return { ms: 80, hit: 3, f: fxOn(f, (q, i) => { const c = at(ey, q, r.eyePart || 3), e2 = at(ee, q, r.eyePart || 3), fx = []; if (bw[i]) fx.push(['beam', e2[0] - 2, c[1], Math.max(0, e2[0] - 2 - [0, 0, 0, 18, 34, 40][i]), bw[i] - 1]); if (gs[i]) fx.push(['spark', c[0], c[1], gs[i]]); return fx; }) };
     }
     if (st === 'vanish') {
       const lv = [3, 7, 11, 15, 16, 16, 12, 8, 4, 0];
@@ -760,12 +793,14 @@ function motionPoses(P, name) {
     }
     if (st === 'flap') {
       const ws = (r.wings || ['wing', 'wing2']).map(n => P.limb[n]).filter(Lm => Lm && Lm.n > 3 && Lm.pivot);
-      if (ws.length) {
+      if (ws.length && r.wingMove) {                          // 날개를 따로 움직이면 날개 끝이 떨어져 보여서 기본은 몸 전체로 떠오르기만
         const Pw = k => Object.fromEntries(ws.map(Lm => [Lm.name, [k > 0 ? 0 : Math.sign(Lm.def.flap || 1) * -1, Math.round(k > 0 ? 2 * k : 3 * k)]])), seq = [-0.4, 1, -1, 1, -1, 1, -0.5, 0.3, 0];
         const f = seq.map((k, i) => (i === seq.length - 1 ? {} : { g: [0, -Math.round(Math.abs(Math.sin(i * 0.7)) * 3)], p: Pw(k) }));
         return { ms: 80, hit: 3, f: fxOn(f, (q, i) => (seq[i] === 1 || seq[i - 1] === 1 ? [['gust', MOT.OX + B[0] + G(q)[0] - 2, MOT.OY + midY + G(q)[1], i / 8]] : null)) };
       }
-      st = 'aura';
+      const seq = [0, -2, -4, -3, -5, -3, -4, -2, 0];
+      const f = seq.map((v, i) => (i === seq.length - 1 ? {} : { g: [0, v] }));
+      return { ms: 80, hit: 3, f: fxOn(f, (q, i) => (i >= 2 && i <= 6 ? [['gust', MOT.OX + B[0] + G(q)[0] - 2, MOT.OY + midY + G(q)[1], i / 8]] : null)) };
     }
     if (st === 'guard') {
       const pt = r.point || (P.armL ? P.armL.tip : P.armFront || [B[0] + 6, midY]), gs = [0, 0, 3, 5, 4, 2, 0, 0];
@@ -796,10 +831,12 @@ function motionPoses(P, name) {
     return { ms: 70, f: sk.map((v, i) => ({ white: i === 0 ? 1 : 0, g: [[3, 5, 4, 3, 3, 3, 3, 3, 3, 3][i], 0], p: i >= 1 && i <= 2 ? { 3: [1, i], 2: [0, i] } : undefined, sink: Math.min(v, h), dim: Math.min(3, Math.ceil(i / 2)) })) };
   }
   if (name === 'win') {
-    const f = [
+    const sm = kind === 'object' || r.seated ? 3 : 1;                     // 물건(석상·상자)은 작게 들썩
+    const f0 = [
       { p: DOWN(2) }, { g: [0, -6], p: { 1: [0, 2] } }, { g: [0, -9], p: { 1: [0, -1] }, bright: 1 },
       { g: [0, -6], p: { 1: [0, 1] }, bright: 1 }, { p: DOWN(2) },
       { G: 3 }, { G: 5 }, { G: 2 }, {}, { g: [0, -3] }, { p: DOWN(1) }, {}];
+    const f = f0.map(q => (q.g && sm > 1 ? { ...q, g: [q.g[0], Math.round(q.g[1] / sm)] } : q));
     return { ms: 80, f: fxOn(f, q => {
       if (!q.G) return; const s = q.G; delete q.G;
       const tp = P.armL ? ptOf(P.armL, P.tip, q) : [MOT.OX + G(q)[0] + P.top[0], MOT.OY + G(q)[1] + P.top[1] - 2];

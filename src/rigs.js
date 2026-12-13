@@ -5,7 +5,11 @@
 //          punch 주먹 내지르기 · tongue 혀 날리기 · bolt 손·지팡이 내밀며 주문(끝이 번쩍, 날아가는 것 없음) · spray 입으로 물줄기
 //          ram 머리 숙여 뿔 박기 · pounce 뛰어 덮치기 · peck 쪼기 · slam 뛰어 내려찍기 · lunge 몸통 돌진 · roar/breath/gaze 소리·숨결·눈빛
 //          (kick·whip·flip·rear·slap 은 꺾이거나 통째로 돌아 깨져 보여서 돌진으로, throw 는 bolt 로 바뀜)
-//          팔·손·발톱·주먹은 돌리지 않고 옮기기만 해요(돌리면 도트가 깨짐). 돌리는 건 무기(arm)와 턱·뚜껑뿐
+//          hop 통통 뛰어 부딪치기 · stomp 제자리에서 들썩였다 쿵 · charge 뒤로 모았다 크게 돌진
+//          몸통·머리는 늘 같이 움직이고(가로로 따로 밀면 그림이 잘려 어긋나 보임) 다리만 위아래 1칸 늘였다 줄임.
+//          팔·손·발톱·들고 있는 것은 옮기지도 돌리지도 않아요(어깨·손목에서 끊겨 보임). 돌리는 건 휘두르는 무기(arm)와 턱뿐,
+//          날개를 따로 움직이려면 wingMove: 1. 손·발톱 공격은 그 자리에서 효과(번쩍·발톱 자국)로 보여 줘요
+//   seated 앉아 있는 캐릭터: 쿵·승리를 작게, 주문은 제자리 손짓
 //   cast   기술: hand 손·지팡이 들고 주문(마법진) · aura 기운 모으기 · roar 소리치기 · sing 노래(음표) · gaze 눈빛 · breath 숨결
 //          vanish 사라졌다 나타나기 · lure 등불·보석·시계 빛내기 · sleep 잠 부르기(Z) · flap 날갯짓(바람) · guard 방패 막기 · rain 비 부르기
 //   neck   머리와 몸통 경계 높이, hip 몸통과 다리 경계 높이 (근처에서 위아래 줄이 가장 비슷한 줄을 자동으로 고름)
@@ -64,7 +68,7 @@ const RIGS = {
   croc_second: { kind: 'biped', atk: 'bite', cast: 'lure', neck: 38, hip: 84, mouth: [18, 28], point: [40, 46], limbs: { jaw: { box: [10, 6, 48, 24], pivot: [46, 24], open: 18, mouth: 1, lid: 1 } }, sway: [{ at: [38, 62, 54, 86], amp: [0, 2], k: 0.1, edge: 0 }, { at: [60, 58, 94, 88], amp: [1, 1], ph: 2 }] },
   cyclops: { kind: 'heavy', atk: 'stomp', cast: 'aura', neck: 34, hip: 72 },
   cyclops_second: { kind: 'heavy', atk: 'slam', cast: 'aura', neck: 34, hip: 72 },
-  diamond_lord: { kind: 'biped', atk: 'swing', cast: 'hand', neck: 48, hip: 78, swing: [30, -95], arm: { seed: [16, 40], box: [4, 2, 22, 62], pivot: [18, 52], tip: [14, 12] } },
+  diamond_lord: { kind: 'biped', atk: 'bolt', cast: 'aura', neck: 48, hip: 78, swing: [30, -95], arm: { seed: [16, 40], box: [4, 2, 22, 62], pivot: [18, 52], tip: [14, 12] } },
   diver: { kind: 'biped', atk: 'punch', cast: 'aura', neck: 50, hip: 74, limbs: { fist: { box: [12, 56, 29, 80], tip: [14, 72] } }, sway: [{ at: [56, 6, 82, 46], amp: [1, 1] }] },
   diver_second: { kind: 'heavy', atk: 'claw', cast: 'aura', neck: 28, hip: 72, limbs: { claw: { box: [2, 50, 27, 78], pivot: [26, 52], tip: [8, 66] } }, sway: [{ at: [60, 6, 88, 40], amp: [1, 1] }] },
   dwarf: { kind: 'biped', atk: 'slam', cast: 'lure', neck: 50, hip: 80, point: [34, 48] },
@@ -96,7 +100,7 @@ const RIGS = {
   // --- 8·9묶음 ---
   imp_clerk: { kind: 'biped', atk: 'hop', cast: 'lure', neck: 42, hip: 66, point: [30, 54], sway: [{ at: [60, 62, 76, 84], amp: [1, 1] }] },
   invisible: { kind: 'biped', atk: 'swing', cast: 'vanish', neck: 24, hip: 66, swing: [-20, 80], arm: { seed: [66, 70], box: [60, 48, 74, 92], pivot: [66, 52], tip: [64, 88], front: 1 } },
-  invisible_second: { kind: 'biped', atk: 'swing', cast: 'vanish', neck: 28, hip: 80, swing: [-20, 80], arm: { seed: [66, 80], box: [62, 54, 74, 92], pivot: [70, 55], tip: [64, 90], front: 1 }, sway: [{ at: [24, 40, 60, 78], amp: [0, 1] }] },
+  invisible_second: { kind: 'biped', atk: 'charge', cast: 'vanish', neck: 28, hip: 80, swing: [-20, 80], arm: { seed: [66, 80], box: [62, 54, 74, 92], pivot: [70, 55], tip: [64, 90], front: 1 }, sway: [{ at: [24, 40, 60, 78], amp: [0, 1] }] },
   junior_scientist: { kind: 'biped', atk: 'hop', cast: 'hand', neck: 50, hip: 80, limbs: { hand: { box: [26, 36, 35, 58], pivot: [36, 54], tip: [31, 38] } }, sway: [{ at: [56, 12, 88, 44], amp: [1, 0] }] },
   key_crow: { kind: 'bird', atk: 'peck', cast: 'aura', neck: 46, hip: 66, mouth: [12, 42], sway: [{ at: [48, 30, 88, 76], amp: [0, 1] }] },
   knot_wizard: { kind: 'biped', atk: 'lunge', cast: 'hand', castStill: 1, neck: 46, hip: 76, limbs: { hand: { box: [18, 40, 33, 58], pivot: [33, 44], tip: [22, 52] } }, sway: [{ at: [44, 4, 72, 24], amp: [1, 0] }] },
@@ -108,7 +112,7 @@ const RIGS = {
   lantern_keeper: { kind: 'biped', atk: 'thrust', cast: 'lure', neck: 46, hip: 80, point: [24, 50], pointPart: 4, arm: { seed: [24, 50], box: [12, 22, 38, 72], pivot: [26, 26], tip: [24, 68], front: 1 }, sway: [{ at: [62, 28, 92, 86], amp: [0, 1] }] },
   little_ember: { kind: 'biped', atk: 'hop', cast: 'aura', neck: 54, hip: 82, sway: [{ at: [54, 16, 84, 42], amp: [1, 0], k: 0.3 }] },
   little_medusa: { kind: 'biped', atk: 'hop', cast: 'gaze', neck: 52, hip: 80, mouth: [34, 28], eye: [39, 42], sway: [{ at: [40, 16, 58, 36], amp: [1, 1] }] },
-  little_pierrot: { kind: 'biped', atk: 'swing', cast: 'vanish', neck: 60, hip: 80, swing: [10, -50], atkLimb: 'balloon', limbs: { balloon: { boxes: [[24, 14, 46, 38], [32, 39, 37, 60]], pivot: [35, 60], tip: [34, 20] } } },
+  little_pierrot: { kind: 'biped', atk: 'hop', cast: 'vanish', neck: 60, hip: 80, limbs: { balloon: { boxes: [[24, 14, 46, 38], [32, 39, 37, 60]], pivot: [35, 60], tip: [34, 20] } } },
   little_rabbit: { kind: 'biped', atk: 'hop', cast: 'aura', neck: 52, hip: 80, point: [26, 66], sway: [{ at: [50, 20, 88, 48], amp: [1, 0] }] },
   // --- 10·11묶음 ---
   lost_calf: { kind: 'biped', atk: 'hop', cast: 'roar', neck: 46, hip: 80, horn: [24, 14], sway: [{ at: [60, 60, 78, 78], amp: [1, 1] }] },
@@ -117,12 +121,12 @@ const RIGS = {
   medusa: { kind: 'biped', atk: 'lunge', cast: 'gaze', neck: 46, hip: 82, mouth: [26, 34], eye: [40, 36], sway: [{ at: [32, 4, 90, 40], amp: [1, 1], k: 0.5 }] },
   meteor: { kind: 'float', atk: 'charge', cast: 'aura', sway: [{ at: [36, 6, 96, 66], amp: [1, 1], k: 0.4 }] },
   meteor_second: { kind: 'heavy', atk: 'slam', cast: 'aura', neck: 44, hip: 78, sway: [{ at: [22, 4, 96, 46], amp: [2, 0], k: 0.3 }] },
-  mimic: { kind: 'object', atk: 'bite', cast: 'gaze', neck: 40, hip: 80, mouth: [18, 46], eye: [42, 40], eyePart: 2, limbs: { jaw: { box: [12, 18, 90, 44], pivot: [84, 42], open: 18, mouth: 1, lid: 1 } }, sway: [{ at: [52, 40, 76, 70], pick: [[62, 52], [60, 58], [66, 56]], amp: [1, 1], edge: 0 }] },
+  mimic: { kind: 'object', atk: 'hop', cast: 'gaze', neck: 40, hip: 80, mouth: [18, 46], eye: [42, 40], eyePart: 2, sway: [{ at: [52, 40, 76, 70], pick: [[62, 52], [60, 58], [66, 56]], amp: [1, 1], edge: 0 }] },
   minotaur: { kind: 'heavy', atk: 'ram', cast: 'roar', neck: 36, hip: 76, horn: [24, 10], sway: [{ at: [72, 54, 94, 74], amp: [1, 1] }] },
   moon_jester: { kind: 'biped', atk: 'lunge', cast: 'aura', neck: 30, hip: 60 },
   moss_golem: { kind: 'heavy', atk: 'stomp', cast: 'aura', neck: 30, hip: 80 },
   nutcracker: { kind: 'biped', atk: 'bite', cast: 'aura', neck: 52, hip: 76, mouth: [34, 46], limbs: { jaw: { box: [30, 50, 56, 56], drop: 4, mouth: 1 } } },
-  nutcracker_second: { kind: 'biped', atk: 'swing', cast: 'sing', neck: 46, hip: 74, swing: [20, -100], atkLimb: 'stick', drum: 1, point: [28, 56], limbs: { stick: { box: [16, 10, 36, 42], pivot: [22, 38], tip: [32, 16] } }, sway: [{ at: [58, 4, 90, 34], amp: [1, 0] }] },
+  nutcracker_second: { kind: 'biped', atk: 'stomp', cast: 'sing', neck: 46, hip: 74, swing: [20, -100], atkLimb: 'stick', drum: 1, point: [28, 56], limbs: { stick: { box: [16, 10, 36, 42], pivot: [22, 38], tip: [32, 16] } }, sway: [{ at: [58, 4, 90, 34], amp: [1, 0] }] },
   pierrot: { kind: 'biped', atk: 'lunge', cast: 'hand', neck: 44, hip: 72, limbs: { hand: { box: [52, 4, 78, 40], pivot: [54, 40], tip: [70, 10] } } },
   piper: { kind: 'biped', atk: 'hop', cast: 'sing', neck: 46, hip: 72, point: [18, 38], pointPart: 3, sway: [{ at: [54, 0, 84, 26], amp: [1, 0] }] },
   plague_doctor: { kind: 'biped', atk: 'bolt', cast: 'hand', neck: 42, hip: 78, limbs: { hand: { boxes: [[12, 32, 29, 52], [24, 52, 34, 60]], pivot: [33, 58], tip: [22, 40] } }, sway: [{ at: [62, 34, 94, 84], amp: [0, 1] }] },
@@ -158,13 +162,13 @@ const RIGS = {
   sprout: { kind: 'biped', atk: 'lunge', cast: 'aura', neck: 44, hip: 74, sway: [{ at: [52, 2, 72, 20], amp: [1, 0] }, { at: [52, 40, 84, 74], amp: [0, 1] }] },
   sprout_nose: { kind: 'biped', atk: 'peck', cast: 'aura', neck: 42, hip: 64, mouth: [12, 33] },
   thimble_captain: { kind: 'biped', atk: 'charge', cast: 'guard', neck: 52, hip: 80, point: [46, 74], sway: [{ at: [56, 50, 84, 82], amp: [0, 1] }, { at: [50, 2, 84, 34], amp: [1, 0], ph: 2 }] },
-  thimble_mouse: { kind: 'biped', atk: 'thrust', cast: 'guard', neck: 52, hip: 80, point: [52, 72], arm: { seed: [52, 70], box: [42, 56, 62, 84] }, sway: [{ at: [56, 12, 82, 32], amp: [1, 0] }, { at: [64, 62, 88, 86], amp: [1, 1], ph: 2 }] },
+  thimble_mouse: { kind: 'biped', atk: 'lunge', cast: 'guard', neck: 52, hip: 80, point: [52, 72], arm: { seed: [52, 70], box: [42, 56, 62, 84] }, sway: [{ at: [56, 12, 82, 32], amp: [1, 0] }, { at: [64, 62, 88, 86], amp: [1, 1], ph: 2 }] },
   time_rabbit: { kind: 'biped', atk: 'charge', cast: 'vanish', neck: 48, hip: 66, point: [20, 38], sway: [{ at: [52, 6, 96, 40], amp: [1, 0] }, { at: [56, 50, 94, 74], amp: [0, 1], ph: 2 }] },
-  tower_girl: { kind: 'heavy', atk: 'stomp', cast: 'aura', neck: 58, hip: 84, boltFrom: [40, 50], sway: [{ at: [4, 22, 96, 60], amp: [1, 0], k: 0.3 }] },
+  tower_girl: { kind: 'heavy', seated: 1, atk: 'stomp', cast: 'aura', neck: 58, hip: 84, boltFrom: [40, 50], sway: [{ at: [4, 22, 96, 60], amp: [1, 0], k: 0.3 }] },
   troll: { kind: 'heavy', atk: 'slam', cast: 'roar', neck: 34, hip: 74, limbs: { fist: { box: [4, 40, 26, 80], tip: [8, 68] } } },
   troll_final: { kind: 'heavy', atk: 'stomp', cast: 'roar', neck: 28, hip: 80, limbs: { fist: { box: [0, 40, 22, 78], tip: [4, 64] } } },
   troll_second: { kind: 'heavy', atk: 'charge', cast: 'roar', neck: 36, hip: 76, limbs: { fist: { box: [4, 44, 24, 74], tip: [8, 62] } } },
-  warden: { kind: 'biped', atk: 'swing', cast: 'hand', neck: 40, hip: 80, swing: [30, -90], arm: { seed: [30, 70], box: [18, 4, 36, 92], pivot: [34, 50], tip: [26, 8] }, sway: [{ at: [38, 20, 84, 86], amp: [0, 1] }] },
+  warden: { kind: 'biped', atk: 'bolt', cast: 'hand', neck: 40, hip: 80, swing: [30, -90], arm: { seed: [30, 70], box: [18, 4, 36, 92], pivot: [34, 50], tip: [26, 8] }, sway: [{ at: [38, 20, 84, 86], amp: [0, 1] }] },
   warden_second: { kind: 'object', atk: 'stomp', cast: 'aura', neck: 32, hip: 82, sway: [{ at: [40, 2, 96, 40], amp: [1, 0], k: 0.3 }] },
   yeti: { kind: 'heavy', atk: 'stomp', cast: 'breath', neck: 40, hip: 80, mouth: [28, 32] },
   young_dragon: { kind: 'biped', atk: 'lunge', cast: 'breath', neck: 40, hip: 76, mouth: [24, 38], sway: [{ at: [62, 28, 96, 62], amp: [1, 0] }, { at: [56, 60, 92, 86], amp: [1, 1], ph: 2 }] },
@@ -173,8 +177,8 @@ const RIGS = {
   fence: { kind: 'biped', atk: 'claw', cast: 'gaze', neck: 44, hip: 62, eye: [40, 40], limbs: { claw: { box: [6, 42, 26, 68], pivot: [26, 46], tip: [14, 56] } } },
   fence_second: { kind: 'biped', atk: 'claw', cast: 'vanish', neck: 44, hip: 70, eye: [46, 38], limbs: { claw: { box: [8, 32, 36, 58], colors: ['#f8d8b8'], edge: ['#271426'], pivot: [32, 46], tip: [16, 40] } } },
   godfather: { kind: 'biped', atk: 'bolt', cast: 'hand', neck: 50, hip: 72, limbs: { hand: { boxes: [[12, 42, 29, 58], [30, 54, 36, 62]], pivot: [34, 58], tip: [17, 48] } } },
-  godfather_final: { kind: 'heavy', atk: 'stomp', cast: 'lure', neck: 40, hip: 70, boltFrom: [12, 56], point: [12, 56] },
-  godfather_second: { kind: 'heavy', atk: 'stomp', cast: 'hand', neck: 44, hip: 72, limbs: { hand: { box: [6, 62, 26, 84], pivot: [26, 64], tip: [12, 78] } } },
+  godfather_final: { kind: 'heavy', seated: 1, atk: 'bolt', cast: 'aura', neck: 40, hip: 70, boltFrom: [12, 56], point: [12, 56] },
+  godfather_second: { kind: 'heavy', atk: 'charge', cast: 'hand', neck: 44, hip: 72, limbs: { hand: { box: [6, 62, 26, 84], pivot: [26, 64], tip: [12, 78] } } },
   jabberwock: { kind: 'biped', mana: 'fire', atk: 'hop', cast: 'breath', neck: 58, hip: 76, mouth: [22, 60], sway: [{ at: [62, 50, 92, 76], amp: [1, 1] }] },
   jabberwock_final: { kind: 'biped', mana: 'fire', atk: 'charge', cast: 'roar', neck: 48, hip: 78, mouth: [22, 42], limbs: { claw: { box: [14, 52, 36, 72], pivot: [36, 54], tip: [20, 66] } }, sway: [{ at: [60, 4, 96, 50], amp: [1, 0] }, { at: [60, 60, 96, 86], amp: [1, 1], ph: 2 }] },
   jabberwock_second: { kind: 'biped', mana: 'fire', atk: 'claw', cast: 'breath', neck: 48, hip: 76, mouth: [26, 40], limbs: { claw: { box: [18, 52, 37, 72], pivot: [38, 54], tip: [24, 66] } }, sway: [{ at: [58, 36, 90, 62], amp: [1, 0] }, { at: [58, 62, 92, 86], amp: [1, 1], ph: 2 }] },
@@ -183,7 +187,7 @@ const RIGS = {
   puca: { kind: 'quad', atk: 'lunge', cast: 'gaze', neck: 40, hip: 70, eye: [38, 24], sway: [{ at: [50, 4, 96, 40], amp: [1, 0], k: 0.3 }] },
   puca_second: { kind: 'quad', atk: 'charge', cast: 'aura', neck: 40, hip: 66, sway: [{ at: [50, 4, 96, 40], amp: [1, 0], k: 0.3 }] },
   snow_queen: { kind: 'biped', atk: 'hop', cast: 'lure', neck: 46, hip: 76, point: [24, 40] },
-  snow_queen_final: { kind: 'heavy', atk: 'stomp', cast: 'aura', neck: 44, hip: 80, boltFrom: [34, 56] },
+  snow_queen_final: { kind: 'heavy', seated: 1, atk: 'stomp', cast: 'aura', neck: 44, hip: 80, boltFrom: [34, 56] },
   snow_queen_second: { kind: 'biped', atk: 'bolt', cast: 'hand', neck: 44, hip: 80, limbs: { hand: { box: [8, 22, 29, 58], pivot: [30, 54], tip: [16, 30] } } },
   whiskers: { kind: 'quad', atk: 'hop', cast: 'vanish', head: [10, 40, 48, 72], hip: 76, mouth: [22, 60], sway: [{ at: [52, 4, 92, 50], amp: [1, 0], k: 0.3 }] },
   whiskers_second: { kind: 'quad', atk: 'pounce', cast: 'vanish', head: [14, 28, 52, 64], hip: 76, sway: [{ at: [56, 2, 96, 40], amp: [1, 0], k: 0.3 }] },
@@ -191,10 +195,10 @@ const RIGS = {
   wisp_second: { kind: 'biped', atk: 'thrust', cast: 'lure', neck: 40, hip: 84, atkLimb: 'branch', point: [14, 50], limbs: { branch: { box: [4, 24, 32, 60], pivot: [30, 30], tip: [14, 52] } }, sway: [{ at: [30, 0, 90, 30], amp: [1, 0], k: 0.3 }] },
   sun_giant: { kind: 'biped', atk: 'stomp', cast: 'lure', neck: 46, hip: 66, point: [46, 24], pointPart: 3, sway: [{ at: [14, 0, 82, 44], amp: [1, 0], k: 0.3 }] },
   royal_puppeteer: { kind: 'float', atk: 'thrust', cast: 'aura', neck: 26, atkLimb: 'puppet', limbs: { puppet: { box: [2, 20, 38, 94], tip: [10, 72], fill: 0 } }, sway: [{ at: [52, 30, 94, 90], amp: [0, 1], k: 0.3 }] },
-  dawn_angler: { kind: 'float', atk: 'stomp', cast: 'lure', neck: 40, point: [20, 74], sway: [{ at: [0, 76, 96, 94], amp: [1, 1], k: 0.5 }] },
+  dawn_angler: { kind: 'float', atk: 'bolt', cast: 'aura', boltFrom: [20, 74], neck: 40, point: [20, 74], sway: [{ at: [0, 76, 96, 94], amp: [1, 1], k: 0.5 }] },
   first_storyteller: { kind: 'heavy', atk: 'bolt', cast: 'hand', neck: 36, hip: 66, limbs: { hand: { box: [30, 34, 47, 58], pivot: [46, 52], tip: [34, 40] } }, sway: [{ at: [0, 4, 40, 50], amp: [1, 0], k: 0.3 }] },
   polar_night: { kind: 'biped', atk: 'charge', cast: 'aura', neck: 30, hip: 84, sway: [{ at: [50, 0, 96, 90], amp: [1, 1], k: 0.3 }] },
-  nest_keeper: { kind: 'heavy', atk: 'stomp', cast: 'roar', neck: 40, hip: 82, mouth: [44, 52], sway: [{ at: [6, 14, 92, 60], amp: [1, 0], k: 0.3 }] },
+  nest_keeper: { kind: 'heavy', atk: 'stomp', cast: 'aura', neck: 40, hip: 82, mouth: [44, 52], sway: [{ at: [6, 14, 92, 60], amp: [1, 0], k: 0.3 }] },
   steel_woodsman: { kind: 'heavy', atk: 'charge', cast: 'guard', neck: 46, hip: 74, point: [72, 80] },
   sky_rift_king: { kind: 'float', atk: 'charge', cast: 'lure', neck: 26, point: [48, 62], pointPart: 2, sway: [{ at: [10, 30, 92, 92], amp: [1, 1], k: 0.3 }] },
 };
