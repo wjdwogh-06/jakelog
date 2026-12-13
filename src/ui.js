@@ -474,7 +474,7 @@ function renderCard(side) {
   const r = Math.max(0, m.hp) / mx;
   let tag = '';
   if (side === 1) {
-    if (m.boss) tag = '<span class="boss">BOSS</span>';
+    if (m.boss) tag = `<span class="boss">BOSS${run.enemy.length > 1 ? ` ${run.ei + 1}/${run.enemy.length}` : ''}</span>`;
     else if (run.kind === 'trainer') tag = `<span style="font-size:11px">${run.ei + 1}/${run.enemy.length}</span>`;
     else if (run.group) tag = `<span class="grp">무리 ${run.ei + 1}/${run.enemy.length}</span>`;
     else if (f.line >= 0 && meta.caught.includes(f.id)) tag = `<img class="ico" style="width:14px;height:14px" alt="잡은 적 있음" src="${iconURL('cube')}">`;
@@ -508,7 +508,7 @@ function renderHud() {
   $('hMoney').textContent = run.money; $('hCube').textContent = run.bag.cube + run.bag.gcube + run.bag.mcube;
   const st = Math.floor((run.wave - 1) / 10) * 10 + 1;
   if (typeof renderDiceChip === 'function') renderDiceChip();
-  $('pips').innerHTML = Array.from({ length: 10 }, (_, i) => { const w = st + i; return `<i class="${w < run.wave ? 'd' : w === run.wave ? 'c' : w % 10 === 0 ? 'b' : w % 10 === 5 ? 't' : ''}"></i>`; }).join('');
+  $('pips').innerHTML = Array.from({ length: 10 }, (_, i) => { const w = st + i; return `<i class="${w < run.wave ? 'd' : w === run.wave ? 'c' : run.mode === 'classic' && w === E.BAL.rush.wave ? 'g' : w % 10 === 0 ? 'b' : w % 10 === 5 ? 't' : ''}"></i>`; }).join('');
 }
 $('icCoin').src = iconURL('coin'); $('icCube').src = iconURL('cube'); $('icTicket').src = iconURL('ticket10');
 // 기술 버튼 아래 작은 글
@@ -693,6 +693,7 @@ async function playEvents(evs) {
       case 'level': await say(ev.text); SFX.play('level'); if (E.playerMon(run).uid === ev.uid) { renderCard(0); floatText(0, 'LV UP!', '#f2c230'); } await wait(450); break;
       case 'xp': if (E.playerMon(run).hp > 0) renderCard(0); break;
       case 'send':
+        if (ev.rushLast) { scene.warn = { t0: now(), dur: 1500 }; SFX.play('boss'); shake(3, 600); flash('#fff4c8', 200); }   // 백 층의 관문 마지막 상대
         await say(ev.text); SFX.play('send');
         if (ev.side === 1) { scene.enemy = E.enemyMon(run).formId; scene.ev = true; noteSeen(scene.enemy); renderCard(1); }
         else { scene.player = E.playerMon(run).formId; scene.pv = true; renderCard(0); renderMoves(); }
@@ -1130,7 +1131,7 @@ function showRewards(regen = true) {
   const SHOP = [['potion', '반창고'], ['gpotion', '붕대'], ['revive', '기상 알람'], ['salve', '만능 연고'], ['firstaid', '구급 상자'], ['cube1', '일반볼']];
   const hurt = run.party.some(m => m.hp > 0 && m.hp < E.maxHp(m)), dead = run.party.some(m => m.hp <= 0);
   openSheet(`<div class="rwHead"><b>웨이브 ${w} 클리어!</b><span class="row"><img class="ico" alt="" src="${iconURL('coin')}"><b style="font-size:15px">${run.money}</b></span></div>
-    <p style="margin:-4px 0 8px;color:#6b5d44">보상 ${rewards.length}개 중 1개를 골라요 · ${E.tierOdds(run).map((v, i) => `${TIER_NAMES[i]} ${+v.toFixed(1)}%`).join(' · ')}${run.wave % 10 === 0 ? ' · <b style="color:#b07a00">보스 보상: 레전더리 1칸 확정</b>' : run.kind === 'chest' && run.chest && run.chest.grade ? ` · <b style="color:#b07a00">${run.chest.grade === 2 ? '황금 상자: 레전더리 1칸 확정' : '은 상자: 첫 칸 에픽 이상'}</b>` : ''}</p>
+    <p style="margin:-4px 0 8px;color:#6b5d44">보상 ${rewards.length}개 중 1개를 골라요 · ${E.tierOdds(run).map((v, i) => `${TIER_NAMES[i]} ${+v.toFixed(1)}%`).join(' · ')}${run.rush ? ' · <b style="color:#b07a00">백 층의 관문: 모두 레전더리 + 1칸</b>' : run.wave % 10 === 0 ? ' · <b style="color:#b07a00">보스 보상: 레전더리 1칸 확정</b>' : run.kind === 'chest' && run.chest && run.chest.grade ? ` · <b style="color:#b07a00">${run.chest.grade === 2 ? '황금 상자: 레전더리 1칸 확정' : '은 상자: 첫 칸 에픽 이상'}</b>` : ''}</p>
     <div class="rw">${rewards.map((id, i) => { const it = ITEMS[id], col = TIER_COLORS[it.tier]; return `<button class="pb rwi nt ${it.tier === 2 ? 'leg' : ''}" data-r="${i}" style="box-shadow:inset 0 var(--p) 0 var(--wh),inset 0 calc(-2*var(--p)) 0 ${col}"><span class="ic" style="background:${mix(col, '#ffffff', 0.55)}"><img class="pix" alt="" src="${iconURL(id)}"></span><span><b>${esc(it.name)}</b><span class="tier" style="background:${col}">${TIER_NAMES[it.tier]}</span>${it.move ? noteTag(it.move) : ''}<small>${esc(it.desc)}${it.party ? ` (지금 ${run.perks[id] || 0}/${it.party})` : ''}${it.move ? noteWho(it.move) : ''}</small></span></button>`; }).join('')}</div>
     <div class="shop">
       <button class="pb nt" id="rReroll" ${run.money < rc ? 'disabled' : ''}>${free ? `<img class="pix" alt="" src="${iconURL('freeroll')}">무료 리롤 ×${free}` : `리롤 ${rc}원`}</button>
@@ -1593,6 +1594,7 @@ $('bHow').onclick = () => {
     <p>① 코스트 10 안에서 스타터를 골라요. 강한 캐릭터일수록 비싸요.</p>
     <p>② 일반 모드는 200층을 돌파하면 엔딩, 엔드리스는 끝없이 이어져요(50층마다 대형 보스). 지역이 바뀔 때마다 파티 체력과 상태이상이 전부 회복돼요.</p>
     <p>③ 5·15·25…층은 트레이너, 10의 배수 층은 지역 보스(보상에 레전더리 1칸 확정), 일반 모드 200층은 최종보스!</p>
+    <p>③-2 일반 모드 100층은 '백 층의 관문': 지나온 지역의 주인 둘과 전설 하나가 차례로 나와요. 이기면 돈 5배, 보상이 한 칸 늘고 모두 레전더리!</p>
     <p>③-2 기술은 ${Object.values(MOVES).filter(m => !m.hidden).length}개예요. 등급이 높을수록 좋고, 레벨이 되어야 배우고 쓸 수 있어요(일반 1 · 고급 15 · 희귀 30 · 영웅 50 · 전설 70, 전설은 전설 캐릭터만). 기술이 4개일 때 새 기술을 배우면 잊을 기술을 골라요.</p>
     <p>③-3 화상·독·마비·잠듦·부패·동상 같은 상태이상과 출혈·과열·냉기·균열 같은 쌓이는 효과, 장판(비·꽃밭 등)이 있어요. '정보' 버튼이나 캐릭터 카드를 누르면 기술 설명과 지금 걸린 효과를 볼 수 있어요. 상태이상은 만능 연고·구급 상자로 고쳐요.</p>
     <p>③-4 층을 시작할 때마다 16면 주사위를 굴려요. 판마다 좋은 면 8 · 나쁜 면 4 · 필드 4개가 정해지고, 나온 효과는 그 층 동안 이어져요. 화면의 주사위 칩을 누르면 16면을 모두 볼 수 있어요.</p>

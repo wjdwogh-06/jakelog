@@ -196,5 +196,31 @@ for (const L of D.LINE_LIST) {
   if (m.level !== E.BAL.startLevel || (L.evo.length && m.level >= L.evo[0])) fail(`${L.id}번 스타터 시작 레벨 ${m.level}`);
 }
 
+// 11) 층 종류가 겹치지 않아요: 5·15·25… 트레이너, 10의 배수 보스, 100층 관문(일반 모드), 200층 최종보스.
+//     돼지마차·보물상자·야생 무리는 야생 층에서만 (5의 배수 층·100층·200층에는 절대 안 나옴)
+let rushSeen = 0;
+for (let sd = 1; sd <= 60; sd++) {
+  const r = E.newRun([1, 2, 3], sd * 7919);
+  for (let w = 1; w <= 200; w++) {
+    E.startWave(r);
+    const k = r.kind, want = w === 200 ? 'final' : w % 10 === 0 ? 'boss' : w % 10 === 5 ? 'trainer' : null;
+    if (want && k !== want) fail(`${w}층이 ${k} (기대 ${want})`);
+    if ((k === 'shop' || k === 'chest') && (w % 5 === 0 || w === 1)) fail(`${w}층에 특별 층 ${k}`);
+    if (r.group && k !== 'wild') fail(`${w}층 ${k}에 야생 무리`);
+    if (w === 100) {
+      rushSeen++;
+      const last = D.FORMS[r.enemy[r.enemy.length - 1].formId];
+      if (!r.rush || r.enemy.length !== 3 || r.enemy.some(m => !m.boss)) fail('100층 관문 상대 구성 이상');
+      if (D.LINE_LIST.some(L => L.kind === 'L') && D.LINES[last.line].kind !== 'L') fail('100층 관문 마지막이 전설이 아님');
+      const rw = E.genRewards(r); r.rush = false; const base = E.genRewards(r).length; r.rush = true;   // 주사위(보너스·초라한 보상)에 따라 칸 수가 달라져요
+      if (rw.length !== base + 1 || rw.some(id => D.ITEMS[id].tier !== 2)) fail(`100층 보상 이상 ${rw} (기본 ${base}칸)`);
+    } else if (r.rush) fail(`${w}층에 관문`);
+    if (k === 'boss' && w !== 100 && r.enemy.length !== 1) fail(`${w}층 보스가 ${r.enemy.length}마리`);
+  }
+}
+if (rushSeen !== 60) fail('100층 관문이 안 나옴');
+const re2 = E.newRun([1, 2, 3], 99, 'endless');
+for (let w = 1; w <= 150; w++) { E.startWave(re2); if (w % 50 === 0 && (re2.kind !== 'final' || re2.rush)) fail(`엔드리스 ${w}층 ${re2.kind}`); }
+
 if (errs.length) { console.log(errs.join('\n')); process.exit(1); }
 console.log(`특별 층 돼지마차 ${cnt.shop} · 보물상자 ${cnt.chest} · 무리 ${(gr * 100).toFixed(1)}% ${JSON.stringify(cnt.sizes)} — no errors`);

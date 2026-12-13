@@ -1,6 +1,6 @@
 // ===== 도트로그 엔진 (화면과 분리된 게임 규칙) =====
 const ENGINE_DATA = (typeof module !== 'undefined') ? require('./data.js') : null;
-const D = ENGINE_DATA || { ATK_TYPES, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, MOVES, MOVE_GRADES, GRADE_ORDER, EFFECTS, FIELDS, WARP, LINES, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_ODDS, NOTE_TIER };
+const D = ENGINE_DATA || { ATK_TYPES, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, MOVES, MOVE_GRADES, GRADE_ORDER, EFFECTS, FIELDS, WARP, LINES, LINE_LIST, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_ODDS, NOTE_TIER };
 
 const BAL = {
   maxWave: 200, startLevel: 5, budget: 10, party: 7, levelCap: 999,   // party: 파티 최대 마릿수
@@ -22,6 +22,8 @@ const BAL = {
   stones: { stage: [3, 5, 8], single: 6, legend: 12, perFloors: 25, shiny: 5, first: 10 },
   // 특별 층: 야생 층 대신 돼지마차 상점 0.1% · 보물상자 0.5% (1층 제외)
   special: { wagon: 0.001, chest: 0.005 },
+  // 일반 모드 100층 '백 층의 관문': 지나온 지역의 주인 둘 + 전설 하나와 연달아 싸워요. hp·lv는 순서대로, 돈은 승리 돈 ×money, 보상은 전부 레전더리 + extra칸
+  rush: { wave: 100, hp: [1.6, 1.6, 2.4], lv: [1, 1, 3], money: 5, extra: 1 },
   wagonPrice: [10, 30, 90],   // 돼지마차 값 = 그 층 기본 승리 돈 × 등급별 배수(일반·에픽·레전더리)
   wagonMax: 9,                // 한 번 들를 때 물건마다 최대 9개 (겹치기 한도가 더 작으면 그만큼)
   // 보물상자: [확률, 최소, 최대] × 그 층 기본 승리 돈 — 나무 상자 · 은 상자 · 황금 상자
@@ -360,7 +362,7 @@ function startWave(run) {
   }
   const biome = curBiome(run);
   run.kind = waveKind(w, run.mode);
-  run.group = 0; run.chest = null; run.wagon = null; run.caughtQ = [];
+  run.group = 0; run.chest = null; run.wagon = null; run.caughtQ = []; run.rush = false;
   if (run.kind === 'wild' && w > 1) {   // 특별 층은 야생 층 대신 나와요
     const r = rng();
     if (r < BAL.special.wagon) run.kind = 'shop';
@@ -416,6 +418,18 @@ function startWave(run) {
       run.enemy.push(tm);
     }
     ev.push({ t: 'msg', text: `${josa(run.trainer, '이', '가')} 승부를 걸어왔다!` });
+  } else if (run.kind === 'boss' && run.mode === 'classic' && w === BAL.rush.wave) {
+    // 백 층의 관문: 지나온 지역(지금 지역 빼고)의 주인 둘 → 마지막에 전설. 전설이 없으면 지금 지역의 주인
+    const R = BAL.rush, past = [...new Set(run.path.slice(0, -1))].filter(b => b !== run.biome);
+    const from = [];
+    while (from.length < 2) { const opts = past.filter(b => !from.includes(b)); from.push(opts.length ? pick(rng, opts) : run.biome); }
+    const legends = D.LINE_LIST.filter(x => x.kind === 'L'), home = legends.filter(x => (biome.pool.s || []).includes(x.id));
+    const lines = from.map(b => chooseLine(rng, D.BIOMES[b], w, 'curs', x => x.kind === '3' || x.kind === '1'));
+    lines.push(legends.length ? pick(rng, home.length ? home : legends) : chooseLine(rng, biome, w, 'curs', x => x.kind === '3' || x.kind === '1'));
+    run.enemy = lines.map((line, i) => { const lv = L + R.lv[i]; return newMon(line.forms[line.forms.length - 1].id, lv, { hpMul: R.hp[i], boss: true, shiny: rng() < BAL.shinyRate, seed: rng() }); });
+    run.rush = true;
+    ev.push({ t: 'msg', text: `${w}층 · 백 층의 관문! 지나온 지역의 주인들과 전설이 길을 막는다!` });
+    ev.push({ t: 'msg', text: `첫 번째로 ${josa(formOf(run.enemy[0]).name, '이', '가')} 나섰다! (모두 ${run.enemy.length}마리)` });
   } else if (run.kind === 'boss') {
     const line = chooseLine(rng, biome, w, 'curs', x => x.kind === '3' || x.kind === '1' || (x.kind === 'L' && biome.rare && w >= 30));
     const lv = L + 2;
@@ -1703,14 +1717,16 @@ function sendNextFoe(run, ev) {
   run.stages[1] = {}; run.turn = 0;
   const ne = enemyMon(run); ne.bt = {}; if (!ne.bp) ne.bp = {};
   const left = run.enemy.length - run.ei;
-  ev.push({ t: 'send', side: 1, text: run.group ? `무리에서 ${josa(formOf(ne).name, '이', '가')} 뛰쳐나왔다! (남은 ${left}마리)` : `${josa(run.trainer, '은', '는')} ${josa(formOf(ne).name, '을', '를')} 내보냈다!` });
+  const last = run.rush && left === 1, legend = last && D.LINES[formOf(ne).line] && D.LINES[formOf(ne).line].kind === 'L';
+  ev.push({ t: 'send', side: 1, rushLast: last, text: run.rush ? (legend ? `마지막으로 전설 ${josa(formOf(ne).name, '이', '가')} 모습을 드러냈다!` : `${josa(formOf(ne).name, '이', '가')} 뒤이어 길을 막는다! (남은 ${left}마리)`)
+    : run.group ? `무리에서 ${josa(formOf(ne).name, '이', '가')} 뛰쳐나왔다! (남은 ${left}마리)` : `${josa(run.trainer, '은', '는')} ${josa(formOf(ne).name, '을', '를')} 내보냈다!` });
   if (run.btl.trample) { const d = run.btl.trample; run.btl.trample = 0; hurt(run, 1, ne, d, ev, 'self', '넘친 번개가 다음 상대에게 꽂혔다!', 0); }
 }
 // 황금동전은 파티 합쳐 coinMax개까지만 효과가 있어요
 const coinCount = run => Math.min(BAL.held.coinMax, run.party.reduce((a, m) => a + (m.held.coin || 0), 0));
 function winBattle(run, ev) {
   const coins = coinCount(run);
-  const mult = { wild: 1 + BAL.group.money * Math.max(0, (run.group || 1) - 1), trainer: 2.5, boss: 3, final: 5 }[run.kind];
+  const mult = run.rush ? BAL.rush.money : { wild: 1 + BAL.group.money * Math.max(0, (run.group || 1) - 1), trainer: 2.5, boss: 3, final: 5 }[run.kind];
   const money = fx(run, 'poor') ? 0 : Math.floor(BAL.money(run.wave) * mult * (1 + BAL.held.coin * coins) * (fx(run, 'gold') ? 2 : 1) * (run.btl && run.btl.dare ? 2 : 1)) + ((run.btl && run.btl.payday) || 0);
   run.money += money;
   ev.push({ t: 'win', money, text: `승리! ${money}원을 얻었다.` });
@@ -1790,7 +1806,7 @@ function rollTier(run) {
   const r = run.rng() * 100, o = tierOdds(run);
   return r < o[2] ? 2 : r < o[2] + o[1] ? 1 : 0;
 }
-function rewardCount(run) { return Math.max(2, 3 + Math.min(3, run.perks.basket || 0) + (fx(run, 'bonus') ? 1 : 0) - (fx(run, 'stingy') ? 1 : 0) + (run.btl && run.btl.sniff ? 1 : 0) + (run.group >= BAL.group.bonusAt ? 1 : 0)); }
+function rewardCount(run) { return Math.max(2, 3 + Math.min(3, run.perks.basket || 0) + (fx(run, 'bonus') ? 1 : 0) - (fx(run, 'stingy') ? 1 : 0) + (run.btl && run.btl.sniff ? 1 : 0) + (run.group >= BAL.group.bonusAt ? 1 : 0) + (run.rush ? BAL.rush.extra : 0)); }
 // 지금 쓸 대상이 없는 회복 도구는 보상에 안 나와요 (예: 상태이상이 없는데 만능 연고)
 const NEEDS = {
   salve: m => m.hp > 0 && m.status, firstaid: m => m.hp > 0 && m.status, revive: m => m.hp <= 0,
@@ -1813,7 +1829,7 @@ function genRewards(run) {
   const TS = D.ATK_TYPES;
   for (let i = 0; i < n; i++) {
     const ct = i === 0 && run.kind === 'chest' && run.chest ? run.chest.grade : 0;   // 은 상자 = 첫 칸 에픽 이상, 황금 상자 = 첫 칸 레전더리
-    const tier = i === 0 && run.wave % 10 === 0 ? 2 : Math.max(ct, rollTier(run));
+    const tier = (i === 0 && run.wave % 10 === 0) || run.rush ? 2 : Math.max(ct, rollTier(run));   // 백 층의 관문은 전부 레전더리
     const taken = id => out.includes(id) || (id === 'tstone' && out.some(o => o.startsWith('ts_')));
     let pool = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === tier && itemAvailable(run, id, out) && !taken(id));
     if (!pool.length) pool = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === 0 && itemAvailable(run, id, out) && !taken(id));

@@ -24,9 +24,9 @@ async def main():
         if btns != ['도감', '지도', '방법', '⚙ 설정']: errs.append('타이틀 버튼 %s' % btns)
         await pg.screenshot(path=OUT+'q_title.png')
         await pg.click('#bGacha'); await pg.wait_for_timeout(700)
-        head = await pg.evaluate("()=>[document.getElementById('gOwned').textContent, document.getElementById('gTot').textContent, document.getElementById('gOdds').textContent]")
+        head = await pg.evaluate("()=>[document.getElementById('gOwned').textContent, document.getElementById('gTot').textContent, document.getElementById('gOdds').textContent, String(__dot.LINES.filter(Boolean).length)]")
         print('머리줄', head)
-        if head[1] != '75' or '전설 0.1%' not in head[2]: errs.append('뽑기 머리줄 %s' % head)
+        if head[1] != head[3] or '전설 0.1%' not in head[2]: errs.append('뽑기 머리줄 %s' % head)   # 전체 수 = 캐릭터 수
         await pg.screenshot(path=OUT+'q_gacha.png')
         await pg.click('#gOdds'); await pg.wait_for_timeout(300)
         odds = await pg.evaluate("()=>[...document.querySelectorAll('#sheet .gOddT tr')].map(r=>r.textContent.replace(/\\s+/g,' ').trim())")
