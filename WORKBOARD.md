@@ -6,7 +6,7 @@
 
 ## 진행 중
 
-- 없음
+- Claude: 로비 도감(캐릭터별 능력치·패시브·기술·강화석 보기) — `src/ui.js`, `src/template.html`, 새 `src/passives.js`, `build.py`
 
 ## 다음 할 일
 
