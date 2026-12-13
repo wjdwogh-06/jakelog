@@ -1,7 +1,7 @@
 # 16면 주사위: 모양 확인용 시트 + 굴리는 연출 프레임 캡처 + 효과 칩/면 목록
 import os, pathlib, asyncio
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
-GAME = (_ROOT / 'index.html').as_uri()
+GAME = (_ROOT / 'index.html').as_uri() + '?test'
 OUT = str(_ROOT / 'tests' / 'out') + '/'
 os.makedirs(OUT, exist_ok=True)
 CHROME = dict(executable_path=os.environ['CHROME']) if os.environ.get('CHROME') else ({'executable_path': '/usr/bin/google-chrome'} if os.path.exists('/usr/bin/google-chrome') else {})

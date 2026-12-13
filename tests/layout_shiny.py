@@ -1,7 +1,7 @@
 # 전투 화면 캐릭터 크기·위치 + 색이 다른 형태(0.1%) 확인. 기기 화면 배율 2·3에서 찍음
 import os, pathlib, asyncio
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
-GAME = (_ROOT / 'index.html').as_uri()
+GAME = (_ROOT / 'index.html').as_uri() + '?test'
 OUT = str(_ROOT / 'tests' / 'out') + '/'
 os.makedirs(OUT, exist_ok=True)
 CHROME = dict(executable_path=os.environ['CHROME']) if os.environ.get('CHROME') else ({'executable_path': '/usr/bin/google-chrome'} if os.path.exists('/usr/bin/google-chrome') else {})

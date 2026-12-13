@@ -26,9 +26,13 @@ def char_art():
     return json.dumps(out, separators=(',', ':'))
 rep = {'/*CHARART*/': char_art(), '/*MOVES*/': strip(rd('src/moves.js')), '/*PASSIVES*/': strip(rd('src/passives.js')), '/*DATA*/': strip(rd('src/data.js')), '/*ENGINE*/': strip(rd('src/engine.js')),
        '/*PCART*/': rd('art/pc_sprites.json'), '/*PIXEL*/': rd('src/pixel.js'), '/*AUDIO*/': rd('src/audio.js'),
-       '/*RIGS*/': rd('src/rigs.js'), '/*ANIM*/': rd('src/anim.js'), '/*SPRITES*/': rd('src/sprites.js'), '/*SCENES*/': rd('src/scenes.js'), '/*PROPS*/': rd('src/props.js'), '/*UI*/': rd('src/ui.js'), '/*DICE*/': rd('src/dice.js'), '/*FX*/': rd('src/fx.js')}
+       '/*RIGS*/': rd('src/rigs.js'), '/*ANIM*/': rd('src/anim.js'), '/*SPRITES*/': rd('src/sprites.js'), '/*SCENES*/': rd('src/scenes.js'), '/*PROPS*/': rd('src/props.js'), '/*UI*/': rd('src/ui.js'), '/*DICE*/': rd('src/dice.js'), '/*FX*/': rd('src/fx.js'),
+       '/*SAFETY*/': strip(rd('src/safety.js')), '/*GUARD*/': strip(rd('src/guard.js')), '/*APP*/': rd('src/app.js')}
 for k, v in rep.items():
     assert k in t, k
     t = t.replace(k, v)
 (ROOT / 'index.html').write_text(t, encoding='utf-8')
+# 오프라인 실행 파일: 게임 내용이 바뀌면 저장소 이름도 바뀌게 (앱이 새 버전을 받아요)
+import hashlib
+(ROOT / 'sw.js').write_text(rd('src/sw.js').replace('__BUILD__', hashlib.sha256(t.encode('utf-8')).hexdigest()[:12]), encoding='utf-8')
 print('index.html', len(t), 'chars')

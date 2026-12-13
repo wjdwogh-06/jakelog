@@ -273,4 +273,4 @@ function openDiceSheet() {
 }
 $('bDice').onclick = () => { SFX.play('select'); openDiceSheet(); };
 
-window.__dot.DIE = DIE; window.__dot.rollDice = rollDice;
+if (window.__dot) { window.__dot.DIE = DIE; window.__dot.rollDice = rollDice; }   // 자동 테스트(?test)에서만

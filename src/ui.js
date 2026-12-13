@@ -4,10 +4,16 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.19';
+const GAME_VER = 'v0.20';
+DotSafe.setVer(GAME_VER);
+// 출시 정보: 스토어에 올리기 전에 채워요 (mail 이 비어 있으면 '메일 보내기' 버튼이 안 보여요)
+const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.html' };
+// 저장이 안 되면(저장 공간 꽉 참·비공개 모드) 한 번만 알려요
+let saveWarned = false;
+function saveFail() { if (saveWarned) return; saveWarned = true; setTimeout(() => toast('저장하지 못했어요. 저장 공간이 꽉 찼거나 비공개(시크릿) 모드인지 확인해 주세요', true), 0); }
 const CFG_KEY = 'dotrogue_cfg';
 const cfg = Object.assign({ speed: 1, text: 'normal', fx: true, vib: true, dice: 'full' }, (() => { try { return JSON.parse(localStorage.getItem(CFG_KEY)) || {}; } catch (e) { return {}; } })());
-const saveCfg = () => { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) {} };
+const saveCfg = () => { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) { saveFail(); } };
 let speed = [1, 2, 3].includes(cfg.speed) ? cfg.speed : 1;
 const buzz = ms => { if (cfg.vib && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} };
 const wait = ms => new Promise(r => setTimeout(r, ms / speed));
@@ -18,8 +24,10 @@ const mix = (a, b, t) => { const A = hex(a), B = hex(b); return '#' + A.map((v, 
 // ---------- 저장 ----------
 const SAVE_KEY = 'dotrogue_v1';
 let meta = { unlocked: START_UNLOCKED.slice(), seen: [], caught: [], best: 0, bestEndless: 0, mode: 'classic', runs: 0, wins: 0, biomes: [0], tickets: { t1: 0, t5: 0, t10: 0 }, shards: 0, gift: false, stones: {}, shinyOpen: [], shinyOn: [] };
-try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.unlocked) meta = Object.assign(meta, s); } catch (e) {}
-const saveMeta = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(meta)); } catch (e) {} };
+try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.unlocked) meta = Object.assign(meta, s); }
+catch (e) { try { localStorage.setItem('dotrogue-meta-broken', localStorage.getItem(SAVE_KEY)); } catch (e2) {} DotSafe.note('bug', '기록을 읽지 못해 새로 시작 (원본은 dotrogue-meta-broken 에 보관)'); }
+// sg: 서명을 쓰는 버전이 저장했다는 표시 (DotSafe 조작 감지)
+const saveMeta = () => { try { meta.sg = 1; DotSafe.put(SAVE_KEY, JSON.stringify(meta)); } catch (e) { saveFail(); } };
 if (!meta.tickets) meta.tickets = { t1: 0, t5: 0, t10: 0 };
 if (!meta.stones) meta.stones = {}; if (!meta.shinyOpen) meta.shinyOpen = []; if (!meta.shinyOn) meta.shinyOn = [];   // 강화석 · 이로치 해방
 if (!meta.events) meta.events = [];   // 처음 만난 특별 층 (돼지마차·상자)
@@ -81,7 +89,10 @@ if (meta.rosterV !== 2) { meta.unlocked = START_UNLOCKED.slice(); meta.seen = []
   meta.unlocked = meta.unlocked.filter(ok); for (const id of START_UNLOCKED) addUniq(meta.unlocked, id);
   meta.artGot = (meta.artGot || []).filter(ok); meta.shinyOpen = meta.shinyOpen.filter(ok); meta.shinyOn = meta.shinyOn.filter(ok);
   for (const k of Object.keys(meta.stones)) if (!ok(+k)) delete meta.stones[k];
-  meta.seen = meta.seen.filter(okF); meta.caught = meta.caught.filter(okF); saveMeta();
+  meta.seen = meta.seen.filter(okF); meta.caught = meta.caught.filter(okF);
+  const fixed = GUARD.checkMeta(meta);                 // 있을 수 없는 값(숫자 아님·음수·말이 안 되는 크기)은 고치고 기록
+  if (fixed.length) DotSafe.note('bug', fixed.join(', '));
+  saveMeta();
 }
 // 직접 그린 캐릭터는 처음 한 번 선물로 해금
 meta.artGot = meta.artGot || [];
@@ -337,14 +348,33 @@ const scene = { enemy: null, player: null, ev: true, pv: true, anims: [], fx: []
 let run = null, busy = false;
 // ---------- 판 이어하기: 층을 시작할 때마다 이 기기에 저장 ----------
 const RUN_KEY = 'dotrogue_run';
-const saveRunNow = () => { try { localStorage.setItem(RUN_KEY, E.packRun(run)); } catch (e) {} };
-const clearRunSave = () => { try { localStorage.removeItem(RUN_KEY); } catch (e) {} };
+// 새로 저장할 때 바로 전 층 저장은 한 칸 남겨 둬요(이어하기 직후 오류가 나면 오류 창에서 되돌릴 수 있게)
+const saveRunNow = () => {
+  try { const old = localStorage.getItem(RUN_KEY), str = E.packRun(run); if (old && old !== str) DotSafe.put(DotSafe.keys.PREV, old); DotSafe.put(RUN_KEY, str); }
+  catch (e) { saveFail(); }
+};
+const clearRunSave = () => { try { DotSafe.drop(RUN_KEY); DotSafe.drop(DotSafe.keys.PREV); } catch (e) {} };
+const unpackSafe = str => { try { return E.unpackRun(str); } catch (e) { DotSafe.note('bug', '판 불러오기 실패: ' + e.message); return null; } };
 function savedRun() {
   let str = null; try { str = localStorage.getItem(RUN_KEY); } catch (e) {}
   if (!str) return null;
-  const r = E.unpackRun(str);
-  if (!r) clearRunSave();   // 버전이 바뀌어 못 쓰는 저장은 지워요
+  let r = unpackSafe(str);
+  if (!r) {   // 못 쓰는 저장(버전이 바뀜·망가짐)은 따로 빼 두고, 한 층 전 저장이 멀쩡하면 그걸로 이어가요
+    try { localStorage.setItem(DotSafe.keys.ASIDE, str); } catch (e) {}
+    let prev = null; try { prev = localStorage.getItem(DotSafe.keys.PREV); } catch (e) {}
+    r = prev && unpackSafe(prev);
+    if (r) { try { DotSafe.put(RUN_KEY, prev); DotSafe.drop(DotSafe.keys.PREV); } catch (e) {} DotSafe.note('bug', '망가진 판 저장 대신 한 층 전 저장으로 이어감'); }
+    else { clearRunSave(); return null; }
+  }
+  const fixed = GUARD.checkRun(r);
+  if (fixed.length) DotSafe.note('bug', '판 값 고침: ' + fixed.slice(0, 8).join(', '));
   return r;
+}
+// 판 값 검사 (행동·보상 뒤). 버그로 생긴 이상한 값이나 메모리를 건드린 값을 고치고 기록
+function guardRun() {
+  if (!run) return;
+  const fixed = GUARD.checkRun(run);
+  if (fixed.length) { DotSafe.note('bug', '판 값 고침: ' + fixed.slice(0, 8).join(', ')); renderHud(); }
 }
 const L_ = () => layout(stageDim.W, stageDim.H);
 // 전투 장면 시계: 타격 정지(히트스톱) 동안에는 흐르지 않아요. 체력바·진화 연출은 실제 시간을 써요.
@@ -1138,6 +1168,7 @@ async function beginRun() {
 }
 async function nextWave() {
   closeSheet();
+  guardRun();
   saveRunNow();
   if (E.isTransition(run.wave + 1)) await chooseNextBiome();
   if (E.playerMon(run).hp <= 0) run.active = run.party.findIndex(m => m.hp > 0);
@@ -1176,7 +1207,7 @@ async function nextWave() {
 async function continueRun() {
   const r = savedRun();
   if (!r) { toast('이어할 판이 없어요', true); renderTitle(); return; }
-  run = r; run.askLearn = true; busy = false; SFX.play('select');
+  run = r; run.askLearn = true; busy = false; SFX.play('select'); DotSafe.markContinue();
   show('sBattle');
   await nextWave();
 }
@@ -1184,6 +1215,7 @@ async function doAction(a) {
   if (busy) return; busy = true; setEnabled(false); closeSheet();
   const evs = E.act(run, a);
   const end = await playEvents(evs);
+  guardRun();
   renderHud();
   busy = false;
   if (end === 'lose') return gameOver(false);
@@ -1705,7 +1737,8 @@ function openSettings(inBattle) {
   ];
   openSheet(`<h3>설정</h3><div class="setT">${rows.map(([l, h]) => `<div class="setR"><span>${l}</span>${h}</div>`).join('')}</div>
     ${inBattle ? `<button class="pb nt" id="sOut" style="width:100%;margin-top:10px">타이틀로 나가기</button><p class="sNote">판은 층을 시작할 때 자동 저장돼요. 나갔다가 이어하면 이번 층을 처음부터 다시 해요.</p>`
-      : `<button class="pb dk nt" id="sReset" style="width:100%;margin-top:10px">기록 모두 지우기</button><p class="sNote">스타터·최고 기록·뽑기권·진행 중인 판이 모두 지워져요.</p>`}
+      : `<div class="bkRow" style="margin-top:10px"><button class="pb nt" id="sBackup">세이브 백업</button><button class="pb nt" id="sAbout">정보·문의</button></div>
+         <button class="pb dk nt" id="sReset" style="width:100%;margin-top:8px">기록 모두 지우기</button><p class="sNote">스타터·최고 기록·뽑기권·진행 중인 판이 모두 지워져요. 지우기 전에 세이브 백업을 해 두세요.</p>`}
     <p class="sNote">도트로그 ${GAME_VER}</p>
     <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
   $('sheet').querySelectorAll('.opt3 button').forEach(b => b.onclick = () => {
@@ -1719,10 +1752,88 @@ function openSettings(inBattle) {
   });
   $('pClose').onclick = () => { SFX.play('back'); closeSheet(); };
   if (inBattle) $('sOut').onclick = () => { closeSheet(); SFX.bgm('title'); renderTitle(); show('sTitle'); };
-  else $('sReset').onclick = function () {
+  else { $('sBackup').onclick = () => { SFX.play('select'); openBackup(); }; $('sAbout').onclick = () => { SFX.play('select'); openAbout(); }; }
+  if (!inBattle) $('sReset').onclick = function () {
     if (!this.dataset.armed) { this.dataset.armed = 1; this.textContent = '한 번 더 누르면 지워져요'; this.classList.remove('dk'); this.style.background = 'var(--red)'; this.style.color = '#fff'; SFX.play('error'); return; }
-    try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(RUN_KEY); } catch (e) {}
+    DotSafe.wipe();
     location.reload();
+  };
+}
+// ---------- 세이브 백업: 코드(글자)나 파일로 꺼내고, 다른 기기·브라우저에서 불러오기 ----------
+const fmtDate = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+function backupSummary(p) {
+  let m = {}, r = null; try { m = JSON.parse(p.d[SAVE_KEY] || '{}') || {}; } catch (e) {}
+  try { r = p.d[RUN_KEY] ? JSON.parse(p.d[RUN_KEY]) : null; } catch (e) {}
+  const t = m.tickets || {}, n = (t.t1 || 0) + (t.t5 || 0) * 5 + (t.t10 || 0) * 10;
+  return `<div class="bkSum"><b>백업한 때</b> ${p.at ? fmtDate(p.at) : '?'} · ${esc(p.ver || '')}<br><b>스타터</b> ${(m.unlocked || []).length}명 · <b>도감</b> 만남 ${(m.seen || []).length}<br>
+    <b>최고</b> 일반 ${m.best || 0}층 · 무한 ${m.bestEndless || 0}층 · <b>뽑기</b> ${n}회분<br><b>진행 중인 판</b> ${r && Array.isArray(r.party) ? `${(r.wave || 0) + 1}층 (${r.party.length}마리)` : '없음'}</div>`;
+}
+function openBackup() {
+  const u = DotSafe.undoInfo();
+  openSheet(`<h3>세이브 백업</h3>
+    <p class="sNote" style="opacity:1">스타터·도감·강화석·뽑기권·설정·진행 중인 판까지 코드 하나로 꺼내요. 폰을 바꾸거나 브라우저·앱 데이터를 지우기 전에 꼭 백업해 두세요.</p>
+    <button class="pb go nt" id="bkMake" style="width:100%">백업 코드 만들기</button>
+    <div id="bkOut" hidden><textarea class="bkTa nt" id="bkCode" readonly></textarea>
+      <div class="bkRow"><button class="pb nt" id="bkCopy">복사하기</button><button class="pb nt" id="bkSave">파일로 저장</button></div>
+      <p class="sNote">카톡 '나와의 채팅'이나 메모에 붙여 두면 안전해요.</p></div>
+    <div class="bkLine"></div>
+    <button class="pb nt" id="bkLoadOpen" style="width:100%">백업 불러오기</button>
+    <div id="bkIn" hidden><textarea class="bkTa nt" id="bkPaste" placeholder="DOTROGUE로 시작하는 백업 코드를 붙여 넣어 주세요"></textarea>
+      <div class="bkRow"><button class="pb nt" id="bkFile">파일에서 열기</button><button class="pb nt" id="bkCheck">확인</button></div>
+      <input type="file" id="bkFileIn" accept=".txt,text/plain" hidden><div id="bkInfo"></div></div>
+    ${u ? `<button class="pb dk nt" id="bkUndo" style="width:100%;margin-top:8px">불러오기 전으로 되돌리기 (${fmtDate(u.at)})</button>` : ''}
+    <button class="pb dk nt" id="pClose" style="width:100%;margin-top:8px">닫기</button>`);
+  $('pClose').onclick = () => { SFX.play('back'); openSettings(false); };
+  let code = '';
+  $('bkMake').onclick = async () => {
+    try { code = await DotSafe.exportCode(GAME_VER); } catch (e) { return toast('백업 코드를 만들지 못했어요', true); }
+    $('bkCode').value = code; $('bkOut').hidden = false; SFX.play('select');
+  };
+  $('bkCopy').onclick = async () => { const ok = await DotSafe.copyText(code); if (!ok) { $('bkCode').select(); } toast(ok ? '복사했어요' : '코드를 길게 눌러 직접 복사해 주세요', !ok); };
+  $('bkSave').onclick = () => {
+    const d = new Date(), p = n => String(n).padStart(2, '0'), a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([code], { type: 'text/plain' }));
+    a.download = `dotrogue-backup-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.txt`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('파일로 저장했어요');
+  };
+  $('bkLoadOpen').onclick = () => { $('bkIn').hidden = false; $('bkPaste').focus(); };
+  $('bkFile').onclick = () => $('bkFileIn').click();
+  $('bkFileIn').onchange = async ev => { const f = ev.target.files && ev.target.files[0]; if (!f) return; if (f.size > 2e6) return toast('파일이 너무 커요', true); $('bkPaste').value = await f.text(); $('bkCheck').click(); };
+  $('bkCheck').onclick = async () => {
+    let p; try { p = await DotSafe.readCode($('bkPaste').value); } catch (e) { $('bkInfo').innerHTML = `<p class="bkErr">${esc(e.message)}</p>`; SFX.play('error'); return; }
+    $('bkInfo').innerHTML = `${backupSummary(p)}<button class="pb nt" id="bkApply" style="width:100%">이 백업으로 덮어쓰기</button><p class="sNote">지금 이 기기의 기록은 이 백업으로 바뀌어요. 바로 전 기록은 한 번 되돌릴 수 있게 남겨 둬요.</p>`;
+    $('bkApply').onclick = function () {
+      if (!this.dataset.armed) { this.dataset.armed = 1; this.textContent = '한 번 더 누르면 덮어써요'; this.classList.add('warn'); SFX.play('error'); return; }
+      try { DotSafe.applyBackup(p); } catch (e) { return toast(e.message, true); }
+      location.reload();
+    };
+  };
+  if (u) $('bkUndo').onclick = function () {
+    if (!this.dataset.armed) { this.dataset.armed = 1; this.textContent = '한 번 더 누르면 되돌려요'; SFX.play('error'); return; }
+    try { DotSafe.undo(); } catch (e) { return toast(e.message, true); }
+    location.reload();
+  };
+}
+// ---------- 정보·문의: 버전, 버그 신고(오류 기록 + 기기 정보), 개인정보 처리방침, 글꼴 라이선스 ----------
+function bugReport() {
+  const nav = navigator, scr = window.screen || {};
+  return `도트로그 ${GAME_VER} 버그 신고\n기기: ${nav.userAgent}\n화면: ${scr.width}x${scr.height} @${window.devicePixelRatio || 1}\n언어: ${nav.language}\n시각: ${new Date().toISOString()}\n\n[최근 기록]\n${DotSafe.logText()}`;
+}
+function openAbout() {
+  const L = DotSafe.log(), n = { error: 0, bug: 0, tamper: 0 }; L.forEach(e => { n[e.kind || 'error'] = (n[e.kind || 'error'] || 0) + 1; });
+  openSheet(`<h3>정보·문의</h3>
+    <div class="bkSum"><b>도트로그</b> ${GAME_VER}<br>만든 곳: ${esc(STORE_INFO.dev)}<br>이 게임은 인터넷 없이 이 기기 안에서만 돌아가고, 개인정보를 모으거나 보내지 않아요.</div>
+    <p class="sNote" style="opacity:1">문제가 생기면 아래 '버그 신고 내용 복사'를 눌러 보내 주세요. 기기 정보와 최근 오류 기록만 담겨요 (이 기기에 남은 기록: 오류 ${n.error} · 값 고침 ${n.bug} · 조작 감지 ${n.tamper}).</p>
+    <div class="bkRow"><button class="pb nt" id="abCopy">버그 신고 내용 복사</button>${STORE_INFO.mail ? '<button class="pb nt" id="abMail">메일 보내기</button>' : ''}</div>
+    <div class="bkRow" style="margin-top:8px"><button class="pb nt" id="abPriv">개인정보 처리방침</button><button class="pb nt" id="abLic">글꼴·라이선스</button></div>
+    <div id="abMore"></div>
+    <button class="pb dk nt" id="pClose" style="width:100%;margin-top:8px">닫기</button>`);
+  $('pClose').onclick = () => { SFX.play('back'); openSettings(false); };
+  $('abCopy').onclick = async () => toast((await DotSafe.copyText(bugReport())) ? '복사했어요. 메일이나 메시지에 붙여 보내 주세요' : '복사하지 못했어요', false);
+  if (STORE_INFO.mail) $('abMail').onclick = () => { location.href = `mailto:${STORE_INFO.mail}?subject=${encodeURIComponent('도트로그 ' + GAME_VER + ' 문의')}&body=${encodeURIComponent(bugReport().slice(0, 1800))}`; };
+  $('abPriv').onclick = () => { window.open(STORE_INFO.privacy, '_blank', 'noopener'); };
+  $('abLic').onclick = () => {
+    $('abMore').innerHTML = `<div class="bkSum">글꼴 <b>Galmuri</b> © 이민서(quiple) — SIL Open Font License 1.1<br>(https://github.com/quiple/galmuri)<br>그림·소리·코드: ${esc(STORE_INFO.dev)}. 소리는 게임 안에서 바로 만들어요(외부 음원 없음).</div>`;
   };
 }
 $('bHow').onclick = () => {
@@ -1751,4 +1862,4 @@ $('bHow').onclick = () => {
 };
 renderTitle();
 fitAll();
-window.__dot = { get run() { return run; }, gacha: { get anim() { return gAnim; }, finish: () => finishPull(), GT }, E, SFX, scene, openInfo, FORMS, LINES, fx: { fxCast, fxHit, fxStatus, fxBuff, fxHeal, fxFaint, dmgNum, anim, hitStop, shake, fxAdd, now, fxCastStatus, fxDebuff, fxVol, fxGuard, fxField, fxTime } };
+if (DotSafe.testMode) window.__dot = { get run() { return run; }, gacha: { get anim() { return gAnim; }, finish: () => finishPull(), GT }, E, SFX, scene, openInfo, FORMS, LINES, fx: { fxCast, fxHit, fxStatus, fxBuff, fxHeal, fxFaint, dmgNum, anim, hitStop, shake, fxAdd, now, fxCastStatus, fxDebuff, fxVol, fxGuard, fxField, fxTime } };

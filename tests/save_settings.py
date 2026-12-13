@@ -2,7 +2,7 @@
 import os, pathlib, asyncio
 from playwright.async_api import async_playwright
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
-GAME = (_ROOT / 'index.html').as_uri()
+GAME = (_ROOT / 'index.html').as_uri() + '?test'
 OUT = str(_ROOT / 'tests' / 'out') + '/'
 os.makedirs(OUT, exist_ok=True)
 CHROME = dict(executable_path=os.environ['CHROME']) if os.environ.get('CHROME') else ({'executable_path': '/usr/bin/google-chrome'} if os.path.exists('/usr/bin/google-chrome') else {})

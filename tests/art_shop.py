@@ -1,7 +1,7 @@
 # 직접 그린 캐릭터 5종(스타터 목록·전투 화면) + 보상 화면 상점(회복·부활 구매)
 import os, pathlib, asyncio
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
-GAME = (_ROOT / 'index.html').as_uri()
+GAME = (_ROOT / 'index.html').as_uri() + '?test'
 OUT = str(_ROOT / 'tests' / 'out') + '/'
 os.makedirs(OUT, exist_ok=True)
 CHROME = dict(executable_path=os.environ['CHROME']) if os.environ.get('CHROME') else ({'executable_path': '/usr/bin/google-chrome'} if os.path.exists('/usr/bin/google-chrome') else {})

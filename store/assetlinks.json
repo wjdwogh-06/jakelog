@@ -1,0 +1,11 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "io.github.wjdwogh06.dotrogue",
+    "sha256_cert_fingerprints": [
+      "PWABuilder가 준 업로드 키 SHA-256 지문 (AA:BB:...)",
+      "Play Console > 앱 무결성 > 앱 서명 키 인증서의 SHA-256 지문"
+    ]
+  }
+}]

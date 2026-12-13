@@ -28,12 +28,19 @@
 | `src/pixel.js` | 아이템 아이콘, 속성 마크, 도트 글꼴 |
 | `src/audio.js` | 칩튠 효과음·배경음(WebAudio) |
 | `src/dice.js` | 16면 주사위: 3D 도트 렌더, 굴리는 연출, 효과 칩, 면 목록 |
+| `src/safety.js` | 게임보다 먼저 도는 안전장치: 세이브 백업 코드(내보내기·불러오기), 저장 서명으로 기록 조작 감지·되돌리기, 오류 창·오류 기록 |
+| `src/guard.js` | 값 검사: 기록·판에 있을 수 없는 값(숫자 아님·음수·말이 안 되는 크기)을 고치고 기록 (버그·치트 감지) |
+| `src/app.js` | 앱처럼 쓰기: 세로 고정, 안드로이드 뒤로 가기, 길게 누르기·확대 막기, 웹으로 열면 설치·오프라인 연결 |
+| `src/sw.js` → `sw.js` | 오프라인 실행(서비스 워커). 빌드가 저장소 맨 위 `sw.js`로 복사하면서 버전 번호를 넣어요 |
+| `manifest.webmanifest` · `icons/` · `privacy.html` | 홈 화면 설치·플레이스토어용 앱 정보(세로 고정), 아이콘, 개인정보 처리방침. 파일로 열 땐 안 써요 |
+| `store/` · `design/store_release.md` | 플레이스토어 그림(아이콘·그래픽 이미지·스크린샷)과 출시 순서 안내 |
 | `art/characters/*.png` | 직접 그린 캐릭터 도트(96×96, 투명 배경). 빌드할 때 게임 안에 자동으로 들어감 |
 | `art/pc_sprites.py` | 최종보스 블루스크린 도트 원본(예전 삐삐컴 계열 그림). 실행하면 `pc_sprites.json` 생성 |
 | `design/skills.*` | 기술 243개 정리표(CSV·JSON)와 효과 사전. 게임 원본은 `src/moves.js`이고, `node tools/skills_export.js`로 이 표를 다시 뽑아요(종류·영감 칸은 기획 메모라 그대로 둠) |
 | `tools/sim.js` | 자동 플레이 봇으로 밸런스 확인 |
 | `tools/import_art.py` | AI로 만든 큰 그림을 규격 도트(96/128)로 변환 |
 | `tools/rig_grid.py` | 움직임 리그 좌표 잡기용 눈금 그림 (목·엉덩이 추정선) |
+| `tools/make_icons.py` · `tools/store_shots.py` | 앱 아이콘·스토어 그래픽 이미지, 스토어 스크린샷(1080×1920) 만들기 |
 | `tests/` | 브라우저 테스트(Playwright) |
 | `build.py` | `src/`를 합쳐 `index.html` 생성 |
 
@@ -147,7 +154,12 @@ python3 tests/fx.py               # 전투 이펙트 스크린샷 (8속성 × 3�
 node tests/features.js            # 특별 층 빈도·돼지마차 한도·보물상자·기술 노트·무리 잡기·강화석·이로치 시작·패시브 글
 node tests/moves.js               # 기술 243개를 양쪽에서 모두 써 보는 전투 5832번 + 규칙 검사(연속 횟수, 막기, 장판, 등급 제한)
 node tests/passives.js            # 패시브 166개가 엔진에 다 있는지 + 모든 캐릭터가 각성한 채 싸우는 전투 + 대표 패시브 동작
+node tests/safety.js              # 백업 코드·저장 서명(조작 감지)·값 검사 + 봇이 무작위 판 24개를 하며 매 행동 뒤 값 검사 (걸리면 엔진 버그)
+python3 tests/backup.py           # 백업 내보내기·불러오기, 조작한 기록 되돌리기, 오류 창, 정보 창, 뒤로 가기, 가로 화면 안내
+python3 tests/pwa.py              # 웹 서버로 열었을 때 앱 정보·서비스 워커·인터넷 없이 다시 열기
 ```
+
+브라우저 테스트는 주소에 `?test`를 붙여 열어요. 그때만 내부 값(`window.__dot`)이 열려요(실제 플레이에서는 숨김, 치트 방지).
 
 크롬 경로가 다르면 `CHROME=/경로/chrome python3 tests/autoplay.py`. 스크린샷은 `tests/out/`에 저장돼요.
 

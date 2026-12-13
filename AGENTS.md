@@ -19,6 +19,8 @@
      설명(`desc`)은 실제 동작과 똑같이 써요. 선공·후공은 화면이 따로 보여 주니 설명에 쓰지 않아요.
 5. **게임 안 글자는 한국어**, 화면은 **폰 세로(390px 폭)** 기준으로 확인해요.
 6. **파일 하나로 돌아가게 유지해요.** 외부 라이브러리는 넣지 않아요(글꼴 Galmuri만 CDN, 못 불러와도 기본 글꼴로 동작).
+   `manifest.webmanifest`·`sw.js`·`icons/`·`privacy.html`은 웹에 올려 앱(플레이스토어·홈 화면)으로 쓸 때만 쓰는 곁 파일이에요. 없어도 `index.html` 하나로 돌아가요.
+   저장은 `localStorage`에 직접 쓰지 말고 `DotSafe.put`·`DotSafe.drop`으로 (기록·판은 서명이 같이 바뀌어야 조작 감지가 오작동하지 않아요).
 7. **포켓몬·포케로그의 이름, 그림, 문구는 가져오지 않아요.**
 8. **캐릭터 번호는 바꾸지 않아요.** 캐릭터를 지울 때는 `LINES_RAW`에서 줄을 빼지 말고 `null`로 바꿔요(저장·강화석이 번호로 이어져요). 전부 훑을 때는 `LINE_LIST`를 써요.
 
@@ -72,7 +74,10 @@ node tests/save.js           # 판 저장·불러오기, "no errors"
 node tests/moves.js          # 기술 243개 전투 검사, "no errors"
 node tests/features.js       # 특별 층·무리·기술 노트·강화석, "no errors"
 node tests/passives.js       # 패시브 166개 동작·전투, "no errors"
+node tests/safety.js         # 백업 코드·조작 감지·값 검사·무작위 판, "no errors"
 ```
+
+저장·설정·오류 창·뒤로 가기를 건드렸다면 `tests/backup.py`, 앱 파일(manifest·sw·아이콘)을 건드렸다면 `tests/pwa.py`도 돌려요.
 
 아이템이나 보상을 건드렸다면 `tests/items.py`, 뽑기를 건드렸다면 `tests/gacha.py`, 타이틀·설정·이어하기를 건드렸다면 `tests/save_settings.py`, 도감이나 패시브 글(`src/passives.js`)을 건드렸다면 `tests/dex.py`도 돌려요.
 

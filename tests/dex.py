@@ -1,7 +1,7 @@
 # 로비 도감: 타이틀 → 도감 목록 → 캐릭터 자세히(능력치·패시브·기술·강화석·나오는 곳), 동료 고르기 → 도감 버튼
 import os, pathlib, asyncio, json
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
-GAME = (_ROOT / 'index.html').as_uri()
+GAME = (_ROOT / 'index.html').as_uri() + '?test'
 OUT = str(_ROOT / 'tests' / 'out') + '/'
 os.makedirs(OUT, exist_ok=True)
 CHROME = dict(executable_path=os.environ['CHROME']) if os.environ.get('CHROME') else ({'executable_path': '/usr/bin/google-chrome'} if os.path.exists('/usr/bin/google-chrome') else {})

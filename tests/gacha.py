@@ -3,7 +3,7 @@
 # 타이틀 버튼, 자판기 뽑기 화면(보유 수·확률표 5등급), 10회·5회 뽑기 연출과 결과, 중복이면 그 캐릭터 강화석 +1, 화면을 눌러 연출 건너뛰기
 import os, pathlib
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
-GAME = (_ROOT / 'index.html').as_uri()
+GAME = (_ROOT / 'index.html').as_uri() + '?test'
 OUT = str(_ROOT / 'tests' / 'out') + '/'
 os.makedirs(OUT, exist_ok=True)
 CHROME = dict(executable_path=os.environ['CHROME']) if os.environ.get('CHROME') else ({'executable_path': '/usr/bin/google-chrome'} if os.path.exists('/usr/bin/google-chrome') else {})
