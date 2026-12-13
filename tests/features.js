@@ -61,7 +61,7 @@ for (let i = 0; i < 12; i++) E.wagonBuy(wr, 'ring', i % wr.party.length);
 if (wr.wagon.bought.ring !== 9) fail('공격반지 9개 한도 ' + wr.wagon.bought.ring);
 for (let i = 0; i < 5; i++) E.wagonBuy(wr, 'lunch');
 if (wr.perks.lunch !== 3 || E.wagonLeft(wr, 'lunch') !== 0) fail('도시락 겹치기 한도 ' + wr.perks.lunch);
-let m0 = wr.money; if (typeof E.wagonBuy(wr, 'potion', 0) !== 'string' || wr.money !== m0) fail('체력이 가득한데 상처약을 팔고 돈을 받음');
+let m0 = wr.money; if (typeof E.wagonBuy(wr, 'potion', 0) !== 'string' || wr.money !== m0) fail('체력이 가득한데 반창고를 팔고 돈을 받음');
 E.wagonBuy(wr, 'piggy1'); if (E.wagonLeft(wr, 'piggy1') !== 0) fail('저금통은 한 번만');
 const p0 = E.wagonPrice(wr, 'mcube'); E.wagonBuy(wr, 'coupon'); if (!(E.wagonPrice(wr, 'mcube') < p0)) fail('할인 쿠폰이 돼지마차에 안 먹음');
 m0 = wr.money; wr.money = E.wagonPrice(wr, 'mcube') - 1; if (typeof E.wagonBuy(wr, 'mcube') !== 'string') fail('돈이 모자라도 팔림'); wr.money = m0;

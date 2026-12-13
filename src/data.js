@@ -229,8 +229,8 @@ const TRAINERS = ['요리사 민지', '고물장수 철수', '등산가 보람',
 // held: 지닌 도구 최대 중첩 / party: 파티 전체 효과 최대 중첩 / mine: 제안으로 추가한 아이템
 const ITEMS = {
   // ----- 일반 -----
-  potion:   { name: '상처약',        tier: 0, target: true,  desc: '한 명 체력 30% 회복' },
-  gpotion:  { name: '좋은상처약',     tier: 0, target: true,  desc: '한 명 체력 60% 회복' },
+  potion:   { name: '반창고',        tier: 0, target: true,  desc: '한 명 체력 30% 회복' },
+  gpotion:  { name: '붕대',          tier: 0, target: true,  desc: '한 명 체력 60% 회복' },
   candy:    { name: '성장 젤리',      tier: 0, target: true,  desc: '레벨 +1' },
   cube5:    { name: '일반볼 ×5',     tier: 0, target: false, desc: '야생 몬스터를 잡는다 (포획률 1배)' },
   rest:     { name: '낮잠',          tier: 0, target: false, desc: '파티 전원 체력 25% 회복' },
@@ -247,9 +247,9 @@ const ITEMS = {
   // ----- 에픽 -----
   tstone:   { name: '속성 강화석',    tier: 1, target: true,  group: 1, desc: '지닌 도구: 해당 속성 기술 피해 1.5배' },
   revive:   { name: '기상 알람',      tier: 1, target: true,  desc: '기절한 동료를 체력 50%로 깨운다' },
-  spotion:  { name: '고급상처약',     tier: 1, target: true,  desc: '한 명 체력 100% 회복' },
-  fullheal: { name: '풀회복약',       tier: 1, target: false, desc: '파티 전원 체력 100% 회복 (기절한 동료 제외)' },
-  nugget:   { name: '금구슬',         tier: 1, target: false, desc: '돈을 많이 얻는다' },
+  spotion:  { name: '링거',          tier: 1, target: true,  desc: '한 명 체력 100% 회복' },
+  fullheal: { name: '여관 하룻밤',    tier: 1, target: false, desc: '파티 전원 체력 100% 회복 (기절한 동료 제외)' },
+  nugget:   { name: '금덩이',         tier: 1, target: false, desc: '돈을 많이 얻는다' },
   stealth:  { name: '은신망토',       tier: 1, target: true, held: 5, desc: '지닌 도구: 상대 기술을 10% 확률로 회피 (최대 5중첩)' },
   sneaker:  { name: '날쌘 운동화',    tier: 1, target: true, held: 5, desc: '지닌 도구: 선제공격 확률 +20% (최대 5중첩)' },
   gcube3:   { name: '에픽볼 ×3',     tier: 1, target: false, desc: '포획률 2배' },

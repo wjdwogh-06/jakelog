@@ -1139,7 +1139,7 @@ let rewards = [];
 function showRewards(regen = true) {
   if (regen) { rewards = E.genRewards(run); if (rewards.some(id => ITEMS[id].tier >= 2)) setTimeout(() => SFX.play('level'), 200); }
   const w = run.wave, free = run.fxFree || 0, rc = free ? 0 : E.shopPrice(run, 'reroll');
-  const SHOP = [['potion', '상처약'], ['gpotion', '좋은 상처약'], ['revive', '기상 알람'], ['salve', '만능 연고'], ['firstaid', '구급 상자'], ['cube1', '일반볼']];
+  const SHOP = [['potion', '반창고'], ['gpotion', '붕대'], ['revive', '기상 알람'], ['salve', '만능 연고'], ['firstaid', '구급 상자'], ['cube1', '일반볼']];
   const hurt = run.party.some(m => m.hp > 0 && m.hp < E.maxHp(m)), dead = run.party.some(m => m.hp <= 0);
   openSheet(`<div class="rwHead"><b>웨이브 ${w} 클리어!</b><span class="row"><img class="ico" alt="" src="${iconURL('coin')}"><b style="font-size:15px">${run.money}</b></span></div>
     <p style="margin:-4px 0 8px;color:#6b5d44">보상 ${rewards.length}개 중 1개를 골라요 · ${E.tierOdds(run).map((v, i) => `${TIER_NAMES[i]} ${+v.toFixed(1)}%`).join(' · ')}${run.wave % 10 === 0 ? ' · <b style="color:#b07a00">보스 보상: 레전더리 1칸 확정</b>' : run.kind === 'chest' && run.chest && run.chest.grade ? ` · <b style="color:#b07a00">${run.chest.grade === 2 ? '황금 상자: 레전더리 1칸 확정' : '은 상자: 첫 칸 에픽 이상'}</b>` : ''}</p>
@@ -1431,7 +1431,7 @@ $('bHow').onclick = () => {
     <p>③-2 기술은 ${Object.values(MOVES).filter(m => !m.hidden).length}개예요. 등급이 높을수록 좋고, 레벨이 되어야 배우고 쓸 수 있어요(일반 1 · 고급 15 · 희귀 30 · 영웅 50 · 전설 70, 전설은 전설 캐릭터만). 기술이 4개일 때 새 기술을 배우면 잊을 기술을 골라요.</p>
     <p>③-3 화상·독·마비·잠듦·부패·동상 같은 상태이상과 출혈·과열·냉기·균열 같은 쌓이는 효과, 장판(비·꽃밭 등)이 있어요. '정보' 버튼이나 캐릭터 카드를 누르면 기술 설명과 지금 걸린 효과를 볼 수 있어요. 상태이상은 만능 연고·구급 상자로 고쳐요.</p>
     <p>③-4 층을 시작할 때마다 16면 주사위를 굴려요. 판마다 좋은 면 8 · 나쁜 면 4 · 필드 4개가 정해지고, 나온 효과는 그 층 동안 이어져요. 화면의 주사위 칩을 누르면 16면을 모두 볼 수 있어요.</p>
-    <p>④ 매 웨이브 뒤 보상 3개 중 1개를 골라요. 리롤할수록 비싸져요. 지닌 도구는 겹쳐서 강해져요. 보상 화면의 상점에서는 돈으로 상처약·부활 같은 회복 도구를 살 수 있어요.</p>
+    <p>④ 매 웨이브 뒤 보상 3개 중 1개를 골라요. 리롤할수록 비싸져요. 지닌 도구는 겹쳐서 강해져요. 보상 화면의 상점에서는 돈으로 반창고·부활 같은 회복 도구를 살 수 있어요.</p>
     <p>⑤ 야생 몬스터는 볼로 잡으면 이번 판 동안 동료가 돼요(파티는 최대 7마리). 일반볼 1배, 에픽볼 2배, 레전더리볼은 99% 확률이에요. 스타터는 뽑기로만 늘어나요.</p>
     <p>⑤-2 보상은 일반 91.7% · 에픽 8% · 레전더리 0.3% 등급으로 나와요(네잎클로버로 레전더리 확률 상승). 뽑기 1회권은 일반, 5회권은 에픽, 10회권은 레전더리 보상이에요. 리롤은 할 때마다 비싸져요.</p>
     <p>⑥ 지역은 10곳. 10웨이브마다 열린 길 중 하나로 이동해요. 길마다 열릴 확률이 다르고, ★희귀 지역에서만 나오는 캐릭터가 있어요. 희귀 보상 '지도'가 있으면 갈 곳을 직접 골라요. 웨이브 숫자를 누르면 지도를 볼 수 있어요.</p>
