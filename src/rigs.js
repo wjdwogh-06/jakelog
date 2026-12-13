@@ -50,7 +50,7 @@ const RIGS = {
   brim_witch: { kind: 'biped', atk: 'bolt', cast: 'hand', neck: 46, hip: 70, arm: { seed: [72, 30], box: [62, 12, 80, 93], pivot: [66, 50], tip: [70, 88], front: 1 }, limbs: { hand: { box: [12, 38, 31, 56], pivot: [31, 48], tip: [22, 40] } }, sway: [{ at: [44, 8, 70, 26], amp: [1, 0] }] },
   brim_witch_final: { kind: 'heavy', eye: [44, 22], atk: 'bolt', cast: 'gaze', neck: 52, hip: 84, limbs: { hand: { box: [14, 50, 32, 68], pivot: [30, 52], tip: [20, 62] } }, sway: [{ at: [70, 6, 94, 32], amp: [1, 0] }] },
   brim_witch_second: { kind: 'float', atk: 'charge', cast: 'hand', neck: 42, limbs: { hand: { box: [12, 38, 27, 53], pivot: [28, 50], tip: [22, 39] } } },
-  bucket: { kind: 'biped', atk: 'hop', cast: 'aura', neck: 44, hip: 62, sway: [{ at: [8, 60, 34, 90], amp: [1, 1] }, { at: [56, 60, 86, 90], amp: [1, 1], ph: 2 }] },
+  bucket: { kind: 'biped', atk: 'hop', cast: 'aura', neck: 44, hip: 62 },   // 양손에 든 물동이 친구들이 출렁여 보여서 흔들기를 뺌 (몸은 머리만 숨쉬고 동작은 통째로)
   bucket_second: { kind: 'biped', atk: 'lunge', cast: 'rain', neck: 48, hip: 72, cloud: [4, 2, 92, 30], sway: [{ at: [8, 6, 92, 46], amp: [1, 1], k: 0.3 }] },
   button_page: { kind: 'biped', atk: 'hop', cast: 'guard', neck: 58, hip: 80, point: [28, 68], arm: { seed: [28, 68], box: [13, 50, 39, 79] }, sway: [{ at: [62, 58, 86, 84], amp: [1, 1] }] },
   candle_imp: { kind: 'biped', atk: 'hop', cast: 'lure', neck: 52, hip: 84, point: [31, 51], sway: [{ at: [60, 22, 80, 42], amp: [1, 0] }] },

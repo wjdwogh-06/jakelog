@@ -210,9 +210,15 @@ function rigPrep(rig, g, mana) {
     else { mk = new Uint8Array(512); for (let y = w.at[1]; y <= w.at[3]; y++) for (let x = w.at[0]; x <= w.at[2]; x++) if (x >= 0 && y >= 0 && x < N && y < N && src[y * N + x]) mk[src[y * N + x]] = 1; }
     return { ...w, mk };
   });
-  // 숨쉬기 패턴 (12칸 주기): 몸통은 6~11에 1칸 내려가고, 머리는 한 박자 늦게
-  P.breath = rig.breath === 0 ? [0] : [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1];
-  P.headB = rig.breath === 0 ? [0] : [1, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1];
+  // 숨쉬기 (36칸 = 3.6초에 한 번, 1칸):
+  // - 늘 '위로' 올라가요. 경계 줄이 한 줄 늘어날 뿐 가려지는(잘리는) 도트가 없어요 (예전엔 아래로 눌러서 턱·허리 줄이 가려졌어요)
+  // - 두 발로 선 사람형(biped·heavy)은 머리만: 허리 줄에서 몸통을 움직이면 치마·망토·든 물건이 그 줄에서 접혀 흐물거려 보여서
+  // - 네 발 짐승·새는 몸통째: 머리가 먼저 올라가고 몸통이 따라 올라갔다 먼저 내려와서 목에서도 안 겹쳐요
+  // breath: 0 이면 숨쉬기 없음, 'head' 머리만, 'body' 몸통째
+  const human = ['biped', 'heavy'].includes(rig.kind || 'biped'), bm = rig.breath != null ? rig.breath : human ? 'head' : 'body';
+  const up = (a, b) => Array.from({ length: IDLE_LEN }, (_, i) => (i >= a && i <= b ? -1 : 0));
+  P.breath = bm === 0 || bm === 'head' ? [0] : up(18, 32);
+  P.headB = bm === 0 ? [0] : up(15, 34);
   P.bob = rig.kind === 'float' ? (rig.bob || [0, 0, 0, -1, -1, -1, -2, -2, -2, -1, -1, -1]) : null;
   return P;
 }
@@ -225,7 +231,7 @@ function idleFrame(P, f) {
   const bob = P.bob ? animPat(P.bob, f) : 0, b = animPat(P.breath, f), hb = animPat(P.headB, f);
   const sw = P.sway.map(w => {
     const span = Math.max(1, w.at[3] - w.at[1]), dx = new Int8Array(N), amp = w.amp || [1, 1];
-    for (let y = w.at[1]; y <= w.at[3]; y++) if (y >= 0 && y < N) dx[y] = Math.round(lerp(amp[0], amp[1], (y - w.at[1]) / span) * Math.sin(2 * Math.PI * f / (w.per || 6) + y * (w.k == null ? 0.35 : w.k) + (w.ph || 0)));
+    for (let y = w.at[1]; y <= w.at[3]; y++) if (y >= 0 && y < N) dx[y] = Math.round(lerp(amp[0], amp[1], (y - w.at[1]) / span) * Math.sin(2 * Math.PI * f / (w.per || 12) + y * Math.min(0.2, w.k == null ? 0.2 : w.k) + (w.ph || 0)));   // 1.2초에 한 번, 줄마다 어긋남은 작게 (물결처럼 출렁이지 않고 같이 흔들리게)
     return dx;
   });
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
@@ -487,17 +493,20 @@ const DOWN = n => ({ 2: [0, n], 3: [0, n], 4: [0, n], 5: [0, n] });
 // 다리는 위아래로만, 물건·떠 있는 캐릭터는 통째로만 움직임. 손·무기·턱처럼 따로 정한 부위만 따로 움직임
 function motionPoses(P, name) {
   const M = motionPoses0(P, name); if (!M) return M;
-  const r = P.rig, rigid = r.kind === 'object' || r.kind === 'float' || !!r.rigid;
+  // 사람형(biped·heavy)도 통째로: 허리에서 웅크리고 다리를 늘이면 흐물거려 보여서 (rigid: 0 으로 끌 수 있어요)
+  const r = P.rig, rigid = r.rigid != null ? !!r.rigid : ['object', 'float', 'biped', 'heavy'].includes(r.kind || 'biped');
   const cl = (v, a, b) => Math.max(a, Math.min(b, v | 0));
   for (const q of M.f) {
     if (!q.p) continue;
-    const p = q.p, bd = p[2] || p[3] || [0, 0], hd = p[3] || bd, v = rigid ? 0 : cl(bd[1], -2, 2), np = {};
-    const gx = Math.round(((bd[0] || 0) + (hd[0] || 0)) / 2), gy = rigid ? cl(bd[1], -2, 2) : 0;   // 기울이던 만큼은 몸 전체를 옮김
+    const p = q.p, bd = p[2] || p[3] || [0, 0], hd = p[3] || bd, raw = cl(bd[1], -2, 2), np = {};
+    // 몸통이 다리 쪽으로 내려가면(웅크림) 허리 줄 도트가 가려져 잘려 보여서: 웅크림은 몸 전체를 내리고, 허리에서 따로는 늘이기(위로)만
+    const v = rigid || raw > 0 ? 0 : raw;
+    const gx = Math.round(((bd[0] || 0) + (hd[0] || 0)) / 2), gy = rigid || raw > 0 ? raw : 0;   // 기울이던 만큼은 몸 전체를 옮김
     if (gx || gy) q.g = [(q.g || [0, 0])[0] + gx, (q.g || [0, 0])[1] + gy];
     for (const k of Object.keys(p)) {
       const d = p[k]; if (!d) continue;
       if (k === '2' || k === '3' || k === '5') continue;
-      if (k === '1') { if (!rigid && d[1]) np[1] = [0, cl(d[1], -1, 1)]; continue; }          // 다리는 위아래 1칸까지만 (더 벌리면 다리에 걸친 것이 떨어져 보임)
+      if (k === '1') { if (!rigid && d[1] > 0) np[1] = [0, 1]; continue; }          // 다리는 아래로 1칸 늘이기만 (위로 올리면 허리에서 겹쳐 잘리고, 더 벌리면 떨어져 보임)
       if (k === '4') continue;                                                     // 팔은 옮기지 않음 (옮기면 어깨에서 끊겨 보임)
       const Lm = P.limb[k];
       if (Lm && !(k === 'jaw' || Lm.def.move || (Lm.def.flap && Lm.z === 'back'))) continue;   // 손·발톱·들고 있는 것도 그대로 (턱·날개·move 표시만)
