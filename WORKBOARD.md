@@ -6,7 +6,7 @@
 
 ## 진행 중
 
-- 없음
+- Claude: 포켓몬과 똑같은 아이템 이름 바꾸기(상처약·좋은상처약·고급상처약·풀회복약·금구슬) — `src/data.js`, `src/pixel.js`, `src/ui.js`, `src/passives.js`
 
 ## 다음 할 일
 
