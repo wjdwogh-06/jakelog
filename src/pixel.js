@@ -43,6 +43,7 @@ const ICON_SHAPES = {
   drip:   ['...kkkk...', '...k..k...', '.kkkkkkkk.', '.kwwwwwwk.', '.kwbaaawk.', '.kwaaaawk.', '.kwaaacwk.', '..kkkkkk..', '....kk....', '....kk....'],
   bed:    ['..........', 'kk........', 'kbk.......', 'kbk.kkk...', 'kbkkwwwkkk', 'kbkaaaaaak', 'kbkaabaaak', 'kkkkkkkkkk', 'kcccccccck', 'kk......kk'],
   lump:   ['..........', '...kkk....', '..kbbakk..', '.kbwaaaak.', 'kbbaaaaaak', 'kbaaaacaak', 'kaaaaaaack', '.kaacaacck', '..kkkkkkk.', '..........'],
+  die:    ['.kkkkkkkk.', 'kwwwwwwwbk', 'kwrwwwwrbk', 'kwwwwwwwbk', 'kwwwrwwwbk', 'kwwwwwwwbk', 'kwrwwwwrbk', 'kwwwwwwwbk', 'kbbbbbbbbk', '.kkkkkkkk.'],
   moon:   ['..kkkk....', '.kbbak....', 'kbbak..k..', 'kbak..kak.', 'kaak...k..', 'kaak......', 'kaaak...kk', '.kaaakkkck', '..kccccck.', '...kkkkk..'],
 };
 const ICON_PAL = {
@@ -83,6 +84,7 @@ const ICON_PAL = {
   recall:   ['book',   { a: '#e07aa8', b: '#ffc4dc', c: '#9c3f6a', y: '#f2c230' }],
   cheer:    ['flag',   { a: '#f2c230', b: '#fff0a0', c: '#b58612', m: '#9a6431', w: '#e0544c' }],
   bshield:  ['hshield',{ a: '#c0392b', b: '#ff7a6a', c: '#7a1f18', y: '#f2c230', w: '#ffffff' }],
+  gamble:   ['die',     { w: '#fff6e0', b: '#c8b48a', r: '#e0544c' }],
   knuckle:  ['knuck',  { a: '#f2c230', b: '#fff0a0', c: '#b58612' }],
   berry:    ['berry',  { a: '#e0344c', b: '#ff8a9a', c: '#8f1f30', g: '#4fae4a' }],
   band:     ['band',   { a: '#e0544c', b: '#ff9a8a', c: '#a3322c' }],

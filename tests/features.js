@@ -222,5 +222,29 @@ if (rushSeen !== 60) fail('100층 관문이 안 나옴');
 const re2 = E.newRun([1, 2, 3], 99, 'endless');
 for (let w = 1; w <= 150; w++) { E.startWave(re2); if (w % 50 === 0 && (re2.kind !== 'final' || re2.rush)) fail(`엔드리스 ${w}층 ${re2.kind}`); }
 
+// 12) 도박 주사위: 레전더리 보상 전용(돼지마차 X), 한 캐릭터에 한 번, 종족값 ×1.5 또는 ×0.5, 반반 확률, 체력 비율 유지
+{
+  const it = D.ITEMS.gamble;
+  if (!it || it.tier !== 2 || !it.target) fail('도박 주사위가 레전더리 대상 아이템이 아님');
+  let up = 0;
+  for (let sd = 1; sd <= 400; sd++) {
+    const r = E.newRun([1, 2, 3], sd);
+    if (E.wagonStock(r).includes('gamble')) fail('돼지마차에 도박 주사위');
+    const m = r.party[0]; m.hp = Math.floor(E.maxHp(m) / 2);
+    const a0 = E.stat(m, 'atk'), hp0 = E.maxHp(m), ratio = m.hp / hp0;
+    const ev = E.applyItem(r, 'gamble', 0);
+    if (typeof ev === 'string' || ![1.5, 0.5].includes(m.gamble)) { fail('도박 주사위 결과 이상'); break; }
+    if (m.gamble > 1) up++;
+    if (m.gamble > 1 ? E.stat(m, 'atk') <= a0 : E.stat(m, 'atk') >= a0) fail('도박 주사위가 능력치에 반영 안 됨');
+    if (Math.abs(m.hp / E.maxHp(m) - ratio) > 0.08) fail('도박 주사위 후 체력 비율이 크게 바뀜');
+    if (typeof E.applyItem(r, 'gamble', 0) !== 'string') fail('도박 주사위를 같은 캐릭터에 두 번 씀');
+    r.party.forEach(x => x.gamble = x.gamble || 1.5);
+    if (E.itemAvailable(r, 'gamble')) fail('모두 쓴 파티에 도박 주사위가 보상으로 나옴');
+  }
+  if (up < 160 || up > 240) fail(`도박 주사위 성공 ${up}/400 — 반반이 아님`);
+  const r = E.newRun([1, 2, 3], 5); E.applyItem(r, 'gamble', 1); const g = r.party[1].gamble;
+  const back = E.unpackRun(E.packRun(r)); if (back.party[1].gamble !== g) fail('도박 주사위 결과가 저장·불러오기에서 사라짐');
+}
+
 if (errs.length) { console.log(errs.join('\n')); process.exit(1); }
 console.log(`특별 층 돼지마차 ${cnt.shop} · 보물상자 ${cnt.chest} · 무리 ${(gr * 100).toFixed(1)}% ${JSON.stringify(cnt.sizes)} — no errors`);

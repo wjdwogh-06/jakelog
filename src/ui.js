@@ -623,6 +623,23 @@ async function pickFoeMove() {
 }
 
 // ---------- 이벤트 재생 ----------
+// 도박 주사위 결과: 주사위가 굴러가다 멈추고 대성공(반짝) 또는 꽝
+function gambleReveal(ev) {
+  return new Promise(res => {
+    const m = run.party.find(x => x.uid === ev.uid), f = m && E.formOf(m);
+    openSheet(`<div class="gmb"><div class="gmbS ${ev.win ? 'win' : 'lose'}"><img class="pix d" alt="" src="${iconURL('gamble')}">${f ? `<img class="pix c" alt="" src="${spriteURL(f.id, false, m.shiny)}">` : ''}</div>
+      <b class="gmbT">…</b><small class="gmbD"></small></div><button class="pb go nt" id="gmbOk" style="width:100%" disabled>확인</button>`, true);
+    SFX.play('diceRoll'); setTimeout(() => SFX.play('diceRoll'), 300);
+    setTimeout(() => {
+      $('sheet').querySelector('.gmb').classList.add('done');
+      $('sheet').querySelector('.gmbT').textContent = ev.win ? '★ 대성공! ★' : '꽝…';
+      $('sheet').querySelector('.gmbD').textContent = ev.text;
+      SFX.play(ev.win ? 'gLegend' : 'debuff'); buzz(ev.win ? 120 : 60);
+      $('gmbOk').disabled = false;
+    }, 1100);
+    $('gmbOk').onclick = () => { closeSheet(); res(); };
+  });
+}
 async function playEvents(evs) {
   let end = null;
   for (const ev of evs) {
@@ -684,6 +701,7 @@ async function playEvents(evs) {
         if (ev.text) await say(ev.text); await wait(300); break;
       case 'money': if (ev.text) await say(ev.text); SFX.play('coin'); renderHud(); await wait(300); break;
       case 'learned': SFX.play('buff'); if (ev.text) await say(ev.text); await wait(350); break;
+      case 'gamble': await gambleReveal(ev); break;
       case 'learn': await askLearn(ev); break;
       case 'pickFoe': if (ev.text) await say(ev.text); await pickFoeMove(); break;
       case 'heal':
@@ -1074,7 +1092,7 @@ function partyHtml(noteMove) {
   return run.party.map((m, i) => {
     const f = E.formOf(m), mx = E.maxHp(m), r = Math.max(0, m.hp) / mx, why = noteMove ? E.noteWhy(m, noteMove) : null;
     return `<button class="pb pm nt ${m.hp <= 0 && !noteMove ? 'dead' : ''} ${why ? 'dim' : ''} ${i === run.active ? 'act' : ''}" data-i="${i}"><div class="sp"><img class="pix" alt="" src="${spriteURL(f.id, false, m.shiny)}"></div><div>
-      <div class="nm"><span>${m.shiny ? '<b class="shy">★</b>' : ''}${esc(f.name)}${noteMove ? (why ? ` <small class="nok">${esc(why)}</small>` : ' <small class="ok">배울 수 있어요</small>') : m.hp <= 0 ? ' <small style="color:var(--red2)">기절</small>' : statusChip(m)}</span><span>Lv${m.level}</span></div>
+      <div class="nm"><span>${m.shiny ? '<b class="shy">★</b>' : ''}${esc(f.name)}${m.gamble ? ` <small class="gbt ${m.gamble > 1 ? 'up' : 'dn'}">종족값 ×${m.gamble}</small>` : ''}${noteMove ? (why ? ` <small class="nok">${esc(why)}</small>` : ' <small class="ok">배울 수 있어요</small>') : m.hp <= 0 ? ' <small style="color:var(--red2)">기절</small>' : statusChip(m)}</span><span>Lv${m.level}</span></div>
       <div class="hp"><b>HP</b><div class="bar"><i class="${hpCls(r)}" style="width:${r * 100}%"></i></div><span style="font-size:11px">${Math.max(0, m.hp)}/${mx}</span></div>
       <div class="ml">${f.types.map(chip).join('')} ${m.moves.map(id => `<b style="color:${MOVE_GRADES[MOVES[id].grade].color}">${esc(MOVES[id].name)}</b>`).join(' · ')}</div>
       ${Object.keys(m.held).length ? `<div class="hd">${heldIcons(m)}</div>` : ''}
@@ -1593,7 +1611,7 @@ $('bHow').onclick = () => {
   openSheet(`<h3>게임 방법</h3><div class="how">
     <p>① 코스트 10 안에서 스타터를 골라요. 강한 캐릭터일수록 비싸요.</p>
     <p>② 일반 모드는 200층을 돌파하면 엔딩, 엔드리스는 끝없이 이어져요(50층마다 대형 보스). 지역이 바뀔 때마다 파티 체력과 상태이상이 전부 회복돼요.</p>
-    <p>③ 5·15·25…층은 트레이너, 10의 배수 층은 지역 보스(보상에 레전더리 1칸 확정), 일반 모드 200층은 최종보스!</p>
+    <p>③ 5·15·25…층은 패거리 전투(2~3마리, 마지막은 레벨이 높은 대장), 10의 배수 층은 지역 보스(보상에 레전더리 1칸 확정), 일반 모드 200층은 최종보스!</p>
     <p>③-2 일반 모드 100층은 '백 층의 관문': 지나온 지역의 주인 둘과 전설 하나가 차례로 나와요. 이기면 돈 5배, 보상이 한 칸 늘고 모두 레전더리!</p>
     <p>③-2 기술은 ${Object.values(MOVES).filter(m => !m.hidden).length}개예요. 등급이 높을수록 좋고, 레벨이 되어야 배우고 쓸 수 있어요(일반 1 · 고급 15 · 희귀 30 · 영웅 50 · 전설 70, 전설은 전설 캐릭터만). 기술이 4개일 때 새 기술을 배우면 잊을 기술을 골라요.</p>
     <p>③-3 화상·독·마비·잠듦·부패·동상 같은 상태이상과 출혈·과열·냉기·균열 같은 쌓이는 효과, 장판(비·꽃밭 등)이 있어요. '정보' 버튼이나 캐릭터 카드를 누르면 기술 설명과 지금 걸린 효과를 볼 수 있어요. 상태이상은 만능 연고·구급 상자로 고쳐요.</p>

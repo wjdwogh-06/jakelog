@@ -231,7 +231,6 @@ const BIOMES = [
   { name: '지하 미궁', art: 'dungeon', types: ['metal', 'shadow', 'fire'], sky: ['#0d0b12', '#2e2a34'], ground: '#322e38', ground2: '#2c2832',
     pos: [250, 240], next: [[2, 1], [7, 0.2]], pool: { c: [31, 36, 35, 25, 53], u: [17, 24, 20, 6, 37, 41, 46, 70, 77], r: [30, 34, 1, 44, 69, 71], s: [87] } },
 ];
-const TRAINERS = ['요리사 민지', '고물장수 철수', '등산가 보람', '낚시꾼 태오', '해커 유나', '마법학도 하린', '경비원 동석', '제빵사 수아'];
 
 // ===== 아이템 =====
 // tier: 0 일반, 1 에픽, 2 레전더리 / target: 파티원 하나를 골라야 하는지
@@ -282,6 +281,7 @@ const ITEMS = {
   legend:   { name: '전설의 왕관',     tier: 2, target: true, held: 1, desc: '지닌 도구: 모든 능력 +20%' },
   basket:   { name: '보상 바구니',     tier: 2, target: false, party: 3, mine: 1, desc: '파티 효과: 보상 선택지 +1 (최대 3중첩, 최대 6개)' },
   ticket10: { name: '뽑기 10회권',    tier: 2, target: false, desc: '타이틀의 뽑기에서 10번 뽑는다 (바로 보관함에 저장)' },
+  gamble:   { name: '도박 주사위',    tier: 2, target: true, noWagon: true, desc: '동료 한 명의 종족값이 50% 확률로 1.5배, 50% 확률로 절반이 된다 (한 캐릭터에 한 번만)' },
   knuckle:  { name: '황금 너클',      tier: 2, target: true, held: 5, desc: '지닌 도구: 이 동료가 입힌 피해의 50%만큼 돈을 번다 (최대 5중첩, 중첩당 +50%)' },
 };
 // 속성 강화석 6종 (보상 후보에는 '속성 강화석' 1칸으로 나오고 속성은 무작위)
@@ -348,4 +348,4 @@ for (const t of ATK_TYPES)
 const DICE_MIX = { good: 8, bad: 4, field: 4 };   // 판마다 주사위 16면 구성 (32종 중에서 뽑음)
 const DICE_KIND = { good: { name: '좋음', color: '#2c8a4e' }, bad: { name: '나쁨', color: '#c0392b' }, field: { name: '필드', color: '#1f8a99' } };
 
-if (typeof module !== 'undefined') module.exports = { ...MOVE_DATA, ATK_TYPES, BST_RULE, ROLE_W, stageBST, makeStats, ART_LINES, LINE_LIST, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, LINES, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, GACHA_GRADES, lineGrade, NOTE_TIER };
+if (typeof module !== 'undefined') module.exports = { ...MOVE_DATA, ATK_TYPES, BST_RULE, ROLE_W, stageBST, makeStats, ART_LINES, LINE_LIST, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, LINES, FORMS, START_UNLOCKED, BIOMES, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, GACHA_GRADES, lineGrade, NOTE_TIER };

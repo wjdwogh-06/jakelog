@@ -1,6 +1,6 @@
 // ===== 도트로그 엔진 (화면과 분리된 게임 규칙) =====
 const ENGINE_DATA = (typeof module !== 'undefined') ? require('./data.js') : null;
-const D = ENGINE_DATA || { ATK_TYPES, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, MOVES, MOVE_GRADES, GRADE_ORDER, EFFECTS, FIELDS, WARP, LINES, LINE_LIST, FORMS, START_UNLOCKED, BIOMES, TRAINERS, ITEMS, TIER_ODDS, NOTE_TIER };
+const D = ENGINE_DATA || { ATK_TYPES, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, MOVES, MOVE_GRADES, GRADE_ORDER, EFFECTS, FIELDS, WARP, LINES, LINE_LIST, FORMS, START_UNLOCKED, BIOMES, ITEMS, TIER_ODDS, NOTE_TIER };
 
 const BAL = {
   maxWave: 200, startLevel: 5, budget: 10, party: 7, levelCap: 999,   // party: 파티 최대 마릿수
@@ -240,7 +240,7 @@ function newMon(formId, level, opts = {}) {
   return mon;
 }
 function maxHp(m) {
-  const b = formOf(m).base.hp;
+  const b = formOf(m).base.hp * (m.gamble || 1);   // 도박 주사위: 종족값 ×1.5 또는 ×0.5
   return Math.floor((Math.floor(b * 2 * m.level / 100) + m.level + 20) * m.hpMul * (m.trained ? BAL.trained : 1));
 }
 // 지닌 도구 (도구 털기에 맞으면 그 전투 동안 0)
@@ -250,7 +250,7 @@ function stat(m, key, stages) {
   const x = m.bt && m.bt.xform, f = x ? D.FORMS[x.formId] : formOf(m);
   let k = key;
   if (m.bt && m.bt.trick && (key === 'atk' || key === 'def')) k = key === 'atk' ? 'def' : 'atk';
-  let v = Math.floor(f.base[k] * 2 * m.level / 100) + 5;
+  let v = Math.floor(f.base[k] * (m.gamble || 1) * 2 * m.level / 100) + 5;
   const bonus = { atk: 'ring', def: 'cloak', spd: 'feather' }[key];
   v *= 1 + BAL.held.stat * H(m, bonus) + 0.2 * H(m, 'legend');
   if (m.boss) v *= 1.1;
@@ -409,15 +409,16 @@ function startWave(run) {
     if (n > 1) ev.push({ t: 'msg', text: `야생 무리다! ${josa(formOf(run.enemy[0]).name, '이', '가')} 앞장선 ${n}마리가 나타났다!` });
     else ev.push({ t: 'msg', text: `야생 ${josa(formOf(run.enemy[0]).name, '이', '가')} 나타났다!` });
   } else if (run.kind === 'trainer') {
+    // 패거리 전투(5·15·25…층): 사람 트레이너 대신 그 지역 캐릭터들이 무리를 지어 덤벼요. 마지막에 나오는 대장은 레벨 +2
     const n = w < 15 ? 2 : 3;
-    run.trainer = pick(rng, D.TRAINERS);
     run.enemy = [];
     for (let i = 0; i < n; i++) {
       const lv = L + Math.floor(rng() * 3) - 1;
-      const tl = lv + (w >= 15 ? 1 : 0), tm = newMon(wildForm(chooseLine(rng, biome, w, 'cu').id, tl), tl, { shiny: rng() < BAL.shinyRate, seed: rng() }); tm.trained = true; tm.hp = maxHp(tm);
+      const tl = lv + (w >= 15 ? 1 : 0) + (i === n - 1 ? 2 : 0), tm = newMon(wildForm(chooseLine(rng, biome, w, i === n - 1 ? 'ur' : 'cu').id, tl), tl, { shiny: rng() < BAL.shinyRate, seed: rng() }); tm.trained = true; tm.hp = maxHp(tm);
       run.enemy.push(tm);
     }
-    ev.push({ t: 'msg', text: `${josa(run.trainer, '이', '가')} 승부를 걸어왔다!` });
+    run.trainer = formOf(run.enemy[n - 1]).name + ' 패거리';
+    ev.push({ t: 'msg', text: `${josa(run.trainer, '이', '가')} 길을 막는다! (모두 ${n}마리)` });
   } else if (run.kind === 'boss' && run.mode === 'classic' && w === BAL.rush.wave) {
     // 백 층의 관문: 지나온 지역(지금 지역 빼고)의 주인 둘 → 마지막에 전설. 전설이 없으면 지금 지역의 주인
     const R = BAL.rush, past = [...new Set(run.path.slice(0, -1))].filter(b => b !== run.biome);
@@ -1719,7 +1720,7 @@ function sendNextFoe(run, ev) {
   const left = run.enemy.length - run.ei;
   const last = run.rush && left === 1, legend = last && D.LINES[formOf(ne).line] && D.LINES[formOf(ne).line].kind === 'L';
   ev.push({ t: 'send', side: 1, rushLast: last, text: run.rush ? (legend ? `마지막으로 전설 ${josa(formOf(ne).name, '이', '가')} 모습을 드러냈다!` : `${josa(formOf(ne).name, '이', '가')} 뒤이어 길을 막는다! (남은 ${left}마리)`)
-    : run.group ? `무리에서 ${josa(formOf(ne).name, '이', '가')} 뛰쳐나왔다! (남은 ${left}마리)` : `${josa(run.trainer, '은', '는')} ${josa(formOf(ne).name, '을', '를')} 내보냈다!` });
+    : run.group ? `무리에서 ${josa(formOf(ne).name, '이', '가')} 뛰쳐나왔다! (남은 ${left}마리)` : left === 1 ? `마지막으로 대장 ${josa(formOf(ne).name, '이', '가')} 나섰다!` : `패거리에서 ${josa(formOf(ne).name, '이', '가')} 나섰다! (남은 ${left}마리)` });
   if (run.btl.trample) { const d = run.btl.trample; run.btl.trample = 0; hurt(run, 1, ne, d, ev, 'self', '넘친 번개가 다음 상대에게 꽂혔다!', 0); }
 }
 // 황금동전은 파티 합쳐 coinMax개까지만 효과가 있어요
@@ -1821,6 +1822,7 @@ function itemAvailable(run, id, taken = []) {
   if (NEEDS[id] && !run.party.some(NEEDS[id])) return false;
   if (id === 'coin' && run.party.reduce((a, m) => a + (m.held.coin || 0), 0) >= BAL.held.coinMax) return false;
   if (id === 'recall' && !run.party.some(m => recallMoves(m).length)) return false;
+  if (id === 'gamble' && !run.party.some(m => !m.gamble)) return false;
   return true;
 }
 function genRewards(run) {
@@ -1849,7 +1851,7 @@ function shopPrice(run, kind) {
 const CHEST_NAMES = ['나무 상자', '은 상자', '황금 상자'];
 const WAGON_SKIP = ['pouch', 'nugget'];   // 돈으로 돈을 사는 물건은 빼요
 function wagonStock(run) {
-  const ids = Object.keys(D.ITEMS).filter(id => { const it = D.ITEMS[id]; return !it.noPool && it.note == null && id !== 'tstone' && !WAGON_SKIP.includes(id); });
+  const ids = Object.keys(D.ITEMS).filter(id => { const it = D.ITEMS[id]; return !it.noPool && !it.noWagon && it.note == null && id !== 'tstone' && !WAGON_SKIP.includes(id); });
   const a = pick(run.rng, D.ATK_TYPES), b = pick(run.rng, D.ATK_TYPES.filter(t => t !== a));
   ids.push('ts_' + a, 'ts_' + b);   // 속성 강화석은 두 가지
   for (const tier of [0, 1, 2]) { const c = noteCands(run, tier, ids); if (c.length) ids.push('tm_' + pick(run.rng, c)); }   // 기술 노트는 등급마다 한 장
@@ -1921,6 +1923,14 @@ function applyItem(run, id, idx, slot, pick) {   // pick: 추억의 일기장으
     run.perks[id] = (run.perks[id] || 0) + 1; return ev;
   }
   if (!m) return '대상을 골라야 해요';
+  if (id === 'gamble') {   // 도박 주사위: 반반 확률로 종족값 1.5배 / 절반. 체력 비율은 그대로
+    if (m.gamble) return '이미 도박 주사위를 쓴 동료예요';
+    const ratio = m.hp > 0 ? Math.min(1, m.hp / maxHp(m)) : 0, win = run.rng() < 0.5, nm = formOf(m).name;
+    m.gamble = win ? 1.5 : 0.5;
+    if (m.hp > 0) m.hp = Math.max(1, Math.round(maxHp(m) * ratio));
+    ev.push({ t: 'gamble', win, uid: m.uid, text: win ? `대성공! ${nm}의 종족값이 1.5배가 됐다!` : `꽝… ${nm}의 종족값이 절반이 됐다…` });
+    return ev;
+  }
   if (it.held) {
     if (id === 'coin' && wagonCap(run, 'coin') <= 0) return `황금동전은 파티 합쳐 ${BAL.held.coinMax}개까지예요`;
     if ((m.held[id] || 0) >= it.held) return '더 이상 겹칠 수 없어요';
@@ -2006,5 +2016,5 @@ function unpackRun(str) {
 const ENGINE = { BAL, packRun, unpackRun, mulberry32, newMon, maxHp, stat, formOf, learnset, pickMoves, nextForm, newRun, startWave, act, addCaught,
   genRewards, applyItem, shopPrice, rewardCount, tierOdds, effMult, rollDie, buildDie, curBiome, biomeOptions, pickBiome, isTransition, waveKind, alive, enemyMon, playerMon, checkEvolutions, typeMult: D.typeMult,
   movesOf, moveBlock, usableList, forcedMove, canSwitch, aiChoice, botAction, chooseLearn, setControl, gradeOK, typesOf, speedOf, effectsOf, estDamage, learnMove, recallMoves, moveKind, harmOf, josa, ro,
-  nextCatch, noteWhy, noteCompat, noteCands, wagonPrice, wagonLeft, wagonCap, wagonBuy, openChest, stoneYield, CHEST_NAMES };
+  nextCatch, noteWhy, noteCompat, noteCands, wagonPrice, wagonLeft, wagonCap, wagonBuy, wagonStock, itemAvailable, openChest, stoneYield, CHEST_NAMES };
 if (typeof module !== 'undefined') module.exports = ENGINE;

@@ -411,6 +411,18 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 @keyframes gStar{0%{opacity:1;transform:rotate(var(--a)) translateY(-10px)}100%{opacity:0;transform:rotate(var(--a)) translateY(-70px)}}
 .gRes.one .gFront{padding:6px}.gRes.one .gFront b{font-size:17px}.gRes.one .gFront .gt{font-size:12px;padding:3px 0}.gRes.one .gFront small{font-size:12px}
 .gRes.one .gBurst i{font-size:18px}
+.gmb{display:grid;justify-items:center;gap:4px;padding:8px 0 10px;text-align:center}
+.gmbS{position:relative;width:150px;height:150px;background:#2a2440;border:2px solid var(--ink);overflow:hidden}
+.gmbS .c{position:absolute;inset:11px;width:128px;height:128px;opacity:0;transition:opacity .3s steps(3)}
+.gmbS .d{position:absolute;left:45px;top:45px;width:60px;height:60px;animation:gmbRoll .25s steps(4) infinite}
+@keyframes gmbRoll{25%{transform:rotate(90deg) translateY(-6px)}50%{transform:rotate(180deg)}75%{transform:rotate(270deg) translateY(-6px)}100%{transform:rotate(360deg)}}
+.gmb.done .gmbS .d{animation:none;opacity:0}.gmb.done .gmbS .c{opacity:1}
+.gmb.done .gmbS.win{background:radial-gradient(#fff0a0 0 30%,#f2c230 31% 60%,#b58612 61%);animation:gmbWin .5s steps(3) infinite alternate}
+@keyframes gmbWin{to{filter:brightness(1.3)}}
+.gmb.done .gmbS.lose .c{filter:grayscale(1) brightness(.7)}
+.gmbT{font:20px var(--F)}.gmb.done .gmbS.win~.gmbT{color:#b07a00}.gmb.done .gmbS.lose~.gmbT{color:#6b5d44}
+.gmbD{font:12px var(--f);color:#6b5d44;min-height:16px}
+.gbt{font:10px var(--f);padding:1px 3px;border:1px solid var(--ink)}.gbt.up{background:#fff0a0;color:#7a5a00}.gbt.dn{background:#d9dde6;color:#4a4f5c}
 .gSum{position:relative;text-align:center;font:12px/1.3 var(--f);color:#fff0a0;margin-top:8px;text-shadow:1px 1px 0 var(--ink)}.gSum:empty{display:none}
 .gFoot{position:relative;display:flex;gap:6px;margin-top:6px}
 .gFoot .pb{flex:1}.gFoot #gOk{flex:2}.gFoot .pb[hidden]{display:none}
