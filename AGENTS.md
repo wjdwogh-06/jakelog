@@ -64,7 +64,7 @@ node tools/sim.js            # 에러 없이 끝나야 함
 python3 tests/autoplay.py    # "no errors"
 node tests/stats.js          # 종족값 규칙, "no errors"
 node tests/save.js           # 판 저장·불러오기, "no errors"
-node tests/moves.js          # 기술 239개 전투 검사, "no errors"
+node tests/moves.js          # 기술 243개 전투 검사, "no errors"
 node tests/features.js       # 특별 층·무리·기술 노트·강화석, "no errors"
 ```
 

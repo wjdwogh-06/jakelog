@@ -99,7 +99,8 @@ function estPow(id, types) {
   const acc = mv.acc === true || mv.acc == null ? 100 : mv.acc;
   p *= acc / 100;
   if (mv.recoil) p *= 0.85; if (mv.sp === 'recharge') p *= 0.7; if (mv.cool) p *= 0.8;
-  if (['selfKO', 'finalGambit', 'focus', 'sucker', 'fakeOut', 'spitUp', 'statusBurst', 'ohko', 'falseSwipe'].includes(mv.sp)) p *= 0.4;
+  if (mv.sp === 'focus') p *= 0.85;
+  if (['selfKO', 'finalGambit', 'sucker', 'fakeOut', 'spitUp', 'statusBurst', 'ohko', 'falseSwipe'].includes(mv.sp)) p *= 0.4;
   return p;
 }
 
@@ -474,7 +475,7 @@ function moveBlock(run, s, m, id) {
   if (b.hush && mv.cat === 'sta' && id !== 'blank') return '입막음';
   if (b.fear === 1 && mv.cat === 'atk') return '겁먹음';
   if (b.lockBy) { const o = sideMon(run, 1 - s); if (o && o.uid === b.lockBy && movesOf(o).includes(id)) return '자물쇠'; }
-  if (mv.sp === 'sleepTalk' && m.status !== 'slp') return '잠들 때만';
+  // 몽유병: 깨어 있어도 쓸 수 있어요(졸면서 회복)
   return '';
 }
 const usableList = (run, s) => { const m = sideMon(run, s); return movesOf(m).filter(id => !moveBlock(run, s, m, id)); };
@@ -704,32 +705,33 @@ function powerOf(run, s, me, foe, id, opt = {}) {
   const mv = MV(id), b = me.bt || {}, fb = foe.bt || {};
   if (opt.pow) return opt.pow;
   switch (mv.sp) {
-    case 'ignite': return 40 + 40 * (fb.heat || 0);
+    case 'ignite': return 50 + 40 * (fb.heat || 0);
     case 'lava': return Math.max(20, Math.floor(150 * me.hp / maxHp(me)));
     case 'stoke': return foe.status === 'brn' ? 120 : 60;
-    case 'avalanche': return b.hitN > 0 ? 120 : 60;
-    case 'tide': return ((me.bp && me.bp.tide) || 0) % 2 === 0 ? 50 : 110;
+    case 'avalanche': return b.hitN > 0 ? 100 : 50;
+    case 'tide': return ((me.bp && me.bp.tide) || 0) % 2 === 0 ? 60 : 120;
     case 'brine': return foe.hp * 2 <= maxHp(foe) ? 130 : 65;
-    case 'depth': return clamp(Math.floor(run.wave / 2), 20, 150);
-    case 'flush': return Math.min(150, 50 + (run.field ? run.field.turns * 20 : 0));
-    case 'rings': return Math.min(150, 30 + 10 * (run.turn || 0));
+    case 'depth': return Math.min(150, 40 + run.wave);
+    case 'flush': return Math.min(150, 70 + (run.field ? run.field.turns * 20 : 0));
+    case 'rings': return Math.min(150, 50 + 15 * (run.turn || 0));
     case 'flail': { const r = me.hp / maxHp(me); return r >= 0.7 ? 20 : r >= 0.35 ? 40 : r >= 0.2 ? 80 : r >= 0.1 ? 100 : r >= 0.04 ? 150 : 200; }
-    case 'vine': return Math.min(150, 30 + 3 * ((me.grow && me.grow.leaf_vine) || 0));
+    case 'vine': return Math.min(150, 50 + 5 * ((me.grow && me.grow.leaf_vine) || 0));
     case 'electroBall': { const r = speedOf(run, s) / Math.max(1, speedOf(run, 1 - s)); return r >= 4 ? 150 : r >= 3 ? 120 : r >= 2 ? 80 : r >= 1 ? 60 : 40; }
-    case 'chain': return b.chainOK ? 120 : 60;
-    case 'gyro': return clamp(Math.floor(25 * speedOf(run, 1 - s) / Math.max(1, speedOf(run, s))), 20, 150);
+    case 'chain': return b.chainOK ? 100 : 50;
+    case 'gyro': return clamp(Math.floor(50 * speedOf(run, 1 - s) / Math.max(1, speedOf(run, s))), 30, 150);
     case 'heavy': { const r = stat(me, 'def', run.stages[s]) / Math.max(1, stat(foe, 'def', run.stages[1 - s])); return r >= 3 ? 120 : r >= 2 ? 100 : r >= 1.5 ? 80 : r >= 1 ? 60 : 40; }
-    case 'crackSplit': return 60 + 30 * ((foe.bp && foe.bp.crack) || 0);
-    case 'reap': return Math.min(140, 40 + 5 * ((me.grow && me.grow.metal_reap) || 0));
+    case 'crackSplit': return 70 + 30 * ((foe.bp && foe.bp.crack) || 0);
+    case 'reap': return Math.min(150, 70 + 5 * ((me.grow && me.grow.metal_reap) || 0));
     case 'shatter': return fb.frozen ? 180 : 60;
-    case 'snowball': return [30, 60, 120, 200][Math.min(3, b.prev === id ? (b.snowN || 0) : 0)];
+    case 'snowball': return [30, 60, 120, 160][Math.min(3, b.prev === id ? (b.snowN || 0) : 0)];
     case 'freezeDry': return fb.soak ? 120 : 60;
     case 'hex': return (foe.status || hasBad(foe)) ? 100 : 50;
-    case 'rage': return Math.min(200, 50 + 25 * ((me.bp && me.bp.hits) || 0));
-    case 'storedPower': return Math.min(200, 20 + 20 * Object.values(run.stages[s]).reduce((a, v) => a + Math.max(0, v), 0));
-    case 'echoVoice': return Math.min(200, 40 * (1 + (b.prev === id ? (b.echoN || 0) : 0)));
-    case 'bag': return Math.min(150, 30 + 15 * Object.keys(me.held).filter(k => H(me, k) > 0).length);
-    case 'cash': return s === 0 ? Math.min(150, 20 + 10 * Math.floor(run.money / 100)) : 60;
+    case 'rage': return Math.min(150, 50 + 20 * ((me.bp && me.bp.hits) || 0));
+    case 'storedPower': return Math.min(200, 40 + 20 * Object.values(run.stages[s]).reduce((a, v) => a + Math.max(0, v), 0));
+    case 'echoVoice': return Math.min(140, 40 + 25 * (b.prev === id ? (b.echoN || 0) : 0));
+    case 'bag': return Math.min(150, 40 + 20 * Object.keys(me.held).filter(k => H(me, k) > 0).length);
+    case 'cash': return s === 0 ? Math.min(150, 40 + 10 * Math.floor(run.money / 100)) : 60;
+    case 'focus': return b.hitN > 0 ? 110 : 150;
     case 'knockOff': return Object.keys(foe.held).some(k => foe.held[k] > 0) && !(foe.bp && foe.bp.noItems) ? 97 : 65;
     case 'spitUp': return 100 * (b.stock || 0);
     case 'execute': return foe.boss ? 120 : 60;
@@ -742,7 +744,7 @@ function fixedDamage(run, s, me, foe, mv) {
   switch (mv.sp) {
     case 'execute': return !foe.boss && foe.hp * 4 <= mx ? foe.hp : null;
     case 'statusBurst': return foe.status ? Math.max(1, Math.floor(mx * (foe.status === 'rot' ? 1 / 3 : 1 / 4) * (foe.boss ? 0.5 : 1))) : 0;
-    case 'levelDmg': return me.level;
+    case 'levelDmg': return Math.max(1, Math.floor(me.level * 3 / 4));
     case 'endeavor': return Math.max(0, Math.min(foe.hp - me.hp, foe.boss ? Math.floor(mx / 3) : 1e9));
     case 'superFang': return Math.max(1, Math.floor(foe.hp / (foe.boss ? 4 : 2)));
     case 'finalGambit': return me.hp;
@@ -866,7 +868,7 @@ function attackMove(run, s, me, foe, mv, ev, opt) {
   const fail = t => { msg(ev, t || '하지만 실패했다!'); postMiss(run, s, me, mv, ev); return 'fail'; };
   if (sp === 'fakeOut' && (b.out || 0) > 0) return fail();
   if (sp === 'sucker' && !(fb.chose && MV(fb.chose).cat === 'atk' && !fb.acted)) return fail();
-  if (sp === 'focus' && b.hitN > 0) return fail(`${josa(who, '은', '는')} 기가 흩어져서 주먹을 날리지 못했다!`);
+  if (sp === 'focus' && b.hitN > 0) msg(ev, `${josa(who, '은', '는')} 맞아서 기가 조금 흩어졌다!`);
   if (sp === 'spitUp' && !b.stock) return fail('모은 기운이 없다!');
   if (sp === 'statusBurst' && !foe.status) return fail('터뜨릴 상태이상이 없다!');
   if (sp === 'ohko' && foe.level > me.level) return fail('레벨이 더 높은 상대에게는 통하지 않는다!');
@@ -886,7 +888,7 @@ function attackMove(run, s, me, foe, mv, ev, opt) {
       if (s === 0) { const lose = Math.min(run.money, me.level); run.money -= lose; if (lose) ev.push({ t: 'money', amount: -lose, text: `${lose}원을 잃었다…` }); }
       return 'fail';
     }
-    o.pow = 100; msg(ev, '동전 앞면!');
+    o.pow = 120; msg(ev, '동전 앞면!');
   }
   if (sp === 'spectral') {
     const gain = {};
@@ -928,7 +930,7 @@ function attackMove(run, s, me, foe, mv, ev, opt) {
   if (mv.boost && me.hp > 0) addStages(run, s, mv.boost, ev);
   if (mv.recoil && total > 0 && me.hp > 0) hurt(run, s, me, total * mv.recoil, ev, 'self', `${josa(who, '은', '는')} 반동으로 다쳤다!`);
   if (sp === 'selfKO' || (sp === 'finalGambit' && hits)) { if (me.hp > 0) { const d = me.hp; me.hp = 0; ev.push({ t: 'hit', side: s, dmg: d, eff: 1, crit: false, hp: 0, max: maxHp(me), dot: sp === 'selfKO' ? 'heat' : 'self' }); } }
-  if (sp === 'recharge') b.recharge = mv.rest || 1;
+  if (sp === 'recharge' && !(mv.koFree && foe && foe.hp <= 0)) b.recharge = mv.rest || 1;   // 철포 발사: 쓰러뜨리면 안 쉼
   if (sp === 'rampage' && b.rampage && b.rampage.n <= 0) { b.rampage = null; if (me.hp > 0) addVol(run, me, s, 'confuse', 0, ev); }
   if (sp === 'payday' && s === 0) { run.btl.payday = (run.btl.payday || 0) + me.level * 3; msg(ev, '동전이 여기저기 흩어졌다!'); }
   if (sp === 'tide') { bp(me).tide = (bp(me).tide || 0) + 1; }
@@ -1104,7 +1106,10 @@ function statusMove(run, s, me, foe, mv, ev, opt) {
       return 'ok';
     }
     case 'sleepTalk': {
-      if (me.status !== 'slp') return fail('잠들어 있지 않다!');
+      if (me.status !== 'slp') {   // 깨어 있으면 꾸벅꾸벅 졸면서 조금 회복
+        if (me.hp >= maxHp(me)) return fail('잠들어 있지 않다! 졸 필요도 없다.');
+        heal(run, s, me, maxHp(me) / 8, ev, `${josa(who, '은', '는')} 꾸벅꾸벅 졸며 기운을 차렸다!`); return 'ok';
+      }
       const NO = ['normal_sleepwalk', 'normal_sleep', 'metal_bide'];
       const pool = movesOf(me).filter(id => { const x = MV(id); return !x.hidden && !NO.includes(id) && x.grade !== 'legend' && x.sp !== 'dive' && x.sp !== 'charge2' && !(x.once && bp(me).once && bp(me).once[id]); });
       if (me.sleep > 0) me.sleep--;
@@ -1141,7 +1146,7 @@ function statusMove(run, s, me, foe, mv, ev, opt) {
     case 'bluff':
       if (b.fate || rng() < 0.5) { addStages(run, s, { atk: 2 }, ev); return 'ok'; }
       msg(ev, `${josa(who, '은', '는')} 허세를 부렸지만… 창피해서 아무 일도 없었다.`); return 'ok';
-    case 'yawnBoth': { const a = addVol(run, foe, 1 - s, 'drowsy', 2, ev, s); const c = addVol(run, me, s, 'drowsy', 2, ev); return a || c ? 'ok' : 'fail'; }
+    case 'yawnBoth': { const a = addVol(run, foe, 1 - s, 'drowsy', 2, ev, s); const c = rng() < 0.3 ? addVol(run, me, s, 'drowsy', 2, ev) : false; return a || c ? 'ok' : 'fail'; }   // 나는 30%만 같이 졸아요
     case 'psychUp': run.stages[s] = Object.assign({}, Q); ev.push({ t: 'stage', side: s, up: true, text: `${josa(who, '은', '는')} ${fn}의 기세를 따라 했다!` }); return 'ok';
     case 'stockpile':
       if ((b.stock || 0) >= 3) return fail('더 모을 수 없다!');
@@ -1408,7 +1413,7 @@ function estDamage(run, s, me, foe, id) {
   const mv = MV(id);
   const fixed = fixedDamage(run, s, me, foe, Object.assign({ id }, mv));
   if (fixed != null) return fixed;
-  const pow = mv.sp === 'diceRoll' ? 85 : mv.sp === 'coinFlip' ? 50 : powerOf(run, s, me, foe, id, {});
+  const pow = mv.sp === 'diceRoll' ? 85 : mv.sp === 'coinFlip' ? 60 : powerOf(run, s, me, foe, id, {});
   const am = mv.sp === 'foul' ? foe : me, as = mv.sp === 'foul' ? 1 - s : s;
   const A = stat(am, 'atk', run.stages[as]), Df = stat(foe, 'def', mv.sp === 'rend' ? null : run.stages[1 - s]);
   let d = ((2 * me.level / 5 + 2) * pow * A / Df) / 50 + 2;
@@ -1434,7 +1439,7 @@ function aiValue(run, s, me, foe, id) {
     if (sp === 'recharge') v -= 15;
     if (sp === 'fakeOut') v = (b.out || 0) > 0 ? -50 : v + 15;
     if (sp === 'sucker') v *= 0.7;
-    if (sp === 'focus') v *= 0.6;
+    if (sp === 'focus') v *= 0.85;
     if (sp === 'spitUp' && !b.stock) v = -50;
     if (sp === 'statusBurst' && !foe.status) v = -50;
     if (sp === 'ohko') v = foe.level > me.level ? -50 : 30;
@@ -1484,8 +1489,8 @@ function aiValue(run, s, me, foe, id) {
     case 'swallow': v = b.stock && hpR < 0.5 ? 50 : -20; break;
     case 'soulSteal': v = b.stolen ? -20 : 35; break;
     case 'rewind': v = hpR < 0.4 && (b.hist || []).length >= 2 ? 50 : -10; break;
-    case 'yawnBoth': v = foe.status ? -10 : 12; break;
-    case 'sleepTalk': v = me.status === 'slp' ? 50 : -50; break;
+    case 'yawnBoth': v = foe.status ? -10 : 18; break;
+    case 'sleepTalk': v = me.status === 'slp' ? 50 : me.hp < maxHp(me) * 0.6 ? 8 : -50; break;
     case 'counter': v = 5; break;
     case 'soulChain': v = b.soul ? -10 : 22; break;
     case 'powerTrick': v = 4; break;

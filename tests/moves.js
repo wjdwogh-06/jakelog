@@ -1,4 +1,4 @@
-// 기술 전체 검사: 239개 기술을 내 쪽·적 쪽에서 여러 번 써 보고, 에러·이상한 숫자가 없는지 봐요.
+// 기술 전체 검사: 243개 기술을 내 쪽·적 쪽에서 여러 번 써 보고, 에러·이상한 숫자가 없는지 봐요.
 // 사용법: node tests/moves.js   → 문제가 없으면 "no errors"
 const D = require('../src/data.js');
 const E = require('../src/engine.js');
