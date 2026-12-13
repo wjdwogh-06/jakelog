@@ -189,5 +189,12 @@ for (const L of D.LINE_LIST) {
 }
 for (const k of Object.keys(PASSIVES)) if (!D.LINES[k]) fail(`없는 캐릭터 ${k}번의 패시브`);
 
+// 10) 스타터는 진화가 있어도 모두 1단 모습·시작 레벨로 시작하고, 첫 진화 레벨보다 낮아요
+for (const L of D.LINE_LIST) {
+  const r = E.newRun([L.id], 4242 + L.id), m = r.party[0], f = D.FORMS[m.formId];
+  if (f.line !== L.id || f.stage !== 0) fail(`${L.id}번 스타터가 ${f.stage + 1}단(${f.name})으로 시작`);
+  if (m.level !== E.BAL.startLevel || (L.evo.length && m.level >= L.evo[0])) fail(`${L.id}번 스타터 시작 레벨 ${m.level}`);
+}
+
 if (errs.length) { console.log(errs.join('\n')); process.exit(1); }
 console.log(`특별 층 돼지마차 ${cnt.shop} · 보물상자 ${cnt.chest} · 무리 ${(gr * 100).toFixed(1)}% ${JSON.stringify(cnt.sizes)} — no errors`);
