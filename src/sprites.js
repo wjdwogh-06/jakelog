@@ -209,14 +209,15 @@ function rigFor(formId, shiny) {
   const key = formId + (shiny ? '*' : '');
   if (!rigCache[key]) {
     const g = gridFromChar(f.img);
-    rigCache[key] = { P: rigPrep(RIGS[f.img], g), line: f.line, keep: shiny ? shinyKeep(g) : null, rgb: [], idle: new Array(IDLE_LEN).fill(null), mot: {} };
+    const mana = (f.types || []).filter(t => t !== 'normal')[0] || 'normal';
+    rigCache[key] = { P: rigPrep(RIGS[f.img], g, mana), line: f.line, keep: shiny ? shinyKeep(g) : null, rgb: [], idle: new Array(IDLE_LEN).fill(null), mot: {} };
   }
   return rigCache[key];
 }
 function rigRGB(R, v) {
   if (R.rgb[v]) return R.rgb[v];
   let h = R.P.pal[v];
-  if (R.keep && !RIG_FX.has(h)) h = shinyGrid([[h]], R.line, R.keep)[0][0];
+  if (R.keep && !RIG_FX.has(h) && !R.P.fxSet.has(v)) h = shinyGrid([[h]], R.line, R.keep)[0][0];
   return (R.rgb[v] = hexRGB(h));
 }
 function rigCanvas(R, fr, w, h) {
@@ -227,10 +228,12 @@ function rigCanvas(R, fr, w, h) {
   return c;
 }
 function rigIdle(R, i) { return R.idle[i] || (R.idle[i] = rigCanvas(R, idleFrame(R.P, i), R.P.N, R.P.N)); }
-function rigMotion(R, name) {
-  if (R.mot[name] !== undefined) return R.mot[name];
-  const M = motionFrames(R.P, name);
-  return (R.mot[name] = M && { ms: M.ms, hit: M.hit, frames: M.frames.map(fr => rigCanvas(R, fr, MOT.W, MOT.H)) });
+// mana: 효과 색 속성 (기술 속성). 같은 동작도 속성마다 따로 만들어 둠
+function rigMotion(R, name, mana) {
+  const key = mana ? name + ':' + mana : name;
+  if (R.mot[key] !== undefined) return R.mot[key];
+  const M = motionFrames(R.P, name, mana);
+  return (R.mot[key] = M && { ms: M.ms, hit: M.hit, frames: M.frames.map(fr => rigCanvas(R, fr, MOT.W, MOT.H)) });
 }
 const rgbMemo = {};
 function hexRGB(h) { return rgbMemo[h] || (rgbMemo[h] = [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]); }

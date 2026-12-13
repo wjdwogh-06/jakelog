@@ -371,12 +371,12 @@ function fxSparkleUp(side) { const p = target(side); for (let i = 0; i < 10; i++
 const ART_SCALE = { 1: 0.68, 0: 0.8 };
 function monShiny(side, formId) { const m = run && (side ? E.enemyMon(run) : E.playerMon(run)); return !!(m && m.formId === formId && m.shiny); }
 // 동작(공격·기술·맞기·쓰러짐·승리)을 그 자리 캐릭터에 걸기. 리그가 없는 그림이면 false (예전처럼 통째로 움직임)
-function playMotion(side, name) {
+function playMotion(side, name, mana) {
   const formId = side ? scene.enemy : scene.player, m = run && (side ? E.enemyMon(run) : E.playerMon(run));
-  const R = formId && rigFor(formId, !!(m && m.formId === formId && m.shiny)), M = R && rigMotion(R, name);
+  const R = formId && rigFor(formId, !!(m && m.formId === formId && m.shiny)), M = R && rigMotion(R, name, mana);
   if (!M) return false;
   scene.motion = scene.motion || {};
-  scene.motion[side] = { name, form: formId, t0: now(), ms: M.ms, n: M.frames.length };
+  scene.motion[side] = { name, mana, form: formId, t0: now(), ms: M.ms, n: M.frames.length };
   return true;
 }
 // 싸울 캐릭터가 나오면 쉬는 틈에 대기·공격·맞기 프레임을 미리 만들어 둠 (처음 때릴 때 멈칫 없게)
@@ -384,7 +384,8 @@ function warmMotion(formId, shiny) {
   const R = rigFor(formId, shiny); if (!R) return;
   const jobs = [];
   for (let i = 0; i < IDLE_LEN; i++) jobs.push(() => rigIdle(R, i));
-  for (const n of ['attack', 'hit', 'cast', 'faint']) jobs.push(() => rigMotion(R, n));
+  const f = FORMS[formId], own = f && (f.types || []).filter(t => t !== 'normal')[0];
+  for (const n of ['attack', 'hit', 'cast', 'faint']) jobs.push(() => rigMotion(R, n, n === 'attack' || n === 'cast' ? own || 'normal' : undefined));
   warm(jobs);
 }
 function drawMon(c, formId, side, t, L) {
@@ -415,7 +416,7 @@ function drawMon(c, formId, side, t, L) {
   const wd = s.size * ap, w = wd / K;
   const art = FORMS[formId].art || FORMS[formId].img || formId === 'boss';
   const frame = R ? rigIdle(R, Math.floor((t + side * 1700) / IDLE_MS) % IDLE_LEN) : s.frames[art ? Math.floor(t / 400) % 2 : ((t + side * 900) % 3400 < 150 ? 1 : 0)];
-  const mf = mo && rigMotion(R, mo.name).frames[Math.min(mo.n - 1, Math.floor((t - mo.t0) / (mo.ms / speed)))];
+  const mf = mo && rigMotion(R, mo.name, mo.mana).frames[Math.min(mo.n - 1, Math.floor((t - mo.t0) / (mo.ms / speed)))];
   const x = p.x - w / 2 + ox, y = p.y - w + 2 + oy;
   const m = c.getTransform();
   c.save(); c.globalAlpha = alpha;
@@ -742,8 +743,8 @@ async function playEvents(evs) {
         const mv = MOVES[ev.move], tier = Math.max(1, moveTier(ev.move));
         if (ev.text && !ev.silent) await say(ev.text);
         SFX.play('move');
-        if (mv.cat === 'atk') { if (!ev.silent && !playMotion(ev.side, 'attack')) anim(ev.side, 'lunge', 320); scene.lastType = mv.type; scene.lastTier = tier; fxCast(mv.type, ev.side, tier); }
-        else { playMotion(ev.side, 'cast'); fxCastStatus(mv.type, ev.side, mv.tgt === 'foe'); }
+        if (mv.cat === 'atk') { if (!ev.silent && !playMotion(ev.side, 'attack', mv.type)) anim(ev.side, 'lunge', 320); scene.lastType = mv.type; scene.lastTier = tier; fxCast(mv.type, ev.side, tier); }
+        else { playMotion(ev.side, 'cast', mv.type); fxCastStatus(mv.type, ev.side, mv.tgt === 'foe'); }
         await wait(mv.cat === 'atk' ? 350 : 280);
         break;
       }

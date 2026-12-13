@@ -111,11 +111,14 @@
 그림 파일은 그대로 두고 `src/rigs.js`의 `RIGS`에 그림 이름으로 한 줄 추가해요. 칸을 늘리거나 반 칸 옮기지 않고, 팔처럼 돌려야 하는 부분은 RotSprite(8배로 매끈하게 키움 → 돌림 → 칸 가운데만 집음)로 돌려서 도트 윤곽이 끊기지 않아요.
 
 1. `python3 tools/rig_grid.py 그림이름`으로 8칸 눈금 그림을 보고 좌표를 잡아요.
-2. `kind`(biped 두 발 · quad 네 발 · bird 새 · float 떠 있음 · heavy 덩치 · object 물건)와 `atk`(swing 휘두르기 · thrust 찌르기 · lunge 돌진 · peck 쪼기 · slam 내려찍기 · cast 기운 모으기)를 골라요.
+2. `kind`(biped 두 발 · quad 네 발 · bird 새 · float 떠 있음 · heavy 덩치 · object 물건)를 고르고, 그 캐릭터가 실제로 싸우는 방식에 맞춰 `atk`와 `cast`를 골라요 (전체 목록은 `src/rigs.js` 맨 위 설명).
+   - 공격 `atk`: 무기는 swing·thrust, 짐승은 claw(할퀴기)·bite(물기)·pounce(덮치기)·rear(앞발 구르기)·ram(뿔), 맨손은 punch·kick, 머리카락·덩굴은 whip, 개구리·카멜레온은 tongue, 마법사는 bolt(손·지팡이 끝 마법탄)·throw(물약 던지기), 물 뿜는 석상은 spray, 광대는 flip …
+   - 기술 `cast`: hand(손·지팡이 들고 주문 + 마법진) · aura(기운) · roar(소리) · sing(음표) · gaze(눈빛) · breath(숨결) · vanish(사라지기) · lure(등불·보석·시계 빛) · sleep(Z) · flap(날갯짓) · guard(방패) · rain(비)
 3. `neck`·`hip`: 머리/몸통, 몸통/다리 경계 높이. 근처에서 위아래 줄이 가장 비슷한 줄을 자동으로 골라요. 옆으로 긴 짐승은 `head: [x0, y0, x1, y1]`로 머리 영역을.
-4. 무기를 휘두르면 `arm: { seed, box, pivot, tip }`(seed 칸에서 이어진 칸을 box 안에서 모아 팔로 씀), `swing: [젖히는 각도, 내려치는 각도]`.
+4. 따로 움직일 부위는 `limbs`에 잘라 둬요: `claw`·`hand`·`fist`·`leg`·`whip`·`jaw`·`wing` 등 `{ box(또는 boxes·seed), pivot(돌리는 축), tip(끝) }`. 색으로 고를 땐 `colors` + `edge`(테두리 색). 떨어져 나간 자리는 몸 안쪽만 주변 색으로 메워요. 턱은 `open`(벌리는 각도)·`mouth`(입 안 색), 날개는 `flap`. 입·눈·뿔·빛내는 물건은 `mouth`·`eye`·`horn`·`point`.
+   무기는 예전처럼 `arm: { seed, box, pivot, tip }`, `swing: [젖히는 각도, 내려치는 각도]`.
 5. 머리카락·망토·불꽃·꼬리는 `sway`로 흔들어요(영역, 필요하면 `pick`으로 그림 칸을 찍어 색 고르기).
-6. `python3 build.py` → `node tests/anim.js`.
+6. `python3 build.py` → `node tests/anim.js`. 효과(마법탄·마법진·발톱 자국·물줄기 등) 색은 쓰는 기술의 속성 색이에요.
 
 전투에서는 기술(공격) → 공격, 변화기 → 기술, 맞음 → 맞기, 기절 → 쓰러짐, 이김 → 승리 동작이 나와요. 리그가 없는 그림(자동 생성 캐릭터·최종보스)은 예전처럼 통째로 움직여요.
 
