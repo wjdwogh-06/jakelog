@@ -3,7 +3,7 @@
 const D = require('../src/data.js');
 const E = require('../src/engine.js');
 const errs = [];
-const EV = new Set(['msg', 'use', 'miss', 'hit', 'status', 'stage', 'vol', 'guard', 'heal', 'field', 'faint', 'send', 'needSwitch', 'xp', 'level', 'win', 'lose', 'victory', 'learn', 'pickFoe', 'money', 'xform', 'learned', 'evolve', 'caught', 'throw', 'shake', 'fled', 'pas', 'awake', 'bolt', 'legend']);
+const EV = new Set(['msg', 'use', 'miss', 'hit', 'status', 'stage', 'vol', 'guard', 'heal', 'field', 'faint', 'send', 'needSwitch', 'xp', 'level', 'win', 'lose', 'victory', 'learn', 'pickFoe', 'money', 'xform', 'learned', 'evolve', 'caught', 'throw', 'shake', 'fled', 'pas', 'awake', 'bolt', 'legend', 'tide', 'bell', 'tired']);
 const ids = Object.keys(D.MOVES).filter(id => !D.MOVES[id].hidden);
 // 전설 기술 시험용: 한 라인을 잠깐 전설로
 const legendLine = D.LINES[1];

@@ -1,9 +1,9 @@
 // ===== 오프라인 실행 (서비스 워커) =====
-// build.py 가 이 파일을 저장소 맨 위 sw.js 로 복사하면서 30b7a218f24a 를 index.html 내용 해시로 바꿔요.
+// build.py 가 이 파일을 저장소 맨 위 sw.js 로 복사하면서 ae4dae92eb77 를 index.html 내용 해시로 바꿔요.
 // 새로 빌드해서 올리면 이름이 바뀐 새 저장소를 만들고 옛것은 지워요.
 // - 게임 화면(페이지): 인터넷이 되면 새 것을 받아 저장, 안 되거나 3초 넘게 걸리면 저장해 둔 것
 // - 그 밖의 파일(아이콘·글꼴): 저장해 둔 게 있으면 바로 쓰고, 뒤에서 새로 받아 둠
-const CACHE = 'dotrogue-30b7a218f24a';
+const CACHE = 'dotrogue-ae4dae92eb77';
 const CORE = ['./', './index.html', './manifest.webmanifest', './privacy.html', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));

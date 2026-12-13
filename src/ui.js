@@ -100,7 +100,7 @@ for (const id of ART_LINES) if (!meta.artGot.includes(id)) { meta.artGot.push(id
 // 타이틀 아래 한 줄 팁 (드문 일들 귀띔)
 const TIPS = ['아주 드물게 돼지마차 상점이 길가에 멈춰 서요 (0.1%)', '보물상자 층에서는 돈이 쏟아져요. 황금 상자는 대박!', '21층부터는 야생 무리가 몰려올 때가 있어요. 7마리를 본 사람은 거의 없대요',
   '잡을 때마다 그 캐릭터의 강화석이 쌓여요. 999개면 이로치 해방!', '색이 다른 개체를 잡으면 강화석이 5배!', '기술 노트로 동료에게 새 기술을 가르칠 수 있어요',
-  '잿빛 마을의 시계탑 아래에는… 지하 미궁으로 가는 길이 있대요', '10의 배수 층 보스를 이기면 레전더리 보상 1칸 확정', '정보 버튼을 누르면 상대가 쓴 기술과 걸린 효과를 볼 수 있어요'];
+  '잿빛 마을의 시계탑 아래에는… 지하 미궁으로 가는 길이 있대요', '10의 배수 층 보스를 이기면 레전더리 보상 1칸 확정', '보스도 체력을 절반 아래로 깎으면 잡을 수 있어요', '한 상대와 30턴이 넘게 싸우면 모두 지쳐서 회복이 안 돼요', '정보 버튼을 누르면 상대가 쓴 기술과 걸린 효과를 볼 수 있어요'];
 let tipI = Math.floor(Math.random() * TIPS.length);
 function showTip() { const el = $('tTip'); if (!el) return; el.textContent = '팁 · ' + TIPS[tipI++ % TIPS.length]; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
 setInterval(() => { if ($('sTitle').classList.contains('on')) showTip(); }, 6000);
@@ -587,6 +587,11 @@ function renderField() {
   const str = run && E.mapGim(run) === 'strings';
   if (run && run.warp) parts.push(`<span style="background:${WARP.color}"></span>${str ? '줄 풀림' : esc(WARP.name)} ${run.warp}`);
   else if (str && run.enemy && run.enemy.length) parts.push(`<span style="background:${WARP.color}"></span>꼭두각시 줄 지역`);
+  const g = run && run.enemy && run.enemy.length ? E.mapGim(run) : null, t = run ? run.turn || 0 : 0;
+  if (g === 'tide') { const n = E.BAL.gim.tide[0], hi = E.tideHigh(run, t + 1); parts.push(`<span style="background:${hi ? '#3d8fe0' : '#8a9aa8'}"></span>${hi ? '밀물' : '썰물'} ${n - t % n}`); }
+  if (g === 'bell') { const n = E.BAL.gim.bell; parts.push(`<span style="background:#c9a86a"></span>종까지 ${n - t % n}`); }
+  if (run && E.tired(run)) parts.push(`<span style="background:#8a3a4a"></span>긴 싸움`);
+  else if (run && run.enemy && run.enemy.length && !run.battleOver && t >= E.BAL.tired.turn - 5) parts.push(`<span style="background:#8a6a7a"></span>지치기까지 ${E.BAL.tired.turn - t}`);
   el.innerHTML = parts.join('<i></i>'); el.style.display = parts.length ? 'flex' : 'none';
 }
 function renderCard(side) {
@@ -602,16 +607,25 @@ function renderCard(side) {
   }
   $(side ? 'eCard' : 'pCard').innerHTML = `<div class="nm"><span>${m.shiny ? '<b class="shy">★</b>' : ''}${esc(f.name)}${statusChip(m)}</span><span>Lv${m.level}</span></div>
     <div class="tp"><span>${E.typesOf(m).map(chip).join('')}</span>${side ? tag : `<span class="hpn">${Math.max(0, m.hp)}/${mx}</span>`}</div>
-    <div class="hp"><b>HP</b><div class="bar"><s style="width:${r * 100}%"></s><i class="${hpCls(r)}" style="width:${r * 100}%"></i></div></div>
+    ${side && m.boss ? bossBar(m, r) : `<div class="hp"><b>HP</b><div class="bar"><s style="width:${r * 100}%"></s><i class="${hpCls(r)}" style="width:${r * 100}%"></i></div></div>`}
     ${fxChips(side)}
     ${side === 0 ? `<div class="xp"><i style="width:${Math.min(100, m.xp / E.BAL.xpNeed(m.level) * 100)}%"></i></div>` : ''}`;
   renderField();
 }
+// 보스 체력바: 굵은 바 + 50% 눈금 + 남은 %, 눈금 아래로 깎으면 '잡을 수 있어요' (최종보스는 눈금 없음)
+function bossBar(m, r) {
+  const can = E.formOf(m).line >= 0 && run.kind !== 'final', at = E.BAL.bossCatchAt;
+  return `<div class="hp bhp"><b>HP</b><div class="bar"><s style="width:${r * 100}%"></s><i class="${hpCls(r)}" style="width:${r * 100}%"></i>${can ? `<u style="left:${at * 100}%"></u>` : ''}</div><span class="hpp">${Math.ceil(r * 100)}%</span></div>
+    ${can ? `<div class="bnote${r > 0 && r <= at ? ' on' : ''}">${bossNote(r > 0 && r <= at)}</div>` : ''}`;
+}
+const bossNote = on => on ? `<img class="ico" alt="" src="${iconURL('cube')}">지금 볼로 잡을 수 있어요!` : `▲ ${Math.round(E.BAL.bossCatchAt * 100)}% 아래로 깎으면 잡을 수 있어요`;
 function setHpView(side, v, mx) {
   disp[side] = v;
   const card = $(side ? 'eCard' : 'pCard'), i = card.querySelector('.bar i'), r = Math.max(0, v) / mx;
   i.style.width = (Math.ceil(r * 40) / 40 * 100) + '%'; i.className = hpCls(r);
   const n = card.querySelector('.hpn'); if (n) n.textContent = `${Math.max(0, v)}/${mx}`;
+  const pp = card.querySelector('.hpp'); if (pp) pp.textContent = Math.ceil(r * 100) + '%';
+  const bn = card.querySelector('.bnote'); if (bn) { const on = r > 0 && r <= E.BAL.bossCatchAt; if (on !== bn.classList.contains('on')) { bn.classList.toggle('on', on); bn.innerHTML = bossNote(on); } }
 }
 function tweenHp(side, to) {
   return new Promise(res => {
@@ -654,7 +668,8 @@ function renderMoves() {
     $('moves').innerHTML = slots.map((id, i) => id ? moveBtn(id, i, p, e) : `<div class="mv nt" style="border:var(--p) dashed var(--nav3);display:grid;place-items:center;color:var(--nav3);font-size:11px">빈 기술칸</div>`).join('');
   }
   const wild = run.kind === 'wild';
-  $('bBag').disabled = !wild || run.fx === 'noball'; $('bRun').disabled = !wild;
+  $('bBag').disabled = !!E.ballBlock(run) || run.fx === 'noball'; $('bRun').disabled = !wild;
+  renderField();   // 밀물·종 같은 턴 표시
 }
 function setEnabled(on) {
   document.querySelectorAll('#moves .pb, .acts .pb').forEach(b => { if (b.id !== 'bSpeed') b.disabled = !on; });
@@ -828,6 +843,9 @@ async function playEvents(evs) {
         if (ev.text) await say(ev.text); await wait(300); break;
       case 'money': if (ev.text) await say(ev.text); SFX.play('coin'); renderHud(); await wait(300); break;
       case 'bolt': flash('#fffbe0', 160); shake(3, 260); SFX.play('thunder'); await wait(120); break;
+      case 'tide': SFX.play('field'); flash(ev.high ? '#9fd4ff' : '#cfd8e0', 140); renderField(); await say(ev.text); break;
+      case 'tired': SFX.play('debuff'); flash('#3a2a3a', 200); renderField(); await say(ev.text); break;
+      case 'bell': SFX.play('bell'); shake(2, 300); await say(ev.text); renderCard(0); renderCard(1); break;
       case 'learned': SFX.play('buff'); if (ev.text) await say(ev.text); await wait(350); break;
       case 'gamble': await gambleReveal(ev); break;
       case 'pas': floatText(ev.side, ev.name, '#ffd24a'); SFX.play('buff'); if (ev.text) { await say(ev.text); await wait(300); } else await wait(260); break;
@@ -1848,7 +1866,7 @@ $('bHow').onclick = () => {
   openSheet(`<h3>게임 방법</h3><div class="how">
     <p>① 코스트 10 안에서 스타터를 골라요. 강한 캐릭터일수록 비싸요.</p>
     <p>② 일반 모드는 200층을 돌파하면 엔딩, 엔드리스는 끝없이 이어져요(50층마다 대형 보스). 지역이 바뀔 때마다 파티 체력과 상태이상이 전부 회복돼요.</p>
-    <p>③ 5·15·25…층은 패거리 전투(2~3마리, 마지막은 레벨이 높은 대장), 10의 배수 층은 지역 보스(보상에 레전더리 1칸 확정), 일반 모드 200층은 최종보스!</p>
+    <p>③ 5·15·25…층은 패거리 전투(2~3마리, 마지막은 레벨이 높은 대장), 10의 배수 층은 지역 보스(보상에 레전더리 1칸 확정, 체력을 절반 아래로 깎으면 볼로 잡을 수도 있어요), 일반 모드 200층은 최종보스!</p>
     <p>③-2 일반 모드 100층은 '백 층의 관문': 지나온 지역의 주인 둘과 전설 하나가 차례로 나와요. 이기면 돈 5배, 보상이 한 칸 늘고 모두 레전더리!</p>
     <p>③-2 기술은 ${Object.values(MOVES).filter(m => !m.hidden).length}개예요. 등급이 높을수록 좋고, 레벨이 되어야 배우고 쓸 수 있어요(일반 1 · 고급 15 · 희귀 30 · 영웅 50 · 전설 70, 전설은 전설 캐릭터만). 기술이 4개일 때 새 기술을 배우면 잊을 기술을 골라요.</p>
     <p>③-3 화상·독·마비·잠듦·부패·동상 같은 상태이상과 출혈·과열·냉기·균열 같은 쌓이는 효과, 장판(비·꽃밭 등)이 있어요. '정보' 버튼이나 캐릭터 카드를 누르면 기술 설명과 지금 걸린 효과를 볼 수 있어요. 상태이상은 만능 연고·구급 상자로 고쳐요.</p>

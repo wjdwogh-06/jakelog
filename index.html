@@ -297,6 +297,14 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .shy{color:#e8a91c;margin-right:2px;text-shadow:1px 1px 0 var(--ink)}
 .pcard{right:6px;bottom:6px;width:min(56%,240px)}
 .boss{font:10px/1 var(--f);background:var(--red);color:#fff;padding:2px 4px;border:2px solid var(--ink)}
+.bhp .bar{height:12px;border-color:#5a0f1c;box-shadow:0 0 0 1px #e0544c}
+.bhp b{background:#5a0f1c;color:#ffd24a}
+.bar u{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px var(--ink);z-index:1}
+.hpp{font:11px/1 var(--F);min-width:30px;text-align:right}
+.bnote{font:10px/1.2 var(--f);color:#7a6e5a;margin-top:2px;display:flex;align-items:center;gap:3px}
+.bnote .ico{width:12px;height:12px}
+.bnote.on{color:#b0303a;font-weight:bold;animation:bnPulse 1s ease-in-out infinite}
+@keyframes bnPulse{50%{opacity:.55}}
 .banner{position:absolute;left:0;right:0;top:40%;text-align:center;font:18px/1.4 var(--F);color:var(--wh);background:var(--ink);border-block:var(--p) solid var(--gold);padding:8px 0;display:none;text-shadow:2px 2px 0 #000}
 .dchip{position:absolute;right:6px;top:6px;z-index:3;display:none;align-items:center;gap:4px;max-width:38%;padding:3px 7px 3px 4px;background:var(--nav);color:var(--wh);border:var(--p) solid var(--ink);box-shadow:inset 0 calc(-1*var(--p)) 0 var(--k,#888);font:12px/1 var(--f)}
 .dchip img{width:18px;height:18px}
@@ -1142,11 +1150,11 @@ const PASSIVES = {
   17: { p1: ['선잠 경계', '잠든 동안 받는 피해 −30%, 매 턴 끝 최대 체력 1/8 회복', ''], p2: ['깊은 잠', '잠들면 내려간 능력 단계가 모두 지워지고, 깨어날 때 공격·방어 +1'] },   // 졸음 기사
   18: { p1: ['자라는 코', '변화 기술을 쓸 때마다 코가 자라서 공격 +1 (전투당 최대 2번)', ''], p2: ['거짓말 탐지기', '나를 노린 상대 변화 기술(상태이상·능력 내리기)이 30% 확률로 상대에게 되돌아간다'] },   // 새싹코 소년
   19: { p1: ['황금알', '전투에서 이기면 10% 확률로 금덩이만큼 골드를 더 받는다', ''], p2: ['왕의 위엄', '파티 첫 칸(대장)이면 다른 동료들 최대 체력 +10%'] },   // 거위 국왕
-  20: { p1: ['피의 계약서', '전투에 처음 나올 때 최대 체력 1/10을 바치고 공격 +1', '공격 +1 → +2'], p2: ['영혼 회수', '상대를 쓰러뜨릴 때마다 이 전투 동안 공격 +1'] },   // 견습 악마 계열
+  20: { p1: ['피의 계약서', '전투에 처음 나올 때 최대 체력을 바치고 공격이 오른다', '체력 1/10 바치고 공격 +1 → 체력 1/6 바치고 공격 +2 (계약으로는 쓰러지지 않아요)'], p2: ['영혼 회수', '상대를 쓰러뜨릴 때마다 이 전투 동안 공격 +1'] },   // 견습 악마 계열
   21: { p1: ['실험 정신', '전투마다 처음 쓰는 기술의 위력이 무작위로 ×0.5~×2', '×0.5~×2 → ×0.8~×2.2'], p2: ['광기의 처방', '이 동료에게 반창고·붕대·링거를 쓰면 공격 +1·방어 +1·속도 +1(다음 전투 시작 때)·상태이상 치료 중 하나가 무작위로 같이 붙는다'] },   // 천재 연구원 계열
   22: { p1: ['눈물 연기', '공격을 맞으면 30% 확률로 상대가 마음이 약해져 공격 −1', '30% → 50%'], p2: ['웃음 뒤의 눈물', '체력이 처음으로 절반 아래가 될 때 파티 전원 체력 1/8 회복 (전투당 1번)'] },   // 꼬마 피에로 계열
   23: { p1: ['반짝이 수집', '보물상자에서 얻는 골드 +50%. 상자를 열 때 20% 확률로 한 등급 높은 상자로 바뀐다', ''], p2: ['만능 열쇠', '돼지마차에서 처음 사는 물건 하나는 공짜'] },   // 열쇠 도둑 까마귀
-  24: { p1: ['광합성 이끼', '매 턴 끝 최대 체력 회복', '1/16 → 1/10'], p2: ['이끼 담요', '방어 단계가 오를 때마다 최대 체력 1/10 회복'] },   // 이끼 골렘 계열
+  24: { p1: ['광합성 이끼', '매 턴 끝 최대 체력 회복', '1/20 → 1/14'], p2: ['이끼 담요', '방어 단계가 오를 때마다 최대 체력 1/10 회복'] },   // 이끼 골렘 계열
   25: { p1: ['보석 감정사', '파티에 있으면 전투 승리 골드 증가', '+15% → +30%'], p2: ['보석 갑옷', '가진 골드 1000원마다 받는 피해 −3% (최대 −15%)'] },   // 보석광 고블린 계열
   26: { p1: ['겁쟁이 몸집', '겁먹음에 걸리지 않고, 체력이 절반 이하면 받는 피해 감소', '−20% → −35%'], p2: ['굴러가는 눈덩이', '연달아 쓸수록 세지는 기술(눈덩이 굴리기·메아리 외침)이 끊겨도 처음으로 안 돌아가고 한 단계만 내려간다'] },   // 겁쟁이 설인 계열
   27: { p1: ['홀리는 가락', '이 동료가 싸우는 중이면 야생 상대 포획률 증가', '×1.3 → ×1.6'], p2: ['엇박자', '상대보다 느리면 공격 기술 위력 +20%'] },   // 피리 부는 사나이 계열
@@ -1157,7 +1165,7 @@ const PASSIVES = {
   32: { p1: ['늦었다 늦었어', '전투에 나온 첫 턴에는 무조건 먼저 움직인다', '첫 1턴 → 2턴 → 3턴'], p2: ['늦잠 금지', '잠듦·꾸벅꾸벅에 걸리지 않는다'] },   // 알람 토끼 계열
   33: { p1: ['머리카락 밧줄', '이 동료와 교체해 들어오는 동료는 그 턴 받는 피해 감소', '−30% → −40% → −50%'], p2: ['긴 머리 채찍', '공격이 맞으면 20% 확률로 상대를 휘감김 상태로 (4턴 동안 매 턴 1/12 피해, 교체 불가)'] },   // 탑 속 소녀 계열
   34: { p1: ['영혼 등불', '전투 중 적이 쓰러질 때마다 영혼 1개. 영혼 1개당 그림자·불꽃 기술 위력 +4%', '최대 5개 → 8개 → 10개'], p2: ['길 밝히는 등불', '효과가 별로인 공격(상성 불리)도 피해가 줄지 않고 보통으로 들어간다'] },   // 촛불 사신 계열
-  35: { p1: ['금강석 피부', '효과가 굉장한 공격의 피해 감소', '−25% → −35% → −50%'], p2: ['균열 세공', '내가 거는 균열이 2개씩 쌓이고, 균열 최대 5개 → 8개'] },   // 견습 광부 계열
+  35: { p1: ['금강석 피부', '효과가 굉장한 공격의 피해 감소', '−20% → −25% → −30%'], p2: ['균열 세공', '내가 거는 균열이 2개씩 쌓이고, 균열 최대 5개 → 8개'] },   // 견습 광부 계열
   36: { p1: ['작지만 단단', '나보다 레벨이 높은 상대에게 받는 피해 감소', '−15% → −20% → −25%'], p2: ['작은 영웅', '파티에서 레벨이 가장 낮으면 전투에 나올 때 공격·방어 +1'] },   // 단추 견습생 계열
   37: { p1: ['석화의 눈', '처음 나올 때 상대 속도 −1, 그리고 일정 확률로 상대가 1턴 굳는다(보스 제외)', '굳을 확률 10% → 20% → 30%'], p2: ['굳어 가는 먹잇감', '속도가 떨어진(속도 단계 −1 이하) 상대에게 주는 피해 +25%'] },   // 꼬마 메두사 계열
   38: { p1: ['덥석 물기', '체력이 절반 이하인 상대에게 주는 피해 증가', '+15% → +25% → +35%'], p2: ['등불 아래 모여라', '야생 무리 전투에서 남은 적 한 마리당 공격 기술 위력 +10%'] },   // 심해어 계열
@@ -1166,13 +1174,13 @@ const PASSIVES = {
   41: { p1: ['머리 둘', '잠듦·어지러움 중에도 일정 확률로 다른 머리가 대신 움직인다', '30% → 40% → 50%'], p2: ['들배지기', '상대가 올린 방어 단계를 무시하고 때린다'] },   // 쌍둥이 트롤 계열
   42: { p1: ['상승 기류', '상대보다 빠르면 공격 기술 위력 증가', '+10% → +15% → +20%'], p2: ['높이 날기', '장판의 나쁜 효과(뜨거운 땅 피해, 함박눈 감속, 쇳가루 명중 하락)를 받지 않는다'] },   // 아기 그리핀 계열
   43: { p1: ['검역', '전투가 끝나면 상태이상을 고친다', '이 동료만 → 체력이 가장 낮은 동료도 → 파티 전원'], p2: ['역병 확산', '내가 건 독은 2턴 뒤 부패로 악화된다'] },   // 영혼 수집가 계열
-  44: { p1: ['낮의 석상', '나온 뒤 2턴 동안 돌이 되어 방어 +2. 3턴째 깨어나며 방어 +2가 풀리고 공격 +1', '깨어날 때 공격 +1 → 공격 +1·속도 +1 → 공격 +2'], p2: ['석상의 기억', '석상(처음 2턴)일 때 받은 피해를 기억했다가 깨어날 때 그 절반을 상대에게 돌려준다'] },   // 분수 가고일 계열
+  44: { p1: ['낮의 석상', '나온 뒤 2턴 동안 돌이 되어 방어 +1. 3턴째 깨어나며 방어 +1이 풀리고 공격 +1', '진화해도 같아요'], p2: ['석상의 기억', '석상(처음 2턴)일 때 받은 피해를 기억했다가 깨어날 때 그 절반을 상대에게 돌려준다'] },   // 분수 가고일 계열
   45: { p1: ['피 냄새', '상대 체력이 줄어들수록 속도가 오른다', '1/4 이하 +1 → 1/2 이하 +1 → 1/2 이하 +1·1/4 이하 +2'], p2: ['피의 추격', '출혈 상태인 상대를 때리면 출혈 1개를 더 쌓고, 출혈 최대 5개 → 8개'] },   // 검은 사냥개 계열
   46: { p1: ['감시하는 눈', '상대가 능력 단계를 올리면 그중 1단계를 지운다', '진화 후 지운 1단계를 내가 가져온다'], p2: ['판결', '상대 능력 단계 합이 우리 편보다 높으면 내 공격은 반드시 급소'] },   // 감시자의 장갑 계열
   47: { p1: ['끈끈한 털', '나를 공격한 상대의 속도를 일정 확률로 −1', '30% → 50%'], p2: ['거미줄 감옥', '내가 거는 휘감김·교체 불가·불길 감옥이 2배 오래가고, 묶인 상대에게 주는 피해 +25%'] },   // 털보 거미 계열
   48: { p1: ['셋이 한 몸', '쓰러질 피해를 받으면 쥐 하나가 떨어져 나가 체력 1로 버틴다 (이번 판 동안 횟수 제한)', '2번 → 3번'], p2: ['세 번째 망치', '공격 기술 3번째마다 위력 ×2'] },   // 코트 속 쥐 삼형제 계열
   49: { p1: ['먹구름 타기', '처음 나올 때 비 장판을 깐다', '3턴 → 5턴'], p2: ['젖은 땅에 벼락', '비 장판에서 내 전기 기술이 맞으면 상대를 흠뻑 젖게 한다'] },   // 비구름 장수 계열
-  50: { p1: ['낙하 충격', '전투에 나와서 처음 쓰는 공격 기술 위력 증가', '×1.5 → ×2'], p2: ['연쇄 충돌', '첫 공격 보너스(낙하 충격)로 상대를 쓰러뜨리면 다음 상대에게도 첫 공격 보너스가 다시 붙는다'] },   // 불시착한 별똥별 계열
+  50: { p1: ['낙하 충격', '전투에 나와서 처음 쓰는 공격 기술 위력 증가', '×1.3 → ×1.6'], p2: ['연쇄 충돌', '첫 공격 보너스(낙하 충격)로 상대를 쓰러뜨리면 다음 상대에게도 첫 공격 보너스가 다시 붙는다'] },   // 불시착한 별똥별 계열
   51: { p1: ['죽음의 울음', '내가 쓰러지면 상대에게 파멸 예고 (3턴 뒤 최대 체력 1/3, 보스 1/6)', '진화 후 상대 공격 −1도'], p2: ['곡소리', '상대 체력이 1/3 아래로 떨어지면 상대가 겁먹는다 (다음 1턴 공격 기술 못 씀, 전투당 1번)'] },   // 통곡의 밴시 계열
   52: { p1: ['속 빈 호박등', '불꽃 기술에 맞으면 피해 대신 체력 회복', '1/8 → 1/4'], p2: ['호박등 불꽃', '첫 패시브로 불꽃을 흡수하면 다음 불꽃·식물 기술 위력 ×1.5'] },   // 호박 남작 계열
   53: { p1: ['그림자 가위', '공격이 상대 보호막을 무시하고 바로 들어간다', '진화 후 분신도 잘라낸다'], p2: ['어둠 속 재단', '상대가 눈부심·어지러움·겁먹음 중 하나라도 걸려 있으면 공격 위력 +30%'] },   // 도망친 그림자 계열
@@ -1371,6 +1379,7 @@ const BST_RULE = {
   evoBonus: { 1: 0, 2: 20, 3: 40 },            // 진화 단계 수에 따른 최종 합계 보너스
   ratio: { 1: [1], 2: [0.62, 1], 3: [0.58, 0.8, 1] }, // 단계별 합계 = 최종 × 비율 (5 단위로 반올림)
   legend: 600, boss: 640,                      // 전설(코스트 8)은 어떤 3단 최종(최대 595)보다 높게
+  spread: 0.75,                                // 캐릭터별 능력치 비율(LINE_W)을 1 쪽으로 당기는 정도 (1 = 그대로). 느리고 단단한 쪽이 너무 세지 않게
 };
 const r5 = x => Math.round(x / 5) * 5;
 function stageBST(kind, cost, stage) {
@@ -1380,7 +1389,7 @@ function stageBST(kind, cost, stage) {
 }
 // 역할 비율대로 나누고, 규칙(최소·최대·40%)을 넘친 만큼 다른 능력치로 옮겨요. 합계는 정확히 bst.
 function makeStats(bst, role) {   // role: 역할 이름 또는 비율 [체력, 공격, 방어, 속도]
-  const w = Array.isArray(role) ? role : ROLE_W[role], hi = Math.min(BST_RULE.stat[1], Math.floor(bst * BST_RULE.share)), lo = BST_RULE.stat[0];
+  const w = (Array.isArray(role) ? role : ROLE_W[role]).map(x => 1 + (x - 1) * BST_RULE.spread), hi = Math.min(BST_RULE.stat[1], Math.floor(bst * BST_RULE.share)), lo = BST_RULE.stat[0];
   let v = w.map(x => bst * x / w.reduce((a, b) => a + b, 0));
   for (let k = 0; k < 8; k++) {
     let extra = 0;
@@ -1426,7 +1435,7 @@ const LINE_W = {
   26: [1.5, 1, 1.15, 0.6], 27: [0.95, 0.95, 0.85, 1.4], 28: [1.1, 0.95, 0.9, 1.1], 29: [0.85, 1.2, 0.8, 1.35], 30: [1.1, 1.35, 0.95, 0.95],
   31: [1.15, 1.5, 0.95, 0.6], 32: [0.85, 1, 0.75, 1.55], 33: [1.05, 1.05, 0.95, 1], 34: [0.8, 1.45, 0.8, 1.1], 35: [1.15, 1.15, 1.35, 0.5],
   36: [0.9, 0.95, 1.45, 0.85], 37: [0.9, 1.4, 0.9, 0.95], 38: [1.15, 1.4, 0.9, 0.7], 39: [1.05, 0.95, 1.15, 0.85], 40: [0.8, 1.2, 0.75, 1.4],
-  41: [1.45, 1.25, 0.95, 0.55], 42: [0.95, 1.2, 0.85, 1.3], 43: [0.9, 1.35, 0.85, 1.05], 44: [1.15, 0.95, 1.5, 0.5], 45: [0.85, 1.3, 0.75, 1.4],
+  41: [1.45, 1.25, 0.95, 0.55], 42: [0.95, 1.2, 0.85, 1.3], 43: [0.9, 1.35, 0.85, 1.05], 44: [1.1, 1, 1.2, 0.7], 45: [0.85, 1.3, 0.75, 1.4],
   46: [0.95, 1.15, 1.05, 0.95], 47: [0.85, 1.1, 0.85, 1.35], 48: [1.2, 0.95, 0.9, 1.05], 49: [1.05, 1.15, 0.95, 0.95], 50: [0.95, 1.5, 1.05, 0.7],
   51: [0.85, 1.4, 0.75, 1.1], 52: [1.5, 1, 1.1, 0.6], 53: [0.75, 1.1, 0.7, 1.55], 54: [1, 1.4, 0.85, 0.95], 55: [1.25, 0.95, 1.45, 0.5],
   56: [1.4, 1.15, 1, 0.6], 57: [1.15, 0.95, 1, 0.95], 58: [1.3, 0.95, 1.3, 0.6], 59: [0.95, 1.1, 0.9, 1.05], 60: [1.5, 1.15, 1, 0.55],
@@ -1470,25 +1479,25 @@ const START_UNLOCKED = [1, 2, 3];
 // legend: 이 지역에만 나오는 전설 (야생 0.1% 단독 · 보스 층 3%, BAL.legend) · gim: 지역 기믹(GIMMICKS)
 // rare: ★희귀 지역(잘 안 열리는 길) · secret: ★★비밀 지역(어느 지역에서든 아주 가끔 길이 열림, BAL.secret)
 const BIOMES = [
-  { name: '새벽 들판', art: 'dawn', tier: 0, types: ['leaf', 'normal', 'water'], sky: ['#4b5a8c', '#efb98c'], ground: '#47663f', ground2: '#3a553a',
+  { name: '새벽 들판', art: 'dawn', gim: 'scare', tier: 0, types: ['leaf', 'normal', 'water'], sky: ['#4b5a8c', '#efb98c'], ground: '#47663f', ground2: '#3a553a',
     pos: [50, 170], next: [[1, 1], [10, 0.5]], pool: { c: [39, 57, 11, 75], u: [2, 18, 23, 28, 29, 32, 60, 65], r: [33, 64, 52, 68] } },
-  { name: '광산 마을', art: 'mine', tier: 1, types: ['normal', 'metal', 'fire'], sky: ['#1b2138', '#6e5052'], ground: '#463a32', ground2: '#30282a',
+  { name: '광산 마을', art: 'mine', gim: 'market', tier: 1, types: ['normal', 'metal', 'fire'], sky: ['#1b2138', '#6e5052'], ground: '#463a32', ground2: '#30282a',
     pos: [50, 100], next: [[16, 1], [2, 0.5], [6, 0.15]], pool: { c: [6, 36, 48, 66], u: [35, 59, 75, 22, 29, 2], r: [12, 21, 56, 1] } },
-  { name: '폐광 갱도', art: 'shaft', tier: 2, types: ['metal', 'elec', 'normal'], sky: ['#15131b', '#2c2834'], ground: '#302b38', ground2: '#1e1b24',
+  { name: '폐광 갱도', art: 'shaft', gim: 'ore', tier: 2, types: ['metal', 'elec', 'normal'], sky: ['#15131b', '#2c2834'], ground: '#302b38', ground2: '#1e1b24',
     pos: [150, 170], next: [[9, 1], [11, 0.5], [12, 0.35]], pool: { c: [47, 21, 25, 35], u: [70, 41, 17, 60, 49], r: [31, 79, 55, 50] } },
-  { name: '안개 항구', art: 'harbor', tier: 2, types: ['water', 'ice', 'shadow'], sky: ['#101828', '#3a475c'], ground: '#3c3026', ground2: '#2e241c',
+  { name: '안개 항구', art: 'harbor', gim: 'tide', tier: 2, types: ['water', 'ice', 'shadow'], sky: ['#101828', '#3a475c'], ground: '#3c3026', ground2: '#2e241c',
     pos: [50, 310], next: [[4, 1], [8, 0.5], [10, 0.35]], pool: { c: [57, 13, 23], u: [27, 38, 55, 56, 49, 22], r: [54, 19, 7] } },
-  { name: '검은 숲', art: 'darkwood', tier: 3, types: ['shadow', 'leaf'], sky: ['#0c0f18', '#26303c'], ground: '#1c2820', ground2: '#141c18',
+  { name: '검은 숲', art: 'darkwood', gim: 'haunt', tier: 3, types: ['shadow', 'leaf'], sky: ['#0c0f18', '#26303c'], ground: '#1c2820', ground2: '#141c18',
     pos: [150, 310], next: [[8, 1], [14, 0.5], [3, 0.35]], pool: { c: [16, 47, 23, 65], u: [11, 40, 68, 74, 52, 78], r: [37, 45, 58, 71, 76] } },
-  { name: '대장간 협곡', art: 'forge', tier: 3, types: ['fire', 'metal'], sky: ['#1c0b0e', '#7e3018'], ground: '#2a1e1c', ground2: '#221816',
+  { name: '대장간 협곡', art: 'forge', gim: 'forge', tier: 3, types: ['fire', 'metal'], sky: ['#1c0b0e', '#7e3018'], ground: '#2a1e1c', ground2: '#221816',
     pos: [250, 30], next: [[13, 1], [12, 0.35]], pool: { c: [1, 12, 79], u: [45, 50, 35, 6, 36], r: [30, 20, 31, 17] } },
-  { name: '얼어붙은 고개', art: 'pass', tier: 3, rare: true, types: ['ice', 'normal'], sky: ['#1a2a4e', '#70809e'], ground: '#c2d0e8', ground2: '#9aaccc',
+  { name: '얼어붙은 고개', art: 'pass', gim: 'frost', tier: 3, rare: true, types: ['ice', 'normal'], sky: ['#1a2a4e', '#70809e'], ground: '#c2d0e8', ground2: '#9aaccc',
     pos: [50, 30], next: [[13, 1], [1, 0.5]], pool: { c: [7, 13, 26], u: [35, 61, 63, 42, 51], r: [72, 19, 38] }, legend: [85] },
-  { name: '폐허 성채', art: 'ruins', tier: 3, rare: true, types: ['shadow', 'normal'], sky: ['#141426', '#2e2e4a'], ground: '#2c2c38', ground2: '#22222c',
+  { name: '폐허 성채', art: 'ruins', gim: 'banner', tier: 3, rare: true, types: ['shadow', 'normal'], sky: ['#141426', '#2e2e4a'], ground: '#2c2c38', ground2: '#22222c',
     pos: [250, 380], next: [[14, 1], [4, 0.5]], pool: { c: [17, 53, 15], u: [46, 77, 62, 44, 63, 33], r: [69, 80, 43, 37, 30, 20, 34, 67] }, legend: [82] },
-  { name: '잿빛 마을', art: 'ashtown', tier: 3, types: ['shadow', 'normal', 'fire'], sky: ['#0b0917', '#43354c'], ground: '#3b3743', ground2: '#2f2c36',
+  { name: '잿빛 마을', art: 'ashtown', gim: 'bell', tier: 3, types: ['shadow', 'normal', 'fire'], sky: ['#0b0917', '#43354c'], ground: '#3b3743', ground2: '#2f2c36',
     pos: [150, 380], next: [[14, 1], [7, 0.2]], pool: { c: [22, 48, 62, 16], u: [27, 34, 51, 52, 67, 73, 40, 2], r: [20, 43, 76, 77, 54] } },
-  { name: '지하 미궁', art: 'dungeon', tier: 3, types: ['shadow', 'metal', 'normal'], sky: ['#0d0b12', '#2e2a34'], ground: '#322e38', ground2: '#2c2832',
+  { name: '지하 미궁', art: 'dungeon', gim: 'trap', tier: 3, types: ['shadow', 'metal', 'normal'], sky: ['#0d0b12', '#2e2a34'], ground: '#322e38', ground2: '#2c2832',
     pos: [250, 170], next: [[12, 1], [15, 0.5]], pool: { c: [31, 25, 53, 70], u: [46, 77, 36, 37, 34, 62], r: [71, 69, 20, 17] } },
   // ── 새 지역 (기믹이 있어요) ──
   { name: '새벽 호수', art: 'lake', tier: 1, gim: 'fish', types: ['water', 'leaf', 'ice'], sky: ['#2c3a6e', '#f0b090'], ground: '#5a7a9a', ground2: '#3c5a7a',
@@ -1517,6 +1526,17 @@ const GIMMICKS = {
   strings: { name: '꼭두각시 줄', desc: '늘 느린 쪽이 먼저 움직여요 (선공 기술은 그대로 먼저). 뒤틀린 시간을 쓰면 5턴 동안 원래대로.' },
   books:   { name: '오래된 책장', desc: '경험치 1.2배, 보상 칸 +1 (그 칸은 기술 노트).' },
   rust:    { name: '녹슨 비',     desc: '늘 비가 와요 — 물 기술 ×1.3, 불꽃 기술 ×0.7. 철 속성은 녹슬어 속도 ×0.8.' },
+  // 원래 지역 10곳
+  scare:   { name: '돌아가는 풍차', desc: '새로 만난 야생 캐릭터는 돌아가는 풍차 날개에 놀라 첫 턴에 움직이지 못해요 (보스는 빼고).' },
+  market:  { name: '광산 장터',   desc: '보상 화면 상점 값 25% 할인, 리롤 값은 절반.' },
+  ore:     { name: '반짝이는 광맥', desc: '어둠 속 광석이 약점을 비춰요 — 양쪽 모두 급소 확률 +10%.' },
+  tide:    { name: '밀물과 썰물', desc: '3턴마다 물이 들고 나요. 밀물엔 물 기술 ×1.3, 썰물엔 ×0.7 (전투는 밀물로 시작).' },
+  haunt:   { name: '홀리는 숲',   desc: '잠과 어지러움이 1턴 더 오래 가요 (양쪽 모두).' },
+  forge:   { name: '담금질',     desc: '공격반지·방어망토·신속깃털·급소 안경의 효과가 2배.' },
+  frost:   { name: '언 숨결',     desc: '전투 중 체력 회복량이 절반 (회복 기술·흡수·패시브·도구 모두).' },
+  banner:  { name: '옛 군기',     desc: '능력이 오르거나 떨어질 때 1단계 더 (양쪽 모두).' },
+  bell:    { name: '시계탑 종',   desc: '4턴마다 종이 울려 양쪽 능력 변화가 모두 사라져요.' },
+  trap:    { name: '미궁의 덫',   desc: '전투 중에 교체해 들어오거나 다음 상대로 나오면 덫을 밟아 체력 1/8 피해 (덫으로는 쓰러지지 않아요).' },
   star:    { name: '별똥별 소원', desc: '보상이 모두 레전더리 + 1칸, 색이 다른 개체 10배, 전설 출현 0.5% (전설 8종 모두).' },
 };
 
@@ -1562,7 +1582,7 @@ const ITEMS = {
   ticket5:  { name: '뽑기 5회권',     tier: 1, target: false, desc: '타이틀의 뽑기에서 5번 뽑는다 (바로 보관함에 저장)' },
   bshield:  { name: '용사의 방패',    tier: 1, target: true, held: 3, desc: '지닌 도구: 보스에게 받는 피해 5% 감소 (최대 3중첩)' },
   // ----- 레전더리 -----
-  mcube:    { name: '레전더리볼',      tier: 2, target: false, desc: '99% 확률로 잡는다 (보스 제외)' },
+  mcube:    { name: '레전더리볼',      tier: 2, target: false, desc: '99% 확률로 잡는다 (보스는 체력 절반 이하부터)' },
   lunch:    { name: '따뜻한 도시락',   tier: 2, target: false, party: 3, desc: '파티 효과: 전투가 끝날 때마다 전원 체력 10% 회복 (최대 3중첩)' },
   transcend:{ name: '초월자',         tier: 2, target: true, held: 1, desc: '지닌 도구: 어떤 공격을 맞아도 체력 1로 버팀, 전투당 1번' },
   expboost: { name: '경험치 부스터',   tier: 2, target: false, party: 10, desc: '파티 효과: 전투 경험치 +10% (최대 10중첩)' },
@@ -1657,14 +1677,16 @@ const BAL = {
   shinyRate: 0.001,   // 색이 다른 형태(관상용)가 나올 확률 0.1%
   price: { potion: w => 25 + 2 * w, gpotion: w => 45 + 3 * w, revive: w => 60 + 4 * w, salve: w => 20 + w, firstaid: w => 40 + 2 * w, cube1: w => 10 + w },
   catchBase: [0.6, 0.42, 0.28], catchSingle: 0.32, catchLegend: 0.08,
+  bossCatchAt: 0.5,   // 보스는 체력이 이 비율 이하일 때부터 볼을 던질 수 있어요 (최종보스·패거리는 못 잡아요)
   stageCap: 6,                       // 능력 단계 한도 ±6
+  tired: { turn: 30, dmg: 1 / 16 },  // 긴 싸움: 한 상대와 30턴이 지나면 양쪽 다 회복이 안 되고 턴마다 체력 1/16씩 잃어요 (끝없는 싸움 방지)
   multiHit: [[2, 0.35], [3, 0.35], [4, 0.15], [5, 0.15]],   // 연속 기술 횟수 확률
   // 강화석: 잡으면 그 캐릭터의 강화석을 얻어요(판이 끝나도 남음). 진화 단계별 기본 + 깊이 보너스(25층마다 +1), 색이 다른 개체 ×5, 처음 잡으면 +10
   stones: { stage: [3, 5, 8], single: 6, legend: 12, perFloors: 25, shiny: 5, first: 10 },
   // 특별 층: 야생 층 대신 돼지마차 상점 0.1% · 보물상자 0.5% (1층 제외)
   special: { wagon: 0.001, chest: 0.005 },
   // 일반 모드 100층 '백 층의 관문': 지나온 지역의 주인 둘 + 전설 하나와 연달아 싸워요. hp·lv는 순서대로, 돈은 승리 돈 ×money, 보상은 전부 레전더리 + extra칸
-  rush: { wave: 100, hp: [1.6, 1.6, 2.4], lv: [1, 1, 3], money: 5, extra: 1 },
+  rush: { wave: 100, hp: [1.5, 1.5, 2.1], lv: [1, 1, 2], money: 5, extra: 1 },
   wagonPrice: [10, 30, 90],   // 돼지마차 값 = 그 층 기본 승리 돈 × 등급별 배수(일반·에픽·레전더리)
   wagonMax: 9,                // 한 번 들를 때 물건마다 최대 9개 (겹치기 한도가 더 작으면 그만큼)
   // 보물상자: [확률, 최소, 최대] × 그 층 기본 승리 돈 — 나무 상자 · 은 상자 · 황금 상자
@@ -1680,7 +1702,16 @@ const BAL = {
   // ★★ 별똥별 정원: 지역을 옮길 때마다 secret 확률로 길이 열려요(21층부터). 이로치 ×shiny, 전설 wild 확률, 보상 전부 레전더리 + extra칸
   secret: 0.02, star: { shiny: 10, legend: 0.005, extra: 1 },
   // 지역 기믹 수치 (설명은 src/data.js GIMMICKS와 같게)
-  gim: { fish: [0.3, 0.5], nest: 1.5, bolt: [0.25, 1 / 8, 0.3], books: 1.2, rust: 0.8 },
+  gim: { fish: [0.3, 0.5], nest: 1.5, bolt: [0.25, 1 / 8, 0.3], books: 1.2, rust: 0.8,
+    market: [0.75, 0.5],   // 광산 장터: 상점 값 ×0.75, 리롤 값 ×0.5
+    ore: 0.1,              // 반짝이는 광맥: 급소 확률 +10%p
+    tide: [3, 1.3, 0.7],   // 밀물과 썰물: 몇 턴마다 바뀌는지, 밀물·썰물 물 기술 배율
+    haunt: 1,              // 홀리는 숲: 잠·어지러움 +턴
+    forge: 2,              // 담금질: 능력 도구·급소 안경 효과 배율
+    frost: 0.5,            // 언 숨결: 전투 중 회복량 배율
+    banner: 1,             // 옛 군기: 능력 변화 +단계
+    bell: 4,               // 시계탑 종: 몇 턴마다 능력 변화 초기화
+    trap: 1 / 8 },         // 미궁의 덫: 교체·다음 상대로 나올 때 체력 비율
 };
 
 function mulberry32(a) {
@@ -2235,6 +2266,7 @@ function speedOf(run, s) {
   let v = stat(m, 'spd', run.stages[s]);
   if (run.field && run.field.id === 'snow' && !typesOf(m).includes('ice') && !P2(m, 42)) v *= 0.8;
   if (mapGim(run) === 'rust' && typesOf(m).includes('metal')) v *= BAL.gim.rust;
+  v *= forgeMul(run, m, 'spd');
   if (P1(m, 28) && run.field && run.field.id === 'rain') v *= 2;                // 비 오는 날
   if (P1(m, 85) && run.field && run.field.id === 'snow') v *= 1.3;              // 긴 겨울밤
   if (P1(m, 45)) { const o = sideMon(run, 1 - s); if (o && o.hp > 0) { const r = o.hp / maxHp(o), k = bySt(m, [r <= 0.25 ? 1 : 0, r <= 0.5 ? 1 : 0, r <= 0.25 ? 2 : r <= 0.5 ? 1 : 0]); v *= (2 + k) / 2; } }   // 피 냄새
@@ -2264,7 +2296,7 @@ function pasAtk(run, att, def, mv, as, ds, eff) {
   if (P1(att, 42) && speedOf(run, as) > speedOf(run, ds)) k *= 1 + bySt(att, [0.1, 0.15, 0.2]);
   if (P2(att, 47) && (db.bind || db.cage || db.trap)) k *= 1.25;
   if (P2(att, 48) && ab.hammer) k *= 2;
-  if (P1(att, 50) && ab.fall) k *= bySt(att, [1.5, 2]);
+  if (P1(att, 50) && ab.fall) k *= bySt(att, [1.3, 1.6]);
   if (P2(att, 52) && ab.lantern && (ty === 'fire' || ty === 'leaf')) k *= 1.5;
   if (P2(att, 53) && (db.blind || db.confuse || db.fear)) k *= 1.3;
   if (P2(att, 59) && run.field) k *= 1.1;
@@ -2284,7 +2316,7 @@ function pasDef(run, att, def, mv, as, ds, eff) {
   if (P2(def, 25) && ds === 0) k *= 1 - Math.min(0.15, 0.03 * Math.floor(run.money / 1000));
   if (P1(def, 26) && def.hp <= mx / 2) k *= 1 - bySt(def, [0.2, 0.35]);
   if (P2(def, 31) && db.ram && db.ram.n >= 1) k *= 0.8;
-  if (P1(def, 35) && eff > 1) k *= 1 - bySt(def, [0.25, 0.35, 0.5]);
+  if (P1(def, 35) && eff > 1) k *= 1 - bySt(def, [0.2, 0.25, 0.3]);
   if (P1(def, 36) && att.level > def.level) k *= 1 - bySt(def, [0.15, 0.2, 0.25]);
   if (P2(def, 60) && def.hp >= mx) k *= 0.6;
   if (P2(def, 64)) k *= 1 - 0.05 * Math.max(0, run.stages[ds].spd || 0);
@@ -2301,7 +2333,7 @@ function calcDamage(run, att, def, move, as, ds, o = {}) {
   const rng = run.rng;
   const am = o.foul ? def : att, aside = o.foul ? ds : as;
   const dst = P2(att, 41) && !o.ignore ? Object.assign({}, run.stages[ds], { def: Math.min(0, run.stages[ds].def || 0) }) : run.stages[ds];   // 들배지기: 올린 방어 무시
-  const A = stat(am, 'atk', run.stages[aside]), Df = stat(def, 'def', o.ignore ? null : dst);
+  const A = stat(am, 'atk', run.stages[aside]) * forgeMul(run, am, 'atk'), Df = stat(def, 'def', o.ignore ? null : dst) * forgeMul(run, def, 'def');
   const pow = o.pow || move.pow || 40;
   const base = ((2 * att.level / 5 + 2) * pow * A / Df) / 50 + 2;
   const stab = typesOf(att).includes(move.type) ? 1.5 : 1;
@@ -2316,14 +2348,14 @@ function calcDamage(run, att, def, move, as, ds, o = {}) {
   else if (ab.fate || move.crit >= 2) crit = true;
   else if (P2(att, 46) && stageSum(run.stages[ds]) > stageSum(run.stages[as])) crit = true;   // 판결
   else if (P2(att, 88) && move.type === 'elec' && def.status === 'par') crit = true;   // 왕의 낙뢰
-  else crit = rng() < (move.crit ? 1 / 8 : 1 / 16) + 0.08 * H(att, 'glasses') + (as === 0 && fx(run, 'crit') ? 0.25 : 0) + (P1(att, 79) ? 0.05 : 0);
+  else crit = rng() < (move.crit ? 1 / 8 : 1 / 16) + 0.08 * H(att, 'glasses') * (mapGim(run) === 'forge' ? BAL.gim.forge : 1) + (as === 0 && fx(run, 'crit') ? 0.25 : 0) + (P1(att, 79) ? 0.05 : 0) + (mapGim(run) === 'ore' ? BAL.gim.ore : 0);
   const ts = H(att, 'ts_' + move.type) ? 1.5 : 1;
   let dice = 1;
   if (as === 0 && fx(run, 'rage')) dice *= 1.3;
   if (ds === 0 && fx(run, 'wall')) dice *= 0.7;
   if (fx(run, 'glass')) dice *= 1.5;
   if (run.fx && D.DICE_FX[run.fx].type === move.type) dice *= 1.5;
-  const field = fieldMult(run, move.type);
+  const field = fieldMult(run, move.type) * gimMult(run, move.type);
   const mark = db.mark ? 1.3 : 1;
   const crack = 1 + 0.1 * ((def.bp && def.bp.crack) || 0);
   let charge = 1;
@@ -2351,7 +2383,7 @@ function inflict(run, m, side, st, ev, quiet) {
     const swap = (st === 'brn' && m.status === 'fbt') || (st === 'fbt' && m.status === 'brn');
     if (!swap) { if (!quiet) msg(ev, `${josa(nm, '은', '는')} 이미 ${D.STATUS[m.status].name} 상태다.`); return false; }
   }
-  m.status = st; m.sleep = st === 'slp' ? 1 + Math.floor(run.rng() * 3) : 0;
+  m.status = st; m.sleep = st === 'slp' ? 1 + Math.floor(run.rng() * 3) + (mapGim(run) === 'haunt' ? BAL.gim.haunt : 0) : 0;
   if (st === 'slp' && teamHas(run, side, 75)) m.sleep = Math.min(m.sleep, 1);   // 딸랑 방울: 1턴 만에 깨요
   if (st === 'slp' && P2(m, 17)) { const sg = run.stages[side]; for (const k of ['atk', 'def', 'spd']) if ((sg[k] || 0) < 0) sg[k] = 0; }   // 깊은 잠
   if (st === 'rot') b.rotN = 0;
@@ -2369,6 +2401,7 @@ function addStages(run, s, ch, ev, quiet) {
   let did = false, rebel = false; const took = {};
   for (const k of Object.keys(ch)) {
     let d = ch[k]; if (!d) continue;
+    if (mapGim(run) === 'banner') d += Math.sign(d) * BAL.gim.banner;   // 옛 군기: 1단계 더
     if (d < 0 && (bt(m).aegis)) { if (!quiet) msg(ev, `${josa(nm, '은', '는')} 절대 영역에 지켜지고 있다!`); continue; }
     if (d < 0 && byFoe && P1(m, 55) && (k === 'def' || D.FORMS[m.formId].stage >= 1)) { if (!quiet) pas(ev, s, 55, false, `${nm}의 능력은 떨어지지 않는다!`); continue; }   // 압력 적응
     if (d > 0 && watch) { d--; took[k] = 1; pas(ev, 1 - s, 46, false, `감시하는 눈이 ${nm}의 ${STAT_NAME[k]} 상승을 1단계 지웠다!`); if (!d) continue; }   // 감시하는 눈
@@ -2426,7 +2459,7 @@ function addVol(run, m, s, key, n, ev, by) {
       b[key] = n * (o && P2(o, 47) ? 2 : 1); b.bindBy = o ? o.uid : 0; push(key === 'bind' ? `${josa(nm, '은', '는')} 덩굴에 휘감겼다!` : `${josa(nm, '은', '는')} 불길 감옥에 갇혔다!`); return true;
     case 'confuse':
       if (b.confuse) { msg(ev, `${josa(nm, '은', '는')} 이미 어지러워하고 있다.`); return false; }
-      b.confuse = 2 + Math.floor(run.rng() * 3); push(`${josa(nm, '은', '는')} 어지러워졌다!`); return true;
+      b.confuse = 2 + Math.floor(run.rng() * 3) + (mapGim(run) === 'haunt' ? BAL.gim.haunt : 0); push(`${josa(nm, '은', '는')} 어지러워졌다!`); return true;
     case 'drowsy':
       if (m.status || b.drowsy) { msg(ev, `${nm}에게는 효과가 없다.`); return false; }
       if (run.field && run.field.id === 'bustle') { msg(ev, `왁자지껄해서 졸지 않는다!`); return false; }
@@ -2489,6 +2522,8 @@ function heal(run, s, m, amt, ev, text, depth = 0) {
   if (b.siphon && depth === 0) { const o = sideMon(run, 1 - s); if (o && o.hp > 0 && o.uid === b.siphon.uid) { msg(ev, `${nameOf(run, s, m)}의 회복을 ${josa(nameOf(run, 1 - s, o), '이', '가')} 빼돌렸다!`); return heal(run, 1 - s, o, amt, ev, null, 1); } }
   if (P1(m, 3)) amt = Math.floor(amt * 1.3);   // 유자청 한 잔
   if (b.bite > 0) amt = Math.floor(amt / 2);   // 이빨 자국
+  if (mapGim(run) === 'frost') amt = Math.floor(amt * BAL.gim.frost);   // 언 숨결
+  if (tired(run) && run.turn > BAL.tired.turn) return 0;   // 긴 싸움: 지친 다음 턴부터 회복 안 됨
   const h = Math.min(maxHp(m) - m.hp, amt);
   if (P2(m, 3) && amt > h && run.stages) {   // 넘치는 상큼함: 넘친 회복 → 보호막 (최대 체력 25%까지)
     const cap = Math.floor(maxHp(m) / 4), add = Math.min(cap - (b.shield || 0), amt - Math.max(0, h));
@@ -2527,6 +2562,29 @@ function mapField(run, ev) {
 }
 // 꼭두각시 줄(인형 극장): 늘 느린 쪽이 먼저. 뒤틀린 시간을 쓰면 그동안 원래대로
 const slowFirst = run => !!run.warp !== (mapGim(run) === 'strings');
+// 밀물과 썰물(안개 항구): 이번(다음) 턴이 밀물인지. 전투는 밀물로 시작해 BAL.gim.tide[0]턴마다 바뀌어요
+const tideHigh = (run, t = run.turn) => Math.floor(Math.max(0, t - 1) / BAL.gim.tide[0]) % 2 === 0;
+const gimMult = (run, type) => mapGim(run) === 'tide' && type === 'water' ? (tideHigh(run) ? BAL.gim.tide[1] : BAL.gim.tide[2]) : 1;
+// 담금질(대장간 협곡): 능력 도구 효과 배율 → stat()에 한 번 더 곱해요
+function forgeMul(run, m, key) {
+  if (mapGim(run) !== 'forge' || !m) return 1;
+  const n = H(m, { atk: 'ring', def: 'cloak', spd: 'feather' }[key]); if (!n) return 1;
+  const L = 0.2 * H(m, 'legend'), k = BAL.held.stat;
+  return (1 + BAL.gim.forge * k * n + L) / (1 + k * n + L);
+}
+// 미궁의 덫(지하 미궁): 전투 중 교체해 들어오거나 다음 상대로 나오면 체력 1/8 (덫으로는 쓰러지지 않아요)
+function trapStep(run, s, m, ev) {
+  if (mapGim(run) !== 'trap' || !m || m.hp <= 1) return;
+  hurt(run, s, m, Math.min(m.hp - 1, Math.max(1, maxHp(m) * BAL.gim.trap)), ev, 'self', `${josa(nameOf(run, s, m), '이', '가')} 미궁의 덫을 밟았다!`);
+}
+// 긴 싸움: 한 상대와 오래 싸우면(BAL.tired.turn턴부터) 회복이 막히고 턴마다 지쳐요
+const tired = run => !run.battleOver && !!(run.enemy && run.enemy.length) && run.turn >= BAL.tired.turn;
+// 시계탑 종(잿빛 마을): 몇 턴마다 양쪽 능력 변화를 지워요
+function bellToll(run, ev) {
+  const had = [0, 1].some(s => Object.values(run.stages[s]).some(v => v));
+  run.stages = [{}, {}];
+  ev.push({ t: 'bell', text: had ? '시계탑 종이 울렸다! 양쪽의 능력 변화가 모두 사라졌다.' : '시계탑 종이 울렸다… 댕, 댕.' });
+}
 function setField(run, id, ev, turns = 5, by) {
   if (run.field && run.field.id === id && !run.field.map) { msg(ev, `이미 ${josa(D.FIELDS[id].name, '이', '가')} 펼쳐져 있다.`); return false; }
   const who = by != null ? by : run.cur, star = who != null ? holder(run, who, 59) : null;
@@ -2630,6 +2688,7 @@ function useMove(run, s, id, ev, opt = {}) {
       }
     }
     if (b.flinch) { b.flinch = false; msg(ev, `${josa(who, '은', '는')} 움찔해서 움직이지 못했다!`); return; }
+    if (b.scare) { b.scare = 0; msg(ev, `${josa(who, '은', '는')} 돌아가는 풍차 날개에 놀라 움직이지 못했다!`); return; }
     if (me.status === 'par' && rng() < 0.25) { msg(ev, `${josa(who, '은', '는')} 몸이 저려서 움직일 수 없다!`); return; }
     if (b.confuse > 0) {
       msg(ev, `${josa(who, '은', '는')} 어지러워하고 있다!`);
@@ -2672,10 +2731,11 @@ function onEnter(run, s, ev) {
   const o = sideMon(run, 1 - s), b = bt(m), p = bp(m), nm = nameOf(run, s, m), keep = run.cur;
   run.cur = s;
   if (P1(m, 64)) { pas(ev, s, 64, false); addStages(run, s, { spd: bySt(m, [1, 2]) }, ev); }   // 무도회 스텝 (들어올 때마다)
-  if (P1(m, 44)) { b.statue = 2; b.statueDmg = 0; pas(ev, s, 44, false, `${josa(nm, '은', '는')} 돌이 되어 몸을 굳혔다!`); addStages(run, s, { def: 2 }, ev); }   // 낮의 석상
+  if (P1(m, 44)) { b.statue = 2; b.statueDmg = 0; pas(ev, s, 44, false, `${josa(nm, '은', '는')} 돌이 되어 몸을 굳혔다!`); addStages(run, s, { def: 1 }, ev); }   // 낮의 석상
   if (P2(m, 36) && s === 0 && run.party.filter(x => x.hp > 0).every(x => x.level >= m.level)) { pas(ev, s, 36, true); addStages(run, s, { atk: 1, def: 1 }, ev); }   // 작은 영웅
   if (!p.entered) {   // 전투에서 처음 나올 때 (전투당 한 번)
     p.entered = 1;
+    if (s === 1 && run.kind === 'wild' && !m.boss && mapGim(run) === 'scare') b.scare = 1;   // 돌아가는 풍차: 첫 턴에 놀라서 못 움직여요
     if (o && o.hp > 0) {
       const on = nameOf(run, 1 - s, o);
       if (P1(m, 16)) { pas(ev, s, 16, false, `${josa(on, '이', '가')} 할머니인 줄 알고 방심했다!`); addStages(run, 1 - s, { atk: -1 }, ev); }
@@ -2683,7 +2743,7 @@ function onEnter(run, s, ev) {
       if (P1(m, 68) && !o.boss) { pas(ev, s, 68, false, '뽑히자마자 비명을 질렀다!'); addVol(run, o, 1 - s, 'confuse', 0, ev, s); }
       if (P1(m, 74)) { pas(ev, s, 74, false); addVol(run, o, 1 - s, 'blind', bySt(m, [2, 3]), ev, s); }
     }
-    if (P1(m, 20)) { pas(ev, s, 20, false, '피의 계약서! 체력을 바치고 힘을 얻었다!'); hurt(run, s, m, maxHp(m) / 10, ev, 'self'); if (m.hp > 0) addStages(run, s, { atk: bySt(m, [1, 2]) }, ev); }
+    if (P1(m, 20)) { pas(ev, s, 20, false, '피의 계약서! 체력을 바치고 힘을 얻었다!'); if (m.hp > 1) hurt(run, s, m, Math.min(m.hp - 1, maxHp(m) * bySt(m, [1 / 10, 1 / 6])), ev, 'self'); addStages(run, s, { atk: bySt(m, [1, 2]) }, ev); }   // 계약으로는 쓰러지지 않아요(체력 1은 남겨요)
     if (P1(m, 49)) { pas(ev, s, 49, false); setField(run, 'rain', ev, bySt(m, [3, 5]), s); }
     if (P1(m, 60)) { pas(ev, s, 60, false); setField(run, 'meadow', ev, bySt(m, [3, 5]), s); }
     if (P1(m, 72)) { pas(ev, s, 72, false); setField(run, 'snow', ev, bySt(m, [2, 3, 5]), s); }
@@ -3290,12 +3350,12 @@ function pasTurnEnd(run, s, m, ev) {
   if (m.hp <= 0) return;
   if (P1(m, 15) && (b.moonUp || 0) < 3) { b.moon = (b.moon || 0) + 1; if (b.moon % 2 === 0) { b.moonUp = (b.moonUp || 0) + 1; pas(ev, s, 15, false); addStages(run, s, { spd: 1 }, ev); } }
   if (P1(m, 17) && m.status === 'slp' && m.hp < mx) heal(run, s, m, mx / 8, ev, `${josa(nm, '은', '는')} 선잠 속에서 기운을 차렸다.`);
-  if (P1(m, 24) && m.hp < mx) heal(run, s, m, mx * bySt(m, [1 / 16, 1 / 10]), ev, `광합성 이끼가 ${nm}의 체력을 채웠다.`);
+  if (P1(m, 24) && m.hp < mx) heal(run, s, m, mx * bySt(m, [1 / 20, 1 / 14]), ev, `광합성 이끼가 ${nm}의 체력을 채웠다.`);
   if (P1(m, 28) && D.FORMS[m.formId].stage >= 1 && run.field && run.field.id === 'rain' && m.hp < mx) heal(run, s, m, mx / 16, ev, `${josa(nm, '은', '는')} 빗물을 마시고 기운을 차렸다.`);
   if (P1(m, 44) && b.statue > 0 && --b.statue === 0) {   // 낮의 석상: 깨어나요
     pas(ev, s, 44, false, `${josa(nm, '이', '가')} 석상에서 깨어났다!`);
-    addStages(run, s, { def: -2 }, ev, true);
-    addStages(run, s, bySt(m, [{ atk: 1 }, { atk: 1, spd: 1 }, { atk: 2 }]), ev);
+    addStages(run, s, { def: -1 }, ev, true);
+    addStages(run, s, { atk: 1 }, ev);
     if (P2(m, 44) && b.statueDmg > 0 && o && o.hp > 0) { pas(ev, s, 44, true); hurt(run, 1 - s, o, b.statueDmg / 2, ev, 'self', '석상의 기억! 받은 피해의 절반을 돌려준다!', s); }
   }
   if (P1(m, 56) && o && o.hp > 0) { b.clock = (b.clock || 0) + 1; if (b.clock % 3 === 0) { pas(ev, s, 56, false); hurt(run, 1 - s, o, maxHp(o) * bySt(m, [1 / 10, 1 / 6]), ev, 'self', '째깍째깍… 따르릉! 시계가 울렸다!', s); } }
@@ -3399,6 +3459,15 @@ function endOfTurn(run, ev) {
   if (run.field && !run.field.map && --run.field.turns <= 0) { ev.push({ t: 'field', id: run.field.id, end: 1, text: `${josa(D.FIELDS[run.field.id].name, '이', '가')} 사라졌다.` }); run.field = null; mapField(run, ev); }
   if (run.warp && --run.warp <= 0) { run.warp = 0; ev.push({ t: 'field', id: 'warp', end: 1, text: mapGim(run) === 'strings' ? '꼭두각시 줄이 다시 당겨졌다! 느린 쪽이 먼저 움직인다!' : '뒤틀린 시간이 원래대로 돌아왔다!' }); }
   if (mapGim(run) === 'bolt') thunderStrike(run, ev);
+  if (mapGim(run) === 'tide' && run.turn > 0 && run.turn % BAL.gim.tide[0] === 0) {
+    const hi = tideHigh(run, run.turn + 1);
+    ev.push({ t: 'tide', high: hi, text: hi ? `물이 차오른다! 밀물이다! (물 기술 ×${BAL.gim.tide[1]})` : `물이 빠져나간다… 썰물이다. (물 기술 ×${BAL.gim.tide[2]})` });
+  }
+  if (mapGim(run) === 'bell' && run.turn > 0 && run.turn % BAL.gim.bell === 0) bellToll(run, ev);
+  if (tired(run)) {   // 긴 싸움
+    if (run.turn === BAL.tired.turn) ev.push({ t: 'tired', text: `싸움이 너무 길어져 모두 지쳤다! 이제 회복이 안 되고 턴마다 체력이 깎인다!` });
+    for (const s of [0, 1]) { const m = sideMon(run, s); if (m && m.hp > 0) hurt(run, s, m, Math.max(1, maxHp(m) * BAL.tired.dmg), ev, 'self', `${josa(nameOf(run, s, m), '은', '는')} 지쳐서 체력이 깎였다!`); }
+  }
   for (const [s, on, txt] of [[0, fx(run, 'spring'), '회복의 샘'], [1, fx(run, 'regen'), '적 재생']]) {
     const m = sideMon(run, s);
     if (!on || !m || m.hp <= 0 || m.hp >= maxHp(m)) continue;
@@ -3428,9 +3497,12 @@ function estDamage(run, s, me, foe, id) {
   const A = stat(am, 'atk', run.stages[as]), Df = stat(foe, 'def', mv.sp === 'rend' ? null : run.stages[1 - s]);
   let d = ((2 * me.level / 5 + 2) * pow * A / Df) / 50 + 2;
   d *= typesOf(me).includes(mv.type) ? 1.5 : 1;
-  d *= effMult(run, mv.type, typesOf(foe)) * fieldMult(run, mv.type);
+  d *= effMult(run, mv.type, typesOf(foe)) * fieldMult(run, mv.type) * gimMult(run, mv.type) * forgeMul(run, am, 'atk') / forgeMul(run, foe, 'def');
   if (foe.bt && foe.bt.soak) d *= mv.type === 'elec' || mv.type === 'ice' ? 1.5 : mv.type === 'fire' ? 0.5 : 1;
   if (mv.hits === 'multi') d *= 3.1;
+  if (P1(foe, 52) && mv.type === 'fire') return 0;   // 속 빈 호박등: 불꽃은 오히려 회복시켜요
+  const eff = effMult(run, mv.type, typesOf(foe));
+  d *= pasAtk(run, me, foe, mv, s, 1 - s, eff) * pasDef(run, me, foe, mv, s, 1 - s, eff);   // 패시브까지 따져서 (둘 다 상태를 안 바꿔요)
   return d * 0.925;
 }
 let AI_R = 0;   // 지금 가장 센 공격이 상대 체력의 몇 배를 깎는지 (aiChoice가 채워요)
@@ -3466,7 +3538,7 @@ function aiValue(run, s, me, foe, id) {
   if (mv.st) v = (!foe.status && !(ST_IMMUNE[mv.st[0]] || []).some(t => typesOf(foe).includes(t)) && !fb.bubble && !fb.aegis) ? (mv.st[0] === 'slp' ? 55 : mv.st[0] === 'par' ? 45 : 40) : -20;
   else if (mv.vol) { const key = mv.vol[0][0]; v = (key === 'crack' ? (foe.bp && foe.bp.crack >= 5) : key === 'doom' ? (foe.bp && foe.bp.doom) : fb[key]) ? -15 : 28; if (fb.bubble || fb.aegis) v = -15; if ((key === 'encore' || key === 'disable') && !fb.last) v = -20; if (key === 'drowsy' && foe.status) v = -20; }
   else if (mv.drop && !mv.boost) v = 22 - 6 * Math.max(0, -(Q[Object.keys(mv.drop)[0]] || 0));
-  else if (k === 'buff') { const key = Object.keys(mv.boost).find(x => mv.boost[x] > 0) || 'atk'; v = hpR > 0.5 && (P[key] || 0) < 2 ? 38 : 6; }
+  else if (k === 'buff') { const key = Object.keys(mv.boost).find(x => mv.boost[x] > 0) || 'atk'; v = hpR > 0.5 && (P[key] || 0) < 2 ? 38 : Object.keys(mv.boost).every(x => mv.boost[x] <= 0 || (P[x] || 0) >= BAL.stageCap) ? -30 : 6; }   // 다 올랐으면 안 써요
   else if (k === 'heal') v = hpR < 0.45 ? 75 - hpR * 50 : -10;
   else if (k === 'field') v = (run.field && run.field.id === mv.field) ? -20 : typesOf(me).includes(D.FIELDS[mv.field].boost) ? 32 : 15;
   else if (k === 'guard') { const key = mv.self ? mv.self[0][0] : sp === 'substitute' ? 'sub' : 'shield'; v = sp === 'protect' ? (b.protTurn === run.turn - 1 ? -20 : 10) : b[key] ? -10 : hpR > 0.4 ? 28 : 10; }
@@ -3604,6 +3676,7 @@ function doSwitch(run, i, ev, pv) {
   if (pv && pv.rider === 'spd') addStages(run, 0, { spd: 1 }, ev);
   if (keep && Object.values(run.stages[0]).some(v => v)) msg(ev, `${josa(formOf(nw).name, '이', '가')} 기세를 물려받았다!`);
   if (hair) { nw.bt.hair = hair; pas(ev, 0, 33, false, '머리카락 밧줄이 들어오는 동료를 받쳐 준다!'); }   // 그 턴 받는 피해 감소
+  trapStep(run, 0, nw, ev);
   onEnter(run, 0, ev);
 }
 
@@ -3624,6 +3697,7 @@ function act(run, action) {
     run.needSwitch = false; run.pivot = null;
     if (!forced && !canSwitch(run, 0)) { msg(ev, `${josa(formOf(p).name, '은', '는')} 묶여 있어서 교체할 수 없다!`); return ev; }
     doSwitch(run, action.i, ev, pv);
+    if (playerMon(run).hp <= 0) { onPlayerFaint(run, ev); return ev; }   // 들어오자마자 쓰러지면 다시 고르기
     if (forced === 'pivot') { if (drainQueue(run, ev)) endTurnIfAlive(run, ev); return ev; }
     if (!forced && run.turn > 0) enemyOnly();
     else if (!forced) msg(ev, '(첫 턴 교체는 공짜!)');
@@ -3637,6 +3711,7 @@ function act(run, action) {
     return ev;
   }
   if (action.kind === 'ball' && fx(run, 'noball')) { msg(ev, '주사위 효과 [볼 금지]! 이번 층은 볼을 던질 수 없다.'); return ev; }
+  if (action.kind === 'ball' && ballBlock(run)) { msg(ev, ballBlock(run)); return ev; }
   if (action.kind === 'ball') {
     const b = action.ball;
     run.turn++;
@@ -3650,15 +3725,17 @@ function act(run, action) {
     const shakes = ok ? 3 : Math.min(2, Math.floor(run.rng() * 3 * chance + chance * 2));
     ev.push({ t: 'shake', n: shakes, ok });
     if (ok) {
-      const more = run.group && run.ei + 1 < run.enemy.length;
-      ev.push({ t: 'caught', text: `${josa(f.name, '을', '를')} 잡았다!`, line: f.line, formId: f.id, shiny: !!e.shiny, cont: !!more });
-      e.xp = 0; e.held = {}; e.trained = true; e.hp = Math.min(maxHp(e), e.hp + Math.floor(maxHp(e) * 0.1));
+      const wasBoss = e.boss, more = (run.group || wasBoss) && run.ei + 1 < run.enemy.length;
+      ev.push({ t: 'caught', text: `${josa(f.name, '을', '를')} 잡았다!`, line: f.line, formId: f.id, shiny: !!e.shiny, cont: !!more, boss: !!wasBoss });
+      const r = Math.max(0, e.hp) / maxHp(e);
+      e.boss = false; e.hpMul = 1;   // 보스로 늘었던 체력은 동료가 되면 원래대로 (남은 체력 비율은 그대로)
+      e.xp = 0; e.held = {}; e.trained = true; e.hp = Math.max(1, Math.min(maxHp(e), Math.floor(maxHp(e) * r) + Math.floor(maxHp(e) * 0.1)));
       e.bt = {}; e.bp = {}; e.grow = {};
       run.caughtLines.push(f.line);
       e.status = null; e.sleep = 0;
       (run.caughtQ = run.caughtQ || []).push(e);   // 전투가 끝나면 하나씩 파티에 넣어요
       if (more) sendNextFoe(run, ev);
-      else if (run.group) winBattle(run, ev);   // 무리의 마지막을 잡으면 무리를 이긴 것으로
+      else if (run.group || wasBoss) winBattle(run, ev);   // 무리의 마지막·보스를 잡으면 이긴 것으로 (보스 층 보상 그대로)
       else { run.battleOver = true; battleEndPerks(run, ev); checkEvolutions(run, ev); }
     } else {
       msg(ev, '앗! 볼에서 빠져나왔다!');
@@ -3740,6 +3817,7 @@ function sendNextFoe(run, ev) {
   const last = run.rush && left === 1, legend = last && D.LINES[formOf(ne).line] && D.LINES[formOf(ne).line].kind === 'L';
   ev.push({ t: 'send', side: 1, rushLast: last, text: run.rush ? (legend ? `마지막으로 전설 ${josa(formOf(ne).name, '이', '가')} 모습을 드러냈다!` : `${josa(formOf(ne).name, '이', '가')} 뒤이어 길을 막는다! (남은 ${left}마리)`)
     : run.group ? `무리에서 ${josa(formOf(ne).name, '이', '가')} 뛰쳐나왔다! (남은 ${left}마리)` : left === 1 ? `마지막으로 대장 ${josa(formOf(ne).name, '이', '가')} 나섰다!` : `패거리에서 ${josa(formOf(ne).name, '이', '가')} 나섰다! (남은 ${left}마리)` });
+  trapStep(run, 1, ne, ev);
   if (run.btl.trample) { const d = run.btl.trample; run.btl.trample = 0; hurt(run, 1, ne, d, ev, 'self', '넘친 번개가 다음 상대에게 꽂혔다!', 0); }
   if (run.btl.dream && ne.hp > 0) { run.btl.dream = 0; pas(ev, 0, 76, true); addVol(run, ne, 1, 'drowsy', 2, ev, 0); }   // 악몽의 기수
   if (run.btl.cut && ne.hp > 0) { run.btl.cut = 0; pas(ev, 0, 82, true); const c = run.cur; run.cur = 0; addStages(run, 1, { atk: -1 }, ev); run.cur = c; }   // 끊어진 실
@@ -3747,6 +3825,14 @@ function sendNextFoe(run, ev) {
 }
 // 황금동전은 파티 합쳐 coinMax개까지만 효과가 있어요
 const coinCount = run => Math.min(BAL.held.coinMax, run.party.reduce((a, m) => a + (m.held.coin || 0), 0));
+// 볼을 던질 수 없는 이유 (던질 수 있으면 null): 야생은 언제나, 보스는 체력 절반 이하부터. 패거리·최종보스는 못 잡아요
+function ballBlock(run) {
+  const e = enemyMon(run);
+  if (!e || e.hp <= 0) return '던질 상대가 없다!';
+  if (run.kind === 'wild') return null;
+  if (e.boss && lineOf(e) >= 0 && D.LINES[lineOf(e)] && run.kind !== 'final') return e.hp <= maxHp(e) * BAL.bossCatchAt ? null : `보스는 체력이 ${Math.round(BAL.bossCatchAt * 100)}% 이하일 때 잡을 수 있다!`;
+  return '이 전투에서는 볼을 던질 수 없다!';
+}
 function winBattle(run, ev) {
   const coins = coinCount(run);
   const mult = run.rush ? BAL.rush.money : { wild: 1 + BAL.group.money * Math.max(0, (run.group || 1) - 1), trainer: 2.5, boss: 3, final: 5 }[run.kind];
@@ -3912,7 +3998,8 @@ function shopPrice(run, kind) {
   const w = run.wave, disc = 1 - 0.2 * (run.perks.coupon || 0);
   const brag = kind === 'reroll' ? run.party.filter(x => x.hp > 0 && P1(x, 29)).reduce((a, x) => Math.max(a, bySt(x, [0.1, 0.2, 0.3])), 0) : 0;   // 허풍 협상
   const base = (kind === 'reroll' ? BAL.rerollCost(w, run.rerolls) : (BAL.price[kind] || BAL.price.cube1)(w)) * (1 - brag);
-  return Math.max(1, Math.round(base * disc));
+  const mk = mapGim(run) === 'market' ? BAL.gim.market[kind === 'reroll' ? 1 : 0] : 1;   // 광산 장터
+  return Math.max(1, Math.round(base * disc * mk));
 }
 // ---------- 특별 층: 돼지마차 상점 · 보물상자 ----------
 const CHEST_NAMES = ['나무 상자', '은 상자', '황금 상자'];
@@ -4170,7 +4257,7 @@ function unpackRun(str) {
 const ENGINE = { BAL, packRun, unpackRun, mulberry32, newMon, maxHp, stat, formOf, learnset, pickMoves, nextForm, newRun, startWave, act, addCaught,
   genRewards, applyItem, shopPrice, rewardCount, tierOdds, effMult, rollDie, buildDie, curBiome, biomeOptions, pickBiome, isTransition, waveKind, alive, enemyMon, playerMon, checkEvolutions, typeMult: D.typeMult,
   movesOf, moveBlock, usableList, forcedMove, canSwitch, aiChoice, botAction, chooseLearn, setControl, gradeOK, typesOf, speedOf, effectsOf, estDamage, learnMove, recallMoves, moveKind, harmOf, josa, ro,
-  nextCatch, noteWhy, noteCompat, noteCands, pickNote, learnTypes, rewardDone, scoutPick, P1, P2, lineOf, onEnter, calcDamage, addStages, addVol, inflict, mapGim, slowFirst, legendsHere, allLegendReward, shinyRate, wagonPrice, wagonLeft, wagonCap, wagonBuy, wagonStock, itemAvailable, openChest, stoneYield, CHEST_NAMES,
+  nextCatch, noteWhy, noteCompat, noteCands, pickNote, learnTypes, rewardDone, scoutPick, P1, P2, lineOf, onEnter, calcDamage, addStages, addVol, inflict, mapGim, slowFirst, legendsHere, allLegendReward, shinyRate, ballBlock, tideHigh, heal, moveValue, tired, wagonPrice, wagonLeft, wagonCap, wagonBuy, wagonStock, itemAvailable, openChest, stoneYield, CHEST_NAMES,
   chooseBiome, reroll, buy, setLead, replayRun, runDiff, REC_FNS };
 const REC_RAW = {};
 for (const n of REC_FNS) { REC_RAW[n] = ENGINE[n]; ENGINE[n] = recorded(n, ENGINE[n]); }
@@ -7785,7 +7872,7 @@ for (const id of ART_LINES) if (!meta.artGot.includes(id)) { meta.artGot.push(id
 // 타이틀 아래 한 줄 팁 (드문 일들 귀띔)
 const TIPS = ['아주 드물게 돼지마차 상점이 길가에 멈춰 서요 (0.1%)', '보물상자 층에서는 돈이 쏟아져요. 황금 상자는 대박!', '21층부터는 야생 무리가 몰려올 때가 있어요. 7마리를 본 사람은 거의 없대요',
   '잡을 때마다 그 캐릭터의 강화석이 쌓여요. 999개면 이로치 해방!', '색이 다른 개체를 잡으면 강화석이 5배!', '기술 노트로 동료에게 새 기술을 가르칠 수 있어요',
-  '잿빛 마을의 시계탑 아래에는… 지하 미궁으로 가는 길이 있대요', '10의 배수 층 보스를 이기면 레전더리 보상 1칸 확정', '정보 버튼을 누르면 상대가 쓴 기술과 걸린 효과를 볼 수 있어요'];
+  '잿빛 마을의 시계탑 아래에는… 지하 미궁으로 가는 길이 있대요', '10의 배수 층 보스를 이기면 레전더리 보상 1칸 확정', '보스도 체력을 절반 아래로 깎으면 잡을 수 있어요', '한 상대와 30턴이 넘게 싸우면 모두 지쳐서 회복이 안 돼요', '정보 버튼을 누르면 상대가 쓴 기술과 걸린 효과를 볼 수 있어요'];
 let tipI = Math.floor(Math.random() * TIPS.length);
 function showTip() { const el = $('tTip'); if (!el) return; el.textContent = '팁 · ' + TIPS[tipI++ % TIPS.length]; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
 setInterval(() => { if ($('sTitle').classList.contains('on')) showTip(); }, 6000);
@@ -8272,6 +8359,11 @@ function renderField() {
   const str = run && E.mapGim(run) === 'strings';
   if (run && run.warp) parts.push(`<span style="background:${WARP.color}"></span>${str ? '줄 풀림' : esc(WARP.name)} ${run.warp}`);
   else if (str && run.enemy && run.enemy.length) parts.push(`<span style="background:${WARP.color}"></span>꼭두각시 줄 지역`);
+  const g = run && run.enemy && run.enemy.length ? E.mapGim(run) : null, t = run ? run.turn || 0 : 0;
+  if (g === 'tide') { const n = E.BAL.gim.tide[0], hi = E.tideHigh(run, t + 1); parts.push(`<span style="background:${hi ? '#3d8fe0' : '#8a9aa8'}"></span>${hi ? '밀물' : '썰물'} ${n - t % n}`); }
+  if (g === 'bell') { const n = E.BAL.gim.bell; parts.push(`<span style="background:#c9a86a"></span>종까지 ${n - t % n}`); }
+  if (run && E.tired(run)) parts.push(`<span style="background:#8a3a4a"></span>긴 싸움`);
+  else if (run && run.enemy && run.enemy.length && !run.battleOver && t >= E.BAL.tired.turn - 5) parts.push(`<span style="background:#8a6a7a"></span>지치기까지 ${E.BAL.tired.turn - t}`);
   el.innerHTML = parts.join('<i></i>'); el.style.display = parts.length ? 'flex' : 'none';
 }
 function renderCard(side) {
@@ -8287,16 +8379,25 @@ function renderCard(side) {
   }
   $(side ? 'eCard' : 'pCard').innerHTML = `<div class="nm"><span>${m.shiny ? '<b class="shy">★</b>' : ''}${esc(f.name)}${statusChip(m)}</span><span>Lv${m.level}</span></div>
     <div class="tp"><span>${E.typesOf(m).map(chip).join('')}</span>${side ? tag : `<span class="hpn">${Math.max(0, m.hp)}/${mx}</span>`}</div>
-    <div class="hp"><b>HP</b><div class="bar"><s style="width:${r * 100}%"></s><i class="${hpCls(r)}" style="width:${r * 100}%"></i></div></div>
+    ${side && m.boss ? bossBar(m, r) : `<div class="hp"><b>HP</b><div class="bar"><s style="width:${r * 100}%"></s><i class="${hpCls(r)}" style="width:${r * 100}%"></i></div></div>`}
     ${fxChips(side)}
     ${side === 0 ? `<div class="xp"><i style="width:${Math.min(100, m.xp / E.BAL.xpNeed(m.level) * 100)}%"></i></div>` : ''}`;
   renderField();
 }
+// 보스 체력바: 굵은 바 + 50% 눈금 + 남은 %, 눈금 아래로 깎으면 '잡을 수 있어요' (최종보스는 눈금 없음)
+function bossBar(m, r) {
+  const can = E.formOf(m).line >= 0 && run.kind !== 'final', at = E.BAL.bossCatchAt;
+  return `<div class="hp bhp"><b>HP</b><div class="bar"><s style="width:${r * 100}%"></s><i class="${hpCls(r)}" style="width:${r * 100}%"></i>${can ? `<u style="left:${at * 100}%"></u>` : ''}</div><span class="hpp">${Math.ceil(r * 100)}%</span></div>
+    ${can ? `<div class="bnote${r > 0 && r <= at ? ' on' : ''}">${bossNote(r > 0 && r <= at)}</div>` : ''}`;
+}
+const bossNote = on => on ? `<img class="ico" alt="" src="${iconURL('cube')}">지금 볼로 잡을 수 있어요!` : `▲ ${Math.round(E.BAL.bossCatchAt * 100)}% 아래로 깎으면 잡을 수 있어요`;
 function setHpView(side, v, mx) {
   disp[side] = v;
   const card = $(side ? 'eCard' : 'pCard'), i = card.querySelector('.bar i'), r = Math.max(0, v) / mx;
   i.style.width = (Math.ceil(r * 40) / 40 * 100) + '%'; i.className = hpCls(r);
   const n = card.querySelector('.hpn'); if (n) n.textContent = `${Math.max(0, v)}/${mx}`;
+  const pp = card.querySelector('.hpp'); if (pp) pp.textContent = Math.ceil(r * 100) + '%';
+  const bn = card.querySelector('.bnote'); if (bn) { const on = r > 0 && r <= E.BAL.bossCatchAt; if (on !== bn.classList.contains('on')) { bn.classList.toggle('on', on); bn.innerHTML = bossNote(on); } }
 }
 function tweenHp(side, to) {
   return new Promise(res => {
@@ -8339,7 +8440,8 @@ function renderMoves() {
     $('moves').innerHTML = slots.map((id, i) => id ? moveBtn(id, i, p, e) : `<div class="mv nt" style="border:var(--p) dashed var(--nav3);display:grid;place-items:center;color:var(--nav3);font-size:11px">빈 기술칸</div>`).join('');
   }
   const wild = run.kind === 'wild';
-  $('bBag').disabled = !wild || run.fx === 'noball'; $('bRun').disabled = !wild;
+  $('bBag').disabled = !!E.ballBlock(run) || run.fx === 'noball'; $('bRun').disabled = !wild;
+  renderField();   // 밀물·종 같은 턴 표시
 }
 function setEnabled(on) {
   document.querySelectorAll('#moves .pb, .acts .pb').forEach(b => { if (b.id !== 'bSpeed') b.disabled = !on; });
@@ -8513,6 +8615,9 @@ async function playEvents(evs) {
         if (ev.text) await say(ev.text); await wait(300); break;
       case 'money': if (ev.text) await say(ev.text); SFX.play('coin'); renderHud(); await wait(300); break;
       case 'bolt': flash('#fffbe0', 160); shake(3, 260); SFX.play('thunder'); await wait(120); break;
+      case 'tide': SFX.play('field'); flash(ev.high ? '#9fd4ff' : '#cfd8e0', 140); renderField(); await say(ev.text); break;
+      case 'tired': SFX.play('debuff'); flash('#3a2a3a', 200); renderField(); await say(ev.text); break;
+      case 'bell': SFX.play('bell'); shake(2, 300); await say(ev.text); renderCard(0); renderCard(1); break;
       case 'learned': SFX.play('buff'); if (ev.text) await say(ev.text); await wait(350); break;
       case 'gamble': await gambleReveal(ev); break;
       case 'pas': floatText(ev.side, ev.name, '#ffd24a'); SFX.play('buff'); if (ev.text) { await say(ev.text); await wait(300); } else await wait(260); break;
@@ -9533,7 +9638,7 @@ $('bHow').onclick = () => {
   openSheet(`<h3>게임 방법</h3><div class="how">
     <p>① 코스트 10 안에서 스타터를 골라요. 강한 캐릭터일수록 비싸요.</p>
     <p>② 일반 모드는 200층을 돌파하면 엔딩, 엔드리스는 끝없이 이어져요(50층마다 대형 보스). 지역이 바뀔 때마다 파티 체력과 상태이상이 전부 회복돼요.</p>
-    <p>③ 5·15·25…층은 패거리 전투(2~3마리, 마지막은 레벨이 높은 대장), 10의 배수 층은 지역 보스(보상에 레전더리 1칸 확정), 일반 모드 200층은 최종보스!</p>
+    <p>③ 5·15·25…층은 패거리 전투(2~3마리, 마지막은 레벨이 높은 대장), 10의 배수 층은 지역 보스(보상에 레전더리 1칸 확정, 체력을 절반 아래로 깎으면 볼로 잡을 수도 있어요), 일반 모드 200층은 최종보스!</p>
     <p>③-2 일반 모드 100층은 '백 층의 관문': 지나온 지역의 주인 둘과 전설 하나가 차례로 나와요. 이기면 돈 5배, 보상이 한 칸 늘고 모두 레전더리!</p>
     <p>③-2 기술은 ${Object.values(MOVES).filter(m => !m.hidden).length}개예요. 등급이 높을수록 좋고, 레벨이 되어야 배우고 쓸 수 있어요(일반 1 · 고급 15 · 희귀 30 · 영웅 50 · 전설 70, 전설은 전설 캐릭터만). 기술이 4개일 때 새 기술을 배우면 잊을 기술을 골라요.</p>
     <p>③-3 화상·독·마비·잠듦·부패·동상 같은 상태이상과 출혈·과열·냉기·균열 같은 쌓이는 효과, 장판(비·꽃밭 등)이 있어요. '정보' 버튼이나 캐릭터 카드를 누르면 기술 설명과 지금 걸린 효과를 볼 수 있어요. 상태이상은 만능 연고·구급 상자로 고쳐요.</p>

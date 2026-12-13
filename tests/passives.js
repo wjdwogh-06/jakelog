@@ -83,7 +83,7 @@ for (const L of D.LINE_LIST) {
 }
 { // 할머니 분장: 처음 나오면 상대 공격 −1 / 피의 계약서: 체력 1/10 · 공격 +2(2단)
   const g = duel(16, 3); if ((g.r.stages[1].atk || 0) !== -1) fail('할머니 분장: 상대 공격이 안 떨어짐');
-  const p = duel(20, 3); if ((p.r.stages[0].atk || 0) !== 2 || p.me.hp !== E.maxHp(p.me) - Math.floor(E.maxHp(p.me) / 10)) fail(`피의 계약서 이상 (공격 ${p.r.stages[0].atk}, 체력 ${p.me.hp}/${E.maxHp(p.me)})`);
+  const p = duel(20, 3); if ((p.r.stages[0].atk || 0) !== 2 || p.me.hp !== E.maxHp(p.me) - Math.floor(E.maxHp(p.me) / 6)) fail(`피의 계약서 이상 (공격 ${p.r.stages[0].atk}, 체력 ${p.me.hp}/${E.maxHp(p.me)})`);
 }
 { // 장판을 까는 패시브: 먹구름 타기(비 5턴) · 꽃다발 선물(꽃밭 5턴) · 영원한 겨울(함박눈 5턴)
   for (const [id, f, n] of [[49, 'rain', 5], [60, 'meadow', 5], [72, 'snow', 5]]) { const d = duel(id, 3); if (!d.r.field || d.r.field.id !== f || d.r.field.turns !== n) fail(`${id}: 장판 ${JSON.stringify(d.r.field)} (기대 ${f} ${n}턴)`); }
@@ -91,7 +91,7 @@ for (const L of D.LINE_LIST) {
 }
 { // 무도회 스텝: 들어올 때 속도 +2(2단) / 낮의 석상: 방어 +2
   const c = duel(64, 3); if ((c.r.stages[0].spd || 0) !== 2) fail('무도회 스텝 속도');
-  const s = duel(44, 3); if ((s.r.stages[0].def || 0) !== 2) fail('낮의 석상 방어');
+  const s = duel(44, 3); if ((s.r.stages[0].def || 0) !== 1) fail('낮의 석상 방어');
 }
 { // 늦었다 늦었어: 첫 턴은 느려도 먼저 (3단은 3턴)
   const { r, me, foe } = duel(32, 76, { lv: 20, foeLv: 80 });

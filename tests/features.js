@@ -334,7 +334,75 @@ for (let w = 1; w <= 150; w++) { E.startWave(re2); if (w % 50 === 0 && (re2.kind
   { let bolts = 0; for (let sd = 1; sd <= 60; sd++) { const r = at('bolt', 32, sd); if (r.kind !== 'wild') continue; for (let k = 0; k < 6 && !r.battleOver; k++) { const ev = E.act(r, { kind: 'move', i: 0 }); bolts += ev.filter(e => e.t === 'bolt').length; if (r.needSwitch) break; } } if (!bolts) fail('낙뢰가 안 떨어짐'); }
   { const r = at('books'); const base = at('heat'); if (E.rewardCount(r) !== E.rewardCount(base) + 1) fail('오래된 책장: 보상 칸 +1이 아님'); for (let k = 0; k < 30; k++) { const rw = E.genRewards(r); if (!rw[rw.length - 1].startsWith('tm_')) fail('오래된 책장: 마지막 칸이 기술 노트가 아님 ' + rw); } }
   { const r = at('star'); const rw = E.genRewards(r); if (rw.some(id => D.ITEMS[id].tier !== 2)) fail('별똥별 정원 보상이 전부 레전더리가 아님'); if (E.shinyRate(r) !== E.BAL.shinyRate * E.BAL.star.shiny) fail('별똥별 정원 이로치 확률'); }
+  // 원래 지역 10곳 기믹
+  const atE = (g, w = 32) => { for (let sd = 7; ; sd++) { const r = at(g, w, sd); if (r.kind === 'wild' && E.enemyMon(r)) return r; } };
+  if (B.slice(0, 10).some(b => !b.gim)) fail('원래 지역 10곳 중 기믹이 없는 곳이 있음');
+  if (new Set(B.map(b => b.gim).filter(Boolean)).size !== B.filter(b => b.gim).length) fail('기믹이 두 지역에 겹침');
+  { // 돌아가는 풍차: 야생은 첫 턴에 못 움직이고(보스 빼고), 두 번째 턴엔 움직여요
+    let ok = 0;
+    for (let sd = 1; sd <= 30; sd++) { const r = at('scare', 3, sd); if (r.kind !== 'wild') continue; const e = E.enemyMon(r); e.moves = ['tackle']; e.hp = 9999; e.level = 3; E.playerMon(r).moves = ['tackle'];
+      const ev1 = E.act(r, { kind: 'move', i: 0 }); if (ev1.some(x => x.t === 'use' && x.side === 1)) fail('풍차: 첫 턴에 야생이 움직임'); if (!ev1.some(x => x.t === 'msg' && /풍차/.test(x.text))) fail('풍차 메시지 없음');
+      const ev2 = E.act(r, { kind: 'move', i: 0 }); if (ev2.some(x => x.t === 'use' && x.side === 1)) ok++; }
+    if (!ok) fail('풍차: 두 번째 턴에도 야생이 안 움직임');
+    const b = at('scare', 10); if (b.kind === 'boss' && E.enemyMon(b).bt.scare) fail('풍차: 보스도 놀람');
+  }
+  { const r = atE('market'), base = atE('ore'); if (E.shopPrice(r, 'potion') >= E.shopPrice(base, 'potion') || E.shopPrice(r, 'reroll') > Math.ceil(E.shopPrice(base, 'reroll') / 2)) fail('광산 장터 할인이 안 됨'); }
+  { // 반짝이는 광맥: 급소가 더 자주
+    const crits = g => { let c = 0, n = 0; for (let sd = 1; sd <= 400; sd++) { const r = at(g, 32, sd); const a = E.playerMon(r), d = E.enemyMon(r); if (!d) continue; const x = E.calcDamage(r, a, d, D.MOVES.tackle, 0, 1); n++; if (x.crit) c++; } return c / n; };
+    const c1 = crits('ore'), c0 = crits('market'); if (!(c1 > c0 + 0.05)) fail(`광맥 급소 ${c1} vs ${c0}`); }
+  { // 밀물과 썰물: 1~3턴 밀물, 4~6턴 썰물
+    const r = atE('tide'); const hi = [1, 2, 3, 4, 5, 6, 7].map(t => E.tideHigh(r, t)); if (hi.join() !== 'true,true,true,false,false,false,true') fail('밀물 순서 ' + hi);
+    const a = E.playerMon(r), d = E.enemyMon(r), wm = Object.assign({}, D.MOVES.tackle, { type: 'water' }); r.turn = 1; const seed = r.rng; let s1 = 0, s2 = 0;
+    for (let k = 0; k < 200; k++) { r.turn = 1; s1 += E.calcDamage(r, a, d, wm, 0, 1).dmg; r.turn = 4; s2 += E.calcDamage(r, a, d, wm, 0, 1).dmg; }
+    if (!(s1 > s2 * 1.5)) fail(`밀물 ${s1} 썰물 ${s2}`); }
+  { // 홀리는 숲: 잠이 2~4턴
+    let mn = 9, mx = 0; for (let sd = 1; sd <= 60; sd++) { const r = at('haunt', 32, sd); const e = E.enemyMon(r); if (!E.inflict(r, e, 1, 'slp', [])) continue; mn = Math.min(mn, e.sleep); mx = Math.max(mx, e.sleep); } if (mn !== 2 || mx !== 4) fail(`홀리는 숲 잠 ${mn}~${mx}`); }
+  { // 담금질: 반지 효과 2배
+    const r = atE('forge'), q = atE('ore'); for (const x of [r, q]) { const m = E.playerMon(x); m.held.ring = 2; }
+    const k = E.calcDamage; let a = 0, b = 0; for (let i = 0; i < 200; i++) { a += k(r, E.playerMon(r), E.enemyMon(r), D.MOVES.tackle, 0, 1).dmg; }
+    const rr = atE('market'); E.playerMon(rr).held.ring = 2; for (let i = 0; i < 200; i++) b += k(rr, E.playerMon(rr), E.enemyMon(rr), D.MOVES.tackle, 0, 1).dmg;
+    const r0 = atE('forge'); E.playerMon(r0).held.ring = 0; let c = 0; for (let i = 0; i < 200; i++) c += k(r0, E.playerMon(r0), E.enemyMon(r0), D.MOVES.tackle, 0, 1).dmg;
+    if (!(a > c)) fail('담금질: 반지 효과 없음'); }
+  { const r = atE('frost'), m = E.playerMon(r); m.hp = 1; const h = E.heal(r, 0, m, 100, []); if (h !== 50 && !(h < 100 && h >= 49)) fail('언 숨결: 회복 절반이 아님 ' + h); }
+  { const r = atE('banner'); E.addStages(r, 0, { atk: 1 }, []); E.addStages(r, 1, { def: -1 }, []); if (r.stages[0].atk !== 2 || r.stages[1].def !== -2) fail('옛 군기: 1단계 더가 아님 ' + JSON.stringify(r.stages)); }
+  { // 시계탑 종: 4턴째 끝에 능력 변화가 사라져요
+    let rung = false; for (let sd = 1; sd <= 40 && !rung; sd++) { const r = at('bell', 32, sd); if (r.kind !== 'wild') continue; r.enemy.forEach(m => { m.hp = 99999; m.moves = ['tackle']; }); E.playerMon(r).moves = ['tackle'];
+      for (let k = 1; k <= 4 && !r.battleOver && !r.needSwitch; k++) { r.stages[0].atk = 2; const ev = E.act(r, { kind: 'move', i: 0 }); if (ev.some(x => x.t === 'bell')) { if (k !== 4) fail('종이 ' + k + '턴에 울림'); if (r.stages[0].atk) fail('종이 울렸는데 능력 변화가 남음'); rung = true; } } }
+    if (!rung) fail('시계탑 종이 안 울림'); }
+  { // 미궁의 덫: 교체해 들어오면 1/8, 덫으로는 안 쓰러져요
+    const r = atE('trap'); r.turn = 2; const nx = r.party[1]; const ev = E.act(r, { kind: 'switch', i: 1 }); const hp = nx.hp, mx = E.maxHp(nx);
+    if (!ev.some(x => x.t === 'hit' && /덫/.test(x.text || '') || x.t === 'msg' && /덫/.test(x.text))) { if (!(hp < mx)) fail('미궁의 덫: 교체했는데 피해 없음'); }
+    const r2 = atE('trap'); r2.turn = 2; r2.party[1].hp = 1; const ev2 = E.act(r2, { kind: 'switch', i: 1 }); if (ev2.some(x => /덫/.test(x.text || ''))) fail('체력 1인데 덫이 발동함'); }
   { let fish = 0; for (let sd = 1; sd <= 200; sd++) { const r = at('fish', 32, sd); if (r.kind !== 'wild') continue; r.enemy.forEach(m => m.hp = 1); for (let k = 0; k < 8 && !r.battleOver; k++) { const ev = E.act(r, { kind: 'move', i: 0 }); fish += ev.filter(e => e.t === 'money' && /낚/.test(e.text)).length; if (r.needSwitch || r.over) break; } } if (fish < 20) fail(`새벽 낚시 ${fish}번 (30% 기대)`); }
+}
+
+// 15) 보스 포획: 체력 절반 아래부터, 잡으면 이긴 것으로(보스 보상 그대로), 동료가 되면 보스 체력 배율은 없어져요. 관문은 다음 보스가 나오고, 최종보스·패거리는 못 잡아요
+{
+  const boss = (w, sd = 3, mode = 'classic') => { const r = E.newRun([1, 2, 3], sd, mode); r.wave = w - 1; r.party.forEach(m => { m.level = 60; m.hp = E.maxHp(m); }); r.bag.mcube = 5; r.bag.cube = 5; E.startWave(r); return r; };
+  const r = boss(20); const e = E.enemyMon(r);
+  if (r.kind !== 'boss' || !e.boss) fail('20층이 보스가 아님');
+  e.hp = Math.floor(E.maxHp(e) * 0.6);
+  if (!E.ballBlock(r)) fail('보스 체력 60%인데 볼을 던질 수 있음');
+  const before = r.money, ev0 = E.act(r, { kind: 'ball', ball: 'mcube' });
+  if (r.bag.mcube !== 5 || ev0.some(x => x.t === 'throw')) fail('던질 수 없는데 볼이 줄었음');
+  e.hp = Math.floor(E.maxHp(e) * 0.5);
+  if (E.ballBlock(r)) fail('보스 체력 50%인데 볼을 못 던짐: ' + E.ballBlock(r));
+  let got = false;
+  for (let k = 0; k < 4 && !got; k++) { const ev = E.act(r, { kind: 'ball', ball: 'mcube' }); got = ev.some(x => x.t === 'caught'); if (r.needSwitch) break; }
+  if (!got) fail('보스를 레전더리볼로 못 잡음');
+  else {
+    const c = r.caughtQ[r.caughtQ.length - 1];
+    if (c.boss || c.hpMul !== 1 || c.hp > E.maxHp(c) || c.hp < 1) fail('잡은 보스의 보스 표시·체력 배율이 남음');
+    if (!r.battleOver || !(r.money > before)) fail('보스를 잡았는데 이긴 것으로 안 됨');
+    if (!E.genRewards(r).some(id => D.ITEMS[id].tier === 2)) fail('보스를 잡은 뒤 레전더리 칸이 없음');
+  }
+  // 100층 관문: 첫 보스를 잡으면 다음 보스가 나와요
+  const g = boss(100, 5); if (!g.rush || g.enemy.length < 2) fail('100층 관문이 아님');
+  else { const ge = E.enemyMon(g); ge.hp = Math.floor(E.maxHp(ge) * 0.3); let c2 = false; for (let k = 0; k < 4 && !c2; k++) c2 = E.act(g, { kind: 'ball', ball: 'mcube' }).some(x => x.t === 'caught'); if (c2 && (g.battleOver || g.ei !== 1)) fail('관문 첫 보스를 잡았는데 다음 보스가 안 나옴'); }
+  // 최종보스·패거리
+  const f = boss(200, 6); const fe = E.enemyMon(f); fe.hp = 1; if (!E.ballBlock(f)) fail('최종보스를 잡을 수 있음');
+  const t = boss(15, 8); if (t.kind !== 'trainer') fail('15층이 패거리가 아님'); else { E.enemyMon(t).hp = 1; if (!E.ballBlock(t)) fail('패거리를 잡을 수 있음'); }
+  const wr = boss(12, 9); if (wr.kind === 'wild' && E.ballBlock(wr)) fail('야생인데 볼을 못 던짐');
 }
 
 if (errs.length) { console.log(errs.join('\n')); process.exit(1); }

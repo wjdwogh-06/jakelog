@@ -297,6 +297,14 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .shy{color:#e8a91c;margin-right:2px;text-shadow:1px 1px 0 var(--ink)}
 .pcard{right:6px;bottom:6px;width:min(56%,240px)}
 .boss{font:10px/1 var(--f);background:var(--red);color:#fff;padding:2px 4px;border:2px solid var(--ink)}
+.bhp .bar{height:12px;border-color:#5a0f1c;box-shadow:0 0 0 1px #e0544c}
+.bhp b{background:#5a0f1c;color:#ffd24a}
+.bar u{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px var(--ink);z-index:1}
+.hpp{font:11px/1 var(--F);min-width:30px;text-align:right}
+.bnote{font:10px/1.2 var(--f);color:#7a6e5a;margin-top:2px;display:flex;align-items:center;gap:3px}
+.bnote .ico{width:12px;height:12px}
+.bnote.on{color:#b0303a;font-weight:bold;animation:bnPulse 1s ease-in-out infinite}
+@keyframes bnPulse{50%{opacity:.55}}
 .banner{position:absolute;left:0;right:0;top:40%;text-align:center;font:18px/1.4 var(--F);color:var(--wh);background:var(--ink);border-block:var(--p) solid var(--gold);padding:8px 0;display:none;text-shadow:2px 2px 0 #000}
 .dchip{position:absolute;right:6px;top:6px;z-index:3;display:none;align-items:center;gap:4px;max-width:38%;padding:3px 7px 3px 4px;background:var(--nav);color:var(--wh);border:var(--p) solid var(--ink);box-shadow:inset 0 calc(-1*var(--p)) 0 var(--k,#888);font:12px/1 var(--f)}
 .dchip img{width:18px;height:18px}

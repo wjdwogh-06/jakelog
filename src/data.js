@@ -154,6 +154,7 @@ const BST_RULE = {
   evoBonus: { 1: 0, 2: 20, 3: 40 },            // 진화 단계 수에 따른 최종 합계 보너스
   ratio: { 1: [1], 2: [0.62, 1], 3: [0.58, 0.8, 1] }, // 단계별 합계 = 최종 × 비율 (5 단위로 반올림)
   legend: 600, boss: 640,                      // 전설(코스트 8)은 어떤 3단 최종(최대 595)보다 높게
+  spread: 0.75,                                // 캐릭터별 능력치 비율(LINE_W)을 1 쪽으로 당기는 정도 (1 = 그대로). 느리고 단단한 쪽이 너무 세지 않게
 };
 const r5 = x => Math.round(x / 5) * 5;
 function stageBST(kind, cost, stage) {
@@ -163,7 +164,7 @@ function stageBST(kind, cost, stage) {
 }
 // 역할 비율대로 나누고, 규칙(최소·최대·40%)을 넘친 만큼 다른 능력치로 옮겨요. 합계는 정확히 bst.
 function makeStats(bst, role) {   // role: 역할 이름 또는 비율 [체력, 공격, 방어, 속도]
-  const w = Array.isArray(role) ? role : ROLE_W[role], hi = Math.min(BST_RULE.stat[1], Math.floor(bst * BST_RULE.share)), lo = BST_RULE.stat[0];
+  const w = (Array.isArray(role) ? role : ROLE_W[role]).map(x => 1 + (x - 1) * BST_RULE.spread), hi = Math.min(BST_RULE.stat[1], Math.floor(bst * BST_RULE.share)), lo = BST_RULE.stat[0];
   let v = w.map(x => bst * x / w.reduce((a, b) => a + b, 0));
   for (let k = 0; k < 8; k++) {
     let extra = 0;
@@ -209,7 +210,7 @@ const LINE_W = {
   26: [1.5, 1, 1.15, 0.6], 27: [0.95, 0.95, 0.85, 1.4], 28: [1.1, 0.95, 0.9, 1.1], 29: [0.85, 1.2, 0.8, 1.35], 30: [1.1, 1.35, 0.95, 0.95],
   31: [1.15, 1.5, 0.95, 0.6], 32: [0.85, 1, 0.75, 1.55], 33: [1.05, 1.05, 0.95, 1], 34: [0.8, 1.45, 0.8, 1.1], 35: [1.15, 1.15, 1.35, 0.5],
   36: [0.9, 0.95, 1.45, 0.85], 37: [0.9, 1.4, 0.9, 0.95], 38: [1.15, 1.4, 0.9, 0.7], 39: [1.05, 0.95, 1.15, 0.85], 40: [0.8, 1.2, 0.75, 1.4],
-  41: [1.45, 1.25, 0.95, 0.55], 42: [0.95, 1.2, 0.85, 1.3], 43: [0.9, 1.35, 0.85, 1.05], 44: [1.15, 0.95, 1.5, 0.5], 45: [0.85, 1.3, 0.75, 1.4],
+  41: [1.45, 1.25, 0.95, 0.55], 42: [0.95, 1.2, 0.85, 1.3], 43: [0.9, 1.35, 0.85, 1.05], 44: [1.1, 1, 1.2, 0.7], 45: [0.85, 1.3, 0.75, 1.4],
   46: [0.95, 1.15, 1.05, 0.95], 47: [0.85, 1.1, 0.85, 1.35], 48: [1.2, 0.95, 0.9, 1.05], 49: [1.05, 1.15, 0.95, 0.95], 50: [0.95, 1.5, 1.05, 0.7],
   51: [0.85, 1.4, 0.75, 1.1], 52: [1.5, 1, 1.1, 0.6], 53: [0.75, 1.1, 0.7, 1.55], 54: [1, 1.4, 0.85, 0.95], 55: [1.25, 0.95, 1.45, 0.5],
   56: [1.4, 1.15, 1, 0.6], 57: [1.15, 0.95, 1, 0.95], 58: [1.3, 0.95, 1.3, 0.6], 59: [0.95, 1.1, 0.9, 1.05], 60: [1.5, 1.15, 1, 0.55],
@@ -253,25 +254,25 @@ const START_UNLOCKED = [1, 2, 3];
 // legend: 이 지역에만 나오는 전설 (야생 0.1% 단독 · 보스 층 3%, BAL.legend) · gim: 지역 기믹(GIMMICKS)
 // rare: ★희귀 지역(잘 안 열리는 길) · secret: ★★비밀 지역(어느 지역에서든 아주 가끔 길이 열림, BAL.secret)
 const BIOMES = [
-  { name: '새벽 들판', art: 'dawn', tier: 0, types: ['leaf', 'normal', 'water'], sky: ['#4b5a8c', '#efb98c'], ground: '#47663f', ground2: '#3a553a',
+  { name: '새벽 들판', art: 'dawn', gim: 'scare', tier: 0, types: ['leaf', 'normal', 'water'], sky: ['#4b5a8c', '#efb98c'], ground: '#47663f', ground2: '#3a553a',
     pos: [50, 170], next: [[1, 1], [10, 0.5]], pool: { c: [39, 57, 11, 75], u: [2, 18, 23, 28, 29, 32, 60, 65], r: [33, 64, 52, 68] } },
-  { name: '광산 마을', art: 'mine', tier: 1, types: ['normal', 'metal', 'fire'], sky: ['#1b2138', '#6e5052'], ground: '#463a32', ground2: '#30282a',
+  { name: '광산 마을', art: 'mine', gim: 'market', tier: 1, types: ['normal', 'metal', 'fire'], sky: ['#1b2138', '#6e5052'], ground: '#463a32', ground2: '#30282a',
     pos: [50, 100], next: [[16, 1], [2, 0.5], [6, 0.15]], pool: { c: [6, 36, 48, 66], u: [35, 59, 75, 22, 29, 2], r: [12, 21, 56, 1] } },
-  { name: '폐광 갱도', art: 'shaft', tier: 2, types: ['metal', 'elec', 'normal'], sky: ['#15131b', '#2c2834'], ground: '#302b38', ground2: '#1e1b24',
+  { name: '폐광 갱도', art: 'shaft', gim: 'ore', tier: 2, types: ['metal', 'elec', 'normal'], sky: ['#15131b', '#2c2834'], ground: '#302b38', ground2: '#1e1b24',
     pos: [150, 170], next: [[9, 1], [11, 0.5], [12, 0.35]], pool: { c: [47, 21, 25, 35], u: [70, 41, 17, 60, 49], r: [31, 79, 55, 50] } },
-  { name: '안개 항구', art: 'harbor', tier: 2, types: ['water', 'ice', 'shadow'], sky: ['#101828', '#3a475c'], ground: '#3c3026', ground2: '#2e241c',
+  { name: '안개 항구', art: 'harbor', gim: 'tide', tier: 2, types: ['water', 'ice', 'shadow'], sky: ['#101828', '#3a475c'], ground: '#3c3026', ground2: '#2e241c',
     pos: [50, 310], next: [[4, 1], [8, 0.5], [10, 0.35]], pool: { c: [57, 13, 23], u: [27, 38, 55, 56, 49, 22], r: [54, 19, 7] } },
-  { name: '검은 숲', art: 'darkwood', tier: 3, types: ['shadow', 'leaf'], sky: ['#0c0f18', '#26303c'], ground: '#1c2820', ground2: '#141c18',
+  { name: '검은 숲', art: 'darkwood', gim: 'haunt', tier: 3, types: ['shadow', 'leaf'], sky: ['#0c0f18', '#26303c'], ground: '#1c2820', ground2: '#141c18',
     pos: [150, 310], next: [[8, 1], [14, 0.5], [3, 0.35]], pool: { c: [16, 47, 23, 65], u: [11, 40, 68, 74, 52, 78], r: [37, 45, 58, 71, 76] } },
-  { name: '대장간 협곡', art: 'forge', tier: 3, types: ['fire', 'metal'], sky: ['#1c0b0e', '#7e3018'], ground: '#2a1e1c', ground2: '#221816',
+  { name: '대장간 협곡', art: 'forge', gim: 'forge', tier: 3, types: ['fire', 'metal'], sky: ['#1c0b0e', '#7e3018'], ground: '#2a1e1c', ground2: '#221816',
     pos: [250, 30], next: [[13, 1], [12, 0.35]], pool: { c: [1, 12, 79], u: [45, 50, 35, 6, 36], r: [30, 20, 31, 17] } },
-  { name: '얼어붙은 고개', art: 'pass', tier: 3, rare: true, types: ['ice', 'normal'], sky: ['#1a2a4e', '#70809e'], ground: '#c2d0e8', ground2: '#9aaccc',
+  { name: '얼어붙은 고개', art: 'pass', gim: 'frost', tier: 3, rare: true, types: ['ice', 'normal'], sky: ['#1a2a4e', '#70809e'], ground: '#c2d0e8', ground2: '#9aaccc',
     pos: [50, 30], next: [[13, 1], [1, 0.5]], pool: { c: [7, 13, 26], u: [35, 61, 63, 42, 51], r: [72, 19, 38] }, legend: [85] },
-  { name: '폐허 성채', art: 'ruins', tier: 3, rare: true, types: ['shadow', 'normal'], sky: ['#141426', '#2e2e4a'], ground: '#2c2c38', ground2: '#22222c',
+  { name: '폐허 성채', art: 'ruins', gim: 'banner', tier: 3, rare: true, types: ['shadow', 'normal'], sky: ['#141426', '#2e2e4a'], ground: '#2c2c38', ground2: '#22222c',
     pos: [250, 380], next: [[14, 1], [4, 0.5]], pool: { c: [17, 53, 15], u: [46, 77, 62, 44, 63, 33], r: [69, 80, 43, 37, 30, 20, 34, 67] }, legend: [82] },
-  { name: '잿빛 마을', art: 'ashtown', tier: 3, types: ['shadow', 'normal', 'fire'], sky: ['#0b0917', '#43354c'], ground: '#3b3743', ground2: '#2f2c36',
+  { name: '잿빛 마을', art: 'ashtown', gim: 'bell', tier: 3, types: ['shadow', 'normal', 'fire'], sky: ['#0b0917', '#43354c'], ground: '#3b3743', ground2: '#2f2c36',
     pos: [150, 380], next: [[14, 1], [7, 0.2]], pool: { c: [22, 48, 62, 16], u: [27, 34, 51, 52, 67, 73, 40, 2], r: [20, 43, 76, 77, 54] } },
-  { name: '지하 미궁', art: 'dungeon', tier: 3, types: ['shadow', 'metal', 'normal'], sky: ['#0d0b12', '#2e2a34'], ground: '#322e38', ground2: '#2c2832',
+  { name: '지하 미궁', art: 'dungeon', gim: 'trap', tier: 3, types: ['shadow', 'metal', 'normal'], sky: ['#0d0b12', '#2e2a34'], ground: '#322e38', ground2: '#2c2832',
     pos: [250, 170], next: [[12, 1], [15, 0.5]], pool: { c: [31, 25, 53, 70], u: [46, 77, 36, 37, 34, 62], r: [71, 69, 20, 17] } },
   // ── 새 지역 (기믹이 있어요) ──
   { name: '새벽 호수', art: 'lake', tier: 1, gim: 'fish', types: ['water', 'leaf', 'ice'], sky: ['#2c3a6e', '#f0b090'], ground: '#5a7a9a', ground2: '#3c5a7a',
@@ -300,6 +301,17 @@ const GIMMICKS = {
   strings: { name: '꼭두각시 줄', desc: '늘 느린 쪽이 먼저 움직여요 (선공 기술은 그대로 먼저). 뒤틀린 시간을 쓰면 5턴 동안 원래대로.' },
   books:   { name: '오래된 책장', desc: '경험치 1.2배, 보상 칸 +1 (그 칸은 기술 노트).' },
   rust:    { name: '녹슨 비',     desc: '늘 비가 와요 — 물 기술 ×1.3, 불꽃 기술 ×0.7. 철 속성은 녹슬어 속도 ×0.8.' },
+  // 원래 지역 10곳
+  scare:   { name: '돌아가는 풍차', desc: '새로 만난 야생 캐릭터는 돌아가는 풍차 날개에 놀라 첫 턴에 움직이지 못해요 (보스는 빼고).' },
+  market:  { name: '광산 장터',   desc: '보상 화면 상점 값 25% 할인, 리롤 값은 절반.' },
+  ore:     { name: '반짝이는 광맥', desc: '어둠 속 광석이 약점을 비춰요 — 양쪽 모두 급소 확률 +10%.' },
+  tide:    { name: '밀물과 썰물', desc: '3턴마다 물이 들고 나요. 밀물엔 물 기술 ×1.3, 썰물엔 ×0.7 (전투는 밀물로 시작).' },
+  haunt:   { name: '홀리는 숲',   desc: '잠과 어지러움이 1턴 더 오래 가요 (양쪽 모두).' },
+  forge:   { name: '담금질',     desc: '공격반지·방어망토·신속깃털·급소 안경의 효과가 2배.' },
+  frost:   { name: '언 숨결',     desc: '전투 중 체력 회복량이 절반 (회복 기술·흡수·패시브·도구 모두).' },
+  banner:  { name: '옛 군기',     desc: '능력이 오르거나 떨어질 때 1단계 더 (양쪽 모두).' },
+  bell:    { name: '시계탑 종',   desc: '4턴마다 종이 울려 양쪽 능력 변화가 모두 사라져요.' },
+  trap:    { name: '미궁의 덫',   desc: '전투 중에 교체해 들어오거나 다음 상대로 나오면 덫을 밟아 체력 1/8 피해 (덫으로는 쓰러지지 않아요).' },
   star:    { name: '별똥별 소원', desc: '보상이 모두 레전더리 + 1칸, 색이 다른 개체 10배, 전설 출현 0.5% (전설 8종 모두).' },
 };
 
@@ -345,7 +357,7 @@ const ITEMS = {
   ticket5:  { name: '뽑기 5회권',     tier: 1, target: false, desc: '타이틀의 뽑기에서 5번 뽑는다 (바로 보관함에 저장)' },
   bshield:  { name: '용사의 방패',    tier: 1, target: true, held: 3, desc: '지닌 도구: 보스에게 받는 피해 5% 감소 (최대 3중첩)' },
   // ----- 레전더리 -----
-  mcube:    { name: '레전더리볼',      tier: 2, target: false, desc: '99% 확률로 잡는다 (보스 제외)' },
+  mcube:    { name: '레전더리볼',      tier: 2, target: false, desc: '99% 확률로 잡는다 (보스는 체력 절반 이하부터)' },
   lunch:    { name: '따뜻한 도시락',   tier: 2, target: false, party: 3, desc: '파티 효과: 전투가 끝날 때마다 전원 체력 10% 회복 (최대 3중첩)' },
   transcend:{ name: '초월자',         tier: 2, target: true, held: 1, desc: '지닌 도구: 어떤 공격을 맞아도 체력 1로 버팀, 전투당 1번' },
   expboost: { name: '경험치 부스터',   tier: 2, target: false, party: 10, desc: '파티 효과: 전투 경험치 +10% (최대 10중첩)' },
