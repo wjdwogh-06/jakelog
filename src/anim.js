@@ -169,14 +169,16 @@ function rigPrep(rig, g, mana) {
       for (let x = 0; x < N; x++) {
         let t = -1, b = -1; for (let y = 0; y < N; y++) if (mine(y * N + x)) { if (t < 0) t = y; b = y; }
         if (t < 0) continue;
-        for (let y = t; y <= t + Math.max(1, Math.round((b - t) * 0.6)); y++) if (mine(y * N + x)) Lp[y * N + x] = tc && y === t && x % 2 ? tc : mc;
+        const span = Math.max(1, Math.round((b - t) * 0.6)), y0 = d.lid ? b - span : t, y1 = d.lid ? b : t + span;   // 윗턱·뚜껑(lid)은 아래쪽을 입 안으로
+        for (let y = y0; y <= y1; y++) if (mine(y * N + x)) Lp[y * N + x] = tc && y === (d.lid ? b : t) && x % 2 ? tc : mc;
       }
       continue;
     }
     const hit = (x, y, dx, dy) => { for (let s = 1; s <= 10; s++) { const u = x + dx * s, v = y + dy * s; if (u < 0 || v < 0 || u >= N || v >= N) return false; const i = v * N + u; if (src[i] && !mine(i)) return true; } return false; };
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const i = y * N + x; if (!mine(i)) continue;
-      if ((hit(x, y, -1, 0) + hit(x, y, 1, 0) + hit(x, y, 0, -1) + hit(x, y, 0, 1)) < 3) continue;   // 몸 안쪽만 (밖으로 뻗은 부분은 비워 둠)
+      const near = d.fillR !== 0 && (() => { for (let k = 1; k <= (d.fillR || 8); k++) { const u = x + k; if (u >= N) return false; const j = y * N + u; if (src[j] && !mine(j)) return true; if (!src[j]) return false; } return false; })();
+      if (!near && (hit(x, y, -1, 0) + hit(x, y, 1, 0) + hit(x, y, 0, -1) + hit(x, y, 0, 1)) < 3) continue;   // 몸 안쪽과 몸에 붙은 쪽만 (밖으로 뻗은 끝은 비워 둠)
       let c = 0;
       for (let rr = 1; rr <= 8 && !c; rr++) for (let v = y - rr; v <= y + rr && !c; v++) for (let u = x - rr; u <= x + rr; u++) {
         if (u < 0 || v < 0 || u >= N || v >= N || (Math.abs(u - x) < rr && Math.abs(v - y) < rr)) continue;
@@ -532,6 +534,8 @@ function motionPoses(P, name) {
 
   if (name === 'attack') {
     let st = r.atk === 'cast' ? 'bolt' : r.atk || 'lunge';
+    if (st === 'kick' || st === 'flip' || st === 'rear' || st === 'slap' || st === 'whip') st = 'lunge';   // 꺾이거나 통째로 도는 동작은 깨져 보여서 안 씀
+    if (st === 'throw') st = 'bolt';
     if (st === 'roar' || st === 'breath' || st === 'gaze') return motionPoses({ ...P, rig: { ...r, cast: st } }, 'cast');   // 소리치기·입김·눈빛으로 공격
     const A = r.atkLimb;
     if (st === 'swing' || st === 'whip') {
@@ -541,45 +545,48 @@ function motionPoses(P, name) {
     }
     if (st === 'claw' || st === 'pounce') {
       const Lm = limbOf(A || 'claw') || limbOf('arm');
-      const Wd = Lm ? (r.clawAng ? r.clawAng[0] : turn(Lm, -100, 120)) : 0;
-      let Sd = Lm ? (r.clawAng ? r.clawAng[1] : turn(Lm, 150, 120)) : 0;
-      if (Lm && !r.clawAng && Math.abs(Sd) < 25) Sd = -Math.sign(Wd || 1) * 25;   // 이미 앞으로 뻗은 발톱은 더 내리찍게
+      const Wd = Lm ? (r.clawAng ? r.clawAng[0] : turn(Lm, -100, 50)) : 0;
+      let Sd = Lm ? (r.clawAng ? r.clawAng[1] : turn(Lm, 150, 35)) : 0;
+      if (Lm && !r.clawAng && Math.abs(Sd) < 20) Sd = -Math.sign(Wd || 1) * 20;   // 이미 앞으로 뻗은 발톱은 더 내리찍게
       const R = d => (Lm ? rr(Lm, d) : {});
       const claws = (q, k) => { const c = Lm ? tipAt(Lm, Sd, q) : [MOT.OX + B[0] + G(q)[0] - 2, MOT.OY + (st === 'pounce' ? B[3] - 14 : midY) + G(q)[1]]; return [['claws', c[0] - 5, c[1] - 7, k, 22]]; };
+      // 팔·발은 돌리지 않고 옮기기만 (돌리면 도트가 깨져 보임): 들었다가 앞아래로 긋기
+      const L2 = Lm || partOf(A || 'claw'), T = d => (!L2 ? {} : L2.id === 4 ? { 4: d } : { [L2.name]: d });
+      const clawAt = (q, k) => { const c = L2 && (L2.tip || L2.front) ? ptOf(L2, L2.tip || L2.front, q) : [MOT.OX + B[0] + G(q)[0] - 2, MOT.OY + (st === 'pounce' ? B[3] - 14 : midY) + G(q)[1]]; return [['claws', c[0] - 4, c[1] - 6, k, 22]]; };
       if (st === 'claw') {
         const f = [
-          { p: { 3: [1, 0], 2: [1, 0] }, r: R(Wd * 0.5) },
-          { g: [1, -1], p: { 3: [2, -1], 2: [1, 0] }, r: R(Wd) },
-          { g: [-5, 0], p: lean(1), r: R(lerp(Wd, Sd, 0.5)), K: 0.25 },
-          { g: [-9, 0], p: lean(2), r: R(Sd), K: 0.7 },
-          { g: [-9, 0], p: lean(2), r: R(Sd), K: 1, star: 1 },
-          { g: [-8, 0], p: lean(1), r: R(Sd), K: 1 },
-          { g: [-5, 0], r: R(Sd * 0.5) }, { g: [-2, 0], r: R(Sd * 0.2) }, {}];
-        return { ms: 70, hit: 4, f: fxOn(f, q => { if (!q.K) return; const fx = claws(q, q.K); if (q.star) fx.push(['star', fx[0][1] - 6, fx[0][2] + 2, 4]); delete q.K; delete q.star; return fx; }) };
+          { p: { 3: [1, 0], 2: [1, 0], ...T([2, -2]) } },
+          { g: [1, -1], p: { 3: [2, -1], 2: [1, 0], ...T([3, -4]) } },
+          { g: [-5, 0], p: { ...lean(1), ...T([-2, -1]) }, K: 0.3 },
+          { g: [-9, 0], p: { ...lean(2), ...T([-5, 2]) }, K: 0.75 },
+          { g: [-9, 0], p: { ...lean(2), ...T([-6, 3]) }, K: 1, star: 1 },
+          { g: [-8, 0], p: { ...lean(1), ...T([-5, 2]) }, K: 1 },
+          { g: [-5, 0], p: T([-2, 1]) }, { g: [-2, 0] }, {}];
+        return { ms: 70, hit: 4, f: fxOn(f, q => { if (!q.K) return; const fx = clawAt(q, q.K); if (q.star) fx.push(['star', fx[0][1] - 6, fx[0][2] + 2, 4]); delete q.K; delete q.star; return fx; }) };
       }
       const f = [
-        { p: DOWN(2), r: R(Wd * 0.3) }, { p: DOWN(3), r: R(Wd * 0.6), dust: 0 },
-        { g: [-6, -8], p: { 1: [0, 2] }, r: R(Wd) }, { g: [-14, -12], p: { 1: [0, 2] }, r: R(Wd), sp: 1 },
-        { g: [-20, -4], r: R(Sd), K: 0.6 }, { g: [-21, 0], p: DOWN(2), r: R(Sd), K: 1, dust: 1 },
-        { g: [-16, 0], r: R(Sd * 0.5), dust: 2 }, { g: [-9, 0] }, { g: [-3, 0] }, {}];
-      return { ms: 70, hit: 5, f: fxOn(f, q => { const fx = []; if (q.sp) fx.push(speed(q)); if (q.K) fx.push(...claws(q, q.K)); delete q.sp; delete q.K; return fx; }) };
+        { p: DOWN(2) }, { p: DOWN(3), dust: 0 },
+        { g: [-6, -8], p: { 1: [0, 2], ...T([1, -3]) } }, { g: [-14, -12], p: { 1: [0, 2], ...T([1, -3]) }, sp: 1 },
+        { g: [-20, -4], p: T([-4, 2]), K: 0.6 }, { g: [-21, 0], p: { ...DOWN(2), ...T([-5, 3]) }, K: 1, dust: 1 },
+        { g: [-16, 0], dust: 2 }, { g: [-9, 0] }, { g: [-3, 0] }, {}];
+      return { ms: 70, hit: 5, f: fxOn(f, q => { const fx = []; if (q.sp) fx.push(speed(q)); if (q.K) fx.push(...clawAt(q, q.K)); delete q.sp; delete q.K; return fx; }) };
     }
-    if (st === 'bite') {
+    if (st === 'bite') {                                     // 턱이 있으면 벌렸다 다물고, 없으면 머리를 내밀어 들이받음 (가짜 이빨 효과 없음)
       const mo = P.mouth;
       const f = [
-        withJaw({ p: { 3: [2, -1], 2: [1, 0] } }, 0.5), withJaw({ g: [1, 0], p: { 3: [3, -2], 2: [1, 0] } }, 1),
-        withJaw({ g: [-6, 0], p: { 3: [-2, 1], 2: [-1, 0] }, sp: 1 }, 1), withJaw({ g: [-11, 0], p: { 3: [-4, 1], 2: [-2, 0] }, C: 4 }, 0.7),
-        withJaw({ g: [-11, 0], p: { 3: [-4, 1], 2: [-2, 0] }, C: 0, star: 1 }, 0), { g: [-9, 0], p: { 3: [-3, 1] }, C: 0 },
-        { g: [-5, 0], p: { 3: [-1, 0] } }, { g: [-2, 0] }, {}];
-      return { ms: 70, hit: 4, f: fxOn(f, q => { const fx = [], c = at(mo, q, 3); if (q.sp) fx.push(speed(q)); if (q.C != null) fx.push(['chomp', c[0] - 13, c[1], q.C]); if (q.star) fx.push(['star', c[0] - 25, c[1], 5]); delete q.sp; delete q.C; delete q.star; return fx; }) };
+        withJaw({ p: { 3: [2, -1], 2: [1, 0] } }, 0.4), withJaw({ g: [1, 0], p: { 3: [3, -1], 2: [1, 0] } }, 1),
+        withJaw({ g: [-6, 0], p: { 3: [-2, 0], 2: [-1, 0] }, sp: 1 }, 1), withJaw({ g: [-11, 0], p: { 3: [-4, 1], 2: [-2, 0] } }, 1),
+        { g: [-11, 0], p: { 3: [-4, 1], 2: [-2, 0] }, star: 5 }, { g: [-10, 0], p: { 3: [-3, 1], 2: [-1, 0] }, star: 3 },
+        { g: [-6, 0], p: { 3: [-1, 0] } }, { g: [-2, 0] }, {}];
+      return { ms: 70, hit: 4, f: fxOn(f, q => { const fx = [], c = at(mo, q, 3); if (q.sp) fx.push(speed(q)); if (q.star) fx.push(['star', c[0] - 6, c[1], q.star]); delete q.sp; delete q.star; return fx; }) };
     }
     if (st === 'punch') {
       const Lm = partOf(A || 'fist') || partOf('arm');
       const PP = d => (!Lm ? {} : Lm.id === 4 ? { 4: d } : { [Lm.name]: d });
       const f = [
-        { p: { 3: [1, 0], 2: [1, 0], ...PP([4, 0]) } }, { g: [1, 0], p: { 3: [2, 0], 2: [1, 0], ...PP([7, -1]) } },
-        { g: [-4, 0], p: { 3: [-1, 0], ...PP([-6, 0]) }, sp: 1 }, { g: [-8, 0], p: { 3: [-2, 0], 2: [-1, 0], ...PP([-13, 0]) }, star: 4 },
-        { g: [-8, 0], p: { 3: [-2, 0], 2: [-1, 0], ...PP([-13, 0]) }, star: 6 }, { g: [-6, 0], p: PP([-8, 0]) }, { g: [-3, 0], p: PP([-3, 0]) }, { g: [-1, 0] }, {}];
+        { p: { 3: [1, 0], 2: [1, 0], ...PP([2, 0]) } }, { g: [1, 0], p: { 3: [2, 0], 2: [1, 0], ...PP([4, -1]) } },
+        { g: [-6, 0], p: { 3: [-1, 0], 2: [-1, 0], ...PP([-3, 0]) }, sp: 1 }, { g: [-11, 0], p: { 3: [-2, 0], 2: [-1, 0], ...PP([-6, 0]) }, star: 4 },
+        { g: [-11, 0], p: { 3: [-2, 0], 2: [-1, 0], ...PP([-6, 0]) }, star: 6 }, { g: [-8, 0], p: PP([-4, 0]) }, { g: [-4, 0], p: PP([-2, 0]) }, { g: [-1, 0] }, {}];
       return { ms: 70, hit: 3, f: fxOn(f, q => { const fx = []; if (q.sp) fx.push(speed(q)); if (q.star) { const c = Lm && (Lm.tip || Lm.front) ? ptOf(Lm, Lm.tip || Lm.front, q) : front(q); fx.push(['star', c[0] - 4, c[1], q.star]); } delete q.sp; delete q.star; return fx; }) };
     }
     if (st === 'kick') {
@@ -609,14 +616,15 @@ function motionPoses(P, name) {
       }
       st = 'bolt';
     }
-    if (st === 'bolt') {
-      const Lm = r.boltFrom ? null : limbOf(A || 'hand') || limbOf('arm');
-      const pt = Lm ? (r.point != null && typeof r.point === 'number' ? r.point : turn(Lm, 180, 110)) : 0, R = d => (Lm ? rr(Lm, d) : {});
-      const f = [{ p: { 3: [1, 0] }, r: R(pt * 0.4) }, { r: R(pt * 0.8), bright: 1 }, { g: [-2, 0], r: R(pt) }, { g: [1, 0], r: R(pt) }, { g: [2, 0], r: R(pt) }, { g: [1, 0], r: R(pt) }, { r: R(pt * 0.5) }, { r: R(pt * 0.15) }, {}];
-      const from = q => (Lm ? tipAt(Lm, (q.r || {})[Lm.name] || 0, q) : r.boltFrom ? at(r.boltFrom, q, 2) : front(q, -6)), o0 = from(f[2]);
-      const fx = [[['spark', ...from(f[0]), 2]], [['orb', ...from(f[1]), 1.6]], [['orb', o0[0] - 3, o0[1], 2.8], ['spark', o0[0] - 3, o0[1], 5]],
-        [['orb', o0[0] - 16, o0[1], 3.4, 3]], [['orb', o0[0] - 36, o0[1], 3.4, 4]], [['orb', o0[0] - 56, o0[1], 3.4, 4]], [['star', o0[0] - 70, o0[1], 6]]];
-      return { ms: 70, hit: 4, f: fxOn(f, (q, i) => fx[i]) };
+    if (st === 'bolt' && !partOf(A || 'hand') && !partOf('arm') && !r.boltFrom) st = 'lunge';   // 내밀 손이 없으면 돌진 (앉아 있는 캐릭터는 boltFrom 으로 제자리 손짓)
+    if (st === 'bolt') {                                     // 주문 손짓: 손·지팡이를 앞으로 내밀며 끝이 번쩍 (날아가는 것 없음. 맞는 효과는 전투 화면이 그림)
+      const Lm = partOf(A || 'hand') || partOf('arm');
+      const PP = d => (!Lm ? {} : Lm.id === 4 ? { 4: d } : { [Lm.name]: d }), sit = !Lm;
+      const f = [
+        { p: { 3: [1, 0], 2: [1, 0], ...PP([2, -1]) } }, { g: [1, 0], p: { 3: [2, 0], 2: [1, 0], ...PP([3, -1]) }, G: 1 },
+        { g: [-3, 0], p: { 3: [-1, 0], ...PP([-4, 0]) }, G: 2 }, { g: [-5, 0], p: { 3: [-2, 0], 2: [-1, 0], ...PP([-6, 0]) }, G: 4, bright: 1 },
+        { g: [-5, 0], p: { 3: [-2, 0], 2: [-1, 0], ...PP([-6, 0]) }, G: 3 }, { g: [-3, 0], p: PP([-3, 0]) }, { g: [-1, 0] }, {}];
+      return { ms: 70, hit: 3, f: fxOn(f, q => { if (!q.G) return; const c = Lm && (Lm.tip || Lm.front) ? ptOf(Lm, Lm.tip || Lm.front, q) : r.boltFrom ? at(r.boltFrom, q, 2) : front(q, -6), s2 = q.G; delete q.G; return [['spark', c[0], c[1], s2]]; }) };
     }
     if (st === 'spray') {
       const mo = P.mouth, len = [0, 0, 18, 36, 54, 54, 30, 0, 0];
@@ -669,7 +677,7 @@ function motionPoses(P, name) {
     }
     // lunge (몸통 돌진). 네 발 짐승은 살짝 뛰어오르며, 날개가 있으면 퍼덕이며
     const hop = kind === 'quad' ? [0, -3, -5, -2, 0] : [0, 0, 0, 0, 0];
-    const ws = (r.wings || []).map(n => P.limb[n]).filter(Lm => Lm && Lm.n > 3 && Lm.pivot), W = k => (ws.length ? Object.fromEntries(ws.map(Lm => [Lm.name, Math.round((Lm.def.flap || 25) * k)])) : undefined);
+    const W = () => undefined;   // 돌진할 때 날개는 그대로 (돌리면 깨져 보임)
     const f = [
       { p: { 3: [2, 0], 2: [1, 0] }, r: W(-0.5) }, { p: { 3: [3, 1], 2: [1, 1], 4: [1, 1] }, r: W(1) },
       { g: [-6, hop[1]], p: lean(1), r: W(-0.5), sp: 1 }, { g: [-12, hop[2]], p: lean(3), r: W(1), sp: 1, star: 4 },
@@ -686,13 +694,15 @@ function motionPoses(P, name) {
     if (st === 'hand') {
       const Lm = limbOf(C || 'hand') || limbOf('arm');
       if (Lm) {
-        const up = r.raise != null ? turn(Lm, r.raise, 170) : turn(Lm, -110, 160), R = d => rr(Lm, d);
-        const f = [{ p: DOWN(1), r: R(up * 0.3) }, { r: R(up * 0.75) }, { g: [0, -1], r: R(up) }, { g: [0, -1], r: R(up), bright: 1 }, { g: [0, -2], r: R(up), bright: 1 }, { g: [0, -2], r: R(up), bright: 2 }, { g: [0, -1], r: R(up), bright: 1 }, { r: R(up * 0.5) }, {}];
+        const up = r.castStill ? 0 : r.raise != null ? turn(Lm, r.raise, r.raiseLim || 40) : turn(Lm, -110, r.raiseLim || 40), lift = Lm.id !== 4, still = !!r.castStill;
+        const R = d => (lift || still ? undefined : rr(Lm, d)), Lp = (k, base) => (lift && !still ? { ...(base || {}), [Lm.name]: [Math.round(-1 * k), Math.round(-3 * k)] } : base);
+        const f = [{ p: Lp(0.3, DOWN(1)), r: R(up * 0.3) }, { p: Lp(0.7), r: R(up * 0.75) }, { g: [0, -1], p: Lp(1), r: R(up) }, { g: [0, -1], p: Lp(1), r: R(up), bright: 1 }, { g: [0, -2], p: Lp(1), r: R(up), bright: 1 }, { g: [0, -2], p: Lp(1), r: R(up), bright: 2 }, { g: [0, -1], p: Lp(1), r: R(up), bright: 1 }, { p: Lp(0.4), r: R(up * 0.5) }, {}];
+        for (const q of f) { if (!q.p) delete q.p; if (!q.r) delete q.r; }
         return { ms: 80, hit: 5, f: fxOn(f, (q, i) => {
-          const tp = tipAt(Lm, (q.r || {})[Lm.name] || 0, q), fx = [];
+          const tp = lift ? ptOf(Lm, Lm.tip, q) : tipAt(Lm, (q.r || {})[Lm.name] || 0, q), fx = [];
           if (i === 5) fx.push(['aura', 1]);
           if (i >= 1 && i <= 7) fx.push(circ(q, Math.min(1, i * 0.25), i));
-          if (i >= 2 && i <= 6) { fx.push(rise(q, 6, i * 3)); for (let j = 0; j < 3; j++) { const a = (i * 50 + j * 120) * Math.PI / 180; fx.push(['spark', Math.round(tp[0] + Math.cos(a) * 8), Math.round(tp[1] + Math.sin(a) * 6), 1]); } fx.push(['spark', tp[0], tp[1], [0, 0, 2, 3, 4, 6, 3][i]]); }
+          if (i >= 2 && i <= 6) fx.push(['spark', tp[0], tp[1], [0, 0, 2, 3, 4, 5, 3][i]]);
           return fx;
         }) };
       }
@@ -718,7 +728,7 @@ function motionPoses(P, name) {
       const ey = r.eye || P.eye, gs = [0, 2, 4, 3, 3, 2, 2, 0], bw = [0, 0, 0, 2, 3, 1, 0, 0];
       const f = [{ p: { 3: [1, 0] } }, { p: { 3: [-1, 0] } }, { p: { 3: [-1, 0] }, bright: 1 }, { p: { 3: [-1, 0] } }, { p: { 3: [-1, 0] } }, { p: { 3: [-1, 0] } }, {}, {}];
       f[f.length - 1] = {};
-      return { ms: 80, hit: 3, f: fxOn(f, (q, i) => { const c = at(ey, q, r.eyePart || 3), fx = []; if (bw[i]) fx.push(['beam', c[0] - 3, c[1], 0, bw[i] - 1]); if (gs[i]) fx.push(['spark', c[0], c[1], gs[i]]); return fx; }) };
+      return { ms: 80, hit: 3, f: fxOn(f, (q, i) => { const c = at(ey, q, r.eyePart || 3), fx = []; if (bw[i]) fx.push(['beam', c[0] - 3, c[1], Math.max(0, c[0] - 3 - [0, 0, 0, 18, 34, 40][i]), bw[i] - 1]); if (gs[i]) fx.push(['spark', c[0], c[1], gs[i]]); return fx; }) };
     }
     if (st === 'vanish') {
       const lv = [3, 7, 11, 15, 16, 16, 12, 8, 4, 0];
@@ -738,15 +748,15 @@ function motionPoses(P, name) {
     if (st === 'flap') {
       const ws = (r.wings || ['wing', 'wing2']).map(n => P.limb[n]).filter(Lm => Lm && Lm.n > 3 && Lm.pivot);
       if (ws.length) {
-        const R = k => Object.fromEntries(ws.map(Lm => [Lm.name, Math.round((Lm.def.flap || 25) * k)])), seq = [-0.4, 1, -0.6, 1, -0.6, 1, -0.3, 0.3, 0];
-        const f = seq.map((k, i) => (i === seq.length - 1 ? {} : { g: [0, -Math.round(Math.abs(Math.sin(i * 0.7)) * 3)], r: R(k) }));
+        const Pw = k => Object.fromEntries(ws.map(Lm => [Lm.name, [k > 0 ? 0 : Math.sign(Lm.def.flap || 1) * -1, Math.round(k > 0 ? 2 * k : 3 * k)]])), seq = [-0.4, 1, -1, 1, -1, 1, -0.5, 0.3, 0];
+        const f = seq.map((k, i) => (i === seq.length - 1 ? {} : { g: [0, -Math.round(Math.abs(Math.sin(i * 0.7)) * 3)], p: Pw(k) }));
         return { ms: 80, hit: 3, f: fxOn(f, (q, i) => (seq[i] === 1 || seq[i - 1] === 1 ? [['gust', MOT.OX + B[0] + G(q)[0] - 2, MOT.OY + midY + G(q)[1], i / 8]] : null)) };
       }
       st = 'aura';
     }
     if (st === 'guard') {
       const pt = r.point || (P.armL ? P.armL.tip : P.armFront || [B[0] + 6, midY]), gs = [0, 0, 3, 5, 4, 2, 0, 0];
-      const f = [{ p: { 4: [1, 0] } }, { p: { 4: [-2, 0] } }, { p: { 4: [-3, 0] }, bright: 1 }, { p: { 4: [-3, 0] }, bright: 2 }, { p: { 4: [-3, 0] }, bright: 1 }, { p: { 4: [-2, 0] } }, { p: { 4: [-1, 0] } }, {}];
+      const f = [{ p: DOWN(1) }, { g: [-1, 0], p: DOWN(1) }, { g: [-1, 0], bright: 1 }, { g: [-1, 0], bright: 2 }, { g: [-1, 0], bright: 1 }, { g: [-1, 0] }, {}, {}];
       return { ms: 80, hit: 3, f: fxOn(f, (q, i) => { if (!gs[i]) return; const c = at(pt, q, 4); return [['aura', gs[i] > 3 ? 2 : 1], ['spark', c[0], c[1], gs[i]]]; }) };
     }
     if (st === 'rain') {
@@ -756,7 +766,7 @@ function motionPoses(P, name) {
     }
     // aura (기운 모으기): 웅크렸다가 빛이 몸을 감싸고 알갱이가 피어오름
     const f = [{ p: DOWN(1) }, { p: DOWN(2) }, { g: [0, -2], p: { 1: [0, 2] }, bright: 1 }, { g: [0, -2], p: { 1: [0, 2] }, bright: 2 }, { g: [0, -2], p: { 1: [0, 2] }, bright: 2 }, { g: [0, -1], p: { 1: [0, 1] }, bright: 1 }, {}, {}];
-    return { ms: 80, hit: 3, f: fxOn(f, (q, i) => { const fx = []; if (i >= 2 && i <= 5) fx.push(['aura', i === 3 || i === 4 ? 2 : 1]); if (i >= 1 && i <= 6) { fx.push(circ(q, Math.min(1, i * 0.3), i)); fx.push(rise(q, 8, i * 4)); } return fx; }) };
+    return { ms: 80, hit: 3, f: fxOn(f, (q, i) => { const fx = []; if (i >= 2 && i <= 5) fx.push(['aura', i === 3 || i === 4 ? 2 : 1]); if (i >= 2 && i <= 6) fx.push(rise(q, 4, i * 4)); return fx; }) };
   }
   const canSwing = P.pivot && P.tip;
   if (name === 'hit') {
