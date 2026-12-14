@@ -2044,7 +2044,8 @@ const BAL = {
   // levelCap: 레벨은 사실상 끝이 없어요(무한 모드에서 야생이 999를 넘어가니까). 대신 적보다 5 이상 높으면 경험치 0이라
   // 레벨은 층을 따라 올라가요(포케로그의 층별 상한과 비슷한 역할). 이 숫자는 메모리를 건드린 값 검사용
   wildLevel: w => Math.max(2, Math.round(1 + w * 1.05 + w * w * 0.0006)),
-  trained: 1.1, enemyScale: w => 1 + Math.min(w, 200) * 0.0018 + Math.max(0, w - 200) * 0.004,
+  // enemyScale: 적 전용 층 배율(공격·방어·속도). 200층까지 ×1.2, 무한 모드는 그 뒤 층마다 +0.004(1000층 ×4.4). 잡으면 지워져요
+  trained: 1.1, enemyScale: w => 1 + Math.min(w, 200) * 0.001 + Math.max(0, w - 200) * 0.004,
   gang: { lead: 2 },
   foeAwake: { classic: 180, endless: 201 },   // 이 층부터 적(야생·보스·패거리)도 두 번째 패시브까지 써요. 잡으면 그 판 동안 두 패시브 그대로   // 패거리: 마지막에 나오는 대장만 레벨 +2 · 단련(×trained)
   bossHp: w => Math.min(2.6, 1.2 + w / 60), finalHp: 2.6, endlessBossHp: w => 2.6 + (w - 200) / 100,
@@ -4238,7 +4239,7 @@ function act(run, action) {
       const wasBoss = e.boss, more = (run.group || wasBoss) && run.ei + 1 < run.enemy.length;
       ev.push({ t: 'caught', text: `${josa(f.name, '을', '를')} 잡았다!`, line: f.line, formId: f.id, shiny: shinyLv(e), cont: !!more, boss: !!wasBoss });
       const r = Math.max(0, e.hp) / maxHp(e);
-      e.boss = false; e.hpMul = 1;   // 보스로 늘었던 체력은 동료가 되면 원래대로 (남은 체력 비율은 그대로)
+      e.boss = false; e.hpMul = 1; delete e.scale;   // 보스로 늘었던 체력·층 배율(적 전용)은 동료가 되면 원래대로 (남은 체력 비율은 그대로)
       e.xp = 0; e.held = {}; e.trained = true; e.hp = Math.max(1, Math.min(maxHp(e), Math.floor(maxHp(e) * r) + Math.floor(maxHp(e) * 0.1)));
       e.bt = {}; e.bp = {}; e.grow = {};
       run.caughtLines.push(f.line);
@@ -4986,7 +4987,7 @@ function pvpEvents(ev, s) {
 // 층을 시작하기 직전에 저장해요. 불러오면 같은 난수 상태에서 그 층을 다시 시작해요.
 const SAVE_VER = 2;
 // 엔진 규칙 버전: 판 기록을 서버가 다시 돌려 볼 때 같은 규칙인지 확인해요. 전투·보상·층 규칙을 바꾸면 올려요
-const ENGINE_VER = 'e7';
+const ENGINE_VER = 'e8';
 function packRun(run) {
   const o = JSON.parse(JSON.stringify(run));   // askLearn(새 기술 묻기: true·'good'·false)도 같이 저장해요 — 설정에서 바꾸면(setLearnMode) 판 값이라서
   for (const m of [...o.party, ...(o.enemy || [])]) { delete m.bt; delete m.bp; }   // 전투 중에만 쓰는 상태는 저장 안 해요
@@ -5019,7 +5020,8 @@ function unpackRun(str) {
     // 기존 단일형이 중간 진화가 되어 최대 체력이 줄어든 저장도 안전하게 이어간다.
     if (m.hp > maxHp(m)) m.hp = maxHp(m);
   }
-  for (const m of o.party) if (!m.grow) m.grow = {};
+  for (const m of o.party) { if (!m.grow) m.grow = {}; delete m.scale; }
+  for (const m of [...(o.caughtQ || []), o.pendingCatch]) if (m) delete m.scale;   // 층 배율은 적 전용 (예전엔 잡은 동료에게 남아 무한 모드가 끝없이 쉬워졌어요)
   for (const m of mons) m.shiny = shinyLv(m);   // 예전 저장의 true(색 이로치) → 2
   if (!Array.isArray(o.learnQ)) o.learnQ = [];
   if (!Array.isArray(o.awakeLines)) o.awakeLines = [];
@@ -8626,7 +8628,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.25';
+const GAME_VER = 'v0.26';
 DotSafe.setVer(GAME_VER);
 // 출시 정보: 스토어에 올리기 전에 채워요 (mail 이 비어 있으면 '메일 보내기' 버튼이 안 보여요)
 const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.html' };

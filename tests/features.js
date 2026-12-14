@@ -414,5 +414,20 @@ for (let w = 1; w <= 150; w++) { E.startWave(re2); if (w % 50 === 0 && (re2.kind
   const out = G.checkRun(r); if (m.level !== 1500 || out.some(x => /level/.test(x))) fail('판 검사가 999 넘는 레벨을 깎음 ' + out.join(','));
 }
 
+{ // 층 배율(적 전용)은 잡아도 따라오지 않아요 — 따라오면 무한 모드에서 강한 적을 잡을수록 우리도 끝없이 세져요
+  let r = null;
+  for (let sd = 1; sd < 40 && !r; sd++) { const q = E.newRun([1, 2, 3], 500 + sd, 'endless'); q.wave = 900; q.party.forEach(m => { m.level = 1500; m.hp = E.maxHp(m); }); E.startWave(q); if (q.kind === 'wild') r = q; }
+  if (!r) fail('901층 야생 판을 못 만듦');
+  else {
+    const e = E.enemyMon(r); if (!(e.scale > 3)) fail('901층 적 배율이 없음 ' + e.scale);
+    r.bag.mcube = 9; r.rng = (() => { let k = 0; return () => (k++ % 2 ? 0.3 : 0.001); })();
+    let got = false; for (let k = 0; k < 4 && !got; k++) got = E.act(r, { kind: 'ball', ball: 'mcube' }).some(x => x.t === 'caught');
+    while (E.nextCatch(r)) E.addCaught(r);
+    if (!got) fail('901층 야생을 못 잡음');
+    else if (r.party.some(m => m.scale)) fail('잡은 동료에게 적 층 배율이 남음');
+    const o = E.newRun([1, 2, 3], 77); o.party[0].scale = 4.2; if (E.unpackRun(E.packRun(o)).party[0].scale) fail('예전 저장의 동료 층 배율이 남음');
+  }
+}
+
 if (errs.length) { console.log(errs.join('\n')); process.exit(1); }
 console.log(`특별 층 돼지마차 ${cnt.shop} · 보물상자 ${cnt.chest} · 무리 ${(gr * 100).toFixed(1)}% ${JSON.stringify(cnt.sizes)} — no errors`);
