@@ -7,7 +7,8 @@ const BAL = {
   maxWave: 200, startLevel: 5, budget: 10, party: 6, levelCap: 999,   // party: 파티 최대 마릿수
   wildLevel: w => Math.max(2, Math.round(1 + w * 1.05 + w * w * 0.0006)),
   trained: 1.1, enemyScale: w => 1 + Math.min(w, 200) * 0.0018 + Math.max(0, w - 200) * 0.004,
-  gang: { lead: 2 },   // 패거리: 마지막에 나오는 대장만 레벨 +2 · 단련(×trained)
+  gang: { lead: 2 },
+  foeAwake: { classic: 180, endless: 201 },   // 이 층부터 적(야생·보스·패거리)도 두 번째 패시브까지 써요. 잡으면 그 판 동안 두 패시브 그대로   // 패거리: 마지막에 나오는 대장만 레벨 +2 · 단련(×trained)
   bossHp: w => Math.min(2.6, 1.2 + w / 60), finalHp: 2.6, endlessBossHp: w => 2.6 + (w - 200) / 100,
   xpNeed: L => 6 * L + 6,
   stageExp: [40, 65, 90], singleExp: 75, legendExp: 110,
@@ -304,11 +305,14 @@ function maxHp(m) {
 const H = (m, k) => (m.bp && m.bp.noItems) ? 0 : (m.held[k] || 0);
 const typesOf = m => (m.bt && m.bt.camo) ? [m.bt.camo] : (m.bt && m.bt.xform) ? D.FORMS[m.bt.xform.formId].types : formOf(m).types;
 // ---------- 캐릭터 패시브 (글은 src/passives.js와 같게) ----------
-// 첫 번째(p1)는 늘 켜져 있어요 — 적도 써요. 두 번째(p2)는 '각성의 열쇠'로 그 판 동안 깨운 우리 동료만(m.awake).
+// 첫 번째(p1)는 늘 켜져 있어요 — 적도 써요. 두 번째(p2)는 m.awake인 캐릭터만: 강화석 99개로 영구 해방한 캐릭터(판에서 잡은 같은 캐릭터도),
+// 그리고 일반 모드 180층·무한 모드 201층부터 나오는 적(잡으면 그 판 동안만 두 패시브).
 // 진화 단계별 값: bySt(m, [1단, 2단, 3단])
 const lineOf = m => { const f = m && D.FORMS[m.formId]; return f ? f.line : -1; };
 const P1 = (m, id) => lineOf(m) === id;
 const P2 = (m, id) => !!(m && m.awake) && lineOf(m) === id;
+// 적도 두 번째 패시브를 쓰는 층인지 (일반 모드 180층부터 · 무한 모드 201층부터)
+const foesAwake = run => BAL.foeAwake[run.mode] != null && run.wave >= BAL.foeAwake[run.mode];
 const bySt = (m, a) => a[Math.min(a.length - 1, D.FORMS[m.formId].stage)];
 const teamOf = (run, s) => s === 0 ? run.party : run.enemy.slice(run.ei);
 const teamHas = (run, s, id, two) => teamOf(run, s).some(x => x.hp > 0 && (two ? P2(x, id) : P1(x, id)));
@@ -376,7 +380,7 @@ function newRun(lineIds, seed, mode = 'classic', opts = {}) {
     askLearn: !!opts.askLearn,   // 기술이 4개일 때 새 기술을 물어볼지 (화면은 늘 true, 봇은 자동)
     // strict: 화면에서 하는 판. 보여 준 보상만 받기·물어본 기술만 배우기·열린 길로만 가기·싸우는 중엔 다음 층 못 가기 등 순서를 엔진이 확인해요
     // (판 기록을 고쳐 만든 가짜 판을 서버가 다시 돌려 볼 때 걸러지게). 보상·길 후보는 한 번 정하면 리롤 전까지 같아요(앱을 껐다 켜도)
-    strict: !!opts.strict, awakeLines: awake.slice(), offer: null, offerUsed: false, offerDone: false, rerollOK: false, fled: false, learnQ: [],
+    strict: !!opts.strict, awakeLines: awake.slice(), awakeRule: 1, offer: null, offerUsed: false, offerDone: false, rerollOK: false, fled: false, learnQ: [],
     recStart: { lineIds: lineIds.slice(), seed: sd, mode, opts: JSON.parse(JSON.stringify(opts)) }, rec: [], uidNext: UID };
 }
 // ---------- 16면 주사위 ----------
@@ -566,6 +570,7 @@ function startWave(run) {
     ev.push({ t: 'msg', text: run.mode === 'classic' ? `최종보스 ${D.FORMS.boss.name}가 화면을 뒤덮는다!` : `${w}층의 대형 보스 ${D.FORMS.boss.name}가 나타났다!` });
   }
   for (const m of run.enemy) { m.scale = BAL.enemyScale(w); m.bt = {}; m.bp = {}; }
+  if (foesAwake(run)) { for (const m of run.enemy) m.awake = true; if (w === BAL.foeAwake[run.mode]) ev.push({ t: 'msg', text: '이제부터 적도 두 번째 패시브까지 깨어나 있다!' }); }
   ev.push({ t: 'dice', face: run.face, fx: run.fx, oz: run.oz || 0 });
   if (fx(run, 'fresh')) {
     for (const m of run.party) if (m.hp > 0) { m.hp = Math.min(maxHp(m), m.hp + Math.ceil(maxHp(m) * 0.3)); m.status = null; m.sleep = 0; }
@@ -2428,7 +2433,6 @@ function itemAvailable(run, id, taken = []) {
   if (id === 'coin' && run.party.reduce((a, m) => a + (m.held.coin || 0), 0) >= BAL.held.coinMax) return false;
   if (id === 'recall' && !run.party.some(m => recallMoves(m).length)) return false;
   if (id === 'gamble' && !run.party.some(m => !m.gamble)) return false;
-  if (id === 'key' && !run.party.some(m => !m.awake)) return false;
   return true;
 }
 function genRewards(run) {
@@ -2452,7 +2456,7 @@ function genRewards(run) {
     }
     let pool = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === tier && itemAvailable(run, id, out) && !taken(id));
     if (!pool.length) pool = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === 0 && itemAvailable(run, id, out) && !taken(id));
-    let id = wpick(run.rng, pool, id => ((['potion', 'gpotion', 'spotion'].includes(id)) && hurt_ ? 2 : id === 'revive' && dead ? 3 : D.ITEMS[id].note != null ? D.ITEMS[id].w : 1) * (inn && ['rest', 'fullheal', 'lunch'].includes(id) ? 2 : 1) * (id === 'key' ? 1.5 : 1));
+    let id = wpick(run.rng, pool, id => ((['potion', 'gpotion', 'spotion'].includes(id)) && hurt_ ? 2 : id === 'revive' && dead ? 3 : D.ITEMS[id].note != null ? D.ITEMS[id].w : 1) * (inn && ['rest', 'fullheal', 'lunch'].includes(id) ? 2 : 1));
     if (id === 'tstone') id = 'ts_' + pick(run.rng, TS);
     if (D.ITEMS[id].note != null) id = 'tm_' + pickNote(run, D.ITEMS[id].note, out);   // 기술 노트: 실제 기술 하나로
     out.push(id);
@@ -2513,7 +2517,6 @@ function wagonCap(run, id) {
   if (it.held) return run.party.reduce((a, m) => a + Math.max(0, it.held - (m.held[id] || 0)), 0);
   if (id.startsWith('tm_')) return run.party.filter(m => !noteWhy(m, id.slice(3))).length;
   if (id === 'recall') return run.party.filter(m => recallMoves(m).length).length;
-  if (id === 'key') return run.party.filter(m => !m.awake).length;   // 각성의 열쇠: 깨울 동료 수만큼
   if (NEEDS[id]) return it.target ? run.party.filter(NEEDS[id]).length : run.party.some(NEEDS[id]) ? 1 : 0;
   return Infinity;
 }
@@ -2570,13 +2573,6 @@ function applyItem(run, id, idx, slot, pick) {   // pick: 추억의 일기장으
     run.perks[id] = (run.perks[id] || 0) + 1; return ev;
   }
   if (!m) return '대상을 골라야 해요';
-  if (id === 'key') {   // 각성의 열쇠: 두 번째 패시브를 이번 판 동안 깨워요
-    if (m.awake) return '이미 깨어난 동료예요';
-    m.awake = true;
-    const T = PAS_TEXT[lineOf(m)];
-    ev.push({ t: 'awake', uid: m.uid, text: `${formOf(m).name}의 두 번째 패시브 [${T ? T.p2[0] : ''}]가 깨어났다!` });
-    return ev;
-  }
   if (id === 'gamble') {   // 도박 주사위: 반반 확률로 종족값 1.5배 / 절반. 체력 비율은 그대로
     if (m.gamble) return '이미 도박 주사위를 쓴 동료예요';
     const ratio = m.hp > 0 ? Math.min(1, m.hp / maxHp(m)) : 0, win = run.rng() < 0.5, nm = formOf(m).name;
@@ -2948,7 +2944,7 @@ function pvpEvents(ev, s) {
 // 층을 시작하기 직전에 저장해요. 불러오면 같은 난수 상태에서 그 층을 다시 시작해요.
 const SAVE_VER = 2;
 // 엔진 규칙 버전: 판 기록을 서버가 다시 돌려 볼 때 같은 규칙인지 확인해요. 전투·보상·층 규칙을 바꾸면 올려요
-const ENGINE_VER = 'e4';
+const ENGINE_VER = 'e5';
 function packRun(run) {
   const o = JSON.parse(JSON.stringify(run));
   delete o.askLearn;
@@ -2984,10 +2980,21 @@ function unpackRun(str) {
   for (const m of mons) m.shiny = shinyLv(m);   // 예전 저장의 true(색 이로치) → 2
   if (!Array.isArray(o.learnQ)) o.learnQ = [];
   if (!Array.isArray(o.awakeLines)) o.awakeLines = [];
+  if (o.party.length > BAL.party) {   // 예전(최대 7마리) 저장: 6마리로 — 기절한 동료부터, 그다음 레벨이 낮은 동료를 내보내요 (싸우는 동료는 남겨요)
+    const act = o.party[o.active];
+    const out = o.party.filter(m => m !== act).sort((a, b) => (a.hp > 0) - (b.hp > 0) || a.level - b.level).slice(0, o.party.length - BAL.party);
+    o.party = o.party.filter(m => !out.includes(m)); o.active = Math.max(0, o.party.indexOf(act));
+  }
+  if (!o.awakeRule) {   // 각성의 열쇠가 있던 때의 저장: 강화석으로 해방한 캐릭터가 아니면 두 번째 패시브를 꺼요
+    for (const m of o.party) if (m.awake && !o.awakeLines.includes(lineOf(m))) m.awake = false;
+    o.awakeRule = 1;
+  }
   if (!o.caughtQ) o.caughtQ = []; if (!o.group) o.group = 0; if (o.chest === undefined) o.chest = null; if (o.wagon === undefined) o.wagon = null;
   // 없어진 보상(리롤권·적금 통장·황금 금고·진화석·비전서)을 지운 예전 저장
   if (o.perks) for (const k of Object.keys(o.perks)) if (!D.ITEMS[k]) delete o.perks[k];
   if (o.wagon && o.wagon.stock) o.wagon.stock = o.wagon.stock.filter(id => D.ITEMS[id]);
+  if (Array.isArray(o.offer)) o.offer = o.offer.filter(id => D.ITEMS[id]);   // 고르던 보상 목록에 없어진 보상(각성의 열쇠 등)
+  if (o.mimic && !D.ITEMS[o.mimic]) o.mimic = null;
   for (const m of o.party) for (const k of Object.keys(m.held || {})) if (!D.ITEMS[k]) delete m.held[k];
   // 예전 저장(형식 1)에는 새 전투 상태가 없어요
   if (!o.stages) o.stages = [{}, {}];

@@ -58,7 +58,7 @@ const GUARD = (() => {
     const before = run.party.length;
     run.party = run.party.filter(m => m && DD.FORMS[m.formId]);
     if (run.party.length !== before) out.push(`판 파티: 없는 캐릭터 ${before - run.party.length}마리 뺌`);
-    if (run.party.length > EE.BAL.party + 1) { out.push(`판 파티 ${run.party.length}마리 → ${EE.BAL.party}`); run.party.length = EE.BAL.party; }
+    if (run.party.length > EE.BAL.party) { out.push(`판 파티 ${run.party.length}마리 → ${EE.BAL.party}`); run.party.length = EE.BAL.party; }
     run.party.forEach((m, i) => checkMon(m, F, `파티${i + 1}.`, out));
     const uids = run.party.map(m => m.uid); if (new Set(uids).size !== uids.length) out.push('판 파티: 같은 번호(uid)의 캐릭터가 둘 (복사 흔적)');
     if (Array.isArray(run.enemy)) run.enemy = run.enemy.filter(m => m && DD.FORMS[m.formId]);

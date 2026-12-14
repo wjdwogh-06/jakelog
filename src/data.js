@@ -460,7 +460,6 @@ const ITEMS = {
   legend:   { name: '전설의 왕관',     tier: 2, target: true, held: 1, desc: '지닌 도구: 모든 능력 +20%' },
   basket:   { name: '보상 바구니',     tier: 2, target: false, party: 3, mine: 1, desc: '파티 효과: 보상 선택지 +1 (최대 3중첩, 최대 6개)' },
   ticket10: { name: '뽑기 10회권',    tier: 2, target: false, desc: '타이틀의 뽑기에서 10번 뽑는다 (바로 보관함에 저장)' },
-  key:      { name: '각성의 열쇠',    tier: 2, target: true, desc: '동료 한 명의 두 번째 패시브를 이번 판 동안 깨운다' },
   gamble:   { name: '도박 주사위',    tier: 2, target: true, noWagon: true, desc: '동료 한 명의 종족값이 50% 확률로 1.5배, 50% 확률로 절반이 된다 (한 캐릭터에 한 번만)' },
   knuckle:  { name: '황금 너클',      tier: 2, target: true, held: 5, desc: '지닌 도구: 이 동료가 입힌 피해의 50%만큼 돈을 번다 (최대 5중첩, 중첩당 +50%)' },
 };

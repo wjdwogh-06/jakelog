@@ -183,15 +183,21 @@ for (const L of D.LINE_LIST) {
   const la = ha - a.me.hp, lb = hb - b.me.hp;
   if (!(la > 0 && lb > 0 && la < lb * 0.7)) fail(`무쇠 어깨: 첫 피해 ${la}, 보통 ${lb}`);
 }
-{ // 각성의 열쇠: 두 번째 패시브를 깨우고, 모두 깨면 보상에 안 나와요
-  const r = E.newRun([1, 2, 3], 9);
-  if (!E.itemAvailable(r, 'key')) fail('각성의 열쇠가 나올 수 없음');
-  const ev = E.applyItem(r, 'key', 0);
-  if (typeof ev === 'string' || !r.party[0].awake || !ev.some(e => e.t === 'awake')) fail('각성의 열쇠가 안 깨움');
-  if (typeof E.applyItem(r, 'key', 0) !== 'string') fail('각성의 열쇠를 두 번 씀');
-  r.party.forEach(m => m.awake = true);
-  if (E.itemAvailable(r, 'key')) fail('모두 깨었는데 각성의 열쇠가 나옴');
-  const back = E.unpackRun(E.packRun(r)); if (!back.party.every(m => m.awake)) fail('각성이 저장되지 않음');
+{ // 두 번째 패시브: 각성의 열쇠는 없고 강화석 해방(awake 옵션)만. 적은 일반 180층·무한 201층부터 둘 다, 잡으면 그 판 동안 그대로
+  if (D.ITEMS.key) fail('각성의 열쇠가 아직 있음');
+  const r = E.newRun([1, 2, 3], 9, 'classic', { awake: [2] });
+  if (r.party[0].awake || !r.party[1].awake) fail('강화석 해방한 캐릭터만 깨어 있어야 함');
+  const back = E.unpackRun(E.packRun(r)); if (back.party[0].awake || !back.party[1].awake) fail('해방 상태가 저장되지 않음');
+  const at = (mode, w) => { const q = E.newRun([1, 2, 3], 11, mode); q.wave = w - 1; q.party.forEach(m => { m.level = 200; m.hp = E.maxHp(m); }); E.startWave(q); return q; };
+  for (const [mode, w, want] of [['classic', 179, false], ['classic', 181, true], ['endless', 199, false], ['endless', 201, true]]) {
+    const q = at(mode, w); if (!q.enemy.length) continue;
+    if (q.enemy.every(m => !!m.awake) !== want) fail(`${mode} ${w}층 적 두 번째 패시브 ${!want ? '켜짐' : '꺼짐'}`);
+  }
+  // 예전 저장: 7마리 → 6마리, 강화석 해방이 아닌 각성은 꺼요
+  const o = E.newRun([1, 2, 3], 12); o.party.push(...[1, 2, 3, 6].map(i => E.newMon(D.LINES[i].forms[0].id, 9))); o.party[6] = E.newMon(D.LINES[7].forms[0].id, 3); o.party[4].awake = true; delete o.awakeRule;
+  const ob = E.unpackRun(E.packRun(o)); if (ob.party.length !== E.BAL.party) fail('예전 7마리 저장이 6마리가 안 됨 ' + ob.party.length);
+  if (ob.party.some(m => m.awake)) fail('예전 저장의 열쇠 각성이 남음');
+  if (ob.party.some(m => m.level === 3)) fail('7마리 저장에서 가장 약한 동료가 남음');
 }
 { // 파티 패시브: 보석 감정사(돈 +30%) · 요정의 소원(에픽 ×1.5) · 허풍 협상(리롤 −30%) · 보물인 척(상자 2배)
   const r = E.newRun([1, 2, 3], 4); const base = E.tierOdds(r)[1], rr = E.shopPrice(r, 'reroll');
