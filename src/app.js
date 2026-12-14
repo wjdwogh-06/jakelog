@@ -32,7 +32,7 @@
     if (on('dLay')) { $('dLay').click(); return true; }               // 주사위 연출 넘기기
     if (on('ov')) {                                                   // 열린 창
       if (sheetLocked) return true;
-      return click('pBack') || click('pClose') || (closeSheet(), true);
+      sheetBack(); return true;
     }
     if (on('sStart')) return click('bBack1') || (show('sTitle'), true);
     if (on('sGacha')) return click('bBack2') || (show('sTitle'), true);

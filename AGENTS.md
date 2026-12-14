@@ -19,6 +19,7 @@
      기술을 고치면 `node tests/moves.js`를 돌리고, `node tools/skills_export.js`로 `design/skills.*` 정리표도 다시 뽑아요.
      설명(`desc`)은 실제 동작과 똑같이 써요. 선공·후공은 화면이 따로 보여 주니 설명에 쓰지 않아요.
 5. **게임 안 글자는 한국어**, 화면은 **폰 세로(390px 폭)** 기준으로 확인해요.
+   전투 밖(로비·뽑기·경쟁전 화면)에서 여는 창은 `openSheet`가 자동으로 **페이지**(화면 전체를 덮는 새 화면 + 위 막대 ◀ 뒤로)로 열어요. 전투 중 창은 아래에서 올라오는 창. 로비 위에 짧게 띄울 확인 창만 `openSheet(html, false, 'dialog')`. ◀·폰 뒤로는 창 안의 돌아가기·닫기·취소 버튼을 대신 눌러요(`sheetBack`).
 6. **파일 하나로 돌아가게 유지해요.** 외부 라이브러리는 넣지 않아요(글꼴 Galmuri만 CDN, 못 불러와도 기본 글꼴로 동작).
    `manifest.webmanifest`·`sw.js`·`icons/`·`privacy.html`은 웹에 올려 앱(플레이스토어·홈 화면)으로 쓸 때만 쓰는 곁 파일이에요. 없어도 `index.html` 하나로 돌아가요.
    저장은 `localStorage`에 직접 쓰지 말고 `DotSafe.put`·`DotSafe.drop`으로 (기록·판은 서명이 같이 바뀌어야 조작 감지가 오작동하지 않아요).

@@ -620,6 +620,16 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 <style>
 .ov{position:fixed;inset:0;background:rgba(14,11,22,.62);display:none;align-items:flex-end;justify-content:center;z-index:20;padding:0 8px max(8px,env(safe-area-inset-bottom))}
 .ov.on{display:flex}
+/* 페이지: 전투 밖에서 여는 창은 화면 전체를 덮는 새 화면 */
+.ov.page{background:var(--nav);align-items:stretch;padding:0}
+.ov.page .sheet{max-width:464px;max-height:none;height:100%;margin:0 auto;border-width:0;box-shadow:none;padding:0 12px max(14px,env(safe-area-inset-bottom));animation:none}
+.ov.page .sheet.pgIn{animation:pgIn .18s steps(5)}
+@keyframes pgIn{from{transform:translateX(28px);opacity:0}}
+.pgBar{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;margin:0 -12px 10px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;background:var(--nav);color:var(--cr);border-bottom:var(--p) solid var(--ink)}
+.pgBar h3{margin:0!important;flex:1;font:16px/1.3 var(--F)!important;color:var(--cr);text-align:left!important;justify-content:flex-start}
+.pgBar h3 span,.pgBar h3 small{color:var(--cr2)}
+.pgBack{flex:none;width:40px;height:36px;font:16px/1 var(--F);color:var(--cr);background:var(--nav2);border:var(--p) solid var(--ink);box-shadow:inset 0 -3px 0 var(--nav3);cursor:pointer}
+.pgBack:active{transform:translateY(2px);box-shadow:none}
 .sheet{width:100%;max-width:464px;max-height:86%;overflow:auto;padding:10px;animation:up .22s steps(6)}
 @keyframes up{from{transform:translateY(40px);opacity:0}}
 .sheet h3{margin:0 0 8px;font:15px/1.3 var(--F);display:flex;align-items:center;gap:6px}
@@ -8708,8 +8718,33 @@ const noteWho = mv => { const ok = run.party.filter(m => !E.noteWhy(m, mv)).map(
 function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); requestAnimationFrame(fitAll); }
 function toast(t, bad) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; if (bad) SFX.play('error'); clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 1700); }
 let sheetLocked = false;
-function openSheet(html, locked) { sheetLocked = !!locked; $('sheet').innerHTML = html; $('ov').classList.add('on'); $('sheet').scrollTop = 0; }
-function closeSheet() { $('ov').classList.remove('on'); sheetLocked = false; }
+// 창 열기. 전투 밖(로비·뽑기·경쟁전·결과 화면)에서 여는 창은 '페이지': 화면 전체를 덮는 새 화면(뒤 화면이 안 보임) + 위에 ◀ 뒤로.
+// 전투 중에는 아래에서 올라오는 창(전투가 보여야 해서). 페이지 안에서 이어 여는 창(확인·고르기)도 페이지 그대로.
+// mode: 'dialog' = 로비에서 띄우는 짧은 확인 창(뒤 화면 위에 작게) · 'page' = 늘 페이지
+const inPage = () => $('ov').classList.contains('on') && $('ov').classList.contains('page');
+function openSheet(html, locked, mode) {
+  const page = mode === 'page' || inPage() || (mode !== 'dialog' && !$('sBattle').classList.contains('on'));
+  const wasPage = inPage();
+  sheetLocked = !!locked; $('sheet').innerHTML = html; $('ov').classList.add('on'); $('ov').classList.toggle('page', page); $('sheet').scrollTop = 0;
+  if (page) {
+    // 위쪽 막대: ◀ 뒤로 + 첫 제목(h3)을 막대로 옮겨요
+    const bar = document.createElement('div'); bar.className = 'pgBar nt';
+    if (!locked) { const b = document.createElement('button'); b.className = 'pgBack nt'; b.id = 'pgBack'; b.textContent = '◀'; b.setAttribute('aria-label', '뒤로'); b.onclick = () => { SFX.play('back'); sheetBack(); }; bar.appendChild(b); }
+    const h = $('sheet').querySelector('h3'); if (h && $('sheet').firstElementChild === h) bar.appendChild(h); else bar.appendChild(Object.assign(document.createElement('h3'), { innerHTML: '&nbsp;' }));
+    $('sheet').prepend(bar);
+    if (!wasPage) { $('sheet').classList.remove('pgIn'); void $('sheet').offsetWidth; $('sheet').classList.add('pgIn'); }   // 새 화면으로 넘어가는 느낌 (처음 열 때만)
+  }
+}
+function closeSheet() { $('ov').classList.remove('on', 'page'); sheetLocked = false; }
+// 뒤로: 창 안의 돌아가기·닫기·취소 버튼이 있으면 그걸 누르고(그 창이 정한 대로 돌아가요), 없으면 닫기
+function sheetBack() {
+  if (sheetLocked) return;
+  const sh = $('sheet'), ok = b => b && !b.disabled && b.offsetParent !== null;
+  const byId = ['pBack', 'shBack', 'shNo', 'pClose', 'shClose', 'shOk'].map(id => sh.querySelector('#' + id)).find(ok);
+  const byText = [...sh.querySelectorAll('button')].find(b => b.id !== 'pgBack' && ok(b) && /^(돌아가기|닫기|취소|확인)$/.test(b.textContent.trim()));
+  const b = byId || byText;
+  if (b) b.click(); else closeSheet();
+}
 $('ov').addEventListener('click', e => { if (e.target.id === 'ov' && !sheetLocked) { SFX.play('back'); closeSheet(); } });
 
 // ---------- 소리 ----------
@@ -10615,7 +10650,7 @@ $('bNew').onclick = () => {
   const sv = savedRun();
   if (!sv) return goStart();
   SFX.play('select');
-  openSheet(`<h3>새 모험을 시작할까요?</h3><p>진행 중인 판(${sv.wave + 1}층부터, ${esc(BIOMES[sv.biome].name)})은 사라져요.</p><div class="row2"><button class="pb dk nt" id="cNo">취소</button><button class="pb nt" id="cYes" style="background:var(--red);color:#fff">새로 시작</button></div>`);
+  openSheet(`<h3>새 모험을 시작할까요?</h3><p>진행 중인 판(${sv.wave + 1}층부터, ${esc(BIOMES[sv.biome].name)})은 사라져요.</p><div class="row2"><button class="pb dk nt" id="cNo">취소</button><button class="pb nt" id="cYes" style="background:var(--red);color:#fff">새로 시작</button></div>`, false, 'dialog');
   $('cNo').onclick = () => { SFX.play('back'); closeSheet(); };
   $('cYes').onclick = () => { clearRunSave(); closeSheet(); goStart(); };
 };
@@ -12193,7 +12228,7 @@ if (DotSafe.testMode && window.__dot) window.__dot.shop = { applyGrant, PAY, ope
     if (on('dLay')) { $('dLay').click(); return true; }               // 주사위 연출 넘기기
     if (on('ov')) {                                                   // 열린 창
       if (sheetLocked) return true;
-      return click('pBack') || click('pClose') || (closeSheet(), true);
+      sheetBack(); return true;
     }
     if (on('sStart')) return click('bBack1') || (show('sTitle'), true);
     if (on('sGacha')) return click('bBack2') || (show('sTitle'), true);

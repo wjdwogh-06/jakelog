@@ -620,6 +620,16 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 <style>
 .ov{position:fixed;inset:0;background:rgba(14,11,22,.62);display:none;align-items:flex-end;justify-content:center;z-index:20;padding:0 8px max(8px,env(safe-area-inset-bottom))}
 .ov.on{display:flex}
+/* 페이지: 전투 밖에서 여는 창은 화면 전체를 덮는 새 화면 */
+.ov.page{background:var(--nav);align-items:stretch;padding:0}
+.ov.page .sheet{max-width:464px;max-height:none;height:100%;margin:0 auto;border-width:0;box-shadow:none;padding:0 12px max(14px,env(safe-area-inset-bottom));animation:none}
+.ov.page .sheet.pgIn{animation:pgIn .18s steps(5)}
+@keyframes pgIn{from{transform:translateX(28px);opacity:0}}
+.pgBar{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;margin:0 -12px 10px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;background:var(--nav);color:var(--cr);border-bottom:var(--p) solid var(--ink)}
+.pgBar h3{margin:0!important;flex:1;font:16px/1.3 var(--F)!important;color:var(--cr);text-align:left!important;justify-content:flex-start}
+.pgBar h3 span,.pgBar h3 small{color:var(--cr2)}
+.pgBack{flex:none;width:40px;height:36px;font:16px/1 var(--F);color:var(--cr);background:var(--nav2);border:var(--p) solid var(--ink);box-shadow:inset 0 -3px 0 var(--nav3);cursor:pointer}
+.pgBack:active{transform:translateY(2px);box-shadow:none}
 .sheet{width:100%;max-width:464px;max-height:86%;overflow:auto;padding:10px;animation:up .22s steps(6)}
 @keyframes up{from{transform:translateY(40px);opacity:0}}
 .sheet h3{margin:0 0 8px;font:15px/1.3 var(--F);display:flex;align-items:center;gap:6px}
