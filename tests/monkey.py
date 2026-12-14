@@ -45,7 +45,7 @@ async def main():
         # 화면을 더 많이 보도록: 뽑기권·강화석을 조금 (장부를 통해서), 빠르게
         await pg.evaluate("()=>{ const c={speed:3,text:'instant',dice:'short'}; localStorage.setItem('dotrogue_cfg', JSON.stringify(c)); }")
         await pg.reload(); await pg.wait_for_timeout(600)
-        await pg.evaluate("()=>__dot.metaEdit(m=>{ m.tickets.t1=30; m.tickets.t10=3; m.shards=25; for (const L of __dot.LINE_LIST.slice(0,8)) m.stones[L.id]=120; m.rank={pts:900,w:5,l:3,d:0}; })")
+        await pg.evaluate("()=>__dot.metaEdit(m=>{ m.tickets.t1=30; m.tickets.t10=3; for (const L of __dot.LINE_LIST.slice(0,8)) m.stones[L.id]=120; m.rank={pts:900,w:5,l:3,d:0}; })")
         idle, screens, kinds = 0, {}, {}
         for step in range(STEPS):
             r = rnd.random()

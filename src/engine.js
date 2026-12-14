@@ -34,8 +34,8 @@ const BAL = {
   stageCap: 6,                       // 능력 단계 한도 ±6
   tired: { turn: 30, dmg: 1 / 16 },  // 긴 싸움: 한 상대와 30턴이 지나면 양쪽 다 회복이 안 되고 턴마다 체력 1/16씩 잃어요 (끝없는 싸움 방지)
   multiHit: [[2, 0.35], [3, 0.35], [4, 0.15], [5, 0.15]],   // 연속 기술 횟수 확률
-  // 강화석: 잡으면 그 캐릭터의 강화석을 얻어요(판이 끝나도 남음). 진화 단계별 기본 + 깊이 보너스(25층마다 +1), 색이 다른 개체 ×5, 처음 잡으면 +10
-  stones: { stage: [3, 5, 8], single: 6, legend: 12, perFloors: 25, shiny: 5, first: 10 },
+  // 강화석: 그 캐릭터를 잡거나 뽑으면 얻어요(판이 끝나도 남음). 한 번에 1개, 반짝이 이로치면 5개, 색까지 다른 이로치면 10개
+  stones: { base: 1, sparkle: 5, color: 10 },
   // 특별 층: 야생 층 대신 돼지마차 상점 0.1% · 보물상자 0.5% (1층 제외)
   special: { wagon: 0.001, chest: 0.005 },
   // 일반 모드 100층 '백 층의 관문': 지나온 지역의 주인 둘 + 전설 하나와 연달아 싸워요. hp·lv는 순서대로, 돈은 승리 돈 ×money, 보상은 전부 레전더리 + extra칸
@@ -2547,16 +2547,12 @@ function openChest(run) {
   c.opened = true; run.money += c.gold;
   return [{ t: 'money', amount: c.gold, text: `${CHEST_NAMES[c.grade]}에서 ${c.gold}원이 쏟아졌다!` }];
 }
-// 강화석: 잡은 캐릭터의 진화 단계 · 층 깊이 · 색이 다른지 · 처음 잡는 모습인지
-function stoneYield(formId, shiny, wave, first) {
+// 강화석: 잡거나 뽑은 캐릭터 하나에 1개 · 반짝이 이로치(shiny 1) 5개 · 색까지 다른 이로치(shiny 2) 10개 (뽑기도 같은 값)
+function stoneYield(formId, shiny) {
   const f = D.FORMS[formId], S = BAL.stones;
   if (!f || f.line < 0) return 0;
-  const L = D.LINES[f.line];
-  let n = L.kind === 'L' ? S.legend : L.kind === '1' ? S.single : S.stage[Math.min(2, f.stage)];
-  n += Math.floor(wave / S.perFloors);
-  if (shiny) n *= S.shiny;
-  if (first) n += S.first;
-  return n;
+  const lv = shiny === true ? 2 : shiny | 0;
+  return lv >= 2 ? S.color : lv === 1 ? S.sparkle : S.base;
 }
 // 아이템 적용. 실패하면 사유 문자열 반환
 function applyItem(run, id, idx, slot, pick) {   // pick: 추억의 일기장으로 고른 기술

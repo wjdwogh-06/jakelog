@@ -481,13 +481,13 @@ const TIER_NAMES = ['일반', '에픽', '레전더리'];
 const TIER_ODDS = [91.7, 8, 0.3];
 const TIER_COLORS = ['#8a8f99', '#9b59d6', '#e8a91c'];
 // 뽑기 캐릭터 등급: 코스트 1~2 일반, 3~5 에픽, 8 레전더리 (확률은 임시)
-// 뽑기 등급: 코스트로 정해요(lineGrade). 이름·색은 기술 등급과 같아요. odds = 뽑기 확률(%), shard = 중복일 때 조각
+// 뽑기 등급: 코스트로 정해요(lineGrade). 이름·색은 기술 등급과 같아요. odds = 뽑기 확률(%)
 const GACHA_GRADES = [
-  { name: '일반', cost: '1~2', odds: 50,  shard: 1,  color: '#8a8f99' },
-  { name: '고급', cost: '3',   odds: 28,  shard: 2,  color: '#2e9b4e' },
-  { name: '희귀', cost: '4',   odds: 15,  shard: 3,  color: '#2f6fd6' },
-  { name: '영웅', cost: '5~7', odds: 6.9, shard: 5,  color: '#8e3ad1' },
-  { name: '전설', cost: '8',   odds: 0.1, shard: 10, color: '#e8731c' },
+  { name: '일반', cost: '1~2', odds: 50,  color: '#8a8f99' },
+  { name: '고급', cost: '3',   odds: 28,  color: '#2e9b4e' },
+  { name: '희귀', cost: '4',   odds: 15,  color: '#2f6fd6' },
+  { name: '영웅', cost: '5~7', odds: 6.9, color: '#8e3ad1' },
+  { name: '전설', cost: '8',   odds: 0.1, color: '#e8731c' },
 ];
 const GACHA_ODDS = GACHA_GRADES.map(g => g.odds);
 // ---------- 경쟁전 티어 ----------
@@ -504,7 +504,7 @@ const RANK_TIERS = [
 const RANK_RULE = { win: 30, lose: 22, step: 25, cap: 10, ghost: 0.5 };
 // ---------- 로비 상점 (현금 결제) ----------
 // mode: 'test' = 테스트 결제(실제 돈 안 나가고 바로 받음, 개발·확인용) · 'server' = 결제사 결제 → 서버가 영수증을 확인하고 상품을 줘요
-// give: t1·t5·t10 뽑기권(1회·5회·10회), shards 조각, stones 강화석(산 사람이 고른 캐릭터 하나). once: 한 번만. tag: 카드 위 작은 띠
+// give: t1·t5·t10 뽑기권(1회·5회·10회), stones 강화석(산 사람이 고른 캐릭터 하나). once: 한 번만. tag: 카드 위 작은 띠
 // 가격(원)·구성은 여기서만 바꿔요 — 서버도 이 표로 상품과 가격을 확인해요
 const SHOP = {
   mode: 'test',

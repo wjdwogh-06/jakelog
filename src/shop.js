@@ -29,7 +29,6 @@ function applyGrant(g) {
   if (meta.buys.some(b => b.oid === g.oid)) return false;
   const give = it.give;                                                  // 구성은 상품표 기준 (서버가 보낸 값을 그대로 믿지 않아요)
   for (const k of ['t1', 't5', 't10']) if (give[k]) meta.tickets[k] = (meta.tickets[k] | 0) + give[k];
-  if (give.shards) meta.shards = (meta.shards | 0) + give.shards;
   if (give.stones) { if (!LINES[g.line]) return false; meta.stones[g.line] = (meta.stones[g.line] | 0) + give.stones; }
   meta.buys.push({ oid: g.oid, id: it.id, at: Date.now(), line: give.stones ? g.line : undefined, test: g.test ? 1 : undefined });
   if (meta.buys.length > 500) meta.buys.splice(0, meta.buys.length - 500);
@@ -43,7 +42,6 @@ const shopGiveText = (it, line) => {
   if (g.t10) o.push(`10회 뽑기권 ${g.t10}장`);
   if (g.t5) o.push(`5회 뽑기권 ${g.t5}장`);
   if (g.t1) o.push(`1회 뽑기권 ${g.t1}장`);
-  if (g.shards) o.push(`조각 ${g.shards}개`);
   if (g.stones) o.push(`${line != null && LINES[line] ? esc(LINES[line].forms[0].name) + ' ' : '고른 캐릭터 '}강화석 ${g.stones}개`);
   return o.join(' + ');
 };

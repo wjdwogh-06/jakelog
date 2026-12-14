@@ -84,8 +84,10 @@ if (gr2.kind === 'wild' && gr2.group >= 2) {
 } else fail('무리를 만들지 못함');
 
 // 5) 강화석 · 이로치 시작
-if (E.stoneYield('12-1', false, 10, false) !== 3) fail('강화석: 1단 기본 3개가 아님');
-if (E.stoneYield('12-1', true, 60, true) !== (3 + 2) * 5 + 10) fail('강화석: 색이 다른 개체·처음 보너스 계산 이상');
+// 강화석: 잡거나 뽑으면 1개 · 반짝이 이로치 5개 · 색까지 다른 이로치 10개 (진화 단계·층·처음 잡기와 상관없이)
+if (E.stoneYield('12-1', 0) !== 1 || E.stoneYield('12-2', 0) !== 1) fail('강화석: 보통 1개가 아님');
+if (E.stoneYield('12-1', 1) !== 5) fail('강화석: 반짝이 이로치 5개가 아님');
+if (E.stoneYield('12-1', 2) !== 10 || E.stoneYield('12-1', true) !== 10) fail('강화석: 색까지 다른 이로치 10개가 아님');
 const sr = E.newRun([1, 2, 3], 5, 'classic', { shiny: [2] });
 if (!sr.party[1].shiny || sr.party[0].shiny && sr.party[2].shiny) fail('이로치로 시작하기가 안 됨');
 try { JSON.parse(E.packRun(sr)); } catch (e) { fail('저장 안 됨 ' + e.message); }

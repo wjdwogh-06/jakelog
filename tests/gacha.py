@@ -1,6 +1,6 @@
 # 브라우저 테스트 (Playwright). 먼저 python3 build.py 로 index.html 을 만든 뒤 실행.
 # 크롬 경로가 다르면 환경변수 CHROME 으로 지정. 스크린샷은 tests/out/ 에 저장됨.
-# 타이틀 버튼, 자판기 뽑기 화면(보유 수·확률표 5등급), 10회·5회 뽑기 연출과 결과, 중복이면 그 캐릭터 강화석 +1, 화면을 눌러 연출 건너뛰기
+# 타이틀 버튼, 자판기 뽑기 화면(보유 수·확률표 5등급), 10회·5회 뽑기 연출과 결과, 나올 때마다 그 캐릭터 강화석(1 · 반짝이 5 · 색 이로치 10), 조각 없음, 화면을 눌러 연출 건너뛰기
 import os, pathlib
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
 GAME = (_ROOT / 'index.html').as_uri() + '?test'
@@ -11,6 +11,7 @@ import asyncio, json
 from playwright.async_api import async_playwright
 RES = """()=>({ cards: document.querySelectorAll('#gRes .gCard').length, open: document.querySelectorAll('#gRes .gCard.open').length,
   dup: [...document.querySelectorAll('#gRes .gCard')].filter(c => c.querySelector('.dup')).map(c => c.querySelector('.gFront b').textContent),
+  st: [...document.querySelectorAll('#gRes .gCard .dup')].reduce((a, d) => a + +(d.textContent.match(/\+(\d+)/) || [0, 0])[1], 0),
   nw: document.querySelectorAll('#gRes .gCard .nw').length, sum: (document.querySelector('#gRes .gSum') || {}).textContent })"""
 async def main():
     async with async_playwright() as p:
@@ -60,9 +61,11 @@ async def main():
         await pg.screenshot(path=OUT+'q_result1.png')
         await pg.click('#gOk'); await pg.wait_for_timeout(300)
         st = json.loads(await pg.evaluate("localStorage.getItem('dotrogue_v1')"))
-        dups = len(r10['dup']) + len(r5['dup']) + len(r1['dup'])
-        print(st['tickets'], st['shards'], len(st['unlocked']), '강화석', sum(st['stones'].values()) - s0, '중복', dups)
-        if sum(st['stones'].values()) - s0 != dups: errs.append('중복 강화석 수가 안 맞음')
+        got = r10['st'] + r5['st'] + r1['st']   # 카드마다 보여 준 강화석 (1 · 반짝이 5 · 색 이로치 10)
+        print(st['tickets'], len(st['unlocked']), '강화석', sum(st['stones'].values()) - s0, '카드 합', got)
+        if sum(st['stones'].values()) - s0 != got: errs.append('강화석 수가 카드와 안 맞음')
+        if len(r10['dup']) + len(r5['dup']) + len(r1['dup']) != 16: errs.append('강화석 표시가 없는 카드가 있음')
+        if st.get('shards'): errs.append('조각이 남아 있음')
         if len(st['unlocked']) - u0 != r10['nw'] + r5['nw'] + r1['nw']: errs.append('새 스타터 수가 안 맞음')
         # play a bit and pick reward to verify reward sheet grades
         await pg.click('#bBack2'); await pg.click('#bNew'); await pg.wait_for_timeout(300)

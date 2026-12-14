@@ -41,11 +41,12 @@ catch (e) { try { localStorage.setItem('dotrogue-meta-broken', localStorage.getI
 }
 // 씨앗 섞기 (같은 기록·같은 순번이면 같은 값)
 const seedMix = (...a) => { let h = 2166136261; for (const v of a) { const s = String(v); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= 0x9e37; h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); } return ((h ^ (h >>> 15)) >>> 0) || 1; };
-// ---------- 기록 장부 (강화석·뽑기권·조각·해금) ----------
-// 이 값들은 정해진 곳(잡기·보상·뽑기·해방·조각 교환)에서만 바뀌고, 바꾼 곳이 ledgerOk() 로 알려 줘요.
+// ---------- 기록 장부 (강화석·뽑기권·해금) ----------
+// 이 값들은 정해진 곳(잡기·보상·뽑기·해방·상점)에서만 바뀌고, 바꾼 곳이 ledgerOk() 로 알려 줘요.
 // 저장할 때 알려 주지 않은 변화가 있으면(메모리를 직접 고침·버그) 마지막으로 맞던 값으로 되돌리고 오류 기록에 남겨요.
 // 기록에는 이 값들의 확인값(lg, 저장 서명과 다른 방식)도 같이 넣어서, 게임 밖에서 서명까지 다시 맞춰 고쳐도 켤 때 알아차려요
 // rank(경쟁전 점수)도 지켜요: 점수로 선물 상자 등급이 정해져서, 고치면 일반 판 보상이 좋아지거든요 (점수는 서버가 주는 값만)
+// shards: 없앤 조각(늘 0). 예전 기록의 장부 확인값(lg)이 맞게 목록에는 남겨요
 const PROT_KEYS = ['stones', 'tickets', 'shards', 'unlocked', 'shinyOpen', 'sparkOpen', 'awakeOpen', 'rank'];
 const LG_KEYS = PROT_KEYS.slice(0, 7);   // lg 확인값은 예전 기록과 맞게 이 7개만 (rank 는 lr 로 따로)
 const protOf = m => JSON.stringify(PROT_KEYS.map(k => m[k]));
@@ -143,10 +144,12 @@ if (meta.rosterV !== 2) { meta.unlocked = START_UNLOCKED.slice(); meta.seen = []
 // 직접 그린 캐릭터는 처음 한 번 선물로 해금
 meta.artGot = meta.artGot || [];
 for (const id of ART_LINES) if (!meta.artGot.includes(id)) { meta.artGot.push(id); if (!meta.unlocked.includes(id)) meta.unlocked.push(id); saveMeta(); }
+// 조각은 없앴어요: 남은 조각은 1회 뽑기권으로 바꿔 드려요 (10개에 1장, 남는 건 올림)
+if (meta.shards > 0) { const n = Math.ceil(meta.shards / 10); meta.tickets.t1 += n; meta.shards = 0; saveMeta(); setTimeout(() => toast(`조각이 없어져서 1회 뽑기권 ${n}장으로 바꿨어요`), 1500); }
 ledgerOk();   // 켤 때 정리가 끝난 값이 장부의 출발점
 // 타이틀 아래 한 줄 팁 (드문 일들 귀띔)
 const TIPS = ['아주 드물게 돼지마차 상점이 길가에 멈춰 서요 (0.1%)', '보물상자 층에서는 돈이 쏟아져요. 황금 상자는 대박!', '21층부터는 야생 무리가 몰려올 때가 있어요. 6마리를 본 사람은 거의 없대요',
-  '잡을 때마다 그 캐릭터의 강화석이 쌓여요. 999개면 이로치 해방!', '색이 다른 개체를 잡으면 강화석이 5배!', '기술 노트로 동료에게 새 기술을 가르칠 수 있어요',
+  '잡을 때마다 그 캐릭터의 강화석이 쌓여요. 999개면 이로치 해방!', '반짝이 이로치는 강화석 5개, 색까지 다른 이로치는 10개!', '기술 노트로 동료에게 새 기술을 가르칠 수 있어요',
   '잿빛 마을의 시계탑 아래에는… 지하 미궁으로 가는 길이 있대요', '10의 배수 층 보스를 이기면 레전더리 보상 1칸 확정', '보스도 체력을 절반 아래로 깎으면 잡을 수 있어요', '한 상대와 30턴이 넘게 싸우면 모두 지쳐서 회복이 안 돼요', '정보 버튼을 누르면 상대가 쓴 기술과 걸린 효과를 볼 수 있어요'];
 let tipI = Math.floor(Math.random() * TIPS.length);
 function showTip() { const el = $('tTip'); if (!el) return; el.textContent = '팁 · ' + TIPS[tipI++ % TIPS.length]; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
@@ -273,7 +276,7 @@ function bindStoneRow(line) {
 }
 function stoneHowHtml() {
   const S = E.BAL.stones;
-  return `<div class="stHow"><b>얻는 법</b> 야생에서 그 캐릭터를 잡으면 쌓여요 (판이 끝나도 남아요)<br>1단 ${S.stage[0]}개 · 2단 ${S.stage[1]}개 · 최종 ${S.stage[2]}개 · 단일형 ${S.single}개 · 전설 ${S.legend}개<br>+ ${S.perFloors}층마다 1개 더 · 이로치는 ×${S.shiny} · 처음 잡는 모습은 +${S.first} · 뽑기 중복 +1</div>`;
+  return `<div class="stHow"><b>얻는 법</b> 그 캐릭터를 잡거나 뽑으면 쌓여요 (판이 끝나도 남아요)<br>한 번에 ${S.base}개 · 반짝이 이로치 ${S.sparkle}개 · 색까지 다른 이로치 ${S.color}개</div>`;
 }
 function openStoneSheet(line, back, backLabel) {
   const L = LINES[line], n = meta.stones[line] || 0, open = meta.shinyOpen.includes(line), f0 = L.forms[0].id, aw = awakeOn(line), T = PASSIVES[line];
@@ -446,9 +449,10 @@ function commit(r, name, res) {
 E.onCommit = commit;
 // 잡았을 때 강화석·도감 (commit 에서 한 번만). 화면은 ev 에 적어 둔 값으로 보여 줘요
 function grantCatch(ev) {
-  const first = !meta.caught.includes(ev.formId), n = E.stoneYield(ev.formId, ev.shiny, run.wave, first);
+  const first = !meta.caught.includes(ev.formId), n = E.stoneYield(ev.formId, ev.shiny);
   addUniq(meta.caught, ev.formId); noteSeen(ev.formId);
   ev.first = first; ev.stoneN = 0;
+  if (ev.line >= 0 && LINES[ev.line] && !meta.unlocked.includes(ev.line)) { meta.unlocked.push(ev.line); ev.unlock = true; }   // 잡으면 스타터로 해금
   if (n > 0 && ev.line >= 0) {
     const was = meta.stones[ev.line] || 0;
     meta.stones[ev.line] = was + n; ev.stoneN = n; ev.stoneTotal = was + n;
@@ -1025,7 +1029,8 @@ async function playEvents(evs) {
         const n = ev.stoneN || 0;
         if (n > 0 && ev.line >= 0) {
           SFX.play('stone'); floatText(1, '+' + n, '#7ce0ff');
-          await say(`${stoneName(ev.line)} +${n}${ev.shiny ? ' (이로치라 ×' + E.BAL.stones.shiny + '!)' : ''}${ev.first ? ' (처음 잡은 보너스!)' : ''} · 모두 ${ev.stoneTotal}개`); await wait(350);
+          await say(`${stoneName(ev.line)} +${n}${ev.shiny >= 2 ? ' (색까지 다른 이로치!)' : ev.shiny ? ' (반짝이 이로치!)' : ''} · 모두 ${ev.stoneTotal}개`); await wait(350);
+          if (ev.unlock) { SFX.play('sparkle'); await say(`${LINES[ev.line].forms[0].name} 해금! 이제 스타터로 고를 수 있어요`); await wait(350); }
           if (ev.readyAwake) { SFX.play('sparkle'); await say(`★★ ${LINES[ev.line].forms[0].name} 두 번째 패시브 해방 가능! (타이틀 → 도감)`); await wait(400); }
           if (ev.readyShiny) { SFX.play('sparkle'); await say(`★ ${LINES[ev.line].forms[0].name} 이로치 해방 가능! (타이틀 → 도감)`); await wait(400); }
         }
@@ -1888,8 +1893,7 @@ function renderGacha() {
   $('gOdds').innerHTML = `${GACHA_GRADES.map(G => `<b style="color:${G.color}">${G.name} ${G.odds}%</b>`).join(' · ')} <u>▸</u>`;
   const T = meta.tickets;
   $('tix').innerHTML = `<div><img class="pix" alt="" src="${iconURL('ticket1')}"><b>${T.t1}</b>1회권</div><div><img class="pix" alt="" src="${iconURL('ticket5')}"><b>${T.t5}</b>5회권</div><div><img class="pix" alt="" src="${iconURL('ticket10')}"><b>${T.t10}</b>10회권</div>
-    <div><b>조각 ${meta.shards}/10</b><button class="pb nt" id="gEx" style="min-height:30px;font-size:11px;padding:2px 6px" ${meta.shards >= 10 ? '' : 'disabled'}>1회권으로 교환</button></div>`;
-  $('gEx').onclick = () => { if (meta.shards < 10 || gAnim) return; meta.shards -= 10; meta.tickets.t1++; ledgerOk(); saveMeta(); SFX.play('coin'); renderGacha(); };
+`;
   $('g1').disabled = !T.t1 || !!gAnim; $('g5').disabled = !T.t5 || !!gAnim; $('g10').disabled = !T.t10 || !!gAnim;
 }
 // 확률표: 등급마다 확률·캐릭터 수·한 캐릭터가 나올 확률. 빈 등급은 바로 아래 등급으로 내려가요
@@ -1905,7 +1909,7 @@ function openGachaOdds() {
     <table class="gOddT"><tr><th>등급</th><th>확률</th><th>캐릭터</th><th>한 캐릭터</th></tr>
     ${GACHA_GRADES.map((G, g) => `<tr><td><span class="gtg" style="background:${G.color}">${G.name}</span></td><td><b>${G.odds}%</b></td><td>${pools[g].length}종 <small>코스트 ${G.cost}</small></td><td>${pools[g].length ? (eff[g] / pools[g].length).toFixed(2) + '%' : '-'}</td></tr>`).join('')}</table>
     ${pools.some((p, g) => !p.length && GACHA_ODDS[g]) ? `<p class="dim">${GRADE_NAMES.filter((_, g) => !pools[g].length).join('·')} 캐릭터가 아직 없어서, 그 등급이 뽑히면 한 단계 아래 등급 캐릭터가 나와요.</p>` : ''}
-    <p class="dim">처음 나온 캐릭터는 스타터로 해금돼요. 이미 가진 캐릭터가 또 나오면 <b>그 캐릭터의 강화석 +1</b>, 조각도 ${GACHA_GRADES.map(G => `${G.name} ${G.shard}`).join(' · ')}개 (조각 10개 = 1회권).</p>
+    <p class="dim">처음 나온 캐릭터는 스타터로 해금돼요. 나올 때마다 <b>그 캐릭터의 강화석 ${E.BAL.stones.base}개</b> (반짝이 이로치 ${E.BAL.stones.sparkle}개 · 색까지 다른 이로치 ${E.BAL.stones.color}개).</p>
     <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
   $('pClose').onclick = closeSheet;
 }
@@ -1922,18 +1926,18 @@ function pull(n) {
     let g = rollGrade(rng), pool = LINE_LIST.filter(L => lineGrade(L) === g);
     while (!pool.length && g > 0) { g--; pool = LINE_LIST.filter(L => lineGrade(L) === g); }
     const L = pool[Math.floor(rng() * pool.length)];
-    const isNew = !meta.unlocked.includes(L.id), sh = isNew ? 0 : GACHA_GRADES[g].shard;
+    const isNew = !meta.unlocked.includes(L.id);
     const shy = E.shinyOf(rng(), E.BAL.gachaShiny);   // 이로치: 1 반짝이 · 2 색까지 (그 캐릭터의 이로치 모습이 풀려요)
     let ready = false, shyNew = 0;
     if (isNew) meta.unlocked.push(L.id);
-    else {   // 중복: 그 캐릭터 강화석 +1 (+ 조각)
-      const was = meta.stones[L.id] || 0; meta.stones[L.id] = was + 1; meta.shards += sh;
-      ready = was < SHINY_COST && was + 1 >= SHINY_COST && !meta.shinyOpen.includes(L.id);
-    }
+    // 나올 때마다 그 캐릭터 강화석: 1개 · 반짝이 5개 · 색까지 다른 이로치 10개 (처음 나와도)
+    const st = E.stoneYield(L.forms[0].id, shy), was = meta.stones[L.id] || 0;
+    meta.stones[L.id] = was + st;
+    ready = was < SHINY_COST && was + st >= SHINY_COST && !meta.shinyOpen.includes(L.id);
     if (shy === 2 && !meta.shinyOpen.includes(L.id)) { meta.shinyOpen.push(L.id); shyNew = 2; }
     else if (shy >= 1 && !meta.shinyOpen.includes(L.id) && !meta.sparkOpen.includes(L.id)) { meta.sparkOpen.push(L.id); shyNew = 1; }
     if (shyNew) { addUniq(meta.shinyOn, L.id); meta.shinyLv[L.id] = shyNew; }
-    res.push({ L, g, isNew, sh, ready, shy, shyNew });
+    res.push({ L, g, isNew, st, ready, shy, shyNew });
   }
   ledgerOk(); saveMeta();   // 뽑기권·결과를 연출 전에 한 번에 저장 (연출 중에 앱을 꺼도 결과는 그대로)
   const best = Math.max(...res.map(r => r.g)), vr = mulberry32(Date.now() & 0xffff), cols = GRADE_SPARK[best];   // 연출용 (결과와 상관없음)
@@ -1961,9 +1965,9 @@ function showPull(res) {
   g.className = `gRes on gr${best} ${one ? 'one' : ''}`;
   g.innerHTML = `<div class="gGrid n${res.length}">${res.map((r, i) => `<div class="gCard g${r.g}" data-i="${i}" style="--gc:${GRADE_CAP[r.g]}">
       <div class="gIn"><div class="gBack"><i></i></div>
-        <div class="gFront">${r.isNew ? '<span class="nw">NEW</span>' : ''}<img class="pix" alt="" src="${spriteURL(r.L.forms[0].id)}"><span class="gt" style="background:${GACHA_GRADES[r.g].color}">${GRADE_NAMES[r.g]}</span><b>${esc(r.L.forms[0].name)}</b>${r.isNew ? '<small class="nwT">새 스타터!</small>' : `<small class="dup"><img class="pix" alt="" src="${stoneIcon(r.L.id)}"><span class="lb">강화석 </span>+1</small>`}${r.ready ? '<small class="rdy">★ 이로치 해방 가능</small>' : ''}</div></div>
+        <div class="gFront">${r.isNew ? '<span class="nw">NEW</span>' : ''}<img class="pix" alt="" src="${spriteURL(r.L.forms[0].id)}"><span class="gt" style="background:${GACHA_GRADES[r.g].color}">${GRADE_NAMES[r.g]}</span><b>${esc(r.L.forms[0].name)}</b>${r.isNew ? '<small class="nwT">새 스타터!</small>' : ''}<small class="dup"><img class="pix" alt="" src="${stoneIcon(r.L.id)}"><span class="lb">강화석 </span>+${r.st}</small>${r.ready ? '<small class="rdy">★ 이로치 해방 가능</small>' : ''}</div></div>
       <div class="gBurst"></div></div>`).join('')}</div>
-    <div class="gSum">${[res.filter(r => r.isNew).length ? `새 스타터 ${res.filter(r => r.isNew).length}` : '', res.some(r => !r.isNew) ? `강화석 +${res.filter(r => !r.isNew).length} · 조각 +${res.reduce((a, r) => a + r.sh, 0)}` : ''].filter(Boolean).join(' · ')}</div>
+    <div class="gSum">${[res.filter(r => r.isNew).length ? `새 스타터 ${res.filter(r => r.isNew).length}` : '', `강화석 +${res.reduce((a, r) => a + r.st, 0)}`].filter(Boolean).join(' · ')}</div>
     <div class="gFoot"><button class="pb nt" id="gOpenAll">모두 열기</button><button class="pb go nt" id="gOk">확인</button></div>`;
   const cards = [...g.querySelectorAll('.gCard')], gap = one ? 0 : res.length > 5 ? 170 : 240, timers = [];
   const open = (el, quiet) => {
@@ -2128,7 +2132,7 @@ $('bHow').onclick = () => {
     <p>③-3 화상·독·마비·잠듦·부패·동상 같은 상태이상과 출혈·과열·냉기·균열 같은 쌓이는 효과, 장판(비·꽃밭 등)이 있어요. '정보' 버튼이나 캐릭터 카드를 누르면 기술 설명과 지금 걸린 효과를 볼 수 있어요. 상태이상은 만능 연고·구급 상자로 고쳐요.</p>
     <p>③-4 층을 시작할 때마다 16면 주사위를 굴려요. 판마다 좋은 면 8 · 나쁜 면 4 · 필드 4개가 정해지고, 나온 효과는 그 층 동안 이어져요. 화면의 주사위 칩을 누르면 16면을 모두 볼 수 있어요.</p>
     <p>④ 매 웨이브 뒤 보상 3개 중 1개를 골라요. 리롤할수록 비싸져요. 지닌 도구는 겹쳐서 강해져요. 보상 화면의 상점에서는 돈으로 반창고·부활 같은 회복 도구를 살 수 있어요.</p>
-    <p>⑤ 야생 몬스터는 볼로 잡으면 이번 판 동안 동료가 돼요(파티는 최대 6마리). 일반볼 1배, 에픽볼 2배, 레전더리볼은 99% 확률이에요. 스타터는 뽑기로만 늘어나요.</p>
+    <p>⑤ 야생 몬스터는 볼로 잡으면 이번 판 동안 동료가 돼요(파티는 최대 6마리). 일반볼 1배, 에픽볼 2배, 레전더리볼은 99% 확률이에요. 잡거나 뽑은 캐릭터는 스타터로 해금되고, 그 캐릭터 강화석도 쌓여요.</p>
     <p>⑤-2 보상은 일반 91.7% · 에픽 8% · 레전더리 0.3% 등급으로 나와요(네잎클로버로 레전더리 확률 상승). 뽑기 1회권은 일반, 5회권은 에픽, 10회권은 레전더리 보상이에요. 리롤은 할 때마다 비싸져요.</p>
     <p>⑥ 지역은 10곳. 10웨이브마다 열린 길 중 하나로 이동해요. 길마다 열릴 확률이 다르고, ★희귀 지역에서만 나오는 캐릭터가 있어요. 희귀 보상 '지도'가 있으면 갈 곳을 직접 골라요. 웨이브 숫자를 누르면 지도를 볼 수 있어요.</p>
     <p>⑥-2 21층부터 가끔(야생 층의 5%) 야생 무리가 나와요. 보통 2마리, 아주 드물게 6마리까지! 앞의 하나를 잡거나 쓰러뜨리면 다음이 나오고, 이기면 돈을 더 받아요(4마리 이상이면 보상 칸 +1).</p>
