@@ -26,8 +26,28 @@ const SAVE_KEY = 'dotrogue_v1';
 let meta = { unlocked: START_UNLOCKED.slice(), seen: [], caught: [], best: 0, bestEndless: 0, mode: 'classic', runs: 0, wins: 0, biomes: [0], tickets: { t1: 0, t5: 0, t10: 0 }, shards: 0, gift: false, stones: {}, shinyOpen: [], shinyOn: [] };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.unlocked) meta = Object.assign(meta, s); }
 catch (e) { try { localStorage.setItem('dotrogue-meta-broken', localStorage.getItem(SAVE_KEY)); } catch (e2) {} DotSafe.note('bug', '기록을 읽지 못해 새로 시작 (원본은 dotrogue-meta-broken 에 보관)'); }
-// sg: 서명을 쓰는 버전이 저장했다는 표시 (DotSafe 조작 감지)
-const saveMeta = () => { try { meta.sg = 1; DotSafe.put(SAVE_KEY, JSON.stringify(meta)); } catch (e) { saveFail(); } };
+// 씨앗 섞기 (같은 기록·같은 순번이면 같은 값)
+const seedMix = (...a) => { let h = 2166136261; for (const v of a) { const s = String(v); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= 0x9e37; h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); } return ((h ^ (h >>> 15)) >>> 0) || 1; };
+// ---------- 기록 장부 (강화석·뽑기권·조각·해금) ----------
+// 이 값들은 정해진 곳(잡기·보상·뽑기·해방·조각 교환)에서만 바뀌고, 바꾼 곳이 ledgerOk() 로 알려 줘요.
+// 저장할 때 알려 주지 않은 변화가 있으면(메모리를 직접 고침·버그) 마지막으로 맞던 값으로 되돌리고 오류 기록에 남겨요.
+// 기록에는 이 값들의 확인값(lg, 저장 서명과 다른 방식)도 같이 넣어서, 게임 밖에서 서명까지 다시 맞춰 고쳐도 켤 때 알아차려요
+const PROT_KEYS = ['stones', 'tickets', 'shards', 'unlocked', 'shinyOpen', 'sparkOpen', 'awakeOpen'];
+const protOf = m => JSON.stringify(PROT_KEYS.map(k => m[k]));
+const lgOf = m => seedMix('ledger', m.gs, protOf(m), 'dot-rogue');
+let lastGood = null;
+function ledgerOk() { lastGood = protOf(meta); }
+function ledgerCheck() {
+  if (lastGood == null || protOf(meta) === lastGood) return true;
+  const good = JSON.parse(lastGood); PROT_KEYS.forEach((k, i) => { meta[k] = good[i]; });
+  DotSafe.note('tamper', '강화석·뽑기권·해금이 정해진 곳이 아닌 데서 바뀌어서 되돌렸어요');
+  ledgerBad++;
+  return false;
+}
+let ledgerBad = 0;
+if (meta.lg != null && Number.isInteger(meta.gs) && meta.lg !== lgOf(meta)) { DotSafe.note('tamper', '기록 장부가 맞지 않아요 (게임 밖에서 강화석·뽑기권·해금을 고친 흔적)'); meta.tamper = (meta.tamper | 0) + 1; }
+// sg: 서명을 쓰는 버전이 저장했다는 표시 (DotSafe 조작 감지) · lg: 장부 확인값
+const saveMeta = () => { try { ledgerCheck(); meta.sg = 1; if (Number.isInteger(meta.gs)) meta.lg = lgOf(meta); DotSafe.put(SAVE_KEY, JSON.stringify(meta)); } catch (e) { saveFail(); } };
 if (!meta.tickets) meta.tickets = { t1: 0, t5: 0, t10: 0 };
 if (!meta.stones) meta.stones = {}; if (!meta.shinyOpen) meta.shinyOpen = []; if (!meta.shinyOn) meta.shinyOn = [];   // 강화석 · 이로치 해방
 // sparkOpen: 반짝이 이로치를 얻은 캐릭터(뽑기) · shinyLv: 켤 때 쓸 이로치(1 반짝이 · 2 색) · awakeOpen: 두 번째 패시브를 영구 해방한 캐릭터
@@ -35,8 +55,6 @@ if (!meta.sparkOpen) meta.sparkOpen = []; if (!meta.shinyLv || typeof meta.shiny
 // gs: 이 기록의 씨앗(뽑기·판 씨앗을 여기서 만들어서, 백업을 되돌리거나 판을 버리고 다시 해도 같은 결과) · gn: 뽑기 횟수 · rs: 판 순번(10층에 닿거나 끝나야 다음 씨앗)
 if (!Number.isInteger(meta.gs) || meta.gs <= 0) meta.gs = (Math.floor(Math.random() * 4294967295) >>> 0) || 1;
 if (!Number.isInteger(meta.gn) || meta.gn < 0) meta.gn = 0; if (!Number.isInteger(meta.rs) || meta.rs < 0) meta.rs = 0;
-// 씨앗 섞기 (같은 기록·같은 순번이면 같은 값)
-const seedMix = (...a) => { let h = 2166136261; for (const v of a) { const s = String(v); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= 0x9e37; h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); } return ((h ^ (h >>> 15)) >>> 0) || 1; };
 if (!meta.events) meta.events = [];   // 처음 만난 특별 층 (돼지마차·상자)
 if (!meta.gift) { meta.tickets.t1 += 3; meta.gift = true; saveMeta(); }
 const pullsLeft = () => meta.tickets.t1 + meta.tickets.t5 * 5 + meta.tickets.t10 * 10;
@@ -106,6 +124,7 @@ if (meta.rosterV !== 2) { meta.unlocked = START_UNLOCKED.slice(); meta.seen = []
 // 직접 그린 캐릭터는 처음 한 번 선물로 해금
 meta.artGot = meta.artGot || [];
 for (const id of ART_LINES) if (!meta.artGot.includes(id)) { meta.artGot.push(id); if (!meta.unlocked.includes(id)) meta.unlocked.push(id); saveMeta(); }
+ledgerOk();   // 켤 때 정리가 끝난 값이 장부의 출발점
 // 타이틀 아래 한 줄 팁 (드문 일들 귀띔)
 const TIPS = ['아주 드물게 돼지마차 상점이 길가에 멈춰 서요 (0.1%)', '보물상자 층에서는 돈이 쏟아져요. 황금 상자는 대박!', '21층부터는 야생 무리가 몰려올 때가 있어요. 7마리를 본 사람은 거의 없대요',
   '잡을 때마다 그 캐릭터의 강화석이 쌓여요. 999개면 이로치 해방!', '색이 다른 개체를 잡으면 강화석이 5배!', '기술 노트로 동료에게 새 기술을 가르칠 수 있어요',
@@ -253,12 +272,12 @@ function openStoneSheet(line, back, backLabel) {
   $('pClose').onclick = () => { if (back) back(); else closeSheet(); };
   if ($('bUnShy')) $('bUnShy').onclick = () => {
     if ((meta.stones[line] || 0) < SHINY_COST || meta.shinyOpen.includes(line)) return toast('강화석이 모자라요', true);
-    meta.stones[line] -= SHINY_COST; addUniq(meta.shinyOpen, line); addUniq(meta.shinyOn, line); meta.shinyLv[line] = 2; saveMeta();
+    meta.stones[line] -= SHINY_COST; addUniq(meta.shinyOpen, line); addUniq(meta.shinyOn, line); meta.shinyLv[line] = 2; ledgerOk(); saveMeta();
     shinyReveal(line, back);
   };
   if ($('bUnAw')) $('bUnAw').onclick = () => {
     if ((meta.stones[line] || 0) < AWAKE_COST || meta.awakeOpen.includes(line)) return toast('강화석이 모자라요', true);
-    meta.stones[line] -= AWAKE_COST; addUniq(meta.awakeOpen, line); saveMeta();
+    meta.stones[line] -= AWAKE_COST; addUniq(meta.awakeOpen, line); ledgerOk(); saveMeta();
     SFX.play('unlock'); buzz(60); toast(`★★ ${L.forms[0].name}의 두 번째 패시브를 해방했어요!`);
     openStoneSheet(line, back, backLabel); renderStart();
   };
@@ -403,7 +422,7 @@ function commit(r, name, res) {
     else if (ev.t === 'ticket' && !ev.granted) { if (meta.tickets['t' + ev.n] != null) meta.tickets['t' + ev.n]++; ev.granted = true; g = true; }
   }
   try { DotSafe.put(TAIL_KEY, JSON.stringify({ h: snapHash, w: run.wave, rec: run.rec.slice(tailBase) })); } catch (e) { saveFail(); }
-  if (g) saveMeta();
+  if (g) { ledgerOk(); saveMeta(); }
 }
 E.onCommit = commit;
 // 잡았을 때 강화석·도감 (commit 에서 한 번만). 화면은 ev 에 적어 둔 값으로 보여 줘요
@@ -1283,13 +1302,14 @@ async function beginRun() {
     let seed = seedMix('run', meta.gs, meta.rs, mode), practice = false;
     if (mode === 'ranked') {
       const s = await rankedSeed();
+      if (s && s.err) { toast(s.err, true); return; }   // 서버가 막음 (잠금·너무 자주 새로 시작)
       if (s) seed = s;
       else if (!(await askYesNo('서버에 연결할 수 없어요', '연습 경쟁전으로 할까요? 50층을 깨면 연습 대전만 할 수 있어요 (점수 없음).', '연습으로 시작', '취소'))) return;
       else practice = true;
     }
     clearRunSave();
     const gifts = mode === 'ranked' ? 0 : tierGifts();
-    run = E.newRun(picks.slice(), seed, mode, { shiny: picks.filter(id => shinyOn(id) === 2), spark: picks.filter(id => shinyOn(id) === 1), awake: picks.filter(awakeOn), askLearn: true, strict: true, gifts });
+    run = E.newRun(picks.slice(), seed, mode, { shiny: picks.filter(id => shinyOn(id) === 2), spark: picks.filter(id => shinyOn(id) === 1), awake: picks.filter(awakeOn), askLearn: true, strict: true, gifts, giftTier: gifts ? myTier() : 0 });
     run.recStart.ver = GAME_VER;   // 행동 기록: 어느 버전 규칙으로 한 판인지
     if (practice) run.recStart.practice = true;
     meta.runs++; saveMeta();
@@ -1301,8 +1321,9 @@ async function beginRun() {
 async function rankedSeed() {
   if (!rankUrl()) return null;
   openSheet('<div class="qBox"><h3>경쟁전 준비 중…</h3><p class="dim">서버에서 이번 판 씨앗을 받고 있어요</p></div>', true);
-  try { await NET.ready(5000); const m = await NET.ask({ t: 'seed' }, 'seed', 6000); closeSheet(); return m.seed >>> 0; }
-  catch (e) { closeSheet(); return null; }
+  try { await NET.ready(5000); } catch (e) { closeSheet(); return null; }
+  try { const m = await NET.ask({ t: 'seed' }, 'seed', 6000); closeSheet(); return m.seed >>> 0; }
+  catch (e) { closeSheet(); return NET.st === 'on' ? { err: e.message } : null; }
 }
 function askYesNo(title, body, yes, no) {
   return new Promise(res => {
@@ -1311,10 +1332,34 @@ function askYesNo(title, body, yes, no) {
     $('ynYes').onclick = () => { closeSheet(); SFX.play('select'); res(true); };
   });
 }
+// ---------- 기록 대조 ----------
+// 층이 끝날 때마다: 층 저장 + 이번 층 행동을 엔진으로 다시 돌린 판이 지금 판과 같아야 해요.
+// 다르면(메모리를 직접 고쳤거나 화면이 판을 몰래 바꾼 버그) 기록 쪽이 맞아요. 기록대로 맞추고 오류 기록에 남겨요
+const verifyStat = { n: 0, bad: 0, last: '' };
+function verifyFloor() {
+  if (!run || run.pvp || snapHash == null || !Array.isArray(run.rec) || run.rec.length <= tailBase) return true;
+  let str = null; try { str = localStorage.getItem(RUN_KEY); } catch (e) {}
+  if (!str || DotSafe.hash(str) !== snapHash) return true;
+  let r2;
+  try { r2 = E.unpackRun(str); r2.strict = run.strict; E.replayOn(r2, run.rec.slice(tailBase)); }
+  catch (e) { DotSafe.note('bug', '기록 대조: 다시 돌리다 오류 (' + e.message + ')'); return true; }
+  verifyStat.n++;
+  const d = E.runDiff(run, r2);
+  if (!d) return true;
+  verifyStat.bad++; verifyStat.last = d;
+  // 테스트(?test)는 판 값을 일부러 고쳐서 빨리 진행하는 게 많아서, 세기만 하고 되돌리지는 않아요 (__dot.verifyFix 를 켜면 실제처럼 되돌림)
+  if (DotSafe.testMode && !(window.__dot && window.__dot.verifyFix)) return true;
+  DotSafe.note('tamper', `기록 대조: 판 값(${d})이 행동 기록과 달라서 기록대로 맞췄어요`);
+  r2.askLearn = run.askLearn; r2.diceShown = run.diceShown;
+  run = r2;
+  toast('판 값이 행동 기록과 달라서 기록대로 맞췄어요', true);
+  return false;
+}
 // 판 순번 넘기기 (10층에 닿았거나 판이 끝났을 때 한 번)
 function bumpRunSeq() { if (run && !run.pvp && meta.rsAt !== run.recStart.seed) { meta.rs++; meta.rsAt = run.recStart.seed; saveMeta(); } }
 async function nextWave() {
   closeSheet();
+  verifyFloor();   // 지난 층: 행동 기록과 같은지 (값 검사보다 먼저)
   guardRun();
   saveRunNow();
   if (E.isTransition(run.wave + 1)) await chooseNextBiome();
@@ -1600,6 +1645,7 @@ function pickTarget(id, isReward, price) {
 
 // ---------- 끝 ----------
 function gameOver(won) {
+  verifyFloor();
   bumpRunSeq();
   if (run.mode === 'ranked' && won) {   // 경쟁전 50층 돌파: 판 기록을 남겨 두고(서버가 다시 돌려 검사) 그 파티로 대전
     const team = E.pvpTeam(run);
@@ -1820,7 +1866,7 @@ function renderGacha() {
   const T = meta.tickets;
   $('tix').innerHTML = `<div><img class="pix" alt="" src="${iconURL('ticket1')}"><b>${T.t1}</b>1회권</div><div><img class="pix" alt="" src="${iconURL('ticket5')}"><b>${T.t5}</b>5회권</div><div><img class="pix" alt="" src="${iconURL('ticket10')}"><b>${T.t10}</b>10회권</div>
     <div><b>조각 ${meta.shards}/10</b><button class="pb nt" id="gEx" style="min-height:30px;font-size:11px;padding:2px 6px" ${meta.shards >= 10 ? '' : 'disabled'}>1회권으로 교환</button></div>`;
-  $('gEx').onclick = () => { if (meta.shards < 10 || gAnim) return; meta.shards -= 10; meta.tickets.t1++; saveMeta(); SFX.play('coin'); renderGacha(); };
+  $('gEx').onclick = () => { if (meta.shards < 10 || gAnim) return; meta.shards -= 10; meta.tickets.t1++; ledgerOk(); saveMeta(); SFX.play('coin'); renderGacha(); };
   $('g1').disabled = !T.t1 || !!gAnim; $('g5').disabled = !T.t5 || !!gAnim; $('g10').disabled = !T.t10 || !!gAnim;
 }
 // 확률표: 등급마다 확률·캐릭터 수·한 캐릭터가 나올 확률. 빈 등급은 바로 아래 등급으로 내려가요
@@ -1866,7 +1912,7 @@ function pull(n) {
     if (shyNew) { addUniq(meta.shinyOn, L.id); meta.shinyLv[L.id] = shyNew; }
     res.push({ L, g, isNew, sh, ready, shy, shyNew });
   }
-  saveMeta();   // 뽑기권·결과를 연출 전에 한 번에 저장 (연출 중에 앱을 꺼도 결과는 그대로)
+  ledgerOk(); saveMeta();   // 뽑기권·결과를 연출 전에 한 번에 저장 (연출 중에 앱을 꺼도 결과는 그대로)
   const best = Math.max(...res.map(r => r.g)), vr = mulberry32(Date.now() & 0xffff), cols = GRADE_SPARK[best];   // 연출용 (결과와 상관없음)
   const parts = Array.from({ length: [24, 30, 40, 52, 72][best] }, (_, i) => ({ i, a: vr() * Math.PI * 2, v: 0.6 + vr() * 1.2, life: 0.5 + vr() * 0.5, s: vr() < 0.35 ? 2 : 1, c: cols[i % cols.length] }));
   gAnim = { t0: performance.now(), best, res, parts, n, sel: Math.floor(vr() * gSlots.length), timers: [] };
@@ -2073,4 +2119,4 @@ $('bHow').onclick = () => {
 };
 renderTitle();
 fitAll();
-if (DotSafe.testMode) window.__dot = { get run() { return run; }, get meta() { return meta; }, saveMeta, spriteURL, LINE_LIST, motion: { rigFor, rigMotion, rigIdle, playMotion, drawScene, IDLE_LEN, MOT, get stage() { return stageDim; }, now }, motionSeen: {}, gacha: { get anim() { return gAnim; }, finish: () => finishPull(), GT }, E, SFX, scene, openInfo, FORMS, LINES, fx: { fxCast, fxHit, fxStatus, fxBuff, fxHeal, fxFaint, dmgNum, anim, hitStop, shake, fxAdd, now, fxCastStatus, fxDebuff, fxVol, fxGuard, fxField, fxTime } };
+if (DotSafe.testMode) window.__dot = { get run() { return run; }, get meta() { return meta; }, saveMeta, metaEdit: f => { f(meta); ledgerOk(); saveMeta(); }, get ledgerBad() { return ledgerBad; }, get verify() { return verifyStat; }, spriteURL, LINE_LIST, motion: { rigFor, rigMotion, rigIdle, playMotion, drawScene, IDLE_LEN, MOT, get stage() { return stageDim; }, now }, motionSeen: {}, gacha: { get anim() { return gAnim; }, finish: () => finishPull(), GT }, E, SFX, scene, openInfo, FORMS, LINES, fx: { fxCast, fxHit, fxStatus, fxBuff, fxHeal, fxFaint, dmgNum, anim, hitStop, shake, fxAdd, now, fxCastStatus, fxDebuff, fxVol, fxGuard, fxField, fxTime } };

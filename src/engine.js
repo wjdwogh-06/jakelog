@@ -21,7 +21,8 @@ const BAL = {
   // 경쟁전: 50층까지 (10층마다 보스, 50층은 대형 보스). 다 깨면 그 파티로 다른 플레이어와 1대1
   ranked: { maxWave: 50 },
   // 티어 선물 상자: 일반·엔드리스를 시작할 때 티어만큼(최대 max개) 보상을 무작위로 받아요
-  gifts: { max: 5 },
+  // boost: 티어별(브론즈~마스터) 에픽·레전더리가 나올 확률 ×(1+boost) · sure: 티어별로 꼭 나오는 등급(상자 하나에 하나씩, 1 에픽 · 2 레전더리)
+  gifts: { max: 5, boost: [0, 0.3, 0.6, 1, 1.4, 2], sure: [[], [], [1], [1, 1], [2, 1], [2, 1, 1]] },
   price: { potion: w => 25 + 2 * w, gpotion: w => 45 + 3 * w, revive: w => 60 + 4 * w, salve: w => 20 + w, firstaid: w => 40 + 2 * w, cube1: w => 10 + w },
   catchBase: [0.6, 0.42, 0.28], catchSingle: 0.32, catchLegend: 0.08,
   bossCatchAt: 0.5,   // 보스는 체력이 이 비율 이하일 때부터 볼을 던질 수 있어요 (최종보스·패거리는 못 잡아요)
@@ -2644,13 +2645,19 @@ function giftOK(run, id, tier) {
   const it = D.ITEMS[id];
   return it && it.tier === tier && it.note == null && !it.move && !id.startsWith('ticket') && !id.startsWith('tm_') && !GIFT_SKIP.has(id) && itemAvailable(run, id, []);
 }
+// 선물 상자 등급: 층 보상 확률(행운력 포함)에 티어 배율을 곱해서
+function giftTier(run, boost) {
+  const o = tierOdds(run), l = o[2] * (1 + boost), e = o[1] * (1 + boost), r = run.rng() * 100;
+  return r < l ? 2 : r < l + e ? 1 : 0;
+}
 function startGifts(run) {
-  const n = Math.min(BAL.gifts.max, Math.max(0, ((run.recStart && run.recStart.opts && run.recStart.opts.gifts) | 0)));
+  const op = (run.recStart && run.recStart.opts) || {};
+  const n = Math.min(BAL.gifts.max, Math.max(0, op.gifts | 0)), gt = Math.max(0, Math.min(BAL.gifts.boost.length - 1, op.giftTier | 0));
   if (run.giftsDone || run.wave > 0 || run.mode === 'ranked' || !n) return [];
   run.giftsDone = true;
   const out = [];
   for (let i = 0; i < n; i++) {
-    const tier = rollTier(run);
+    const tier = Math.max(giftTier(run, BAL.gifts.boost[gt]), (BAL.gifts.sure[gt] || [])[i] || 0);
     let pool = Object.keys(D.ITEMS).filter(id => giftOK(run, id, tier));
     if (!pool.length) pool = Object.keys(D.ITEMS).filter(id => giftOK(run, id, 0));
     if (!pool.length) break;

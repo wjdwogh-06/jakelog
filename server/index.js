@@ -8,7 +8,15 @@
 //  6) 점수·티어: 랭크 대전만 점수가 바뀌어요. 친구 대전은 점수와 상관없어요
 // 실행: cd server && npm install && npm start   (PORT 환경 변수, 기본 8787)
 // 설정(환경 변수): PORT · DATA_DIR(저장 폴더, 기본 ./data) · TURN_SEC(한 턴 시간, 기본 40) · GHOST_WAIT(기록 상대를 고를 수 있기까지 초, 기본 40)
+//                  ADMIN_KEY(관리 주소 /admin 열쇠, 없으면 관리 주소 끔) · PAIR_WAIT(같은 상대를 다시 붙이기 전 기다리는 초, 기본 60)
 //                  RANKED_WAVES(테스트용: 경쟁전 층 수를 줄임. 게임 쪽도 같은 값이어야 해요)
+// 핵·어뷰징 막기
+//  - 가짜 판 기록: 다시 돌려 보면 걸러져요. 24시간에 3번 걸리면 24시간 동안 경쟁전 잠금
+//  - 씨앗 낚시(판을 계속 새로 받아 좋은 판만 하기): 씨앗은 1시간에 SEED_PER_HOUR번까지
+//  - 계정 여러 개 만들기: 한 주소(IP)에서 새 계정은 1시간에 NEW_PER_HOUR개까지
+//  - 짜고 지기(같은 두 사람이 계속 붙기): 같은 상대와는 PAIR_WAIT초 안에 다시 안 붙이고, 24시간 안에 3번째 판부터는 점수 0
+//  - 잠수(시간만 보내기): 연달아 3번 시간 초과면 그 판은 짐. 끊고 60초 안에 안 돌아와도 짐
+//  - 모든 거절·잠금·의심은 DATA_DIR/audit.log 에 한 줄씩 남아요
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { WebSocketServer } = require('ws');
@@ -20,12 +28,15 @@ const TURN_SEC = +process.env.TURN_SEC || 40;
 const GHOST_WAIT = process.env.GHOST_WAIT != null ? +process.env.GHOST_WAIT : 40;
 if (process.env.RANKED_WAVES) E.BAL.ranked.maxWave = +process.env.RANKED_WAVES;
 const MAX_MSG = 3 * 1024 * 1024, MAX_REC = 40000, ROOM_SEC = 600, RECONNECT_SEC = 60;
+const ADMIN_KEY = process.env.ADMIN_KEY || '', PAIR_WAIT = process.env.PAIR_WAIT != null ? +process.env.PAIR_WAIT : 60;
+const SEED_PER_HOUR = +process.env.SEED_PER_HOUR || 15, NEW_PER_HOUR = +process.env.NEW_PER_HOUR || 5, BAD_LIMIT = 3, LOCK_HOURS = 24, AFK_LIMIT = 3, PAIR_DAY_FREE = 2;
+const HOUR = 3600e3, DAY = 24 * HOUR;
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
 // ---------- 저장 (JSON 파일 하나. 사람이 많아지면 DB로 옮겨요) ----------
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const DB_FILE = path.join(DATA_DIR, 'db.json');
-let db = { players: {}, ghosts: [] };
+let db = { players: {}, ghosts: [], pairs: {} };
 try { db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))); } catch (e) { if (e.code !== 'ENOENT') log('db 읽기 실패', e.message); }
 let dirty = false;
 function saveDb() {
@@ -34,6 +45,14 @@ function saveDb() {
   try { fs.writeFileSync(tmp, JSON.stringify(db)); fs.renameSync(tmp, DB_FILE); } catch (e) { log('db 저장 실패', e.message); dirty = true; }
 }
 setInterval(saveDb, 5000).unref();
+// 감사 기록: 거절·잠금·의심을 한 줄씩 (사람이 읽고 판단하게)
+const AUDIT = path.join(DATA_DIR, 'audit.log');
+function audit(kind, pid, info) {
+  const line = JSON.stringify({ t: new Date().toISOString(), kind, pid: pid ? pid.slice(0, 10) : null, ...info });
+  fs.appendFile(AUDIT, line + '\n', () => {});
+}
+const recent = (arr, ms) => (arr || []).filter(t => Date.now() - t < ms);
+function locked(p) { return p.lockUntil && Date.now() < p.lockUntil ? Math.ceil((p.lockUntil - Date.now()) / HOUR) : 0; }
 process.on('SIGINT', () => { dirty = true; saveDb(); process.exit(0); });
 process.on('SIGTERM', () => { dirty = true; saveDb(); process.exit(0); });
 
@@ -62,11 +81,27 @@ const err = (ws, code, msg) => ws.readyState === 1 && ws.send(JSON.stringify({ t
 
 const server = http.createServer((req, res) => {
   if (req.url === '/health') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok'); }
+  // 관리: /admin?key=…           → 의심 플레이어 목록 (가짜 기록·잠금·짜고 지기·잠수)
+  //       /admin?key=…&lock=번호&hours=N  → 잠금 (0이면 풀기)
+  const u = new URL(req.url, 'http://x');
+  if (u.pathname === '/admin') {
+    if (!ADMIN_KEY || u.searchParams.get('key') !== ADMIN_KEY) { res.writeHead(403); return res.end(); }
+    const lk = u.searchParams.get('lock');
+    if (lk) {
+      const p = Object.entries(db.players).find(([id]) => id.startsWith(lk));
+      if (!p) { res.writeHead(404); return res.end('없음'); }
+      const h = +u.searchParams.get('hours') || 0; p[1].lockUntil = h ? Date.now() + h * HOUR : 0; dirty = true; audit('admin-lock', p[0], { hours: h });
+    }
+    const sus = Object.entries(db.players).filter(([, p]) => (p.bad || []).length || p.lockUntil || p.afk || p.pairZero).map(([id, p]) => ({ id: id.slice(0, 10), name: p.name, pts: p.pts, w: p.w, l: p.l, bad: (p.bad || []).length, lock: locked(p), afk: p.afk || 0, pairZero: p.pairZero || 0 }));
+    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }); return res.end(JSON.stringify({ players: Object.keys(db.players).length, matches: matches.size, queue: queue.size, suspects: sus }, null, 1));
+  }
   res.writeHead(404); res.end();
 });
 const wss = new WebSocketServer({ server, maxPayload: MAX_MSG });
-wss.on('connection', ws => {
+const newAcc = new Map();   // 주소 → 새 계정 만든 시각들
+wss.on('connection', (ws, req) => {
   ws.pid = null; ws.bucket = { n: 0, t: Date.now() };
+  ws.ip = String((req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '');
   ws.on('message', data => {
     const b = ws.bucket, t = Date.now(); if (t - b.t > 1000) { b.t = t; b.n = 0; }
     if (++b.n > 30) return err(ws, 'slow', '너무 빨라요');   // 1초에 30개까지
@@ -85,11 +120,17 @@ function handle(ws, m) {
   switch (m.t) {
     case 'name': { const n = cleanName(m.name); if (!n) return err(ws, 'name', '이름은 2~10자'); p.name = n; dirty = true; return send(pid, profile(p)); }
     case 'seed': {   // 경쟁전 50층 판 시작: 씨앗을 서버가 정해요
+      const lk = locked(p); if (lk) return err(ws, 'lock', `의심 기록이 많아 경쟁전을 ${lk}시간 쉬어요`);
+      p.seeds = recent(p.seeds, HOUR);
+      if (p.seeds.length >= SEED_PER_HOUR) { audit('seed-limit', pid, { n: p.seeds.length }); return err(ws, 'seed', '경쟁전을 너무 자주 새로 시작했어요. 잠시 뒤에 다시 해요'); }
+      p.seeds.push(Date.now());
+      if (p.pending) audit('seed-drop', pid, { after: Math.round((Date.now() - p.pending.at) / 1000) });   // 앞 판을 버리고 새로 시작
       p.pending = { seed: (crypto.randomBytes(4).readUInt32LE(0) >>> 0) || 1, at: Date.now() }; dirty = true;
       return send(pid, { t: 'seed', seed: p.pending.seed, waves: E.BAL.ranked.maxWave });
     }
     case 'submit': return submit(pid, p, m);
     case 'queue': {
+      const lk = locked(p); if (lk) return err(ws, 'lock', `의심 기록이 많아 경쟁전을 ${lk}시간 쉬어요`);
       if (!p.team) return err(ws, 'team', '경쟁전 50층을 먼저 깨야 해요');
       if (inMatch.has(pid)) return err(ws, 'busy', '이미 대전 중이에요');
       queue.set(pid, { since: Date.now(), pts: p.pts }); return send(pid, { t: 'wait', sec: 0, ghost: false });
@@ -124,7 +165,12 @@ function hello(ws, m) {
   if (m.ever !== E.ENGINE_VER) return err(ws, 'ver', '게임을 최신 버전으로 업데이트해 주세요');
   if (!okId(m.pid) || !okId(m.key)) return err(ws, 'auth', '이상한 플레이어 번호');
   let p = db.players[m.pid];
-  if (!p) { p = db.players[m.pid] = { key: sha(m.key), name: cleanName(m.name) || '도트' + crypto.randomInt(1000, 9999), pts: 0, w: 0, l: 0, d: 0, best: 0, made: Date.now() }; dirty = true; }
+  if (!p) {
+    const made = recent(newAcc.get(ws.ip), HOUR);
+    if (made.length >= NEW_PER_HOUR) { audit('acc-limit', m.pid, { ip: ws.ip }); return err(ws, 'acc', '이 연결에서 새 기록을 너무 많이 만들었어요. 잠시 뒤에 다시 해요'); }
+    made.push(Date.now()); newAcc.set(ws.ip, made);
+    p = db.players[m.pid] = { key: sha(m.key), name: cleanName(m.name) || '도트' + crypto.randomInt(1000, 9999), pts: 0, w: 0, l: 0, d: 0, best: 0, made: Date.now() }; dirty = true;
+  }
   else if (p.key !== sha(m.key)) return err(ws, 'auth', '이 기록의 주인이 아니에요');
   const old = socks.get(m.pid); if (old && old !== ws) { try { old.close(4000, '다른 곳에서 접속'); } catch (e) {} }
   ws.pid = m.pid; socks.set(m.pid, ws);
@@ -136,9 +182,19 @@ function hello(ws, m) {
 // ---------- 50층 판 기록 검사 ----------
 function submit(pid, p, m) {
   const st = m.start, rec = m.rec;
-  const no = why => { log('팀 거절', pid.slice(0, 6), why); return send(pid, { t: 'team', ok: false, why }); };
+  // 거절: 가짜·고친 기록으로 보이면 의심 횟수 +1 (24시간에 3번이면 잠금). 씨앗이 없거나 다른 건 의심만 기록
+  const no = (why, sus = true) => {
+    log('팀 거절', pid.slice(0, 6), why); audit('reject', pid, { why, sus });
+    if (sus) {
+      p.bad = recent(p.bad, DAY); p.bad.push(Date.now()); dirty = true;
+      if (p.bad.length >= BAD_LIMIT && !locked(p)) { p.lockUntil = Date.now() + LOCK_HOURS * HOUR; audit('lock', pid, { bad: p.bad.length }); }
+    }
+    return send(pid, { t: 'team', ok: false, why: why + (locked(p) ? ` (의심 기록이 많아 경쟁전을 ${locked(p)}시간 쉬어요)` : '') });
+  };
   if (!st || typeof st !== 'object' || !Array.isArray(rec) || rec.length > MAX_REC) return no('기록 모양이 이상해요');
-  if (!p.pending || st.seed !== p.pending.seed) return no('서버가 준 씨앗으로 한 판이 아니에요');
+  if (locked(p)) return no('경쟁전 잠금 중이에요', false);
+  if (!p.pending) return no('서버에서 시작한 경쟁전 판이 아니에요', false);
+  if (st.seed !== p.pending.seed) return no('서버가 준 씨앗으로 한 판이 아니에요');
   if (st.mode !== 'ranked' || !st.opts || !st.opts.strict) return no('경쟁전 판이 아니에요');
   if (!Array.isArray(st.lineIds) || !st.lineIds.length || st.lineIds.length > E.BAL.party || st.lineIds.some(id => !D.LINES[id])) return no('스타터가 이상해요');
   if (st.lineIds.reduce((a, id) => a + D.LINES[id].cost, 0) > E.BAL.budget) return no('코스트를 넘었어요');
@@ -175,8 +231,9 @@ setInterval(() => {
     if (used.has(a)) continue;
     for (const [b, qb] of list) {
       if (a === b || used.has(b)) continue;
-      const d = Math.abs(qa.pts - qb.pts);
-      if (d <= range(qa) && d <= range(qb)) { used.add(a); used.add(b); queue.delete(a); queue.delete(b); startMatch([a, b], { ranked: true }); break; }
+      const d = Math.abs(qa.pts - qb.pts), pk = [a, b].sort().join(':'), lastPair = (db.pairs[pk] || []).slice(-1)[0] || 0;
+      const fresh = Date.now() - lastPair < PAIR_WAIT * 1000 && (now - qa.since < PAIR_WAIT * 1000 || now - qb.since < PAIR_WAIT * 1000);   // 방금 붙은 둘은 바로 다시 안 붙여요
+      if (!fresh && d <= range(qa) && d <= range(qb)) { used.add(a); used.add(b); queue.delete(a); queue.delete(b); startMatch([a, b], { ranked: true }); break; }
     }
   }
   for (const [pid, q] of queue) {
@@ -195,6 +252,8 @@ function startMatch(pids, o) {
   const { run, ev } = E.pvpNew(team(pids[0], 0), team(pids[1], 1), seed);
   const M = { id: crypto.randomBytes(6).toString('hex'), p: pids, run, ranked: !!o.ranked, friendly: !!o.friendly, ghost: o.ghost || null, n: 0, acts: [null, null], timer: null, gone: [0, 0], start: ev, pts: pids.map(id => (id ? db.players[id].pts : o.ghost.pts)) };
   matches.set(M.id, M);
+  M.afk = [0, 0];
+  if (M.ranked && !M.ghost && pids[0] && pids[1]) { const pk = pids.slice().sort().join(':'); db.pairs[pk] = recent(db.pairs[pk], DAY); db.pairs[pk].push(Date.now()); M.pairN = db.pairs[pk].length; dirty = true; }
   for (const pid of pids) if (pid) { inMatch.set(pid, M.id); queue.delete(pid); if (o.ranked && db.players[pid].team) { db.players[pid].team = null; dirty = true; } }   // 랭크 대전은 50층 한 판에 한 번
   log('대전 시작', M.id, M.friendly ? '친구' : M.ghost ? '기록 상대' : '랭크', pids.map(x => (x || 'bot').slice(0, 6)).join(' vs '));
   for (const s of [0, 1]) if (pids[s]) sendStart(M, s, false);
@@ -224,7 +283,7 @@ function act(pid, m) {
   if (m.n !== M.n) return;   // 지난 턴 것
   const need = E.pvpNeeds(M.run); if (!need[s]) return;
   if (!m.a || !E.pvpValid(M.run, s, m.a)) return send(pid, { t: 'error', code: 'act', msg: '지금 할 수 없는 행동이에요' });
-  M.acts[s] = { kind: m.a.kind, i: m.a.i };
+  M.acts[s] = { kind: m.a.kind, i: m.a.i }; M.afk[s] = 0;
   const other = M.p[1 - s];
   if (other) send(other, { t: 'foeReady' });
   if ((!need[0] || M.acts[0]) && (!need[1] || M.acts[1])) resolve(M, false);
@@ -232,7 +291,13 @@ function act(pid, m) {
 function resolve(M, timeout) {
   if (!matches.has(M.id)) return;
   const need = E.pvpNeeds(M.run);
-  for (const s of [0, 1]) if (need[s] && !M.acts[s]) { M.acts[s] = E.pvpAuto(M.run, s); if (M.p[s] && timeout) send(M.p[s], { t: 'auto' }); }
+  for (const s of [0, 1]) if (need[s] && !M.acts[s]) {
+    M.acts[s] = E.pvpAuto(M.run, s);
+    if (M.p[s] && timeout) {
+      send(M.p[s], { t: 'auto' });
+      if (++M.afk[s] >= AFK_LIMIT) { const p = db.players[M.p[s]]; p.afk = (p.afk || 0) + 1; dirty = true; audit('afk', M.p[s], { match: M.id }); return finish(M, 1 - s, 'afk'); }   // 잠수: 연달아 시간 초과
+    }
+  }
   const ev = E.pvpTurn(M.run, M.acts[0], M.acts[1]);
   M.acts = [null, null]; M.n++;
   for (const s of [0, 1]) if (M.p[s]) send(M.p[s], { t: 'res', n: M.n, ev: E.pvpEvents(ev, s), view: E.pvpView(M.run, s), sec: TURN_SEC });
@@ -252,12 +317,13 @@ function finish(M, winner, why) {
     let delta = 0;
     if (!M.friendly) {
       delta = D.rankDelta(p.pts, M.pts[1 - s], win, !!M.ghost);
+      if (M.pairN > PAIR_DAY_FREE) { if (delta > 0) { p.pairZero = (p.pairZero || 0) + 1; audit('pair', pid, { n: M.pairN, foe: (M.p[1 - s] || '').slice(0, 10) }); } delta = 0; }   // 같은 상대와 하루 3번째 판부터 점수 없음
       p.pts += delta;
       if (win === true) p.w++; else if (win === false) p.l++; else p.d = (p.d || 0) + 1;
       dirty = true;
     }
     res[s] = { pid, win, delta };
-    send(pid, { ...profile(p), t: 'end', win, delta, why, kind: M.friendly ? 'friend' : M.ghost ? 'ghost' : 'ranked' });
+    send(pid, { ...profile(p), t: 'end', win, delta, why, kind: M.friendly ? 'friend' : M.ghost ? 'ghost' : 'ranked', same: M.pairN > PAIR_DAY_FREE });
     send(pid, profile(p));
   }
   log('대전 끝', M.id, why, winner, res.map(r => r && `${r.pid.slice(0, 6)} ${r.delta >= 0 ? '+' : ''}${r.delta}`).join(' / '));

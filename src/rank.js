@@ -333,6 +333,7 @@ const PVP = {
     openSheet(`<div class="resBox ${win ? 'win' : win === false ? 'lose' : ''}"><h3>${win ? '승리!' : win === false ? (m.why === 'forfeit' ? '항복' : '패배') : '무승부'}</h3>
       ${m.kind === 'practice' ? '<p class="dim">연습 대전이라 점수는 그대로예요</p>' : m.kind === 'friend' ? '<p class="dim">친구 대전이라 점수는 그대로예요</p>' : `
       <img class="pix resEm" alt="" src="${emblemURL(tier, 4)}"><p class="resPts"><b id="resN">${prevPts}</b>점 <em class="${delta >= 0 ? 'up' : 'dn'}">${delta >= 0 ? '+' : ''}${delta}</em></p>
+      ${m.same ? '<p class="dim">오늘 같은 상대와 여러 번 붙어서 점수는 그대로예요</p>' : ''}${m.why === 'afk' ? `<p class="dim">${win ? '상대가 계속 시간을 넘겨서 이겼어요' : '시간을 계속 넘겨서 진 것으로 했어요'}</p>` : m.why === 'left' ? `<p class="dim">${win ? '상대가 나가서 이겼어요' : '연결이 오래 끊겨서 진 것으로 했어요'}</p>` : ''}
       ${tier !== prevTier ? `<p class="resUp" style="color:${T.color}">${tier > prevTier ? '티어 승급!' : '티어 강등'} · ${T.name}</p>` : `<p class="dim">${T.name}${RANK_TIERS[tier + 1] ? ` · ${RANK_TIERS[tier + 1].name}까지 ${RANK_TIERS[tier + 1].min - rankNow().pts}점` : ''}</p>`}`}
       <button class="pb go nt" id="resOk" style="width:100%">확인</button></div>`, true);
     if (m.kind !== 'practice' && m.kind !== 'friend' && $('resN')) { const t0 = performance.now(), to = rankNow().pts; const st = () => { const k = Math.min(1, (performance.now() - t0) / 900); $('resN').textContent = Math.round(prevPts + (to - prevPts) * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(st); }; st(); if (tier > prevTier) setTimeout(() => SFX.play('unlock'), 700); }
@@ -342,19 +343,138 @@ const PVP = {
 };
 
 // ---------- 티어 선물 상자 (일반·엔드리스 시작) ----------
+// 화면 전체: 티어 문장과 도는 빛, 도트 상자(일반 나무 · 에픽 보라 · 레전더리 황금). 누르면 흔들리다 뚜껑이 날아가며 빛 조각이 터지고 보상이 떠올라요.
+// 그림은 작은 캔버스(128×96)에 도트로 그리고 정수 배로 키워서 게임 도트와 같은 느낌
+const GB = {   // 몸 · 어두운 쪽 · 밝은 쪽 · 리본 · 리본 그림자
+  0: ['#b07a46', '#7a4e28', '#d8a26a', '#e0544c', '#9b2f28'],
+  1: ['#8a4ee0', '#552a96', '#b88cff', '#ffd24a', '#b88410'],
+  2: ['#f2c230', '#a87a08', '#fff0a0', '#e0544c', '#9b2f28'],
+};
+const GB_SPARK = { 0: ['#ffffff', '#f4e9cf', '#d8a26a'], 1: ['#e8d4ff', '#b88cff', '#ffffff', '#ffd24a'], 2: ['#fff6b0', '#ffd24a', '#ffffff', '#ffc8ee', '#9fe8ff'] };
+const GB_NAME = ['일반', '에픽', '레전더리'];
+// 상자 한 개: (x, y) = 몸통 왼쪽 위. lid = 뚜껑 { dx, dy, a(투명도) } 또는 null(닫힘)
+function drawGiftBox(c, x, y, g, lid, open) {
+  const C = GB[g], P = (px, py, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(px), Math.round(py), w, h); };
+  const W = 22, H = 14;
+  P(x, y, W, H, '#241a2e');                                    // 테두리
+  P(x + 1, y + 1, W - 2, H - 2, C[0]);
+  P(x + 1, y + H - 4, W - 2, 3, C[1]);                         // 아래 그늘
+  P(x + 1, y + 1, W - 2, 1, C[2]);                             // 윗변 빛
+  if (g === 0) for (let k = 4; k < H - 2; k += 4) P(x + 1, y + k, W - 2, 1, C[1]);   // 나무 판자
+  if (g === 2) { P(x + 3, y + 3, 1, 1, '#ffffff'); P(x + W - 5, y + 5, 1, 1, '#fff6b0'); }
+  P(x + 9, y + 1, 4, H - 2, C[3]); P(x + 12, y + 1, 1, H - 2, C[4]);   // 세로 리본
+  if (open) { P(x + 1, y + 1, W - 2, 3, '#1b1430'); P(x + 2, y + 2, W - 4, 1, mix(C[1], '#000000', 0.4)); }   // 열린 안쪽
+  if (!lid || lid.a <= 0) return;
+  c.globalAlpha = lid.a;
+  const lx = x - 1 + lid.dx, ly = y - 6 + lid.dy;
+  P(lx, ly, W + 2, 6, '#241a2e'); P(lx + 1, ly + 1, W, 4, C[0]); P(lx + 1, ly + 1, W, 1, C[2]); P(lx + 1, ly + 4, W, 1, C[1]);
+  P(lx + 10, ly + 1, 4, 4, C[3]); P(lx + 13, ly + 1, 1, 4, C[4]);
+  // 나비 리본
+  P(lx + 5, ly - 4, 5, 4, '#241a2e'); P(lx + 6, ly - 3, 3, 2, C[3]); P(lx + 14, ly - 4, 5, 4, '#241a2e'); P(lx + 15, ly - 3, 3, 2, C[3]);
+  P(lx + 10, ly - 2, 4, 3, '#241a2e'); P(lx + 11, ly - 1, 2, 1, C[4]);
+  c.globalAlpha = 1;
+}
 function openGifts(res) {
   return new Promise(done => {
     if (!res || !res.length) return done();
-    const T = RANK_TIERS[myTier()];
-    openSheet(`<div class="gfBox"><img class="pix gfEm" alt="" src="${emblemURL(myTier(), 3)}"><h3>${T.name} 선물 상자 ${res.length}개!</h3><p class="dim">경쟁전 티어 보상이에요. 상자를 눌러 열어요</p>
-      <div class="gfRow">${res.map((g, i) => { const it = ITEMS[g.id], col = ['#e0544c', '#3d8fe0', '#5fd38a', '#b36cf0', '#f08a3a'][i % 5], who = g.uid != null && run.party.find(m => m.uid === g.uid);
-        return `<button class="gfB nt t${g.tier}" data-i="${i}" style="--gc:${col}"><span class="lid"></span><span class="bx"></span><span class="in"><img class="pix" alt="" src="${iconURL(g.id)}"><b>${esc(it.name)}</b><small>${who ? esc(E.formOf(who).name) + '에게' : TIER_NAMES[g.tier]}</small></span></button>`; }).join('')}</div>
-      <button class="pb go nt" id="gfOk" style="width:100%" disabled>모두 열기</button></div>`, true);
-    const bs = [...$('sheet').querySelectorAll('.gfB')];
-    const open = b => { if (b.classList.contains('open')) return; b.classList.add('open'); const g = res[+b.dataset.i]; SFX.play(g.tier >= 2 ? 'gLegend' : g.tier === 1 ? 'gEpic' : 'gPop'); if (bs.every(x => x.classList.contains('open'))) { $('gfOk').textContent = '모험 시작!'; } };
-    bs.forEach(b => b.onclick = () => open(b));
-    setTimeout(() => { $('gfOk').disabled = false; }, 400);
-    $('gfOk').onclick = () => { if (!bs.every(x => x.classList.contains('open'))) { bs.forEach((b, i) => setTimeout(() => open(b), i * 160)); setTimeout(() => { closeSheet(); renderHud(); renderCard(0); done(); }, bs.length * 160 + 900); return; } closeSheet(); renderHud(); renderCard(0); done(); };
+    const tier = myTier(), T = RANK_TIERS[tier], fxOn = cfg.fx !== false;
+    // 등급 낮은 상자부터 (마지막에 제일 좋은 것)
+    const items = res.map((g, i) => ({ g, i })).sort((a, b) => a.g.tier - b.g.tier || a.i - b.i);
+    const ov = document.createElement('div'); ov.id = 'gfOv'; ov.className = 'nt';
+    ov.style.setProperty('--tc', T.color); ov.style.setProperty('--td', T.dark);
+    ov.innerHTML = `<div class="gfRays"></div><div class="gfTop"><img class="pix" alt="" src="${emblemURL(tier, 4)}"><b>${T.name} 선물 상자</b><small>경쟁전 티어 보상 · 상자 ${res.length}개 · 눌러서 열어요</small></div>
+      <canvas id="gfCv" class="pix"></canvas><div class="gfList" id="gfList"></div><button class="pb go nt" id="gfOk">모두 열기</button>`;
+    document.body.appendChild(ov);
+    const cv = $('gfCv'), LW = 128, LH = 92, low = document.createElement('canvas'); low.width = LW; low.height = LH;
+    const lc = low.getContext('2d'), c = cv.getContext('2d');
+    const fit = () => { const dpr = window.devicePixelRatio || 1, wid = Math.min(ov.clientWidth - 16, 480), k = Math.max(1, Math.floor(wid * dpr / LW)); cv.width = LW * k; cv.height = LH * k; cv.style.width = LW * k / dpr + 'px'; cv.style.height = LH * k / dpr + 'px'; };
+    fit();
+    // 자리: 3개까지 한 줄, 4~5개는 3 + 2
+    const n = items.length, rows = n <= 3 ? [n] : [3, n - 3], boxes = [];
+    let k = 0;
+    rows.forEach((cnt, r) => { for (let q = 0; q < cnt; q++, k++) { const x = Math.round(LW / 2 + (q - (cnt - 1) / 2) * 38 - 11), y = rows.length === 1 ? 52 : 34 + r * 40; boxes.push({ ...items[k], x, y, t0: 250 + k * 150, open: 0, icon: null }); } });
+    for (const b of boxes) { const im = new Image(); im.src = iconURL(b.g.id); b.icon = im; }
+    const parts = [], t0 = performance.now();
+    let flash = 0, raf = 0, opened = 0, closing = false;
+    const ease = x => 1 - (1 - x) ** 3, bounce = x => (x < 0.7 ? ease(x / 0.7) : 1 + Math.sin((x - 0.7) / 0.3 * Math.PI) * 0.08);
+    function pop(b) {
+      const cols = GB_SPARK[b.g.tier], cnt = fxOn ? [16, 28, 46][b.g.tier] : 6, cx = b.x + 11, cy = b.y - 2;
+      for (let q = 0; q < cnt; q++) { const a = Math.random() * Math.PI * 2, v = 0.6 + Math.random() * (1.2 + b.g.tier * 0.6); parts.push({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1.1, life: 40 + Math.random() * 30 + b.g.tier * 12, age: 0, col: cols[q % cols.length], s: Math.random() < 0.3 ? 2 : 1 }); }
+      if (b.g.tier >= 2) flash = 1;
+      SFX.play(b.g.tier >= 2 ? 'gLegend' : b.g.tier === 1 ? 'gEpic' : 'gPop'); buzz(b.g.tier >= 2 ? 120 : 30);
+    }
+    function addCard(b) {
+      const it = ITEMS[b.g.id], who = b.g.uid != null && run.party.find(m => m.uid === b.g.uid);
+      const el = document.createElement('div'); el.className = 'gfCard g' + b.g.tier;
+      el.innerHTML = `<img class="pix" alt="" src="${iconURL(b.g.id)}"><div><b>${esc(it.name)}</b><small><em>${GB_NAME[b.g.tier]}</em>${who ? ` · ${esc(E.formOf(who).name)}에게` : ''}${it.desc ? ` · ${esc(it.desc)}` : ''}</small></div>`;
+      $('gfList').appendChild(el); el.scrollIntoView({ block: 'nearest' });
+    }
+    function openBox(b) {
+      if (b.open) return;
+      b.open = performance.now(); opened++;
+      setTimeout(() => { pop(b); addCard(b); if (opened === boxes.length) setTimeout(() => { $('gfOk').textContent = '모험 시작!'; $('gfOk').classList.add('ready'); }, 600); }, 380);
+    }
+    function frame(now) {
+      const t = now - t0;
+      lc.clearRect(0, 0, LW, LH);
+      // 바닥 빛
+      for (const b of boxes) {
+        const g = b.g.tier, appear = Math.min(1, Math.max(0, (t - b.t0) / 420));
+        if (appear <= 0) continue;
+        const by = b.y - (1 - bounce(appear)) * 40;
+        // 그림자
+        lc.fillStyle = 'rgba(0,0,0,0.35)'; lc.fillRect(b.x + 2, b.y + 14, 18, 2);
+        // 닫힌 상자: 등급별로 기다리는 빛 (레전더리는 반짝임)
+        let jx = 0, lid = { dx: 0, dy: 0, a: 1 }, open = false;
+        if (!b.open && appear >= 1 && g >= 1) {
+          const ph = (t / (g === 2 ? 500 : 800) + b.i) % 1;
+          if (fxOn && ph < 0.5) { lc.fillStyle = GB_SPARK[g][Math.floor(t / 300 + b.i) % GB_SPARK[g].length]; const sx = b.x + ((b.i * 7 + Math.floor(t / 500)) % 24) - 1, sy = by - 8 + ((b.i * 5 + Math.floor(t / 500) * 3) % 20); lc.fillRect(sx, sy, 1, 1); if (ph < 0.25) { lc.fillRect(sx - 1, sy, 3, 1); lc.fillRect(sx, sy - 1, 1, 3); } }
+          if (g === 2 && Math.floor(t / 1600) % 2 === 0 && (t % 1600) < 260) jx = (Math.floor(t / 60) % 2 ? 1 : -1);   // 황금 상자는 가끔 들썩
+        }
+        if (b.open) {
+          const ot = now - b.open;
+          if (ot < 380) { const f = ot / 380; jx = Math.round(Math.sin(ot / (40 - f * 25)) * (1 + f * 1.5)); }
+          else {
+            open = true; const f = Math.min(1, (ot - 380) / 420);
+            lid = { dx: (b.i % 2 ? 1 : -1) * f * 16, dy: -f * 26 + f * f * 10, a: 1 - f };
+            // 빛줄기 (에픽·레전더리)
+            if (g >= 1 && fxOn) {
+              const cx = b.x + 11, cy = b.y - 10 - ease(f) * 6, rot = now / 1400, L = g === 2 ? 30 : 20;
+              lc.save(); lc.globalAlpha = 0.18 + 0.08 * Math.sin(now / 200); lc.fillStyle = GB[g][2];
+              for (let q = 0; q < 8; q++) { const a = rot + q * Math.PI / 4; lc.beginPath(); lc.moveTo(cx, cy); lc.lineTo(cx + Math.cos(a - 0.12) * L, cy + Math.sin(a - 0.12) * L); lc.lineTo(cx + Math.cos(a + 0.12) * L, cy + Math.sin(a + 0.12) * L); lc.fill(); }
+              lc.restore();
+            }
+            // 보상 아이콘: 상자에서 떠올라요 (등급 색 테두리가 숨쉬듯)
+            const iy = Math.round(b.y - 6 - ease(f) * 12 + Math.sin(now / 400 + b.i) * (f >= 1 ? 1 : 0)), ix = b.x + 6;
+            const ring = GB[g][g === 0 ? 2 : 2];
+            lc.fillStyle = '#241a2e'; lc.fillRect(ix - 1, iy - 1, 12, 12);
+            lc.fillStyle = g === 0 ? '#fff6e0' : ring; lc.fillRect(ix, iy, 10, 10);
+            if (g >= 1 && Math.floor(now / 250) % 2) { lc.fillStyle = '#ffffff'; lc.fillRect(ix - 1, iy - 1, 2, 2); lc.fillRect(ix + 9, iy + 9, 2, 2); }
+            if (b.icon.complete) lc.drawImage(b.icon, ix, iy, 10, 10);
+          }
+        }
+        drawGiftBox(lc, b.x + jx, by, g, lid, open);
+      }
+      // 빛 조각
+      for (let q = parts.length - 1; q >= 0; q--) { const p = parts[q]; p.age++; p.x += p.vx; p.y += p.vy; p.vy += 0.06; p.vx *= 0.985; if (p.age > p.life) { parts.splice(q, 1); continue; } lc.globalAlpha = p.age > p.life * 0.7 ? 0.5 : 1; lc.fillStyle = p.col; lc.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); }
+      lc.globalAlpha = 1;
+      if (flash > 0) { lc.fillStyle = `rgba(255,248,200,${flash * 0.55})`; lc.fillRect(0, 0, LW, LH); flash = Math.max(0, flash - 0.05); }
+      c.imageSmoothingEnabled = false; c.clearRect(0, 0, cv.width, cv.height); c.drawImage(low, 0, 0, cv.width, cv.height);
+      if (!closing) raf = requestAnimationFrame(frame);
+    }
+    raf = requestAnimationFrame(frame);
+    SFX.play('unlock');
+    cv.onclick = e => {
+      const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * LW, y = (e.clientY - r.top) / r.height * LH, t = performance.now() - t0;
+      const b = boxes.find(b => t >= b.t0 + 300 && x >= b.x - 3 && x <= b.x + 25 && y >= b.y - 12 && y <= b.y + 16);
+      if (b) openBox(b);
+    };
+    const finish = () => { closing = true; cancelAnimationFrame(raf); ov.classList.add('out'); setTimeout(() => { ov.remove(); renderHud(); renderCard(0); done(); }, 260); };
+    $('gfOk').onclick = () => {
+      if (opened < boxes.length) { boxes.filter(b => !b.open).forEach((b, q) => setTimeout(() => openBox(b), q * 420)); $('gfOk').disabled = true; setTimeout(() => { $('gfOk').disabled = false; }, (boxes.length - opened) * 420 + 1000); return; }
+      SFX.play('select'); finish();
+    };
+    window.addEventListener('resize', fit, { once: true });
   });
 }
 

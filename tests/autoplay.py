@@ -39,6 +39,7 @@ async def main():
                  if (pm.length) { pm[0].click(); return 'pick'; }
                  const pm2 = sh.querySelector('.pm[data-i]'); if (pm2) { pm2.click(); return 'pick2'; }
                  const rel=document.getElementById('pRelease'); if(rel){rel.click(); return 'rel';}
+                 const wl=document.getElementById('wLeave')||document.getElementById('cOpen'); if(wl){wl.click(); return 'special';}
                  const cl=document.getElementById('pBack')||document.getElementById('pClose'); if(cl){cl.click(); return 'close';}
                  return 'sheet?';
               }
@@ -61,6 +62,11 @@ async def main():
             await pg.wait_for_timeout(110)
         await pg.screenshot(path=OUT+'v_end.png')
         print(st, await pg.evaluate("document.getElementById('hWave').textContent"), shots)
+        # 보통으로 한 판: 층마다 '층 저장 + 행동 기록'으로 다시 돌린 판이 화면의 판과 같아야 해요 (다르면 화면이 판을 몰래 바꾼 버그)
+        v = await pg.evaluate("__dot.verify")
+        print('기록 대조', v)
+        if v['bad']: errs.append(f'기록 대조가 다름: {v}')
+        if v['n'] < 1: errs.append(f'기록 대조를 안 함: {v}')
         print('\n'.join(errs) or 'no errors')
         await b.close()
 asyncio.run(main())
