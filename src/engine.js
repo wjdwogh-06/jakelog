@@ -4,7 +4,9 @@ const PAS_TEXT = (typeof module !== 'undefined') ? require('./passives.js').PASS
 const D = ENGINE_DATA || { ATK_TYPES, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, MOVES, MOVE_GRADES, GRADE_ORDER, EFFECTS, FIELDS, WARP, LINES, LINE_LIST, LINE_MOVES, FORMS, START_UNLOCKED, BIOMES, GIMMICKS, ITEMS, TIER_ODDS, NOTE_TIER };
 
 const BAL = {
-  maxWave: 200, startLevel: 5, budget: 10, party: 6, levelCap: 999,   // party: 파티 최대 마릿수
+  maxWave: 200, startLevel: 5, budget: 10, party: 6, levelCap: 99999,   // party: 파티 최대 마릿수
+  // levelCap: 레벨은 사실상 끝이 없어요(무한 모드에서 야생이 999를 넘어가니까). 대신 적보다 5 이상 높으면 경험치 0이라
+  // 레벨은 층을 따라 올라가요(포케로그의 층별 상한과 비슷한 역할). 이 숫자는 메모리를 건드린 값 검사용
   wildLevel: w => Math.max(2, Math.round(1 + w * 1.05 + w * w * 0.0006)),
   trained: 1.1, enemyScale: w => 1 + Math.min(w, 200) * 0.0018 + Math.max(0, w - 200) * 0.004,
   gang: { lead: 2 },
@@ -2944,7 +2946,7 @@ function pvpEvents(ev, s) {
 // 층을 시작하기 직전에 저장해요. 불러오면 같은 난수 상태에서 그 층을 다시 시작해요.
 const SAVE_VER = 2;
 // 엔진 규칙 버전: 판 기록을 서버가 다시 돌려 볼 때 같은 규칙인지 확인해요. 전투·보상·층 규칙을 바꾸면 올려요
-const ENGINE_VER = 'e5';
+const ENGINE_VER = 'e6';
 function packRun(run) {
   const o = JSON.parse(JSON.stringify(run));
   delete o.askLearn;

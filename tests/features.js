@@ -406,5 +406,13 @@ for (let w = 1; w <= 150; w++) { E.startWave(re2); if (w % 50 === 0 && (re2.kind
   const wr = boss(12, 9); if (wr.kind === 'wild' && E.ballBlock(wr)) fail('야생인데 볼을 못 던짐');
 }
 
+{ // 레벨: 999에서 멈추지 않아요 (무한 모드 야생은 683층쯤부터 999를 넘음). 적보다 5 이상 높으면 경험치 0이라 층을 따라 올라가요
+  if (!(E.BAL.levelCap > E.BAL.wildLevel(3000))) fail('레벨 끝이 무한 모드 야생보다 낮음');
+  const r = E.newRun([1, 2, 3], 21, 'endless'); const m = r.party[0]; m.level = 999; m.xp = 0;
+  for (let i = 0; i < 3; i++) E.applyItem(r, 'candy', 0); if (m.level !== 1002) fail('999에서 레벨이 멈춤 ' + m.level);
+  const G = require('../src/guard.js'); m.level = 1500; m.hp = E.maxHp(m);
+  const out = G.checkRun(r); if (m.level !== 1500 || out.some(x => /level/.test(x))) fail('판 검사가 999 넘는 레벨을 깎음 ' + out.join(','));
+}
+
 if (errs.length) { console.log(errs.join('\n')); process.exit(1); }
 console.log(`특별 층 돼지마차 ${cnt.shop} · 보물상자 ${cnt.chest} · 무리 ${(gr * 100).toFixed(1)}% ${JSON.stringify(cnt.sizes)} — no errors`);
