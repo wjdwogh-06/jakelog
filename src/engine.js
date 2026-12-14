@@ -27,7 +27,9 @@ const BAL = {
   // 행운력: 파티 이로치 합(반짝이 1 · 색 2, 최대 14). 1당 에픽 보상 확률 ×(1+ep), 레전더리 ×(1+leg)
   luck: { ep: 0.08, leg: 0.15, max: 14 },
   // 경쟁전: 50층까지 (10층마다 보스, 50층은 대형 보스). 다 깨면 그 파티로 다른 플레이어와 1대1
-  ranked: { maxWave: 50 },
+  // ranked: 경쟁전(50층). 다양하게 — 야생·패거리의 mix 비율은 모든 지역 캐릭터에서 뽑고, 최근 recent층에 나온 종류는 ×recentW로 덜 나와요.
+  //   전설은 어느 지역에서든: 야생 legend.wild(wildFrom층부터, 무리 아닐 때) · 지역 보스 legend.boss(bossFrom층부터)
+  ranked: { maxWave: 50, mix: 0.35, recent: 6, recentW: 0.25, legend: { wild: 0.01, boss: 0.15, wildFrom: 11, bossFrom: 20 } },
   // 티어 선물 상자: 일반·엔드리스를 시작할 때 티어만큼(최대 max개) 보상을 무작위로 받아요
   // 등급은 티어로만 (이로치 행운력과 상관없음). boost: 티어별(브론즈~마스터) 기본 확률에서 에픽·레전더리 ×(1+boost) · sure: 티어별로 꼭 나오는 등급(상자 하나에 하나씩, 1 에픽 · 2 레전더리)
   gifts: { max: 5, boost: [0, 0.3, 0.6, 1, 1.4, 2], sure: [[], [], [1], [1, 1], [2, 1], [2, 1, 1]] },
@@ -454,11 +456,32 @@ const mapGim = run => (D.BIOMES[run.biome] && D.BIOMES[run.biome].gim) || null;
 const shinyRate = run => BAL.shinyRate * (mapGim(run) === 'star' ? BAL.star.shiny : 1);
 // 이 지역에서 나올 수 있는 전설
 const legendsHere = biome => (biome.legend || []).map(id => D.LINES[id]).filter(L => L && L.kind === 'L');
-function chooseLine(rng, biome, w, tiers = 'cur', filter) {
+function chooseLine(rng, biome, w, tiers = 'cur', filter, wmul) {
   let pool = biomeEntries(biome, w, tiers).filter(e => !filter || filter(D.LINES[e.id]));
   if (!pool.length) pool = biomeEntries(biome, w, 'cur');
-  return D.LINES[wpick(rng, pool, e => e.wt).id];
+  return D.LINES[wpick(rng, pool, e => e.wt * (wmul ? wmul(e.id) : 1)).id];
 }
+// 모든 지역을 합친 등장표 (경쟁전 섞기용). 같은 캐릭터는 가장 흔한 등급 하나로
+let ALL_BIOME = null;
+function allBiome() {
+  if (ALL_BIOME) return ALL_BIOME;
+  const best = {};
+  for (const b of D.BIOMES) for (const t of 'cur') for (const id of (b.pool && b.pool[t]) || []) if (!best[id] || TIER_W[t] > TIER_W[best[id]]) best[id] = t;
+  const pool = { c: [], u: [], r: [] };
+  for (const [id, t] of Object.entries(best)) pool[t].push(+id);
+  return (ALL_BIOME = { name: '모든 지역', pool });
+}
+// 야생·패거리 캐릭터 고르기: 경쟁전은 일정 비율을 모든 지역에서, 최근에 나온 종류는 덜 나오게
+function pickFoeLine(run, biome, w, tiers = 'cur', filter) {
+  if (run.mode !== 'ranked') return chooseLine(run.rng, biome, w, tiers, filter);
+  const R = BAL.ranked, recent = run.recentLines || [];
+  const src = run.rng() < R.mix ? allBiome() : biome;
+  const line = chooseLine(run.rng, src, w, tiers, filter, id => recent.includes(id) ? R.recentW : 1);
+  run.recentLines = recent.filter(id => id !== line.id).concat([line.id]).slice(-R.recent);
+  return line;
+}
+// 이 판에서 전설이 나올 수 있는 곳: 경쟁전은 어느 지역에서든, 나머지는 자기 지역에서만
+const legendsFor = (run, biome) => run.mode === 'ranked' ? D.LINE_LIST.filter(L => L.kind === 'L') : legendsHere(biome);
 const FINAL_MOVES = ['elec_max', 'shadow_doom', 'shadow3', 'normal_momentum'];
 function startWave(run) {
   if (run.strict && (run.over || run.pvp || (run.wave > 0 && !run.battleOver))) return [];   // 싸우는 중·끝난 판은 다음 층으로 못 가요
@@ -518,18 +541,19 @@ function startWave(run) {
   }
   if (run.kind === 'wild') {
     // 전설: 자기 지역에서만, 아주 낮은 확률로 단독 등장 (무리에는 안 섞여요)
-    const legs = legendsHere(biome), lr = mapGim(run) === 'star' ? BAL.star.legend : BAL.legend.wild;
-    if (legs.length && w >= BAL.legend.wildFrom && rng() < lr) {
+    const RL = run.mode === 'ranked' ? BAL.ranked.legend : BAL.legend;
+    const legs = legendsFor(run, biome), lr = mapGim(run) === 'star' ? Math.max(BAL.star.legend, RL.wild) : RL.wild;
+    if (legs.length && w >= RL.wildFrom && rng() < lr) {
       const LL = pick(rng, legs), lv = L + 2;
       run.enemy = [newMon(LL.forms[0].id, lv, { shiny: shinyOf(rng(), shinyRate(run)), seed: rng(), wild: true })];
       ev.push({ t: 'legend', line: LL.id, text: `땅이 울린다… 전설의 ${josa(LL.forms[0].name, '이', '가')} 모습을 드러냈다!` });
     } else {
     let n = 1;
     if (w >= BAL.group.from && rng() < BAL.group.rate) n = wpick(rng, BAL.group.sizes, x => x[1])[0];
-    const lead = chooseLine(rng, biome, w).id;
+    const lead = pickFoeLine(run, biome, w).id;
     run.enemy = [];
     for (let i = 0; i < n; i++) {
-      const lineId = i === 0 || rng() < 0.5 ? lead : chooseLine(rng, biome, w).id;   // 무리는 절반쯤 같은 종류
+      const lineId = i === 0 || rng() < 0.5 ? lead : pickFoeLine(run, biome, w).id;   // 무리는 절반쯤 같은 종류
       const lv = L + Math.floor(rng() * 3) - 1 - (n >= 4 ? 1 : 0);
       run.enemy.push(newMon(wildForm(lineId, lv), lv, { shiny: shinyOf(rng(), shinyRate(run)), seed: rng(), wild: true }));
     }
@@ -543,7 +567,7 @@ function startWave(run) {
     run.enemy = [];
     for (let i = 0; i < n; i++) {
       const lv = L + Math.floor(rng() * 3) - 1;
-      const lead = i === n - 1, tl = lv + (lead ? BAL.gang.lead : 0), tm = newMon(wildForm(chooseLine(rng, biome, w, lead ? 'ur' : 'cu').id, tl), tl, { shiny: shinyOf(rng(), shinyRate(run)), seed: rng() }); tm.trained = lead; tm.hp = maxHp(tm);
+      const lead = i === n - 1, tl = lv + (lead ? BAL.gang.lead : 0), tm = newMon(wildForm(pickFoeLine(run, biome, w, lead ? 'ur' : 'cu').id, tl), tl, { shiny: shinyOf(rng(), shinyRate(run)), seed: rng() }); tm.trained = lead; tm.hp = maxHp(tm);
       run.enemy.push(tm);
     }
     run.trainer = formOf(run.enemy[n - 1]).name + ' 패거리';
@@ -561,8 +585,8 @@ function startWave(run) {
     ev.push({ t: 'msg', text: `${w}층 · 백 층의 관문! 지나온 지역의 주인들과 전설이 길을 막는다!` });
     ev.push({ t: 'msg', text: `첫 번째로 ${josa(formOf(run.enemy[0]).name, '이', '가')} 나섰다! (모두 ${run.enemy.length}마리)` });
   } else if (run.kind === 'boss') {
-    const legs = legendsHere(biome);
-    if (legs.length && w >= BAL.legend.bossFrom && rng() < BAL.legend.boss) {   // 낮은 확률로 전설이 이 지역의 주인. 이기면 보상이 전부 레전더리
+    const RL = run.mode === 'ranked' ? BAL.ranked.legend : BAL.legend, legs = legendsFor(run, biome);
+    if (legs.length && w >= RL.bossFrom && rng() < RL.boss) {   // 낮은 확률로 전설이 이 지역의 주인. 이기면 보상이 전부 레전더리
       const LL = pick(rng, legs), lv = L + 2;
       run.enemy = [newMon(LL.forms[0].id, lv, { hpMul: BAL.bossHp(w), boss: true, shiny: shinyOf(rng(), shinyRate(run)), seed: rng() })];
       run.legendBoss = true;
@@ -2986,7 +3010,7 @@ function pvpEvents(ev, s) {
 // 층을 시작하기 직전에 저장해요. 불러오면 같은 난수 상태에서 그 층을 다시 시작해요.
 const SAVE_VER = 2;
 // 엔진 규칙 버전: 판 기록을 서버가 다시 돌려 볼 때 같은 규칙인지 확인해요. 전투·보상·층 규칙을 바꾸면 올려요
-const ENGINE_VER = 'e11';
+const ENGINE_VER = 'e12';
 function packRun(run) {
   const o = JSON.parse(JSON.stringify(run));   // askLearn(새 기술 묻기: true·'good'·false)도 같이 저장해요 — 설정에서 바꾸면(setLearnMode) 판 값이라서
   for (const m of [...o.party, ...(o.enemy || [])]) { delete m.bt; delete m.bp; }   // 전투 중에만 쓰는 상태는 저장 안 해요

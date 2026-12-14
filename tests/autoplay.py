@@ -41,6 +41,7 @@ async def main():
                  const pm2 = sh.querySelector('.pm[data-i]'); if (pm2) { pm2.click(); return 'pick2'; }
                  const rel=document.getElementById('pRelease'); if(rel){rel.click(); return 'rel';}
                  const wl=document.getElementById('wLeave')||document.getElementById('cOpen'); if(wl){wl.click(); return 'special';}
+                 const gm=document.getElementById('gmbOk'); if(gm){ if(!gm.disabled) gm.click(); return 'gamble'; }   // 도박 주사위 결과
                  const cl=document.getElementById('pBack')||document.getElementById('pClose'); if(cl){cl.click(); return 'close';}
                  return 'sheet?';
               }

@@ -454,5 +454,30 @@ for (let w = 1; w <= 150; w++) { E.startWave(re2); if (w % 50 === 0 && (re2.kind
   }
 }
 
+{ // 경쟁전(50층) 다양하게: 야생 일부는 모든 지역에서, 최근에 나온 종류는 덜 나오고, 전설은 어느 지역에서든
+  const inHome = (r, id) => { const p = D.BIOMES[r.biome].pool; return ['c', 'u', 'r'].some(t => (p[t] || []).includes(id)); };
+  let n = 0, off = 0, rep = 0;
+  for (let sd = 1; sd <= 300; sd++) {
+    const r = E.newRun([1, 2, 3], 4000 + sd, 'ranked'); r.wave = 1 + (sd % 3); E.startWave(r);
+    if (r.kind !== 'wild' || r.group) continue;
+    const id = E.formOf(r.enemy[0]).line; if (id < 0 || D.LINES[id].kind === 'L') continue;
+    n++; if (!inHome(r, id)) off++;
+  }
+  const f = off / Math.max(1, n); if (!(f > 0.15 && f < 0.45)) fail(`경쟁전: 다른 지역 캐릭터 비율이 이상함 ${off}/${n}`);
+  const c = E.newRun([1, 2, 3], 77, 'classic'); let cOff = 0;
+  for (let k = 0; k < 8; k++) { c.battleOver = true; c.wave = 1 + k % 3; E.startWave(c); if (c.kind === 'wild' && !c.group && !inHome(c, E.formOf(c.enemy[0]).line)) cOff++; }
+  if (cOff) fail('일반 모드에 다른 지역 캐릭터가 섞임');
+  // 같은 판에서 최근 6층 안에 나온 종류는 덜 나와요 (기록이 6개를 넘지 않음)
+  const q = E.newRun([1, 2, 3], 91, 'ranked'); for (let k = 0; k < 12; k++) { q.battleOver = true; q.wave = 1 + (k % 4); E.startWave(q); }
+  if (!(Array.isArray(q.recentLines) && q.recentLines.length <= E.BAL.ranked.recent && q.recentLines.length > 0)) fail('경쟁전: 최근 나온 종류 기록이 이상함');
+  // 전설: 전설이 없는 지역(새벽 들판)에서도 나와요
+  const keep = E.BAL.ranked.legend.wild; E.BAL.ranked.legend.wild = 1;
+  const lr = E.newRun([1, 2, 3], 5, 'ranked'); lr.wave = 11; lr.biome = 0; lr.nextBiome = 0; lr.battleOver = true; const lev = E.startWave(lr);
+  E.BAL.ranked.legend.wild = keep;
+  if (lr.kind === 'wild' && !lev.some(e => e.t === 'legend')) fail('경쟁전: 전설 없는 지역에서 전설이 안 나옴');
+  E.BAL.legend.wild = 1; const cr = E.newRun([1, 2, 3], 5); cr.wave = 30; cr.biome = 0; cr.nextBiome = 0; cr.battleOver = true; const cev = E.startWave(cr); E.BAL.legend.wild = 0.001;
+  if (cr.kind === 'wild' && cev.some(e => e.t === 'legend')) fail('일반 모드: 전설 없는 지역에서 전설이 나옴');
+}
+
 if (errs.length) { console.log(errs.join('\n')); process.exit(1); }
 console.log(`특별 층 돼지마차 ${cnt.shop} · 보물상자 ${cnt.chest} · 무리 ${(gr * 100).toFixed(1)}% ${JSON.stringify(cnt.sizes)} — no errors`);

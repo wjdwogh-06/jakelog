@@ -76,7 +76,6 @@ for (const [label, st, opts] of [
   ['불꽃용사·양말도적·유자공작 (잡기X)', [1, 2, 3], {}],
   ['불꽃용사·양말도적·유자공작 (잡기O)', [1, 2, 3], { catch: true }],
   ['불꽃공주·빨간망토·허수아비 (잡기O)', [12, 11, 39], { catch: true }],
-  ['아이스크림·토스트 (잡기O)', [7, 6], { catch: true }],
 ]) {
   const res = [];
   for (let s = 1; s <= 120; s++) res.push(playRun(s * 7919, st, opts));

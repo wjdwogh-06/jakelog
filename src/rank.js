@@ -136,7 +136,7 @@ function renderRank() {
   $('rkRec').textContent = `${r.w}승 ${r.l}패${r.d ? ` ${r.d}무` : ''} · 선물 상자 ${T.gifts}개`;
   const sr = savedRankRun(), team = (NET.me && NET.me.team && NET.me.team.length ? NET.me.team.map(x => ({ formId: x.f, level: x.lv, shiny: x.s })) : sr ? sr.team : meta.lastTeam) || [];
   $('rkTeam').innerHTML = team.length ? `<small>${NET.me && NET.me.hasTeam ? '대전할 파티' : sr && !sr.practice ? '서버로 보내는 중인 파티' : sr && sr.practice ? '연습 파티 (서버 없이 깬 판)' : '마지막으로 깬 파티'}</small><div>${team.map(m => `<span class="${spk(m.shiny)}"><img class="pix" alt="" src="${spriteURL(m.formId, false, m.shiny)}"><b>Lv${m.level}</b></span>`).join('')}</div>`
-    : '<small>경쟁전 50층을 깨면 그 파티로 대전해요</small>';
+    : '<small>경쟁전 50층을 깨면 그 파티로 대전해요. 지역은 10층마다 바뀌고, 다른 지역 캐릭터와 전설도 섞여 나와요</small>';
   renderRankStatus();
 }
 function openRank() {
