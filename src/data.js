@@ -502,6 +502,22 @@ const RANK_TIERS = [
   { name: '마스터', min: 2500, color: '#c58cff', dark: '#5a2a8e', gifts: 5 },
 ];
 const RANK_RULE = { win: 30, lose: 22, step: 25, cap: 10, ghost: 0.5 };
+// ---------- 로비 상점 (현금 결제) ----------
+// mode: 'test' = 테스트 결제(실제 돈 안 나가고 바로 받음, 개발·확인용) · 'server' = 결제사 결제 → 서버가 영수증을 확인하고 상품을 줘요
+// give: t1·t5·t10 뽑기권(1회·5회·10회), shards 조각, stones 강화석(산 사람이 고른 캐릭터 하나). once: 한 번만. tag: 카드 위 작은 띠
+// 가격(원)·구성은 여기서만 바꿔요 — 서버도 이 표로 상품과 가격을 확인해요
+const SHOP = {
+  mode: 'test',
+  items: [
+    { id: 'first', name: '첫 구매 꾸러미', price: 1200, give: { t10: 1, t1: 5 }, once: true, tag: '1회 한정', icon: 'ticket10' },
+    { id: 'tk1x5', name: '1회 뽑기권 5장', price: 1500, give: { t1: 5 }, icon: 'ticket1' },
+    { id: 'tk10', name: '10회 뽑기권', price: 3000, give: { t10: 1 }, icon: 'ticket10' },
+    { id: 'tk10x5', name: '10회 뽑기권 5장', price: 14000, give: { t10: 5, t1: 5 }, tag: '+1회권 5장', icon: 'ticket10' },
+    { id: 'stone100', name: '강화석 100개', price: 4900, give: { stones: 100 }, pick: 'line', icon: 'cs_elec' },
+    { id: 'stone500', name: '강화석 500개', price: 19000, give: { stones: 500 }, pick: 'line', tag: '인기', icon: 'cs_elec' },
+  ],
+};
+const shopItem = id => SHOP.items.find(it => it.id === id) || null;
 const rankTier = pts => { let t = 0; for (let i = 0; i < RANK_TIERS.length; i++) if ((pts || 0) >= RANK_TIERS[i].min) t = i; return t; };
 // 한 판 점수 변화: me·foe = 두 사람 점수, win = 이겼나(null 이면 비김)
 function rankDelta(me, foe, win, ghost) {
@@ -550,4 +566,4 @@ const DICE_KIND = { good: { name: '좋음', color: '#2c8a4e' }, bad: { name: '�
 
 // 표에 없는 이름('constructor'·'__proto__' 같은)으로 찾으면 늘 '없음'이 되게: 표의 프로토타입을 지워요 (기록을 고친 가짜 판·버그 막기)
 for (const t of [TYPES, FORMS, GIMMICKS, ITEMS]) Object.setPrototypeOf(t, null);
-if (typeof module !== 'undefined') module.exports = { ...MOVE_DATA, RANK_TIERS, RANK_RULE, rankTier, rankDelta, ATK_TYPES, BST_RULE, ROLE_W, LINE_LEARN, LINE_MOVES, LINE_W, stageBST, makeStats, ART_LINES, LINE_LIST, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, LINES, FORMS, START_UNLOCKED, BIOMES, GIMMICKS, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, GACHA_GRADES, lineGrade, NOTE_TIER };
+if (typeof module !== 'undefined') module.exports = { ...MOVE_DATA, RANK_TIERS, RANK_RULE, SHOP, shopItem, rankTier, rankDelta, ATK_TYPES, BST_RULE, ROLE_W, LINE_LEARN, LINE_MOVES, LINE_W, stageBST, makeStats, ART_LINES, LINE_LIST, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, LINES, FORMS, START_UNLOCKED, BIOMES, GIMMICKS, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, GACHA_GRADES, lineGrade, NOTE_TIER };

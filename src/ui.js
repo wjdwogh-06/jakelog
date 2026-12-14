@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.24';
+const GAME_VER = 'v0.25';
 DotSafe.setVer(GAME_VER);
 // 출시 정보: 스토어에 올리기 전에 채워요 (mail 이 비어 있으면 '메일 보내기' 버튼이 안 보여요)
 const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.html' };
@@ -31,7 +31,7 @@ catch (e) { try { localStorage.setItem('dotrogue-meta-broken', localStorage.getI
 // 모양 맞추기: 저장이 망가져서 목록·묶음 자리에 다른 값(글자·숫자·{})이 있어도 켜져야 해요 (값이 말이 되는지는 아래 GUARD 가)
 {
   const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
-  const ARR = { unlocked: () => START_UNLOCKED.slice(), biomes: () => [0], seen: () => [], caught: () => [], shinyOpen: () => [], shinyOn: () => [], sparkOpen: () => [], awakeOpen: () => [], artGot: () => [], events: () => [] };
+  const ARR = { unlocked: () => START_UNLOCKED.slice(), biomes: () => [0], seen: () => [], caught: () => [], shinyOpen: () => [], shinyOn: () => [], sparkOpen: () => [], awakeOpen: () => [], artGot: () => [], events: () => [], buys: () => [] };
   const OBJ = { tickets: () => ({ t1: 0, t5: 0, t10: 0 }), stones: () => ({}), shinyLv: () => ({}) };
   const bad = [];
   if (Object.getPrototypeOf(meta) !== Object.prototype) { Object.setPrototypeOf(meta, Object.prototype); bad.push('__proto__'); }   // 저장의 "__proto__" 키

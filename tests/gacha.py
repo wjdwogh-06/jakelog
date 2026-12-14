@@ -21,7 +21,7 @@ async def main():
         errs=[]; pg.on('pageerror', lambda e: errs.append('PAGEERR '+str(e)))
         await pg.goto(GAME); await pg.wait_for_timeout(600)
         btns = await pg.evaluate("()=>[...document.querySelectorAll('.tBtns .pb')].map(b=>b.textContent.trim())")
-        if btns != ['도감', '지도', '방법', '⚙ 설정']: errs.append('타이틀 버튼 %s' % btns)
+        if btns != ['상점', '도감', '지도', '방법', '⚙ 설정']: errs.append('타이틀 버튼 %s' % btns)
         await pg.screenshot(path=OUT+'q_title.png')
         await pg.click('#bGacha'); await pg.wait_for_timeout(700)
         head = await pg.evaluate("()=>[document.getElementById('gOwned').textContent, document.getElementById('gTot').textContent, document.getElementById('gOdds').textContent, String(__dot.LINES.filter(Boolean).length)]")

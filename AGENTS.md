@@ -104,6 +104,11 @@ node tests/strict.js         # 엔진 순서 확인(가짜 행동 무효) · 층
 - `python3 tests/fuzz_save.py [번] [씨앗]` 기록·판 저장의 칸마다 모양이 다른 값을 넣고, 무작위로도 망가뜨리고 켜기·이어하기 → 멈춤·이상한 값·프로토타입 오염. 기록(`meta`)에 목록·묶음 칸을 새로 넣으면 `src/ui.js`의 '모양 맞추기'에도 넣어요
 - `python3 build.py`는 합친 스크립트의 문법을 `node --check`로 확인해요. 빌드가 '문법 오류'로 멈추면 그 줄 근처를 고쳐요
 
+**로비 상점 (현금 결제)**
+- 상품·가격·구성은 `src/data.js`의 `SHOP`에서만. 받은 것은 `src/shop.js`의 `applyGrant`로만 넣어요(주문 번호로 한 번만, 구성은 상품표 기준, 넣은 뒤 `ledgerOk()`).
+- 지금은 `SHOP.mode = 'test'`(테스트 결제). 진짜 결제는 `PAY.provider` + 서버 `verifyReceipt`를 붙인 뒤 `'server'`로. 상점을 건드렸다면 `python3 tests/shop.py`와 `node tests/pvp_server.js`.
+- 기획에서 정한 숫자(이로치 확률·행운력·선물 상자·파티·경쟁전 층)는 `node tests/rules.js`가 지켜요. 기획이 바뀌면 이 테스트도 같이 바꿔요.
+
 **경쟁전·서버**
 - 전투·층·보상 규칙을 바꾸면 엔진의 `ENGINE_VER`를 올려요. 서버는 같은 버전 게임만 받아요(판 기록을 같은 규칙으로 다시 돌려야 해서). 서버(`server/`)는 저장소의 `src/engine.js`·`src/data.js`를 그대로 써요.
 - 티어·점수 숫자는 `src/data.js`의 `RANK_TIERS`·`RANK_RULE`, 이로치·행운력·경쟁전 층 수는 `BAL.shinyRate`·`gachaShiny`·`shinyColor`·`luck`·`ranked`·`gifts`.

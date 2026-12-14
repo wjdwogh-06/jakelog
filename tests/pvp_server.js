@@ -7,7 +7,7 @@ const WAVES = 3, PORT = 18000 + Math.floor(Math.random() * 1000);
 E.BAL.ranked.maxWave = WAVES;
 const errs = [], fail = m => { errs.push(m); console.log('FAIL', m); };
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dotsv-'));
-const srv = spawn('node', [path.join(__dirname, '../server/index.js')], { env: { ...process.env, PORT, DATA_DIR: dir, RANKED_WAVES: WAVES, TURN_SEC: 3, GHOST_WAIT: 1, SEED_PER_HOUR: 60, NEW_PER_HOUR: 7, PAIR_WAIT: 1, ADMIN_KEY: 'k3y' }, stdio: ['ignore', 'pipe', 'pipe'] });
+const srv = spawn('node', [path.join(__dirname, '../server/index.js')], { env: { ...process.env, PORT, DATA_DIR: dir, RANKED_WAVES: WAVES, TURN_SEC: 3, GHOST_WAIT: 1, SEED_PER_HOUR: 60, NEW_PER_HOUR: 7, PAY_TEST: '1', PAIR_WAIT: 1, ADMIN_KEY: 'k3y' }, stdio: ['ignore', 'pipe', 'pipe'] });
 let srvLog = ''; srv.stdout.on('data', d => { srvLog += d; }); srv.stderr.on('data', d => { srvLog += d; });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const rid = () => require('crypto').randomBytes(16).toString('base64url');
@@ -129,6 +129,20 @@ async function play(c, opts = {}) {
     if (rr.ok || !/스타터가 아닌/.test(rr.why)) fail('스타터 밖 해방이 통함: ' + rr.why);
     G.send({ t: 'submit', start: { ...rg.recStart, opts: { ...rg.recStart.opts, shiny: [L0[0]], spark: [L0[0]] } }, rec: rg.rec }); rr = await G.wait(m => m.t === 'team');
     if (rr.ok || !/두 가지/.test(rr.why)) fail('이로치 두 가지가 통함: ' + rr.why);
+    // 상점 결제 (PAY_TEST): 영수증 확인 → 받을 것, 같은 영수증 두 번·한 번만 상품 두 번·없는 상품·이상한 영수증·강화석 캐릭터 없음 → 거절
+    const buy = async (m, want) => { G.send({ t: 'buy', ...m }); const r = await G.wait(x => x.t === 'grant' || (x.t === 'error' && x.code === 'buy')); if (want && r.t !== 'grant') fail('결제가 안 됨 ' + JSON.stringify(m) + ' ' + r.msg); if (!want && r.t === 'grant') fail('결제가 통함 ' + JSON.stringify(m)); return r; };
+    const g1 = await buy({ id: 'tk10', receipt: 'test-aaaa1111' }, true);
+    if (g1.t === 'grant' && (!g1.oid || g1.id !== 'tk10')) fail('받을 것 모양 ' + JSON.stringify(g1));
+    await buy({ id: 'tk10', receipt: 'test-aaaa1111' }, false);                    // 같은 영수증
+    await buy({ id: 'first', receipt: 'test-bbbb2222' }, true);
+    await buy({ id: 'first', receipt: 'test-cccc3333' }, false);                   // 한 번만 상품
+    await buy({ id: 'nope', receipt: 'test-dddd4444' }, false);                    // 없는 상품
+    await buy({ id: 'tk10', receipt: 'real-receipt-xyz' }, false);                 // 확인 못 하는 영수증
+    await buy({ id: 'stone100', receipt: 'test-eeee5555' }, false);                // 강화석 받을 캐릭터 없음
+    await buy({ id: 'stone100', receipt: 'test-ffff6666', line: L0[0] }, true);
+    G.send({ t: 'orders' }); const od = await G.wait(x => x.t === 'orders');
+    if ((od.list || []).length !== 3) fail('주문 되찾기 ' + JSON.stringify(od.list));
+    console.log('상점 결제: 주문', (od.list || []).length, '건');
     // 진짜 판 → 랭크 대전
     const ra = await earnTeam(A, 3), rb = await earnTeam(B, 40);
     if (!ra || !rb) throw new Error('팀 없음');

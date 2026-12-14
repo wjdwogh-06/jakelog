@@ -96,7 +96,7 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .meta{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;padding:6px 4px 8px}
 .meta b{display:block;font:24px/1.1 var(--F);color:var(--ink)}
 .meta span{font-size:12px;color:#6b5d44}
-.tBtns{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.tBtns{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
 .tTip{font:11px/1.4 var(--f);color:#cfc6e8;text-align:center;min-height:16px;margin:-2px 0 2px;animation:tipIn .4s steps(3) both}
 @keyframes tipIn{from{opacity:0}to{opacity:1}}
 /* 강화석 · 이로치 해방 */
@@ -205,6 +205,24 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .opt3 button:first-child{border-left:0}.opt3 button.on{background:var(--teal);box-shadow:inset 0 -3px 0 var(--teal2)}
 .sNote{font-size:11px;opacity:.75;margin:6px 0}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+/* 로비 상점 */
+.shH{margin:0 0 6px;text-align:center}
+.shTest{margin:0 0 8px;padding:4px 6px;background:#fff1c9;border:2px solid var(--gold2);font-size:11px;text-align:center;color:#6b4a10}
+.shGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.shCard{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 4px 6px;background:var(--wh);border:var(--p) solid var(--ink);box-shadow:inset 0 -3px 0 var(--cr2);font:inherit;color:var(--ink);cursor:pointer;min-height:132px}
+.shCard:active{transform:translateY(2px);box-shadow:none}
+.shCard b{font-size:13px}.shCard small{font-size:10px;opacity:.75;text-align:center;line-height:1.25;min-height:2.5em}
+.shCard.done{opacity:.5;cursor:default}
+.shIc{width:40px;height:40px;image-rendering:pixelated}.shIc.big{width:64px;height:64px}
+.shTag{position:absolute;top:-2px;right:-2px;background:var(--red);color:#fff;font-size:9px;padding:2px 4px;border:2px solid var(--ink)}
+.shPrice{margin-top:auto;background:var(--gold);border:2px solid var(--ink);padding:2px 8px;font-size:13px;font-weight:700;box-shadow:inset 0 -2px 0 var(--gold2)}
+.shPrice.big{display:inline-block;font-size:18px;margin:4px 0}
+.shNote{font-size:10px;margin:8px 0}
+.shConf{text-align:center}.shConf h3{margin:6px 0 2px}.shConf p{margin:4px 0}
+.shPick{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;max-height:52vh;overflow:auto;margin-bottom:8px}
+.shL{display:flex;flex-direction:column;align-items:center;background:var(--wh);border:2px solid var(--ink);padding:4px 2px;font:inherit;cursor:pointer;position:relative}
+.shL img{width:48px;height:48px;image-rendering:pixelated}.shL small{font-size:9px;line-height:1.1;text-align:center}
+.shL i{position:absolute;top:1px;right:2px;font-style:normal;font-size:9px;color:var(--teal2)}
 </style>
 <section class="screen on" id="sTitle">
   <div class="tStage pd nt" id="tStage"><canvas id="titleCv"></canvas></div>
@@ -213,7 +231,7 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
   <button class="pb go cont nt" id="bCont" hidden></button>
   <button class="pb nt rankBtn" id="bRank"></button>
   <div class="tMain"><button class="pb go nt" id="bNew">새 모험 시작</button><button class="pb gold nt" id="bGacha"><img class="ico" alt="" id="icTicket">뽑기<span class="badge" id="tixBadge"></span></button></div>
-  <div class="tBtns"><button class="pb nt" id="bDex">도감</button><button class="pb nt" id="bMap0">지도</button><button class="pb nt" id="bHow">방법</button><button class="pb dk nt" id="bSet">⚙ 설정</button></div>
+  <div class="tBtns"><button class="pb gold nt" id="bShop">상점</button><button class="pb nt" id="bDex">도감</button><button class="pb nt" id="bMap0">지도</button><button class="pb nt" id="bHow">방법</button><button class="pb dk nt" id="bSet">⚙ 설정</button></div>
 </section>
 
 <!-- ===== 스타터 선택 ===== -->
@@ -702,6 +720,7 @@ const CHAR_ART = /*CHARART*/;
 /*DICE*/
 /*FX*/
 /*RANK*/
+/*SHOP*/
 /*APP*/
 DotSafe.ready = true;   // 여기까지 왔으면 게임이 다 켜짐 (오류 창 문구가 바뀜)
 }

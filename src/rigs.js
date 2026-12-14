@@ -12,6 +12,8 @@
 //   seated 앉아 있는 캐릭터: 쿵·승리를 작게, 주문은 제자리 손짓
 //   cast   기술: hand 손·지팡이 들고 주문(마법진) · aura 기운 모으기 · roar 소리치기 · sing 노래(음표) · gaze 눈빛 · breath 숨결
 //          vanish 사라졌다 나타나기 · lure 등불·보석·시계 빛내기 · sleep 잠 부르기(Z) · flap 날갯짓(바람) · guard 방패 막기 · rain 비 부르기
+//   boltStand bolt 공격인데 따로 움직일 손 부위가 없는 서 있는 캐릭터: 몸 전체를 기울이며 boltFrom 에서 번쩍 (없으면 앉은 캐릭터처럼 제자리)
+//   breath 0 숨쉬기 없음 (긴 머리·얼굴에 댄 손이 목 줄에서 잘려 보일 때)
 //   neck   머리와 몸통 경계 높이, hip 몸통과 다리 경계 높이 (근처에서 위아래 줄이 가장 비슷한 줄을 자동으로 고름)
 //   head   옆으로 긴 짐승은 머리를 높이 대신 영역 [x0, y0, x1, y1]으로 (공격할 때 앞으로 내미는 부분)
 //   arm    앞팔(무기): seed(이 칸에서 이어진 칸을 box 안에서 모음), pivot(어깨·손), tip(무기 끝), front(늘 머리 앞에). swing: [뒤로 젖히는 각도, 내려치는 각도] (시계 방향 +)
@@ -25,15 +27,32 @@
 //   eyes   깜빡임: at 영역 안의 from 색을 to 색으로
 const FIRE_KNIGHT = ['#ac2915', '#92291d', '#fb6b1a', '#fc711c', '#ed611c', '#fcd033', '#facd24', '#fdd125', '#d8a823'];
 const RIGS = {
-  ribbon_imp: { kind: 'biped', atk: 'hop', cast: 'aura', neck: 52, hip: 76 },
-  imp_lady: { kind: 'biped', atk: 'hop', cast: 'vanish', neck: 42, hip: 68 },
-  prank_star: { kind: 'biped', atk: 'bolt', cast: 'vanish', neck: 36, hip: 58, point: [32, 32], boltFrom: [32, 32] },
-  cloak_vampire: { kind: 'biped', atk: 'hop', cast: 'vanish', neck: 50, hip: 83 },
-  vampire_countess: { kind: 'float', atk: 'lunge', cast: 'aura', neck: 32, hip: 60 },
-  crimson_queen: { kind: 'float', atk: 'lunge', cast: 'vanish', neck: 30, hip: 60 },
-  little_bell: { kind: 'biped', atk: 'hop', cast: 'sing', neck: 51, hip: 79, point: [30, 64] },
-  bell_healer: { kind: 'biped', atk: 'bolt', cast: 'sing', neck: 38, hip: 69, point: [35, 48], boltFrom: [35, 48] },
-  dawn_saint: { kind: 'biped', atk: 'bolt', cast: 'sing', neck: 30, hip: 60, point: [24, 62], boltFrom: [24, 62] },
+  // --- 89~91 세 단계 진화 (리본 악마 · 꼬마흡혈귀 · 꼬마 종지기) ---
+  // 단계마다 공격이 달라요(통통 → 돌진 → 주문·눈빛). 꼬리·머리카락·망토·머릿수건은 흔들림, 긴 머리·손을 얼굴에 댄 캐릭터는 숨쉬기 없이(목 줄에서 머리카락·손이 잘려 보여서)
+  ribbon_imp: { kind: 'biped', atk: 'hop', cast: 'aura', neck: 52, hip: 76,
+    sway: [{ at: [63, 61, 71, 73], colors: ['#2b1424', '#522847'], amp: [1, 0], edge: 0, k: 0.15 }] },
+  imp_lady: { kind: 'biped', atk: 'lunge', cast: 'vanish', neck: 43, hip: 65,
+    sway: [{ at: [61, 50, 69, 62], colors: ['#2b1424', '#4f2741'], amp: [1, 0], edge: 0, k: 0.15 }] },
+  prank_star: { kind: 'biped', atk: 'bolt', boltStand: 1, cast: 'vanish', breath: 0, neck: 36, hip: 58, point: [30, 33], boltFrom: [29, 33],
+    sway: [{ at: [62, 7, 72, 34], colors: ['#2b1424', '#fda794', '#fb9e8c', '#fcae9b', '#f5897b'], amp: [0, 1], k: 0.25 },
+      { at: [57, 51, 66, 64], colors: ['#2b1424', '#622f4d', '#5a2a47'], amp: [1, 0], edge: 0, k: 0.15, ph: 2 }] },
+  cloak_vampire: { kind: 'biped', atk: 'hop', cast: 'vanish', neck: 50, hip: 88,
+    sway: [{ at: [52, 38, 71, 54], colors: ['#2b1424', '#433d63', '#464168'], amp: [0, 1], k: 0.25 },
+      { at: [24, 70, 70, 88], colors: ['#2b1424', '#942848', '#79233d', '#9d2b4c', '#491a2d'], amp: [0, 1], k: 0.2, ph: 1.5 }] },
+  vampire_countess: { kind: 'biped', atk: 'lunge', cast: 'aura', breath: 0, neck: 30, hip: 78,
+    sway: [{ at: [52, 18, 73, 46], colors: ['#2b1424', '#454267', '#47446a', '#332541'], amp: [0, 1], k: 0.25 },
+      { at: [22, 50, 36, 78], colors: ['#2b1424', '#a72d58', '#91284d', '#9d284f', '#822547'], amp: [0, 1], k: 0.2, ph: 2 },
+      { at: [52, 48, 64, 72], colors: ['#2b1424', '#c12f46', '#711c3b'], amp: [0, 1], k: 0.2, ph: 3 }] },
+  crimson_queen: { kind: 'biped', atk: 'gaze', cast: 'vanish', breath: 0, neck: 30, hip: 84, eye: [38, 18],
+    sway: [{ at: [54, 30, 71, 76], colors: ['#2b1424', '#4a4267', '#52476b', '#463e62'], amp: [0, 1], k: 0.2 },
+      { at: [25, 40, 35, 76], colors: ['#2b1424', '#4a4267', '#52476b', '#463e62', '#3f2d4a'], amp: [0, 1], k: 0.2, ph: 2 }] },
+  little_bell: { kind: 'biped', atk: 'hop', cast: 'sing', neck: 51, hip: 84, point: [30, 62],
+    sway: [{ at: [58, 38, 74, 50], colors: ['#2b1424', '#fdefd8', '#5980c5', '#fbf0df', '#e1dbd3'], amp: [0, 1], k: 0.25 }] },
+  bell_healer: { kind: 'biped', atk: 'lunge', cast: 'sing', neck: 38, hip: 86, point: [40, 46],
+    sway: [{ at: [55, 40, 66, 79], colors: ['#2b1424', '#fed98d', '#b87c53', '#dba66e'], amp: [0, 1], k: 0.2 },
+      { at: [52, 22, 67, 48], colors: ['#2b1424', '#fef1de', '#6480bd'], amp: [0, 1], k: 0.25, ph: 2 }] },
+  dawn_saint: { kind: 'biped', atk: 'bolt', boltStand: 1, cast: 'lure', neck: 30, hip: 84, point: [23, 62], boltFrom: [22, 62],
+    sway: [{ at: [56, 30, 76, 62], colors: ['#2b1424', '#fdd787', '#fcce79', '#db994f', '#cf8a46', '#ecb162', '#b7713a'], amp: [0, 1], k: 0.2 }] },
   flame_knight: {
     kind: 'biped', atk: 'swing', cast: 'hand', neck: 52, hip: 77, swing: [40, -110],
     arm: { seed: [31, 27], box: [0, 0, 37, 95], pivot: [36, 60], tip: [31, 27] },

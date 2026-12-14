@@ -26,7 +26,7 @@ def char_art():
     return json.dumps(out, separators=(',', ':'))
 rep = {'/*CHARART*/': char_art(), '/*MOVES*/': strip(rd('src/moves.js')), '/*PASSIVES*/': strip(rd('src/passives.js')), '/*DATA*/': strip(rd('src/data.js')), '/*ENGINE*/': strip(rd('src/engine.js')),
        '/*PCART*/': rd('art/pc_sprites.json'), '/*PIXEL*/': rd('src/pixel.js'), '/*AUDIO*/': rd('src/audio.js'),
-       '/*RIGS*/': rd('src/rigs.js'), '/*ANIM*/': rd('src/anim.js'), '/*SPRITES*/': rd('src/sprites.js'), '/*SCENES*/': rd('src/scenes.js'), '/*PROPS*/': rd('src/props.js'), '/*UI*/': rd('src/ui.js'), '/*DICE*/': rd('src/dice.js'), '/*FX*/': rd('src/fx.js'), '/*RANK*/': rd('src/rank.js'),
+       '/*RIGS*/': rd('src/rigs.js'), '/*ANIM*/': rd('src/anim.js'), '/*SPRITES*/': rd('src/sprites.js'), '/*SCENES*/': rd('src/scenes.js'), '/*PROPS*/': rd('src/props.js'), '/*UI*/': rd('src/ui.js'), '/*DICE*/': rd('src/dice.js'), '/*FX*/': rd('src/fx.js'), '/*RANK*/': rd('src/rank.js'), '/*SHOP*/': rd('src/shop.js'),
        '/*SAFETY*/': strip(rd('src/safety.js')), '/*GUARD*/': strip(rd('src/guard.js')), '/*APP*/': rd('src/app.js')}
 for k, v in rep.items():
     assert k in t, k

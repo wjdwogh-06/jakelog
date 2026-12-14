@@ -96,7 +96,7 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .meta{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;padding:6px 4px 8px}
 .meta b{display:block;font:24px/1.1 var(--F);color:var(--ink)}
 .meta span{font-size:12px;color:#6b5d44}
-.tBtns{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.tBtns{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
 .tTip{font:11px/1.4 var(--f);color:#cfc6e8;text-align:center;min-height:16px;margin:-2px 0 2px;animation:tipIn .4s steps(3) both}
 @keyframes tipIn{from{opacity:0}to{opacity:1}}
 /* 강화석 · 이로치 해방 */
@@ -205,6 +205,24 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .opt3 button:first-child{border-left:0}.opt3 button.on{background:var(--teal);box-shadow:inset 0 -3px 0 var(--teal2)}
 .sNote{font-size:11px;opacity:.75;margin:6px 0}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+/* 로비 상점 */
+.shH{margin:0 0 6px;text-align:center}
+.shTest{margin:0 0 8px;padding:4px 6px;background:#fff1c9;border:2px solid var(--gold2);font-size:11px;text-align:center;color:#6b4a10}
+.shGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.shCard{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 4px 6px;background:var(--wh);border:var(--p) solid var(--ink);box-shadow:inset 0 -3px 0 var(--cr2);font:inherit;color:var(--ink);cursor:pointer;min-height:132px}
+.shCard:active{transform:translateY(2px);box-shadow:none}
+.shCard b{font-size:13px}.shCard small{font-size:10px;opacity:.75;text-align:center;line-height:1.25;min-height:2.5em}
+.shCard.done{opacity:.5;cursor:default}
+.shIc{width:40px;height:40px;image-rendering:pixelated}.shIc.big{width:64px;height:64px}
+.shTag{position:absolute;top:-2px;right:-2px;background:var(--red);color:#fff;font-size:9px;padding:2px 4px;border:2px solid var(--ink)}
+.shPrice{margin-top:auto;background:var(--gold);border:2px solid var(--ink);padding:2px 8px;font-size:13px;font-weight:700;box-shadow:inset 0 -2px 0 var(--gold2)}
+.shPrice.big{display:inline-block;font-size:18px;margin:4px 0}
+.shNote{font-size:10px;margin:8px 0}
+.shConf{text-align:center}.shConf h3{margin:6px 0 2px}.shConf p{margin:4px 0}
+.shPick{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;max-height:52vh;overflow:auto;margin-bottom:8px}
+.shL{display:flex;flex-direction:column;align-items:center;background:var(--wh);border:2px solid var(--ink);padding:4px 2px;font:inherit;cursor:pointer;position:relative}
+.shL img{width:48px;height:48px;image-rendering:pixelated}.shL small{font-size:9px;line-height:1.1;text-align:center}
+.shL i{position:absolute;top:1px;right:2px;font-style:normal;font-size:9px;color:var(--teal2)}
 </style>
 <section class="screen on" id="sTitle">
   <div class="tStage pd nt" id="tStage"><canvas id="titleCv"></canvas></div>
@@ -213,7 +231,7 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
   <button class="pb go cont nt" id="bCont" hidden></button>
   <button class="pb nt rankBtn" id="bRank"></button>
   <div class="tMain"><button class="pb go nt" id="bNew">새 모험 시작</button><button class="pb gold nt" id="bGacha"><img class="ico" alt="" id="icTicket">뽑기<span class="badge" id="tixBadge"></span></button></div>
-  <div class="tBtns"><button class="pb nt" id="bDex">도감</button><button class="pb nt" id="bMap0">지도</button><button class="pb nt" id="bHow">방법</button><button class="pb dk nt" id="bSet">⚙ 설정</button></div>
+  <div class="tBtns"><button class="pb gold nt" id="bShop">상점</button><button class="pb nt" id="bDex">도감</button><button class="pb nt" id="bMap0">지도</button><button class="pb nt" id="bHow">방법</button><button class="pb dk nt" id="bSet">⚙ 설정</button></div>
 </section>
 
 <!-- ===== 스타터 선택 ===== -->
@@ -1951,6 +1969,22 @@ const RANK_TIERS = [
   { name: '마스터', min: 2500, color: '#c58cff', dark: '#5a2a8e', gifts: 5 },
 ];
 const RANK_RULE = { win: 30, lose: 22, step: 25, cap: 10, ghost: 0.5 };
+// ---------- 로비 상점 (현금 결제) ----------
+// mode: 'test' = 테스트 결제(실제 돈 안 나가고 바로 받음, 개발·확인용) · 'server' = 결제사 결제 → 서버가 영수증을 확인하고 상품을 줘요
+// give: t1·t5·t10 뽑기권(1회·5회·10회), shards 조각, stones 강화석(산 사람이 고른 캐릭터 하나). once: 한 번만. tag: 카드 위 작은 띠
+// 가격(원)·구성은 여기서만 바꿔요 — 서버도 이 표로 상품과 가격을 확인해요
+const SHOP = {
+  mode: 'test',
+  items: [
+    { id: 'first', name: '첫 구매 꾸러미', price: 1200, give: { t10: 1, t1: 5 }, once: true, tag: '1회 한정', icon: 'ticket10' },
+    { id: 'tk1x5', name: '1회 뽑기권 5장', price: 1500, give: { t1: 5 }, icon: 'ticket1' },
+    { id: 'tk10', name: '10회 뽑기권', price: 3000, give: { t10: 1 }, icon: 'ticket10' },
+    { id: 'tk10x5', name: '10회 뽑기권 5장', price: 14000, give: { t10: 5, t1: 5 }, tag: '+1회권 5장', icon: 'ticket10' },
+    { id: 'stone100', name: '강화석 100개', price: 4900, give: { stones: 100 }, pick: 'line', icon: 'cs_elec' },
+    { id: 'stone500', name: '강화석 500개', price: 19000, give: { stones: 500 }, pick: 'line', tag: '인기', icon: 'cs_elec' },
+  ],
+};
+const shopItem = id => SHOP.items.find(it => it.id === id) || null;
 const rankTier = pts => { let t = 0; for (let i = 0; i < RANK_TIERS.length; i++) if ((pts || 0) >= RANK_TIERS[i].min) t = i; return t; };
 // 한 판 점수 변화: me·foe = 두 사람 점수, win = 이겼나(null 이면 비김)
 function rankDelta(me, foe, win, ghost) {
@@ -5495,6 +5529,8 @@ const SFX = (() => {
 //   seated 앉아 있는 캐릭터: 쿵·승리를 작게, 주문은 제자리 손짓
 //   cast   기술: hand 손·지팡이 들고 주문(마법진) · aura 기운 모으기 · roar 소리치기 · sing 노래(음표) · gaze 눈빛 · breath 숨결
 //          vanish 사라졌다 나타나기 · lure 등불·보석·시계 빛내기 · sleep 잠 부르기(Z) · flap 날갯짓(바람) · guard 방패 막기 · rain 비 부르기
+//   boltStand bolt 공격인데 따로 움직일 손 부위가 없는 서 있는 캐릭터: 몸 전체를 기울이며 boltFrom 에서 번쩍 (없으면 앉은 캐릭터처럼 제자리)
+//   breath 0 숨쉬기 없음 (긴 머리·얼굴에 댄 손이 목 줄에서 잘려 보일 때)
 //   neck   머리와 몸통 경계 높이, hip 몸통과 다리 경계 높이 (근처에서 위아래 줄이 가장 비슷한 줄을 자동으로 고름)
 //   head   옆으로 긴 짐승은 머리를 높이 대신 영역 [x0, y0, x1, y1]으로 (공격할 때 앞으로 내미는 부분)
 //   arm    앞팔(무기): seed(이 칸에서 이어진 칸을 box 안에서 모음), pivot(어깨·손), tip(무기 끝), front(늘 머리 앞에). swing: [뒤로 젖히는 각도, 내려치는 각도] (시계 방향 +)
@@ -5508,15 +5544,32 @@ const SFX = (() => {
 //   eyes   깜빡임: at 영역 안의 from 색을 to 색으로
 const FIRE_KNIGHT = ['#ac2915', '#92291d', '#fb6b1a', '#fc711c', '#ed611c', '#fcd033', '#facd24', '#fdd125', '#d8a823'];
 const RIGS = {
-  ribbon_imp: { kind: 'biped', atk: 'hop', cast: 'aura', neck: 52, hip: 76 },
-  imp_lady: { kind: 'biped', atk: 'hop', cast: 'vanish', neck: 42, hip: 68 },
-  prank_star: { kind: 'biped', atk: 'bolt', cast: 'vanish', neck: 36, hip: 58, point: [32, 32], boltFrom: [32, 32] },
-  cloak_vampire: { kind: 'biped', atk: 'hop', cast: 'vanish', neck: 50, hip: 83 },
-  vampire_countess: { kind: 'float', atk: 'lunge', cast: 'aura', neck: 32, hip: 60 },
-  crimson_queen: { kind: 'float', atk: 'lunge', cast: 'vanish', neck: 30, hip: 60 },
-  little_bell: { kind: 'biped', atk: 'hop', cast: 'sing', neck: 51, hip: 79, point: [30, 64] },
-  bell_healer: { kind: 'biped', atk: 'bolt', cast: 'sing', neck: 38, hip: 69, point: [35, 48], boltFrom: [35, 48] },
-  dawn_saint: { kind: 'biped', atk: 'bolt', cast: 'sing', neck: 30, hip: 60, point: [24, 62], boltFrom: [24, 62] },
+  // --- 89~91 세 단계 진화 (리본 악마 · 꼬마흡혈귀 · 꼬마 종지기) ---
+  // 단계마다 공격이 달라요(통통 → 돌진 → 주문·눈빛). 꼬리·머리카락·망토·머릿수건은 흔들림, 긴 머리·손을 얼굴에 댄 캐릭터는 숨쉬기 없이(목 줄에서 머리카락·손이 잘려 보여서)
+  ribbon_imp: { kind: 'biped', atk: 'hop', cast: 'aura', neck: 52, hip: 76,
+    sway: [{ at: [63, 61, 71, 73], colors: ['#2b1424', '#522847'], amp: [1, 0], edge: 0, k: 0.15 }] },
+  imp_lady: { kind: 'biped', atk: 'lunge', cast: 'vanish', neck: 43, hip: 65,
+    sway: [{ at: [61, 50, 69, 62], colors: ['#2b1424', '#4f2741'], amp: [1, 0], edge: 0, k: 0.15 }] },
+  prank_star: { kind: 'biped', atk: 'bolt', boltStand: 1, cast: 'vanish', breath: 0, neck: 36, hip: 58, point: [30, 33], boltFrom: [29, 33],
+    sway: [{ at: [62, 7, 72, 34], colors: ['#2b1424', '#fda794', '#fb9e8c', '#fcae9b', '#f5897b'], amp: [0, 1], k: 0.25 },
+      { at: [57, 51, 66, 64], colors: ['#2b1424', '#622f4d', '#5a2a47'], amp: [1, 0], edge: 0, k: 0.15, ph: 2 }] },
+  cloak_vampire: { kind: 'biped', atk: 'hop', cast: 'vanish', neck: 50, hip: 88,
+    sway: [{ at: [52, 38, 71, 54], colors: ['#2b1424', '#433d63', '#464168'], amp: [0, 1], k: 0.25 },
+      { at: [24, 70, 70, 88], colors: ['#2b1424', '#942848', '#79233d', '#9d2b4c', '#491a2d'], amp: [0, 1], k: 0.2, ph: 1.5 }] },
+  vampire_countess: { kind: 'biped', atk: 'lunge', cast: 'aura', breath: 0, neck: 30, hip: 78,
+    sway: [{ at: [52, 18, 73, 46], colors: ['#2b1424', '#454267', '#47446a', '#332541'], amp: [0, 1], k: 0.25 },
+      { at: [22, 50, 36, 78], colors: ['#2b1424', '#a72d58', '#91284d', '#9d284f', '#822547'], amp: [0, 1], k: 0.2, ph: 2 },
+      { at: [52, 48, 64, 72], colors: ['#2b1424', '#c12f46', '#711c3b'], amp: [0, 1], k: 0.2, ph: 3 }] },
+  crimson_queen: { kind: 'biped', atk: 'gaze', cast: 'vanish', breath: 0, neck: 30, hip: 84, eye: [38, 18],
+    sway: [{ at: [54, 30, 71, 76], colors: ['#2b1424', '#4a4267', '#52476b', '#463e62'], amp: [0, 1], k: 0.2 },
+      { at: [25, 40, 35, 76], colors: ['#2b1424', '#4a4267', '#52476b', '#463e62', '#3f2d4a'], amp: [0, 1], k: 0.2, ph: 2 }] },
+  little_bell: { kind: 'biped', atk: 'hop', cast: 'sing', neck: 51, hip: 84, point: [30, 62],
+    sway: [{ at: [58, 38, 74, 50], colors: ['#2b1424', '#fdefd8', '#5980c5', '#fbf0df', '#e1dbd3'], amp: [0, 1], k: 0.25 }] },
+  bell_healer: { kind: 'biped', atk: 'lunge', cast: 'sing', neck: 38, hip: 86, point: [40, 46],
+    sway: [{ at: [55, 40, 66, 79], colors: ['#2b1424', '#fed98d', '#b87c53', '#dba66e'], amp: [0, 1], k: 0.2 },
+      { at: [52, 22, 67, 48], colors: ['#2b1424', '#fef1de', '#6480bd'], amp: [0, 1], k: 0.25, ph: 2 }] },
+  dawn_saint: { kind: 'biped', atk: 'bolt', boltStand: 1, cast: 'lure', neck: 30, hip: 84, point: [23, 62], boltFrom: [22, 62],
+    sway: [{ at: [56, 30, 76, 62], colors: ['#2b1424', '#fdd787', '#fcce79', '#db994f', '#cf8a46', '#ecb162', '#b7713a'], amp: [0, 1], k: 0.2 }] },
   flame_knight: {
     kind: 'biped', atk: 'swing', cast: 'hand', neck: 52, hip: 77, swing: [40, -110],
     arm: { seed: [31, 27], box: [0, 0, 37, 95], pivot: [36, 60], tip: [31, 27] },
@@ -6362,7 +6415,8 @@ function motionPoses0(P, name) {
         { p: { 3: [1, 0], 2: [1, 0], ...PP([2, -1]) } }, { g: [1, 0], p: { 3: [2, 0], 2: [1, 0], ...PP([3, -1]) }, G: 1 },
         { g: [-3, 0], p: { 3: [-1, 0], ...PP([-4, 0]) }, G: 2 }, { g: [-5, 0], p: { 3: [-2, 0], 2: [-1, 0], ...PP([-6, 0]) }, G: 4, bright: 1 },
         { g: [-5, 0], p: { 3: [-2, 0], 2: [-1, 0], ...PP([-6, 0]) }, G: 3 }, { g: [-3, 0], p: PP([-3, 0]) }, { g: [-1, 0] }, {}];
-      const f = sit ? f0.map(q => ({ ...q, g: [Math.max(-1, (q.g || [0, 0])[0]), 0], p: undefined })) : f0;   // 앉아 있으면 제자리에서 손짓만
+      // 앉아 있으면 제자리에서 손짓만. 내밀 손 부위 없이 서 있는 캐릭터(boltStand)는 몸 전체를 앞으로 기울이며 그 손 자리(boltFrom)에서 번쩍
+      const f = sit && r.boltStand ? f0.map(q => ({ ...q, p: undefined })) : sit ? f0.map(q => ({ ...q, g: [Math.max(-1, (q.g || [0, 0])[0]), 0], p: undefined })) : f0;
       return { ms: 70, hit: 3, f: fxOn(f, q => { if (!q.G) return; const c = Lm && (Lm.tip || Lm.front) ? ptOf(Lm, Lm.tip || Lm.front, q) : r.boltFrom ? at(r.boltFrom, q, 2) : front(q, -6), s2 = q.G; delete q.G; return [['spark', c[0], c[1], s2]]; }) };
     }
     if (st === 'spray') {
@@ -8572,7 +8626,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.24';
+const GAME_VER = 'v0.25';
 DotSafe.setVer(GAME_VER);
 // 출시 정보: 스토어에 올리기 전에 채워요 (mail 이 비어 있으면 '메일 보내기' 버튼이 안 보여요)
 const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.html' };
@@ -8599,7 +8653,7 @@ catch (e) { try { localStorage.setItem('dotrogue-meta-broken', localStorage.getI
 // 모양 맞추기: 저장이 망가져서 목록·묶음 자리에 다른 값(글자·숫자·{})이 있어도 켜져야 해요 (값이 말이 되는지는 아래 GUARD 가)
 {
   const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
-  const ARR = { unlocked: () => START_UNLOCKED.slice(), biomes: () => [0], seen: () => [], caught: () => [], shinyOpen: () => [], shinyOn: () => [], sparkOpen: () => [], awakeOpen: () => [], artGot: () => [], events: () => [] };
+  const ARR = { unlocked: () => START_UNLOCKED.slice(), biomes: () => [0], seen: () => [], caught: () => [], shinyOpen: () => [], shinyOn: () => [], sparkOpen: () => [], awakeOpen: () => [], artGot: () => [], events: () => [], buys: () => [] };
   const OBJ = { tickets: () => ({ t1: 0, t5: 0, t10: 0 }), stones: () => ({}), shinyLv: () => ({}) };
   const bad = [];
   if (Object.getPrototypeOf(meta) !== Object.prototype) { Object.setPrototypeOf(meta, Object.prototype); bad.push('__proto__'); }   // 저장의 "__proto__" 키
@@ -11991,6 +12045,119 @@ $('rkTiers').onclick = () => { SFX.play('select'); openTierTable(); };
 $('rkName').onclick = () => { SFX.play('select'); openRename(); };
 renderTitleRank();
 if (rankUrl()) setTimeout(() => NET.open(), 1500);   // 켤 때 조용히 연결 (점수·티어 받아 오기)
+
+// ===== 로비 상점 (현금 결제) =====
+// 상품표는 src/data.js 의 SHOP. 여기는 화면과 결제 흐름만.
+// 결제 흐름: 상품 고르기 → (강화석이면 캐릭터 고르기) → 결제 확인 → PAY.pay → 받을 것(grant) → applyGrant 로 기록에 넣기
+//   SHOP.mode 'test'   : 테스트 결제. 실제 돈은 안 나가고 바로 받아요 (개발·확인용, 화면에 '테스트 결제'라고 보여요)
+//   SHOP.mode 'server' : PAY.provider(결제사: 구글 플레이 결제·토스페이먼츠 등)가 영수증을 주면 서버(server/index.js 'buy')가 확인하고 받을 것을 돌려줘요
+// 받은 것은 주문 번호(oid)로 한 번만 넣어요 (meta.buys). 강화석·뽑기권은 장부(ledgerOk)로 지켜요.
+const PAY = {
+  // 결제사 연결 자리: 실제 결제를 붙일 때 여기서 결제 창을 띄우고 영수증(문자열)을 돌려주면 돼요. 없으면 server 모드에서 결제가 막혀요
+  provider: null,
+  busy: false,
+  async pay(it, line) {
+    if (SHOP.mode === 'test') {
+      // 테스트 결제: 기기 안에서 바로 받을 것을 만들어요 (서버 확인 없음)
+      const oid = 'test-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e9).toString(36);
+      return { oid, id: it.id, give: it.give, line: line == null ? null : line, test: true };
+    }
+    if (!this.provider) throw new Error('결제 준비 중이에요');
+    const receipt = await this.provider(it, line);                      // 결제사 결제 → 영수증
+    await NET.ready(8000);
+    return NET.ask({ t: 'buy', id: it.id, line: line == null ? null : line, receipt }, 'grant', 15000);
+  },
+};
+
+// 받을 것 넣기: 같은 주문은 두 번 안 넣어요
+function applyGrant(g) {
+  const it = shopItem(g && g.id);
+  if (!it || typeof g.oid !== 'string' || !g.oid) return false;
+  if (!Array.isArray(meta.buys)) meta.buys = [];
+  if (meta.buys.some(b => b.oid === g.oid)) return false;
+  const give = it.give;                                                  // 구성은 상품표 기준 (서버가 보낸 값을 그대로 믿지 않아요)
+  for (const k of ['t1', 't5', 't10']) if (give[k]) meta.tickets[k] = (meta.tickets[k] | 0) + give[k];
+  if (give.shards) meta.shards = (meta.shards | 0) + give.shards;
+  if (give.stones) { if (!LINES[g.line]) return false; meta.stones[g.line] = (meta.stones[g.line] | 0) + give.stones; }
+  meta.buys.push({ oid: g.oid, id: it.id, at: Date.now(), line: give.stones ? g.line : undefined, test: g.test ? 1 : undefined });
+  if (meta.buys.length > 500) meta.buys.splice(0, meta.buys.length - 500);
+  ledgerOk(); saveMeta();
+  return true;
+}
+const shopBought = id => (meta.buys || []).some(b => b.id === id);
+const shopWon = n => '₩' + n.toLocaleString('ko-KR');
+const shopGiveText = (it, line) => {
+  const g = it.give, o = [];
+  if (g.t10) o.push(`10회 뽑기권 ${g.t10}장`);
+  if (g.t5) o.push(`5회 뽑기권 ${g.t5}장`);
+  if (g.t1) o.push(`1회 뽑기권 ${g.t1}장`);
+  if (g.shards) o.push(`조각 ${g.shards}개`);
+  if (g.stones) o.push(`${line != null && LINES[line] ? esc(LINES[line].forms[0].name) + ' ' : '고른 캐릭터 '}강화석 ${g.stones}개`);
+  return o.join(' + ');
+};
+
+function openShop() {
+  SFX.play('select');
+  const test = SHOP.mode === 'test';
+  openSheet(`<h3 class="shH">상점</h3>
+    ${test ? '<p class="shTest">테스트 결제 중이에요 · 실제 돈은 나가지 않아요</p>' : ''}
+    <div class="shGrid">${SHOP.items.map(it => {
+      const done = it.once && shopBought(it.id);
+      return `<button class="shCard nt${done ? ' done' : ''}" data-buy="${it.id}" ${done ? 'disabled' : ''}>
+        ${it.tag ? `<span class="shTag">${esc(it.tag)}</span>` : ''}
+        <img class="pix shIc" alt="" src="${iconURL(it.icon)}">
+        <b>${esc(it.name)}</b><small>${shopGiveText(it)}</small>
+        <span class="shPrice">${done ? '구매함' : shopWon(it.price)}</span></button>`;
+    }).join('')}</div>
+    <p class="dim shNote">${test ? '실제 결제를 붙이면 결제사 확인 → 서버 확인을 거쳐 받아요.' : '결제가 끝나면 서버가 확인한 뒤 바로 들어와요.'} 받은 뽑기권은 뽑기에서, 강화석은 도감에서 써요.</p>
+    <button class="pb dk nt" id="shClose" style="width:100%">닫기</button>`);
+  $('shClose').onclick = () => { closeSheet(); renderTitle(); };
+  $('sheet').querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
+    const it = shopItem(b.dataset.buy); if (!it || (it.once && shopBought(it.id))) return;
+    if (it.pick === 'line') return shopPickLine(it);
+    shopConfirm(it, null);
+  });
+}
+// 강화석 상품: 받을 캐릭터 고르기 (해금한 캐릭터만)
+function shopPickLine(it) {
+  const list = LINE_LIST.filter(L => meta.unlocked.includes(L.id));
+  openSheet(`<h3 class="shH">${esc(it.name)} · 누구에게?</h3>
+    <div class="shPick">${list.map(L => `<button class="shL nt" data-line="${L.id}"><img class="pix" alt="" src="${spriteURL(L.forms[0].id, false)}"><small>${esc(L.forms[0].name)}</small><i>${meta.stones[L.id] || 0}</i></button>`).join('')}</div>
+    <button class="pb dk nt" id="shBack" style="width:100%">돌아가기</button>`);
+  $('shBack').onclick = openShop;
+  $('sheet').querySelectorAll('[data-line]').forEach(b => b.onclick = () => shopConfirm(it, +b.dataset.line));
+}
+function shopConfirm(it, line) {
+  SFX.play('select');
+  const test = SHOP.mode === 'test';
+  openSheet(`<div class="shConf"><img class="pix shIc big" alt="" src="${iconURL(it.icon)}"><h3>${esc(it.name)}</h3>
+    <p>${shopGiveText(it, line)}</p><p class="shPrice big">${shopWon(it.price)}</p>
+    ${test ? '<p class="shTest">테스트 결제 · 실제 돈은 나가지 않아요</p>' : ''}
+    <div class="row2"><button class="pb dk nt" id="shNo">취소</button><button class="pb gold nt" id="shYes">${test ? '테스트 결제' : '결제하기'}</button></div></div>`);
+  $('shNo').onclick = openShop;
+  $('shYes').onclick = async () => {
+    if (PAY.busy) return; PAY.busy = true; $('shYes').disabled = true; $('shYes').textContent = '결제 중…';
+    try {
+      const g = await PAY.pay(it, line);
+      if (!applyGrant(g)) throw new Error('이미 받은 주문이에요');
+      SFX.play('coin'); SFX.play('sparkle'); buzz(60);
+      openSheet(`<div class="shConf"><img class="pix shIc big" alt="" src="${iconURL(it.icon)}"><h3>받았어요!</h3><p>${shopGiveText(it, line)}</p>
+        <button class="pb go nt" id="shOk" style="width:100%">확인</button></div>`);
+      $('shOk').onclick = openShop;
+    } catch (e) { toast(e.message || '결제하지 못했어요', true); openShop(); }
+    finally { PAY.busy = false; }
+  };
+}
+// 서버 결제로 산 것 되찾기 (다른 기기·백업에서): 서버의 주문 목록 중 이 기기에 없는 것만 넣어요
+async function restoreBuys() {
+  if (SHOP.mode !== 'server') return 0;
+  await NET.ready(8000);
+  const r = await NET.ask({ t: 'orders' }, 'orders', 10000);
+  let n = 0; for (const o of r.list || []) if (applyGrant(o)) n++;
+  return n;
+}
+$('bShop').onclick = openShop;
+if (DotSafe.testMode && window.__dot) window.__dot.shop = { applyGrant, PAY, openShop, restoreBuys };
 
 // ===== 앱처럼 쓰기: 플레이스토어(웹앱 포장)·홈 화면 설치용 기본 동작 =====
 // - 홈 화면 설치·오프라인: http(s)로 열렸을 때만 manifest.webmanifest·sw.js 를 붙여요 (파일로 열면 그냥 한 파일 게임)

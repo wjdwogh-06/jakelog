@@ -664,7 +664,8 @@ function motionPoses0(P, name) {
         { p: { 3: [1, 0], 2: [1, 0], ...PP([2, -1]) } }, { g: [1, 0], p: { 3: [2, 0], 2: [1, 0], ...PP([3, -1]) }, G: 1 },
         { g: [-3, 0], p: { 3: [-1, 0], ...PP([-4, 0]) }, G: 2 }, { g: [-5, 0], p: { 3: [-2, 0], 2: [-1, 0], ...PP([-6, 0]) }, G: 4, bright: 1 },
         { g: [-5, 0], p: { 3: [-2, 0], 2: [-1, 0], ...PP([-6, 0]) }, G: 3 }, { g: [-3, 0], p: PP([-3, 0]) }, { g: [-1, 0] }, {}];
-      const f = sit ? f0.map(q => ({ ...q, g: [Math.max(-1, (q.g || [0, 0])[0]), 0], p: undefined })) : f0;   // 앉아 있으면 제자리에서 손짓만
+      // 앉아 있으면 제자리에서 손짓만. 내밀 손 부위 없이 서 있는 캐릭터(boltStand)는 몸 전체를 앞으로 기울이며 그 손 자리(boltFrom)에서 번쩍
+      const f = sit && r.boltStand ? f0.map(q => ({ ...q, p: undefined })) : sit ? f0.map(q => ({ ...q, g: [Math.max(-1, (q.g || [0, 0])[0]), 0], p: undefined })) : f0;
       return { ms: 70, hit: 3, f: fxOn(f, q => { if (!q.G) return; const c = Lm && (Lm.tip || Lm.front) ? ptOf(Lm, Lm.tip || Lm.front, q) : r.boltFrom ? at(r.boltFrom, q, 2) : front(q, -6), s2 = q.G; delete q.G; return [['spark', c[0], c[1], s2]]; }) };
     }
     if (st === 'spray') {

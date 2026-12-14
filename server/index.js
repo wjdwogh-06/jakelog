@@ -36,8 +36,20 @@ const log = (...a) => console.log(new Date().toISOString(), ...a);
 // ---------- 저장 (JSON 파일 하나. 사람이 많아지면 DB로 옮겨요) ----------
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const DB_FILE = path.join(DATA_DIR, 'db.json');
-let db = { players: {}, ghosts: [], pairs: {} };
+let db = { players: {}, ghosts: [], pairs: {}, receipts: {} };
 try { db = Object.assign(db, JSON.parse(fs.readFileSync(DB_FILE, 'utf8'))); } catch (e) { if (e.code !== 'ENOENT') log('db 읽기 실패', e.message); }
+if (!db.receipts || typeof db.receipts !== 'object') db.receipts = {};
+// ---------- 상점 결제 확인 ----------
+// PAY_TEST=1 이면 'test-' 로 시작하는 가짜 영수증을 받아요(개발·테스트용). 실제 결제는 verifyReceipt 에 결제사 확인을 붙여요:
+//   구글 플레이 결제: purchaseToken 을 Google Play Developer API(purchases.products.get)로 확인 → purchaseState 0 이고 상품 번호가 같으면 ok, 그다음 소비(consume)
+//   토스페이먼츠: paymentKey·orderId·amount 를 결제 승인 API로 확인 → 금액이 상품표 가격과 같으면 ok
+// 같은 영수증은 한 번만 (db.receipts), 주문은 플레이어 기록(orders)에 남아 다른 기기에서 되찾을 수 있어요
+const PAY_TEST = process.env.PAY_TEST === '1';
+function verifyReceipt(receipt, it) {
+  if (typeof receipt !== 'string' || receipt.length < 6 || receipt.length > 2000) return { ok: false, why: '영수증이 이상해요' };
+  if (PAY_TEST && /^test-[A-Za-z0-9_-]{4,80}$/.test(receipt)) return { ok: true, key: receipt };
+  return { ok: false, why: '결제 확인이 아직 준비 중이에요' };   // 결제사 확인을 붙이기 전까지는 진짜 결제도 받지 않아요
+}
 let dirty = false;
 function saveDb() {
   if (!dirty) return; dirty = false;
@@ -123,6 +135,22 @@ function handle(ws, m) {
   const pid = ws.pid; if (!pid) return err(ws, 'auth', '먼저 인사(hello)');
   const p = db.players[pid];
   switch (m.t) {
+    case 'buy': {   // 상점 결제: 영수증 확인 → 주문 기록 → 받을 것(grant). 구성은 클라이언트도 상품표로 다시 확인해요
+      const it = D.shopItem(String(m.id || ''));
+      if (!it) return err(ws, 'buy', '없는 상품이에요');
+      p.orders = Array.isArray(p.orders) ? p.orders : [];
+      if (it.once && p.orders.some(o => o.id === it.id)) return err(ws, 'buy', '한 번만 살 수 있는 상품이에요');
+      const line = it.give.stones ? m.line : null;
+      if (it.give.stones && !(Number.isInteger(line) && D.LINES[line])) return err(ws, 'buy', '강화석을 받을 캐릭터가 이상해요');
+      const v = verifyReceipt(m.receipt, it);
+      if (!v.ok) { audit('buy-reject', pid, { id: it.id, why: v.why }); return err(ws, 'buy', v.why); }
+      if (db.receipts[v.key]) { audit('buy-dup', pid, { id: it.id }); return err(ws, 'buy', '이미 처리한 결제예요'); }
+      const o = { oid: crypto.randomBytes(9).toString('hex'), id: it.id, line, price: it.price, at: Date.now(), test: PAY_TEST ? 1 : 0 };
+      db.receipts[v.key] = { pid, oid: o.oid, at: o.at }; p.orders.push(o); dirty = true;
+      audit('buy', pid, { id: it.id, price: it.price, oid: o.oid });
+      return send(pid, { t: 'grant', oid: o.oid, id: it.id, give: it.give, line });
+    }
+    case 'orders': return send(pid, { t: 'orders', list: (p.orders || []).map(o => ({ oid: o.oid, id: o.id, line: o.line })) });   // 산 것 되찾기
     case 'name': { const n = cleanName(m.name); if (!n) return err(ws, 'name', '이름은 2~10자'); p.name = n; dirty = true; return send(pid, profile(p)); }
     case 'seed': {   // 경쟁전 50층 판 시작: 씨앗을 서버가 정해요
       const lk = locked(p); if (lk) return err(ws, 'lock', `의심 기록이 많아 경쟁전을 ${lk}시간 쉬어요`);
