@@ -34,39 +34,57 @@ function duel(myLine, foeLine, o = {}) {
   return { r, me, foe, ev };
 }
 const rngFixed = v => () => v;
-{ // 장난의 여왕: 상대의 행동 여부와 상태이상을 각각 확인
-  const { r, me, foe } = duel(89, 3, { awake: true });
-  r.rng = rngFixed(0.5);
-  const hit = () => E.calcDamage(r, me, foe, D.MOVES.slam, 0, 1).dmg;   // 반올림에 묻히지 않게 위력 75로
-  const first = hit();
-  foe.bt.acted = true;
-  const last = hit();
-  foe.status = 'psn';
-  if (!(first > last && hit() > first)) fail('한발 먼저 / 짓궂은 장난');
+{ // 장난의 여왕: 리본 매듭(처음 나올 때 상대 패시브 끄기, 턴이 지나면 풀림) · 짓궂은 행운(추가 효과 확률 2배)
+  const { r, me, foe } = duel(89, 3);
+  if (foe.bt.tied !== 4 || E.P1(foe, 3)) fail('리본 매듭: 최종 진화는 4턴 동안 상대 패시브를 꺼야 함 ' + foe.bt.tied);
+  if (!E.effectsOf(r, 1).some(e => e.key === 'tied')) fail('리본 매듭: 정보 창에 묶임이 안 보임');
+  me.moves = ['guard']; foe.moves = ['guard'];
+  E.act(r, { kind: 'move', i: 0 }); E.act(r, { kind: 'move', i: 0 });
+  if (foe.bt.tied !== 2) fail('리본 매듭: 2턴 뒤 남은 턴이 2가 아님 ' + foe.bt.tied);
+  E.act(r, { kind: 'move', i: 0 }); E.act(r, { kind: 'move', i: 0 });
+  if (foe.bt.tied || !E.P1(foe, 3)) fail('리본 매듭: 4턴 뒤에도 안 풀림');
+  const b = duel(89, 3, { kind: 'boss' }); // 보스는 1턴
+  const bf = b.foe; bf.boss = true; bf.bt = {}; bf.bp = {}; b.me.bp = {}; E.onEnter(b.r, 0, []);
+  if (bf.bt.tied !== 1) fail('리본 매듭: 보스는 1턴이어야 함 ' + bf.bt.tied);
+  const conf = awake => { const d = duel(89, 3, { awake, foeLv: 90 }); d.r.rng = rngFixed(0.4); d.me.moves = ['sig_89']; E.act(d.r, { kind: 'move', i: 0 }); return !!d.foe.bt.confuse; };
+  if (conf(false) || !conf(true)) fail('짓궂은 행운: 30% 어지러움이 2배(60%)가 아님');
 }
-{ // 진홍의 여왕: 각성의 저체력 보너스, 그림자 기술의 흡혈
+{ // 진홍의 여왕: 피의 만찬(떠나는 캐릭터의 피로 이번 판 공격 +5%씩, 최대 10번) · 밤의 귀족(위력 ×1.3, 회복 도구 못 씀)
   const { r, me, foe } = duel(90, 3);
+  r.party = [me, ...[1, 2, 3, 11, 12].map(i => E.newMon(D.LINES[i].forms[0].id, 10))];
+  const a0 = E.stat(me, 'atk');
+  r.pendingCatch = E.newMon(D.LINES[13].forms[0].id, 5); r.caughtQ = [];
+  const t1 = E.addCaught(r, -1);
+  if (!t1 || me.grow.blood !== 1 || Math.abs(E.stat(me, 'atk') / a0 - 1.05) > 0.01) fail('피의 만찬: 놓아준 캐릭터로 공격 +5%가 아님 ' + t1);
+  r.pendingCatch = E.newMon(D.LINES[14].forms[0].id, 5); E.addCaught(r, 1);
+  if (me.grow.blood !== 2) fail('피의 만찬: 자리를 내준 동료로는 안 마심');
+  me.grow.blood = 10; r.pendingCatch = E.newMon(D.LINES[15].forms[0].id, 5); E.addCaught(r, -1);
+  if (me.grow.blood !== 10) fail('피의 만찬: 10번을 넘음');
+  const back = E.unpackRun(E.packRun(r)); if (back.party[0].grow.blood !== 10) fail('피의 만찬: 저장되지 않음');
   r.rng = rngFixed(0.5);
-  me.hp = Math.floor(E.maxHp(me) / 2);
-  const hit = () => E.calcDamage(r, me, foe, D.MOVES.shadow1, 0, 1).dmg;
-  const base = hit();
-  me.awake = true;
-  if (hit() <= base) fail('한밤의 연회');
-  me.moves = ['shadow1'];
-  if (!E.act(r, { kind: 'move', i: 0 }).some(e => e.t === 'heal' && e.side === 0 && e.text.includes('진홍의 송곳니'))) fail('진홍의 송곳니');
+  const hit = () => E.calcDamage(r, me, foe, D.MOVES.normal1, 0, 1).dmg;
+  const base = hit(); me.awake = true;
+  if (!(hit() > base * 1.2)) fail('밤의 귀족: 위력 ×1.3이 아님');
+  me.hp = 1;
+  if (typeof E.applyItem(r, 'potion', 0) !== 'string' || me.hp !== 1) fail('밤의 귀족: 반창고로 회복됨');
+  E.applyItem(r, 'fullheal', null); if (me.hp !== 1) fail('밤의 귀족: 여관 하룻밤으로 회복됨');
 }
-{ // 여명의 성녀: 절반 이하에서만 피해 감소, 짝수 턴 회복
+{ // 여명의 성녀: 외로운 종탑(살아 있는 우리 편이 적을수록 받는 피해 감소) · 새벽을 부르는 종(판에 한 번 전멸 대신 다시 일어남)
   const { r, me, foe } = duel(91, 3);
   r.rng = rngFixed(0.5);
-  me.hp = Math.floor(E.maxHp(me) / 2);
-  const hit = () => E.calcDamage(r, foe, me, D.MOVES.normal1, 1, 0).dmg;
-  const base = hit();
-  me.awake = true;
-  if (hit() >= base) fail('새벽의 축복');
-  me.moves = ['normal1'];
-  foe.moves = ['tackle'];
-  const ring = () => E.act(r, { kind: 'move', i: 0 }).some(e => e.t === 'heal' && e.side === 0 && e.text.includes('저녁 종소리'));
-  if (ring() || !ring()) fail('저녁 종소리');
+  const took = () => E.calcDamage(r, foe, me, D.MOVES.normal1, 1, 0).dmg;
+  const alone = took();
+  r.party = [me, ...[1, 2, 3, 11, 12].map(i => E.newMon(D.LINES[i].forms[0].id, 10))];
+  const full = took();
+  if (!(alone < full * 0.66 && alone > full * 0.54)) fail(`외로운 종탑: 혼자일 때 −40%가 아님 (${alone}/${full})`);
+  const d = duel(1, 3, { foeLv: 99 });
+  const bell = E.newMon(finalForm(91), 30); bell.awake = true; bell.hp = 0;
+  d.r.party = [d.me, bell]; d.me.hp = 1; d.me.moves = ['guard']; d.foe.moves = ['normal1'];
+  E.act(d.r, { kind: 'move', i: 0 });
+  if (d.r.over || bell.hp !== Math.ceil(E.maxHp(bell) / 3) || !d.r.dawnUsed || !d.r.needSwitch) fail('새벽을 부르는 종: 전멸 대신 다시 일어나지 않음');
+  E.act(d.r, { kind: 'switch', i: 1 }); bell.hp = 1; bell.moves = ['guard'];
+  for (let k = 0; k < 3 && !d.r.over; k++) E.act(d.r, { kind: 'move', i: 0 });
+  if (!d.r.over) fail('새벽을 부르는 종: 두 번째 전멸에도 일어남');
 }
 
 // 2) 모든 캐릭터: 각성한 채로(우리 편) · 적으로 여러 전투 — 오류 없이, 체력·능력 단계가 정상 범위

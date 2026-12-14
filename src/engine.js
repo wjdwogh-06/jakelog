@@ -315,8 +315,12 @@ const typesOf = m => (m.bt && m.bt.camo) ? [m.bt.camo] : (m.bt && m.bt.xform) ? 
 // 그리고 일반 모드 180층·무한 모드 201층부터 나오는 적(잡으면 그 판 동안만 두 패시브).
 // 진화 단계별 값: bySt(m, [1단, 2단, 3단])
 const lineOf = m => { const f = m && D.FORMS[m.formId]; return f ? f.line : -1; };
-const P1 = (m, id) => lineOf(m) === id;
-const P2 = (m, id) => !!(m && m.awake) && lineOf(m) === id;
+// 리본 매듭(89)에 묶인 동안(m.bt.tied 턴)은 패시브가 둘 다 꺼져요
+const tied = m => !!(m && m.bt && m.bt.tied > 0);
+const P1 = (m, id) => lineOf(m) === id && !tied(m);
+const P2 = (m, id) => !!(m && m.awake) && lineOf(m) === id && !tied(m);
+// 밤의 귀족(90 두 번째): 회복 도구로는 체력이 안 차요 (묶여 있어도 대가는 그대로)
+const nightNoble = m => !!(m && m.awake) && lineOf(m) === 90;
 // 적도 두 번째 패시브를 쓰는 층인지 (일반 모드 180층부터 · 무한 모드 201층부터)
 const foesAwake = run => BAL.foeAwake[run.mode] != null && run.wave >= BAL.foeAwake[run.mode];
 const bySt = (m, a) => a[Math.min(a.length - 1, D.FORMS[m.formId].stage)];
@@ -339,6 +343,7 @@ function stat(m, key, stages) {
   if ((key === 'atk' || key === 'def') && m.bp && m.bp.grave) v *= (2 + m.bp.grave) / 2;
   if (key === 'spd' && m.status === 'fbt') v *= 0.75;
   if (m.scale) v *= m.scale;
+  if (key === 'atk' && m.grow && m.grow.blood && P1(m, 90)) v *= 1 + bySt(m, [0.03, 0.04, 0.05]) * m.grow.blood;   // 피의 만찬
   if (m.trained) v *= BAL.trained;
   const s = stages ? (stages[key] || 0) : 0;
   return v * (s >= 0 ? (2 + s) / 2 : 2 / (2 - s));
@@ -596,7 +601,7 @@ const enemyMon = run => run.enemy[run.ei];
 const playerMon = run => run.party[run.active];
 const sideMon = (run, s) => s === 0 ? playerMon(run) : enemyMon(run);
 const nameOf = (run, s, m) => (s === 1 && run.kind === 'wild' ? '야생 ' : '') + formOf(m).name;
-const roll = (run, ch, m) => ch >= 100 || (m && m.bt && m.bt.fate) || run.rng() * 100 < ch;
+const roll = (run, ch, m) => ch >= 100 || (m && m.bt && m.bt.fate) || run.rng() * 100 < ch * (P2(m, 89) ? 2 : 1);   // 짓궂은 행운: 추가 효과 확률 2배
 const msg = (ev, text) => ev.push({ t: 'msg', text });
 const bt = m => m.bt || (m.bt = {});
 const bp = m => m.bp || (m.bp = {});
@@ -703,9 +708,7 @@ function pasAtk(run, att, def, mv, as, ds, eff) {
   if (P2(att, 69) && !formOf(att).types.includes(ty)) k *= 1.3;
   if (P2(att, 87) && ty === 'metal' && db.acted) k *= 1.25;
   if (P1(att, 88) && ab.sky) k *= 1.3;
-  if (P1(att, 89) && !db.acted) k *= 1 + bySt(att, [0.05, 0.1, 0.15]);
-  if (P2(att, 89) && def.status) k *= 1.2;
-  if (P2(att, 90) && ty === 'shadow' && att.hp <= maxHp(att) / 2) k *= 1.25;
+  if (P2(att, 90)) k *= 1.3;   // 밤의 귀족 (대가: 회복 도구로 회복 못 함)
   return k;
 }
 // 패시브 피해 배율: 맞는 쪽
@@ -725,7 +728,7 @@ function pasDef(run, att, def, mv, as, ds, eff) {
   if (P1(def, 81) && def.hp >= mx / 2) k *= 0.85;
   if (P1(def, 82) && ab.prev === mv.id) k *= 0.75;
   if (P2(def, 85) && ab.chill > 0) k *= 0.8;
-  if (P2(def, 91) && def.hp <= mx / 2) k *= 0.8;
+  if (P1(def, 91)) { const miss = Math.min(5, BAL.party - teamAll(run, ds).filter(x => x.hp > 0).length); if (miss > 0) k *= 1 - bySt(def, [0.06, 0.07, 0.08]) * miss; }   // 외로운 종탑
   if (db.hair) k *= 1 - db.hair;
   return k;
 }
@@ -1198,6 +1201,7 @@ function onEnter(run, s, ev) {
     if (s === 1 && run.kind === 'wild' && !m.boss && mapGim(run) === 'scare') b.scare = 1;   // 돌아가는 풍차: 첫 턴에 놀라서 못 움직여요
     if (o && o.hp > 0) {
       const on = nameOf(run, 1 - s, o);
+      if (P1(m, 89)) { const n = o.boss ? 1 : bySt(m, [2, 3, 4]), ob = bt(o); ob.tied = n; ob.tiedT = run.turn; pas(ev, s, 89, false, `${josa(on, '을', '를')} 리본으로 꽁꽁 묶었다! ${n}턴 동안 패시브가 꺼진다!`); ev.push({ t: 'vol', side: 1 - s, key: 'tied', text: '' }); }   // 리본 매듭
       if (P1(m, 16)) { pas(ev, s, 16, false, `${josa(on, '이', '가')} 할머니인 줄 알고 방심했다!`); addStages(run, 1 - s, { atk: -1 }, ev); }
       if (P1(m, 37)) { pas(ev, s, 37, false); addStages(run, 1 - s, { spd: -1 }, ev); if (!o.boss && run.rng() < bySt(m, [0.1, 0.2, 0.3])) { bt(o).stone = 1; ev.push({ t: 'vol', side: 1 - s, key: 'stop', text: `${josa(on, '은', '는')} 돌처럼 굳어 버렸다!` }); } }
       if (P1(m, 68) && !o.boss) { pas(ev, s, 68, false, '뽑히자마자 비명을 질렀다!'); addVol(run, o, 1 - s, 'confuse', 0, ev, s); }
@@ -1416,8 +1420,6 @@ function hitOnce(run, s, me, foe, mv, ev, o, multi) {
       heal(run, s, me, want, ev, `${josa(who, '은', '는')} 체력을 흡수했다!`);
       if (mv.sp === 'overheal' && want > room) { b.shield = (b.shield || 0) + (want - room); ev.push({ t: 'guard', side: s, key: 'shield', text: `넘친 양분이 보호막이 되었다!` }); }
     }
-    if (P1(me, 90) && mv.type === 'shadow' && me.hp > 0 && me.hp < maxHp(me))
-      heal(run, s, me, Math.max(1, Math.floor(r.dmg * bySt(me, [0.05, 0.1, 0.15]))), ev, '진홍의 송곳니로 체력을 흡수했다!');
     if (H(me, 'fang') && me.hp > 0) heal(run, s, me, Math.max(1, Math.floor(r.dmg * 0.1 * H(me, 'fang'))), ev, `${josa(who, '은', '는')} 체력을 흡수했다!`);
     if (s === 0 && fx(run, 'vamp') && me.hp > 0 && me.hp < maxHp(me)) heal(run, s, me, Math.max(1, Math.floor(r.dmg * 0.25)), ev, `흡혈의 밤! ${josa(who, '은', '는')} 체력을 빨아들였다.`);
     // 맞은 쪽의 반격 효과
@@ -1434,7 +1436,7 @@ function hitOnce(run, s, me, foe, mv, ev, o, multi) {
       dealHit(run, s, me, foe, mv, e2.dmg, ev, { eff: e2.eff, crit: false });
     }
   }
-  if (foe.hp > 0 && H(foe, 'berry') && foe.hp <= maxHp(foe) / 2 && !run.berryUsed[foe.uid]) {
+  if (foe.hp > 0 && H(foe, 'berry') && !nightNoble(foe) && foe.hp <= maxHp(foe) / 2 && !run.berryUsed[foe.uid]) {
     run.berryUsed[foe.uid] = true;
     heal(run, 1 - s, foe, maxHp(foe) * 0.25 * H(foe, 'berry'), ev, `${josa(nameOf(run, 1 - s, foe), '은', '는')} 생명열매를 먹었다!`);
   }
@@ -1824,6 +1826,7 @@ function setControl(run, id) { const e = enemyMon(run); if (e && e.bt && e.bt.ct
 function pasTurnEnd(run, s, m, ev) {
   const b = bt(m), p = bp(m), mx = maxHp(m), nm = nameOf(run, s, m), o = sideMon(run, 1 - s), rng = run.rng;
   b.hair = 0;
+  if (b.tied > 0 && b.tiedT !== run.turn && --b.tied === 0) ev.push({ t: 'vol', side: s, key: 'tied', end: true, text: `${josa(nm, '을', '를')} 묶던 리본이 풀렸다!` });   // 리본 매듭
   if (m.hp <= 0) return;
   if (P1(m, 15) && (b.moonUp || 0) < 3) { b.moon = (b.moon || 0) + 1; if (b.moon % 2 === 0) { b.moonUp = (b.moonUp || 0) + 1; pas(ev, s, 15, false); addStages(run, s, { spd: 1 }, ev); } }
   if (P1(m, 17) && m.status === 'slp' && m.hp < mx) heal(run, s, m, mx / 8, ev, `${josa(nm, '은', '는')} 선잠 속에서 기운을 차렸다.`);
@@ -1838,7 +1841,6 @@ function pasTurnEnd(run, s, m, ev) {
   if (P1(m, 56) && o && o.hp > 0) { b.clock = (b.clock || 0) + 1; if (b.clock % 3 === 0) { pas(ev, s, 56, false); hurt(run, 1 - s, o, maxHp(o) * bySt(m, [1 / 10, 1 / 6]), ev, 'self', '째깍째깍… 따르릉! 시계가 울렸다!', s); } }
   if (P1(m, 71) && (p.nonsense || 0) < bySt(m, [2, 3, 4])) { p.nonsense = (p.nonsense || 0) + 1; pas(ev, s, 71, false); addStages(run, s, { [pick(rng, ['atk', 'def', 'spd'])]: 1 }, ev); }
   if (P1(m, 76) && o && o.hp > 0 && o.status === 'slp') { pas(ev, s, 76, false); hurt(run, 1 - s, o, maxHp(o) * bySt(m, [1 / 8, 1 / 6]), ev, 'nightmare', `${josa(nameOf(run, 1 - s, o), '은', '는')} 악몽에 시달린다!`, s); }
-  if (P1(m, 91) && run.turn % 2 === 0 && m.hp < mx) heal(run, s, m, mx * bySt(m, [0.06, 0.08, 0.1]), ev, '저녁 종소리에 체력이 회복됐다!');
   if (P2(m, 86)) { b.root = (b.root || 0) + 1; if (b.root % 3 === 0) { pas(ev, s, 86, true); addStages(run, s, { def: 1 }, ev); } }
   if (b.plague && --b.plague <= 0) { b.plague = 0; if (m.status === 'psn') { m.status = 'rot'; b.rotN = 0; ev.push({ t: 'status', side: s, st: 'rot', text: `${nm}의 독이 부패로 악화됐다!` }); } }
 }
@@ -2362,7 +2364,7 @@ function pasWin(run, ev) {
 function battleEndPerks(run, ev) {
   const P = run.perks;
   if (P.lunch) {
-    for (const m of run.party) if (m.hp > 0) m.hp = Math.min(maxHp(m), m.hp + Math.ceil(maxHp(m) * 0.1 * P.lunch));
+    for (const m of run.party) if (m.hp > 0 && !nightNoble(m)) m.hp = Math.min(maxHp(m), m.hp + Math.ceil(maxHp(m) * 0.1 * P.lunch));
     const a = playerMon(run);
     ev.push({ t: 'heal', side: 0, hp: Math.max(0, a.hp), max: maxHp(a), text: `따뜻한 도시락을 나눠 먹었다! (전원 체력 +${10 * P.lunch}%)` });
   }
@@ -2387,6 +2389,11 @@ function onPlayerFaint(run, ev) {
   const out = playerMon(run);
   pasFaint(run, 0, out, ev);
   out.bt = {};
+  const bell = !alive(run).length && !run.dawnUsed && run.party.find(m => P2(m, 91));   // 새벽을 부르는 종 (판에 한 번)
+  if (bell) {
+    run.dawnUsed = true; bell.hp = Math.ceil(maxHp(bell) / 3); bell.status = null; bell.sleep = 0; bell.bt = {};
+    pas(ev, 0, 91, true, `새벽을 부르는 종이 울린다! ${josa(formOf(bell).name, '이', '가')} 다시 일어났다!`);
+  }
   if (!alive(run).length) { run.over = true; ev.push({ t: 'lose' }); }
   else { run.needSwitch = true; ev.push({ t: 'needSwitch' }); }
 }
@@ -2401,8 +2408,23 @@ function addCaught(run, replaceIdx) {
   if (!m) return;   // 넣을 캐릭터가 없으면 아무것도 안 바꿔요
   run.pendingCatch = null;
   if (run.awakeLines && run.awakeLines.includes(lineOf(m))) m.awake = true;   // 두 번째 패시브를 해방한 캐릭터는 잡아도 깨어 있어요
+  let gone = null;
   if (run.party.length < BAL.party) run.party.push(m);
-  else if (replaceIdx != null && replaceIdx >= 0) run.party[replaceIdx] = m;
+  else if (replaceIdx != null && replaceIdx >= 0) { gone = run.party[replaceIdx]; run.party[replaceIdx] = m; }
+  else gone = m;
+  return gone ? bloodFeast(run, gone) : null;
+}
+// 피의 만찬(90 첫 번째): 파티를 떠나는 캐릭터(놓아준 새 캐릭터·자리를 내준 동료)의 피를 마셔 이번 판 동안 공격 +3/4/5% (최대 10번)
+function bloodFeast(run, gone) {
+  let text = null;
+  for (const v of run.party) {
+    if (v === gone || lineOf(v) !== 90) continue;   // 전투 밖이라 리본 묶임과 상관없이
+    v.grow = v.grow || {};
+    if ((v.grow.blood || 0) >= 10) continue;
+    v.grow.blood = (v.grow.blood || 0) + 1;
+    text = `${josa(formOf(v).name, '이', '가')} ${formOf(gone).name}의 피를 마셨다! 공격 +${Math.round(bySt(v, [3, 4, 5]) * v.grow.blood)}% (${v.grow.blood}/10)`;
+  }
+  return text;
 }
 
 // ----- 화면용: 지금 걸린 효과 목록 -----
@@ -2417,7 +2439,7 @@ function effectsOf(run, s) {
   if (b.encore) add('encore'); if (b.disable) add('disable'); if (b.siphon) add('siphon'); if (b.etch) add('etch'); if (b.ctrl) add('ctrl');
   if (b.lockBy) { const o = sideMon(run, 1 - s); if (o && o.uid === b.lockBy) add('lock'); }
   if (p.forgot) add('forgot'); if (p.doom) add('doom', p.doom); if (b.knell != null) add('knell', b.knell);
-  if (b.debt) add('debt');
+  if (b.debt) add('debt'); if (b.tied) add('tied', b.tied);
   for (const k of ['shield', 'sub', 'regen', 'rooted', 'charge', 'aim', 'thorns', 'flameMantle', 'frostMantle', 'bubble', 'lockon', 'twin', 'soul', 'bide', 'trick', 'mirrorSea', 'aegis', 'fate', 'bond', 'rampage', 'recharge', 'charging', 'dive', 'xform']) if (b[k]) add(k);
   if (b.stock) add('stock', b.stock);
   if (p.pact) add('pact'); if (p.insured === 1) add('insured');
@@ -2582,8 +2604,8 @@ function applyItem(run, id, idx, slot, pick) {   // pick: 추억의 일기장으
   if (id === 'map') { run.bag.map += 1; return ev; }
   if (id.startsWith('ticket')) { const n = +id.slice(6); run.tickets = (run.tickets || 0) + n; ev.push({ t: 'ticket', id, n }); return ev; }
   if (id === 'firstaid') { for (const x of run.party) { x.status = null; x.sleep = 0; } return ev; }
-  if (id === 'fullheal') { for (const x of run.party) if (x.hp > 0) x.hp = maxHp(x); return ev; }
-  if (id === 'rest') { for (const x of run.party) if (x.hp > 0) x.hp = Math.min(maxHp(x), x.hp + Math.ceil(maxHp(x) / 4)); return ev; }
+  if (id === 'fullheal') { for (const x of run.party) if (x.hp > 0 && !nightNoble(x)) x.hp = maxHp(x); return ev; }
+  if (id === 'rest') { for (const x of run.party) if (x.hp > 0 && !nightNoble(x)) x.hp = Math.min(maxHp(x), x.hp + Math.ceil(maxHp(x) / 4)); return ev; }
   if (id === 'pouch') { run.money += 40 + run.wave * 6; return ev; }
   if (id === 'nugget') { run.money += 120 + run.wave * 18; return ev; }
   if (it.party) {
@@ -2606,6 +2628,7 @@ function applyItem(run, id, idx, slot, pick) {   // pick: 추억의 일기장으
   }
   const heal_ = { potion: 0.3, gpotion: 0.6, spotion: 1 }[id];
   if (heal_) {
+    if (nightNoble(m)) return '밤의 귀족은 회복 도구로 회복하지 못해요';
     if (m.hp <= 0) return '기절한 동료에겐 못 써요';
     if (m.hp >= maxHp(m)) return '이미 체력이 가득해요';
     m.hp = Math.min(maxHp(m), m.hp + Math.ceil(maxHp(m) * heal_ * (P1(m, 3) ? 1.3 : 1)));
@@ -2963,7 +2986,7 @@ function pvpEvents(ev, s) {
 // 층을 시작하기 직전에 저장해요. 불러오면 같은 난수 상태에서 그 층을 다시 시작해요.
 const SAVE_VER = 2;
 // 엔진 규칙 버전: 판 기록을 서버가 다시 돌려 볼 때 같은 규칙인지 확인해요. 전투·보상·층 규칙을 바꾸면 올려요
-const ENGINE_VER = 'e10';
+const ENGINE_VER = 'e11';
 function packRun(run) {
   const o = JSON.parse(JSON.stringify(run));   // askLearn(새 기술 묻기: true·'good'·false)도 같이 저장해요 — 설정에서 바꾸면(setLearnMode) 판 값이라서
   for (const m of [...o.party, ...(o.enemy || [])]) { delete m.bt; delete m.bp; }   // 전투 중에만 쓰는 상태는 저장 안 해요

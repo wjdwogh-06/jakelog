@@ -58,6 +58,7 @@ const EFFECTS = {
   ctrl: { name: '조종됨', kind: 'bad', color: '#e3b627', desc: '다음 턴 쓸 기술을 상대가 골라요.' },
   stop: { name: '멈춤', kind: 'bad', color: '#bfe8f5', desc: '시간이 멈춰 움직이지 못해요.' },
   doom: { name: '파멸 예고', kind: 'bad', color: '#46307e', desc: '3턴 뒤 최대 체력 1/3 피해(보스 1/6). 교체해도 남아요.' },
+  tied: { name: '리본 묶임', kind: 'bad', color: '#e05a9a', desc: '패시브가 둘 다 꺼져 있어요(남은 턴). 교체하면 풀려요.' },
   knell: { name: '마지막 종소리', kind: 'bad', color: '#2a2040', desc: '3턴 뒤 쓰러져요(보스는 1/3 피해). 교체하면 풀려요.' },
   grudge: { name: '원념', kind: 'bad', color: '#3a2a5a', desc: '매 턴 끝 최대 체력 1/4 피해(보스 1/8). 교체하면 풀려요.' },
   quash: { name: '발 묶임', kind: 'bad', color: '#9fdcf0', desc: '상대보다 늦게 움직여요(2턴).' },

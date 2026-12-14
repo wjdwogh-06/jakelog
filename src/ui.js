@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.27';
+const GAME_VER = 'v0.28';
 DotSafe.setVer(GAME_VER);
 // 출시 정보: 스토어에 올리기 전에 채워요 (mail 이 비어 있으면 '메일 보내기' 버튼이 안 보여요)
 const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.html' };
@@ -1571,9 +1571,10 @@ function placeCatches(done) {
   if (run.party.length < E.BAL.party) { E.addCaught(run); return placeCatches(done); }
   const nf = E.formOf(m);
   openSheet(`<h3>파티가 가득 찼어요</h3><p>${josa(esc(nf.name), '과', '와')} 바꿀 동료를 고르거나 놓아주세요.</p>${partyHtml()}<button class="pb warn nt" id="pRelease" style="width:100%">${esc(nf.name)} 놓아주기</button>`, true);
-  $('pRelease').onclick = () => { E.addCaught(run, -1); placeCatches(done); };
+  const feast = t => { if (t) { toast(t); SFX.play('status'); } };   // 피의 만찬: 꼬마흡혈귀가 떠나는 캐릭터의 피를 마셔요
+  $('pRelease').onclick = () => { feast(E.addCaught(run, -1)); placeCatches(done); };
   $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = () => {
-    const i = +b.dataset.i; E.addCaught(run, i);
+    const i = +b.dataset.i; feast(E.addCaught(run, i));
     if (run.party[run.active].hp <= 0) E.setLead(run, run.party.findIndex(m => m.hp > 0));
     placeCatches(done);
   });
