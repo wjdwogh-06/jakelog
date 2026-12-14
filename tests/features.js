@@ -431,5 +431,28 @@ for (let w = 1; w <= 150; w++) { E.startWave(re2); if (w % 50 === 0 && (re2.kind
   }
 }
 
+{ // 보스 체력 3구간: 2/3·1/3 선을 처음 넘을 때마다 분노(공격·속도 +1) 또는 방어막(최대 체력 1/5), 한 번에 두 선이면 둘 다
+  let r = null;
+  for (let sd = 1; sd < 60 && !r; sd++) { const q = E.newRun([1, 2, 3], 700 + sd); q.wave = 19; q.party.forEach(m => { m.level = 40; m.hp = E.maxHp(m); }); E.startWave(q); if (q.kind === 'boss') r = q; }
+  if (!r) fail('보스 층을 못 만듦');
+  else {
+    const e = E.enemyMon(r), mx = E.maxHp(e), segs = ev => ev.filter(x => x.t === 'bossSeg');
+    let ev = []; E.hurt(r, 1, e, Math.floor(mx * 0.2), ev); if (segs(ev).length) fail('2/3 위인데 구간이 깨짐');
+    ev = []; E.hurt(r, 1, e, Math.floor(mx * 0.2), ev);
+    const s1 = segs(ev); if (s1.length !== 1 || e.seg !== 1) fail('2/3 아래로 내려갔는데 구간이 안 깨짐 ' + s1.length);
+    const st = r.stages[1], b = e.bt || {};
+    if (s1[0] && s1[0].kind === 'rage' && !((st.atk || 0) >= 1)) fail('분노인데 공격이 안 오름');
+    if (s1[0] && s1[0].kind === 'shield' && !(b.shield >= Math.floor(mx * E.BAL.bossSeg.shield))) fail('방어막이 정한 크기보다 작음');
+    E.heal(r, 1, e, mx, []); ev = []; E.hurt(r, 1, e, Math.floor(mx * 0.4), ev); if (e.seg !== 1 || segs(ev).length) fail('회복 뒤 같은 구간이 다시 깨짐');
+    const back = E.unpackRun(E.packRun(r)); if (E.enemyMon(back).seg !== 1) fail('깨진 구간 수가 저장되지 않음');
+    // 한 번에 두 선
+    let r2 = null;
+    for (let sd = 1; sd < 60 && !r2; sd++) { const q = E.newRun([1, 2, 3], 800 + sd); q.wave = 29; q.party.forEach(m => { m.level = 40; m.hp = E.maxHp(m); }); E.startWave(q); if (q.kind === 'boss') r2 = q; }
+    if (r2) { const e2 = E.enemyMon(r2); ev = []; E.hurt(r2, 1, e2, Math.floor(E.maxHp(e2) * 0.8), ev); if (segs(ev).length !== 2 || e2.seg !== 2) fail('한 번에 두 선을 넘었는데 ' + segs(ev).length + '번'); }
+    // 보스가 아니면 없음
+    const w = E.newRun([1, 2, 3], 9); w.wave = 2; E.startWave(w); const we = E.enemyMon(w); ev = []; E.hurt(w, 1, we, Math.floor(E.maxHp(we) * 0.8), ev); if (segs(ev).length || we.seg) fail('보스가 아닌데 구간이 깨짐');
+  }
+}
+
 if (errs.length) { console.log(errs.join('\n')); process.exit(1); }
 console.log(`특별 층 돼지마차 ${cnt.shop} · 보물상자 ${cnt.chest} · 무리 ${(gr * 100).toFixed(1)}% ${JSON.stringify(cnt.sizes)} — no errors`);

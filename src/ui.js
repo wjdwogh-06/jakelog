@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.26';
+const GAME_VER = 'v0.27';
 DotSafe.setVer(GAME_VER);
 // 출시 정보: 스토어에 올리기 전에 채워요 (mail 이 비어 있으면 '메일 보내기' 버튼이 안 보여요)
 const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.html' };
@@ -777,9 +777,11 @@ function renderCard(side) {
 // 보스 체력바: 굵은 바 + 50% 눈금 + 남은 %, 눈금 아래로 깎으면 '잡을 수 있어요' (최종보스는 눈금 없음)
 function bossBar(m, r) {
   const can = E.formOf(m).line >= 0 && run.kind !== 'final', at = E.BAL.bossCatchAt;
-  return `<div class="hp bhp"><b>HP</b><div class="bar"><s style="width:${r * 100}%"></s><i class="${hpCls(r)}" style="width:${r * 100}%"></i>${can ? `<u style="left:${at * 100}%"></u>` : ''}</div><span class="hpp">${Math.ceil(r * 100)}%</span></div>
+  return `<div class="hp bhp"><b>HP</b><div class="bar"><s style="width:${r * 100}%"></s><i class="${hpCls(r)}" style="width:${r * 100}%"></i>${segTicks(m)}${can ? `<u style="left:${at * 100}%"></u>` : ''}</div><span class="hpp">${Math.ceil(r * 100)}%</span></div>
     ${can ? `<div class="bnote${r > 0 && r <= at ? ' on' : ''}">${bossNote(r > 0 && r <= at)}</div>` : ''}`;
 }
+// 보스 구간 선 (2/3·1/3). 이미 깨진 구간 선은 흐리게
+const segTicks = m => { const n = E.BAL.bossSeg.n; let h = ''; for (let k = 1; k < n; k++) h += `<em class="seg${(m.seg || 0) >= n - k ? ' gone' : ''}" style="left:${k / n * 100}%"></em>`; return h; };
 const bossNote = on => on ? `<img class="ico" alt="" src="${iconURL('cube')}">지금 볼로 잡을 수 있어요!` : `▲ ${Math.round(E.BAL.bossCatchAt * 100)}% 아래로 깎으면 잡을 수 있어요`;
 function setHpView(side, v, mx) {
   disp[side] = v;
@@ -1000,6 +1002,11 @@ async function playEvents(evs) {
         if (ev.text) await say(ev.text);
         SFX.play(ev.end ? 'weak' : 'guard'); fxGuard(ev.side, ev.key, ev.end);
         renderCard(ev.side); await wait(360); break;
+      case 'bossSeg':   // 보스 구간이 깨짐: 분노(붉게) 또는 방어막(푸르게)
+        shake(5, 260); flash(ev.kind === 'rage' ? '#ff5040' : '#8fd0ff', 260); anim(ev.side, 'shake', 300);
+        SFX.play(ev.kind === 'rage' ? 'status' : 'guard'); floatText(ev.side, ev.kind === 'rage' ? '분노!' : '방어막!', ev.kind === 'rage' ? '#ff6050' : '#8fd0ff');
+        if (ev.kind === 'shield') fxGuard(ev.side, 'shield');
+        renderCard(ev.side); await say(ev.text); await wait(300); break;
       case 'field':
         if (ev.text) await say(ev.text);
         SFX.play(ev.end ? 'back' : 'field'); fxField(ev.id, ev.end); renderField(); await wait(420); break;
@@ -2152,6 +2159,7 @@ $('bHow').onclick = () => {
     <p>① 코스트 10 안에서 스타터를 골라요. 강한 캐릭터일수록 비싸요.</p>
     <p>② 일반 모드는 200층을 돌파하면 엔딩, 엔드리스는 끝없이 이어져요(50층마다 대형 보스). 지역이 바뀔 때마다 파티 체력과 상태이상이 전부 회복돼요.</p>
     <p>③ 5·15·25…층은 패거리 전투(2~3마리, 마지막은 레벨이 높은 대장), 10의 배수 층은 지역 보스(보상에 레전더리 1칸 확정, 체력을 절반 아래로 깎으면 볼로 잡을 수도 있어요), 일반 모드 200층은 최종보스!</p>
+    <p>③-2 보스 체력 막대는 3구간으로 나뉘어 있어요. 구간 선을 넘을 때마다 보스가 분노하거나(공격 +1) 방어막(최대 체력 1/8)을 둘러요. 첫 구간은 둘 중 하나, 다음 구간은 나머지 하나예요. 한 방에 선 두 개를 넘기면 둘 다 일어나요.</p>
     <p>③-2 일반 모드 100층은 '백 층의 관문': 지나온 지역의 주인 둘과 전설 하나가 차례로 나와요. 이기면 돈 5배, 보상이 한 칸 늘고 모두 레전더리!</p>
     <p>③-2 기술은 ${Object.values(MOVES).filter(m => !m.hidden && !m.sig).length}개 + 캐릭터마다 <b style="color:#c8961e">고유 기술</b> ${Object.values(MOVES).filter(m => m.sig).length}개예요. 캐릭터마다 레벨로 배우는 기술표가 따로 있고(도감에서 볼 수 있어요), 고유 기술은 그 캐릭터만 배워요. 등급이 높을수록 좋고, 레벨이 되어야 배우고 쓸 수 있어요(일반 1 · 고급 15 · 희귀 30 · 영웅 50 · 전설 70, 전설은 전설 캐릭터만). 기술이 4개일 때 새 기술은 설정 '새 기술 배울 때'에 따라 물어봐요(기본: 지금 기술보다 나을 때와 고유 기술만).</p>
     <p>③-3 화상·독·마비·잠듦·부패·동상 같은 상태이상과 출혈·과열·냉기·균열 같은 쌓이는 효과, 장판(비·꽃밭 등)이 있어요. '정보' 버튼이나 캐릭터 카드를 누르면 기술 설명과 지금 걸린 효과를 볼 수 있어요. 상태이상은 만능 연고·구급 상자로 고쳐요.</p>

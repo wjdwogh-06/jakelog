@@ -12,7 +12,10 @@ const BAL = {
   trained: 1.1, enemyScale: w => 1 + Math.min(w, 200) * 0.001 + Math.max(0, w - 200) * 0.004,
   gang: { lead: 2 },
   foeAwake: { classic: 180, endless: 201 },   // 이 층부터 적(야생·보스·패거리)도 두 번째 패시브까지 써요. 잡으면 그 판 동안 두 패시브 그대로   // 패거리: 마지막에 나오는 대장만 레벨 +2 · 단련(×trained)
-  bossHp: w => Math.min(2.6, 1.2 + w / 60), finalHp: 2.6, endlessBossHp: w => 2.6 + (w - 200) / 100,
+  // bossSeg: 보스 체력은 3구간. 2/3·1/3 선을 넘을 때마다(살아 있으면) 분노(공격 +1) 또는 방어막(최대 체력 1/8) — 첫 구간은 반반, 다음은 다른 쪽
+  bossSeg: { n: 3, shield: 1 / 8, rage: { atk: 1 } },
+  bossStat: 1,   // 보스 능력치 배율 (공격·방어·속도). 구간 분노가 생겨서 1.1 → 1
+  bossHp: w => 0.75 * Math.min(2.6, 1.2 + w / 60), finalHp: 2.6, endlessBossHp: w => 2.6 + (w - 200) / 100,   // 10층 보스는 구간 방어막·분노가 생겨서 ×0.75
   xpNeed: L => 6 * L + 6,
   stageExp: [40, 65, 90], singleExp: 75, legendExp: 110,
   benchShare: 0.5, benchUp: 0.15,   // 싸우지 않은 동료 경험치 비율 · 응원 깃발 1개당 +15%p
@@ -329,7 +332,7 @@ function stat(m, key, stages) {
   let v = Math.floor(f.base[k] * (m.gamble || 1) * 2 * m.level / 100) + 5;
   const bonus = { atk: 'ring', def: 'cloak', spd: 'feather' }[key];
   v *= 1 + BAL.held.stat * H(m, bonus) + 0.2 * H(m, 'legend');
-  if (m.boss) v *= 1.1;
+  if (m.boss) v *= BAL.bossStat;
   if (key === 'atk' && m.status === 'brn') v *= 0.7;
   if (key === 'spd' && m.status === 'par' && !P2(m, 14)) v *= 0.5;
   if (key === 'spd' && m.status && P2(m, 14)) v *= 1.5;
@@ -902,8 +905,26 @@ function hurt(run, s, m, amt, ev, dot, text, by) {
   if (text) msg(ev, text);
   ev.push({ t: 'hit', side: s, dmg: a, eff: 1, crit: false, hp: m.hp, max: maxHp(m), dot: dot || 'self' });
   afterDamaged(run, s, m, ev, by);
-  if (m.hp > 0) pasHp(run, s, m, ev);
+  if (m.hp > 0) { bossSeg(run, s, m, ev); pasHp(run, s, m, ev); }
   return a;
+}
+// 보스 구간: 체력이 2/3·1/3 선 아래로 처음 내려갈 때마다 분노 또는 방어막 (한 번에 두 선을 넘으면 둘 다)
+function bossSeg(run, s, m, ev) {
+  if (!m || !m.boss || m.hp <= 0 || run.pvp) return;
+  const S = BAL.bossSeg, mx = maxHp(m), broken = Math.min(S.n - 1, Math.floor((mx - m.hp) * S.n / mx));
+  while ((m.seg || 0) < broken) {
+    m.seg = (m.seg || 0) + 1;
+    const nm = nameOf(run, s, m), left = S.n - m.seg;
+    const rage = m.segK ? m.segK === 'shield' : run.rng() < 0.5;   // 첫 구간은 반반, 다음 구간은 다른 쪽 (분노만 두 번 쌓이지 않게)
+    m.segK = rage ? 'rage' : 'shield';
+    if (rage) {
+      ev.push({ t: 'bossSeg', side: s, kind: 'rage', seg: m.seg, text: `${josa(nm, '이', '가')} 분노했다! (남은 구간 ${left})` });
+      addStages(run, s, S.rage, ev);
+    } else {
+      const b = bt(m); b.shield = Math.max(b.shield || 0, Math.floor(mx * S.shield));
+      ev.push({ t: 'bossSeg', side: s, kind: 'shield', seg: m.seg, text: `${josa(nm, '이', '가')} 방어막을 둘렀다! (남은 구간 ${left})` });
+    }
+  }
 }
 // 체력이 줄어든 뒤: 절반·1/3 문턱에서 한 번씩 터지는 패시브
 function pasHp(run, s, m, ev) {
@@ -1489,7 +1510,7 @@ function dealHit(run, s, me, foe, mv, dmg, ev, o) {
   ev.push({ t: 'hit', side: ds, dmg, eff: o.eff, crit: o.crit, hp: foe.hp, max: maxHp(foe), multi: o.multi, sub, fixed: o.fixed, loot });
   if (o.crit) msg(ev, '급소에 맞았다!');
   afterDamaged(run, ds, foe, ev, s);
-  if (foe.hp > 0 && dmg > 0) pasHp(run, ds, foe, ev);
+  if (foe.hp > 0 && dmg > 0) { bossSeg(run, ds, foe, ev); pasHp(run, ds, foe, ev); }
   if (reflect > 0 && me.hp > 0) hurt(run, s, me, reflect, ev, 'self', `${josa(nameOf(run, s, me), '은', '는')} 되돌아온 피해를 받았다!`, ds);
   if (soul > 0 && me.hp > 0) hurt(run, s, me, soul, ev, 'self', `영혼 사슬! 피해의 절반이 ${nameOf(run, s, me)}에게 돌아갔다!`, ds);
   return { dmg, eff: o.eff, crit: o.crit, sub, over, reflected: reflect > 0 };
@@ -2947,7 +2968,7 @@ function pvpEvents(ev, s) {
 // 층을 시작하기 직전에 저장해요. 불러오면 같은 난수 상태에서 그 층을 다시 시작해요.
 const SAVE_VER = 2;
 // 엔진 규칙 버전: 판 기록을 서버가 다시 돌려 볼 때 같은 규칙인지 확인해요. 전투·보상·층 규칙을 바꾸면 올려요
-const ENGINE_VER = 'e8';
+const ENGINE_VER = 'e9';
 function packRun(run) {
   const o = JSON.parse(JSON.stringify(run));   // askLearn(새 기술 묻기: true·'good'·false)도 같이 저장해요 — 설정에서 바꾸면(setLearnMode) 판 값이라서
   for (const m of [...o.party, ...(o.enemy || [])]) { delete m.bt; delete m.bp; }   // 전투 중에만 쓰는 상태는 저장 안 해요
@@ -3019,7 +3040,7 @@ function unpackRun(str) {
 const ENGINE = { BAL, packRun, unpackRun, mulberry32, newMon, maxHp, stat, formOf, learnset, pickMoves, nextForm, newRun, startWave, act, addCaught,
   genRewards, applyItem: takeOffer, shopPrice, rewardCount, tierOdds, effMult, rollDie, buildDie, curBiome, biomeOptions, pickBiome, isTransition, waveKind, alive, enemyMon, playerMon, checkEvolutions, typeMult: D.typeMult,
   movesOf, moveBlock, usableList, forcedMove, canSwitch, aiChoice, botAction, chooseLearn, setControl, gradeOK, typesOf, speedOf, effectsOf, estDamage, learnMove, recallMoves, moveKind, harmOf, josa, ro,
-  nextCatch, noteWhy, noteCompat, noteCands, pickNote, learnTypes, rewardDone, scoutPick, P1, P2, lineOf, onEnter, calcDamage, addStages, addVol, inflict, mapGim, slowFirst, legendsHere, allLegendReward, shinyRate, ballBlock, tideHigh, heal, moveValue, estPow, tired, setLearnMode, whenOk, wagonPrice, wagonLeft, wagonCap, wagonBuy, wagonStock, itemAvailable, openChest, stoneYield, CHEST_NAMES,
+  nextCatch, noteWhy, noteCompat, noteCands, pickNote, learnTypes, rewardDone, scoutPick, P1, P2, lineOf, onEnter, calcDamage, addStages, addVol, inflict, mapGim, slowFirst, legendsHere, allLegendReward, shinyRate, ballBlock, tideHigh, heal, hurt, moveValue, estPow, tired, setLearnMode, whenOk, wagonPrice, wagonLeft, wagonCap, wagonBuy, wagonStock, itemAvailable, openChest, stoneYield, CHEST_NAMES,
   chooseBiome, reroll, buy, setLead, replayRun, runDiff, REC_FNS, startGifts, shinyOf, shinyLv, luckOf, actBad, replayOn,
   pvpTeam, pvpCheckTeam, pvpNew, pvpNeeds, pvpValid, pvpAuto, pvpTurn, pvpView, pvpEvents, ENGINE_VER };
 const REC_RAW = {};

@@ -393,6 +393,8 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .awk2{font-size:9px;color:#c8961e;margin-left:2px;vertical-align:top}
 .bhp .bar{height:12px;border-color:#5a0f1c;box-shadow:0 0 0 1px #e0544c}
 .bhp b{background:#5a0f1c;color:#ffd24a}
+.bar em.seg{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ink);z-index:1}
+.bar em.seg.gone{opacity:.35}
 .bar u{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:#fff;box-shadow:0 0 0 1px var(--ink);z-index:1}
 .hpp{font:11px/1 var(--F);min-width:30px;text-align:right}
 .bnote{font:10px/1.2 var(--f);color:#7a6e5a;margin-top:2px;display:flex;align-items:center;gap:3px}
@@ -2058,7 +2060,10 @@ const BAL = {
   trained: 1.1, enemyScale: w => 1 + Math.min(w, 200) * 0.001 + Math.max(0, w - 200) * 0.004,
   gang: { lead: 2 },
   foeAwake: { classic: 180, endless: 201 },   // 이 층부터 적(야생·보스·패거리)도 두 번째 패시브까지 써요. 잡으면 그 판 동안 두 패시브 그대로   // 패거리: 마지막에 나오는 대장만 레벨 +2 · 단련(×trained)
-  bossHp: w => Math.min(2.6, 1.2 + w / 60), finalHp: 2.6, endlessBossHp: w => 2.6 + (w - 200) / 100,
+  // bossSeg: 보스 체력은 3구간. 2/3·1/3 선을 넘을 때마다(살아 있으면) 분노(공격 +1) 또는 방어막(최대 체력 1/8) — 첫 구간은 반반, 다음은 다른 쪽
+  bossSeg: { n: 3, shield: 1 / 8, rage: { atk: 1 } },
+  bossStat: 1,   // 보스 능력치 배율 (공격·방어·속도). 구간 분노가 생겨서 1.1 → 1
+  bossHp: w => 0.75 * Math.min(2.6, 1.2 + w / 60), finalHp: 2.6, endlessBossHp: w => 2.6 + (w - 200) / 100,   // 10층 보스는 구간 방어막·분노가 생겨서 ×0.75
   xpNeed: L => 6 * L + 6,
   stageExp: [40, 65, 90], singleExp: 75, legendExp: 110,
   benchShare: 0.5, benchUp: 0.15,   // 싸우지 않은 동료 경험치 비율 · 응원 깃발 1개당 +15%p
@@ -2375,7 +2380,7 @@ function stat(m, key, stages) {
   let v = Math.floor(f.base[k] * (m.gamble || 1) * 2 * m.level / 100) + 5;
   const bonus = { atk: 'ring', def: 'cloak', spd: 'feather' }[key];
   v *= 1 + BAL.held.stat * H(m, bonus) + 0.2 * H(m, 'legend');
-  if (m.boss) v *= 1.1;
+  if (m.boss) v *= BAL.bossStat;
   if (key === 'atk' && m.status === 'brn') v *= 0.7;
   if (key === 'spd' && m.status === 'par' && !P2(m, 14)) v *= 0.5;
   if (key === 'spd' && m.status && P2(m, 14)) v *= 1.5;
@@ -2948,8 +2953,26 @@ function hurt(run, s, m, amt, ev, dot, text, by) {
   if (text) msg(ev, text);
   ev.push({ t: 'hit', side: s, dmg: a, eff: 1, crit: false, hp: m.hp, max: maxHp(m), dot: dot || 'self' });
   afterDamaged(run, s, m, ev, by);
-  if (m.hp > 0) pasHp(run, s, m, ev);
+  if (m.hp > 0) { bossSeg(run, s, m, ev); pasHp(run, s, m, ev); }
   return a;
+}
+// 보스 구간: 체력이 2/3·1/3 선 아래로 처음 내려갈 때마다 분노 또는 방어막 (한 번에 두 선을 넘으면 둘 다)
+function bossSeg(run, s, m, ev) {
+  if (!m || !m.boss || m.hp <= 0 || run.pvp) return;
+  const S = BAL.bossSeg, mx = maxHp(m), broken = Math.min(S.n - 1, Math.floor((mx - m.hp) * S.n / mx));
+  while ((m.seg || 0) < broken) {
+    m.seg = (m.seg || 0) + 1;
+    const nm = nameOf(run, s, m), left = S.n - m.seg;
+    const rage = m.segK ? m.segK === 'shield' : run.rng() < 0.5;   // 첫 구간은 반반, 다음 구간은 다른 쪽 (분노만 두 번 쌓이지 않게)
+    m.segK = rage ? 'rage' : 'shield';
+    if (rage) {
+      ev.push({ t: 'bossSeg', side: s, kind: 'rage', seg: m.seg, text: `${josa(nm, '이', '가')} 분노했다! (남은 구간 ${left})` });
+      addStages(run, s, S.rage, ev);
+    } else {
+      const b = bt(m); b.shield = Math.max(b.shield || 0, Math.floor(mx * S.shield));
+      ev.push({ t: 'bossSeg', side: s, kind: 'shield', seg: m.seg, text: `${josa(nm, '이', '가')} 방어막을 둘렀다! (남은 구간 ${left})` });
+    }
+  }
 }
 // 체력이 줄어든 뒤: 절반·1/3 문턱에서 한 번씩 터지는 패시브
 function pasHp(run, s, m, ev) {
@@ -3535,7 +3558,7 @@ function dealHit(run, s, me, foe, mv, dmg, ev, o) {
   ev.push({ t: 'hit', side: ds, dmg, eff: o.eff, crit: o.crit, hp: foe.hp, max: maxHp(foe), multi: o.multi, sub, fixed: o.fixed, loot });
   if (o.crit) msg(ev, '급소에 맞았다!');
   afterDamaged(run, ds, foe, ev, s);
-  if (foe.hp > 0 && dmg > 0) pasHp(run, ds, foe, ev);
+  if (foe.hp > 0 && dmg > 0) { bossSeg(run, ds, foe, ev); pasHp(run, ds, foe, ev); }
   if (reflect > 0 && me.hp > 0) hurt(run, s, me, reflect, ev, 'self', `${josa(nameOf(run, s, me), '은', '는')} 되돌아온 피해를 받았다!`, ds);
   if (soul > 0 && me.hp > 0) hurt(run, s, me, soul, ev, 'self', `영혼 사슬! 피해의 절반이 ${nameOf(run, s, me)}에게 돌아갔다!`, ds);
   return { dmg, eff: o.eff, crit: o.crit, sub, over, reflected: reflect > 0 };
@@ -4993,7 +5016,7 @@ function pvpEvents(ev, s) {
 // 층을 시작하기 직전에 저장해요. 불러오면 같은 난수 상태에서 그 층을 다시 시작해요.
 const SAVE_VER = 2;
 // 엔진 규칙 버전: 판 기록을 서버가 다시 돌려 볼 때 같은 규칙인지 확인해요. 전투·보상·층 규칙을 바꾸면 올려요
-const ENGINE_VER = 'e8';
+const ENGINE_VER = 'e9';
 function packRun(run) {
   const o = JSON.parse(JSON.stringify(run));   // askLearn(새 기술 묻기: true·'good'·false)도 같이 저장해요 — 설정에서 바꾸면(setLearnMode) 판 값이라서
   for (const m of [...o.party, ...(o.enemy || [])]) { delete m.bt; delete m.bp; }   // 전투 중에만 쓰는 상태는 저장 안 해요
@@ -5065,7 +5088,7 @@ function unpackRun(str) {
 const ENGINE = { BAL, packRun, unpackRun, mulberry32, newMon, maxHp, stat, formOf, learnset, pickMoves, nextForm, newRun, startWave, act, addCaught,
   genRewards, applyItem: takeOffer, shopPrice, rewardCount, tierOdds, effMult, rollDie, buildDie, curBiome, biomeOptions, pickBiome, isTransition, waveKind, alive, enemyMon, playerMon, checkEvolutions, typeMult: D.typeMult,
   movesOf, moveBlock, usableList, forcedMove, canSwitch, aiChoice, botAction, chooseLearn, setControl, gradeOK, typesOf, speedOf, effectsOf, estDamage, learnMove, recallMoves, moveKind, harmOf, josa, ro,
-  nextCatch, noteWhy, noteCompat, noteCands, pickNote, learnTypes, rewardDone, scoutPick, P1, P2, lineOf, onEnter, calcDamage, addStages, addVol, inflict, mapGim, slowFirst, legendsHere, allLegendReward, shinyRate, ballBlock, tideHigh, heal, moveValue, estPow, tired, setLearnMode, whenOk, wagonPrice, wagonLeft, wagonCap, wagonBuy, wagonStock, itemAvailable, openChest, stoneYield, CHEST_NAMES,
+  nextCatch, noteWhy, noteCompat, noteCands, pickNote, learnTypes, rewardDone, scoutPick, P1, P2, lineOf, onEnter, calcDamage, addStages, addVol, inflict, mapGim, slowFirst, legendsHere, allLegendReward, shinyRate, ballBlock, tideHigh, heal, hurt, moveValue, estPow, tired, setLearnMode, whenOk, wagonPrice, wagonLeft, wagonCap, wagonBuy, wagonStock, itemAvailable, openChest, stoneYield, CHEST_NAMES,
   chooseBiome, reroll, buy, setLead, replayRun, runDiff, REC_FNS, startGifts, shinyOf, shinyLv, luckOf, actBad, replayOn,
   pvpTeam, pvpCheckTeam, pvpNew, pvpNeeds, pvpValid, pvpAuto, pvpTurn, pvpView, pvpEvents, ENGINE_VER };
 const REC_RAW = {};
@@ -8634,7 +8657,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.26';
+const GAME_VER = 'v0.27';
 DotSafe.setVer(GAME_VER);
 // 출시 정보: 스토어에 올리기 전에 채워요 (mail 이 비어 있으면 '메일 보내기' 버튼이 안 보여요)
 const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.html' };
@@ -9407,9 +9430,11 @@ function renderCard(side) {
 // 보스 체력바: 굵은 바 + 50% 눈금 + 남은 %, 눈금 아래로 깎으면 '잡을 수 있어요' (최종보스는 눈금 없음)
 function bossBar(m, r) {
   const can = E.formOf(m).line >= 0 && run.kind !== 'final', at = E.BAL.bossCatchAt;
-  return `<div class="hp bhp"><b>HP</b><div class="bar"><s style="width:${r * 100}%"></s><i class="${hpCls(r)}" style="width:${r * 100}%"></i>${can ? `<u style="left:${at * 100}%"></u>` : ''}</div><span class="hpp">${Math.ceil(r * 100)}%</span></div>
+  return `<div class="hp bhp"><b>HP</b><div class="bar"><s style="width:${r * 100}%"></s><i class="${hpCls(r)}" style="width:${r * 100}%"></i>${segTicks(m)}${can ? `<u style="left:${at * 100}%"></u>` : ''}</div><span class="hpp">${Math.ceil(r * 100)}%</span></div>
     ${can ? `<div class="bnote${r > 0 && r <= at ? ' on' : ''}">${bossNote(r > 0 && r <= at)}</div>` : ''}`;
 }
+// 보스 구간 선 (2/3·1/3). 이미 깨진 구간 선은 흐리게
+const segTicks = m => { const n = E.BAL.bossSeg.n; let h = ''; for (let k = 1; k < n; k++) h += `<em class="seg${(m.seg || 0) >= n - k ? ' gone' : ''}" style="left:${k / n * 100}%"></em>`; return h; };
 const bossNote = on => on ? `<img class="ico" alt="" src="${iconURL('cube')}">지금 볼로 잡을 수 있어요!` : `▲ ${Math.round(E.BAL.bossCatchAt * 100)}% 아래로 깎으면 잡을 수 있어요`;
 function setHpView(side, v, mx) {
   disp[side] = v;
@@ -9630,6 +9655,11 @@ async function playEvents(evs) {
         if (ev.text) await say(ev.text);
         SFX.play(ev.end ? 'weak' : 'guard'); fxGuard(ev.side, ev.key, ev.end);
         renderCard(ev.side); await wait(360); break;
+      case 'bossSeg':   // 보스 구간이 깨짐: 분노(붉게) 또는 방어막(푸르게)
+        shake(5, 260); flash(ev.kind === 'rage' ? '#ff5040' : '#8fd0ff', 260); anim(ev.side, 'shake', 300);
+        SFX.play(ev.kind === 'rage' ? 'status' : 'guard'); floatText(ev.side, ev.kind === 'rage' ? '분노!' : '방어막!', ev.kind === 'rage' ? '#ff6050' : '#8fd0ff');
+        if (ev.kind === 'shield') fxGuard(ev.side, 'shield');
+        renderCard(ev.side); await say(ev.text); await wait(300); break;
       case 'field':
         if (ev.text) await say(ev.text);
         SFX.play(ev.end ? 'back' : 'field'); fxField(ev.id, ev.end); renderField(); await wait(420); break;
@@ -10782,6 +10812,7 @@ $('bHow').onclick = () => {
     <p>① 코스트 10 안에서 스타터를 골라요. 강한 캐릭터일수록 비싸요.</p>
     <p>② 일반 모드는 200층을 돌파하면 엔딩, 엔드리스는 끝없이 이어져요(50층마다 대형 보스). 지역이 바뀔 때마다 파티 체력과 상태이상이 전부 회복돼요.</p>
     <p>③ 5·15·25…층은 패거리 전투(2~3마리, 마지막은 레벨이 높은 대장), 10의 배수 층은 지역 보스(보상에 레전더리 1칸 확정, 체력을 절반 아래로 깎으면 볼로 잡을 수도 있어요), 일반 모드 200층은 최종보스!</p>
+    <p>③-2 보스 체력 막대는 3구간으로 나뉘어 있어요. 구간 선을 넘을 때마다 보스가 분노하거나(공격 +1) 방어막(최대 체력 1/8)을 둘러요. 첫 구간은 둘 중 하나, 다음 구간은 나머지 하나예요. 한 방에 선 두 개를 넘기면 둘 다 일어나요.</p>
     <p>③-2 일반 모드 100층은 '백 층의 관문': 지나온 지역의 주인 둘과 전설 하나가 차례로 나와요. 이기면 돈 5배, 보상이 한 칸 늘고 모두 레전더리!</p>
     <p>③-2 기술은 ${Object.values(MOVES).filter(m => !m.hidden && !m.sig).length}개 + 캐릭터마다 <b style="color:#c8961e">고유 기술</b> ${Object.values(MOVES).filter(m => m.sig).length}개예요. 캐릭터마다 레벨로 배우는 기술표가 따로 있고(도감에서 볼 수 있어요), 고유 기술은 그 캐릭터만 배워요. 등급이 높을수록 좋고, 레벨이 되어야 배우고 쓸 수 있어요(일반 1 · 고급 15 · 희귀 30 · 영웅 50 · 전설 70, 전설은 전설 캐릭터만). 기술이 4개일 때 새 기술은 설정 '새 기술 배울 때'에 따라 물어봐요(기본: 지금 기술보다 나을 때와 고유 기술만).</p>
     <p>③-3 화상·독·마비·잠듦·부패·동상 같은 상태이상과 출혈·과열·냉기·균열 같은 쌓이는 효과, 장판(비·꽃밭 등)이 있어요. '정보' 버튼이나 캐릭터 카드를 누르면 기술 설명과 지금 걸린 효과를 볼 수 있어요. 상태이상은 만능 연고·구급 상자로 고쳐요.</p>
