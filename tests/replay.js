@@ -32,9 +32,10 @@ function floor(R, k) {
 }
 for (let k = 0; k < 16; k++) {
   const pick = [lines[(k * 5) % lines.length], lines[(k * 11 + 2) % lines.length]].filter((v, i, a) => a.indexOf(v) === i);
-  let R = E.newRun(pick, 500 + k, k % 4 ? 'classic' : 'endless', { shiny: k % 3 ? [] : [pick[0]], askLearn: k % 2 === 0 });
+  let R = E.newRun(pick, 500 + k, k % 4 ? 'classic' : 'endless', { shiny: k % 3 ? [] : [pick[0]], askLearn: [true, false, 'good'][k % 3] });
   for (let w = 0; w < 32 && !R.over; w++) {
     try {
+      if (w % 5 === 2) E.setLearnMode(R, ['ask', 'auto', 'good'][(k + w) % 3]);   // 설정에서 '새 기술 배울 때'를 바꿈 (층 사이)
       const snap = E.packRun(R), base = R.rec.length;           // 화면처럼: 층 시작 저장 + 그 층 행동만 다시 돌리기 (이어하기·기록 대조)
       floor(R, k);
       { const u = E.unpackRun(snap); u.strict = R.strict; E.replayOn(u, R.rec.slice(base)); const d2 = E.runDiff(R, u); checks++;
@@ -42,7 +43,7 @@ for (let k = 0; k < 16; k++) {
       if (w % 4 === 3) {                                       // 저장 → 불러오기 (이어하기) 뒤에도 기록이 이어져야
         const u = E.unpackRun(E.packRun(R));
         if (!u.rec || u.rec.length !== R.rec.length) fail(`판${k}: 불러온 뒤 기록 길이 ${u.rec && u.rec.length} ≠ ${R.rec.length}`);
-        if (u.askLearn !== !!R.recStart.opts.askLearn) fail(`판${k}: 불러온 판의 기술 물어보기가 시작 정보와 다름`);
+        if (u.askLearn !== R.askLearn) fail(`판${k}: 불러온 판의 기술 물어보기(${u.askLearn})가 저장 전(${R.askLearn})과 다름`);
         R = u;
       }
       const again = E.replayRun(R.recStart, R.rec), d = E.runDiff(R, again); checks++;

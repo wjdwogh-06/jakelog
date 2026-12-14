@@ -34,7 +34,7 @@ let rs = 12345; const R = () => { rs ^= rs << 13; rs ^= rs >>> 17; rs ^= rs << 5
 let turns = 0, mirror = [0, 0, 0];
 const t0 = Date.now();
 for (let g = 0; g < N; g++) {
-  const isMirror = g % 2 === 0, A = team(R, 1 + Math.floor(R() * 7)), B = isMirror ? JSON.parse(JSON.stringify(A)) : team(R, 1 + Math.floor(R() * 7));
+  const isMirror = g % 2 === 0, A = team(R, 1 + Math.floor(R() * E.BAL.party)), B = isMirror ? JSON.parse(JSON.stringify(A)) : team(R, 1 + Math.floor(R() * E.BAL.party));   // 파티 최대 수만큼
   for (const T of [A, B]) { const bad = E.pvpCheckTeam(T); if (bad) note('team', '만든 팀이 검사에 걸림: ' + bad); }
   let run;
   try { run = E.pvpNew(A, B, (g * 2654435761) >>> 0).run; } catch (e) { note('new' + e.message.slice(0, 20), `pvpNew 예외 ${e.message}`); continue; }

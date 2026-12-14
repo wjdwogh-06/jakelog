@@ -92,12 +92,35 @@ for (const id of ids) {
   if (!E.moveBlock(r, 0, p, 'fire3') || E.moveBlock(r, 0, p, 'fire1')) errs.push('등급 레벨 제한 이상');
 }
 {
-  // 배울 기술 목록: 모든 라인이 레벨 순서·등급 레벨을 지키는지
+  // 배울 기술 목록(계열마다 직접 짠 표): 9~14개, 고유 기술은 자기 것 하나만, 레벨 순서·등급 레벨
   for (const L of D.LINE_LIST) {
     const ls = E.learnset(L.forms[0]);
-    if (ls.length < 12) errs.push(`${L.forms[0].name}: 배울 기술이 너무 적음 ${ls.length}`);
+    if (!D.LINE_MOVES[L.id]) errs.push(`${L.forms[0].name}: 기술표(LINE_MOVES)에 없음`);
+    if (ls.length < 9 || ls.length > 14) errs.push(`${L.forms[0].name}: 배울 기술 수 ${ls.length}`);
+    const sigs = ls.filter(([, id]) => D.MOVES[id].sig);
+    if (sigs.length !== 1 || D.MOVES[sigs[0][1]].sig !== L.id) errs.push(`${L.forms[0].name}: 고유 기술이 하나가 아님`);
+    if (!ls.some(([lv, id]) => lv <= 1 && D.MOVES[id].cat === 'atk')) errs.push(`${L.forms[0].name}: Lv1 공격 기술 없음`);
     for (const [lv, id] of ls) { const g = D.MOVE_GRADES[D.MOVES[id].grade]; if (lv < g.lv) errs.push(`${id}: 등급보다 일찍 배움`); if (g.legendOnly && L.kind !== 'L') errs.push(`${id}: 전설 기술을 일반 캐릭터가 배움`); }
   }
+}
+{
+  // 고유 기술의 공통 장치: 연속 횟수·골드·우리 편 전원 회복/치료·조건 위력·방어로 계산·속성 바뀜·소원·공격 장판·배우기 묻는 방식
+  const one = (my, foe = 'guard', sd = 5, kind) => { const r = setup(sd, my, foe, kind); E.playerMon(r).moves = [my]; return r; };
+  { const r = one('sig_48'); const ev = E.act(r, { kind: 'move', i: 0 }); if (!ev.some(x => x.t === 'msg' && /3번 맞았다/.test(x.text))) errs.push('세 마리 몰아치기: 3번이 아님'); }
+  { const r = one('sig_19'); r.btl.payday = 0; E.act(r, { kind: 'move', i: 0 }); if (r.btl.payday !== E.playerMon(r).level * 4) errs.push('황금알 던지기: 골드가 안 쌓임 ' + r.btl.payday); }
+  { const r = one('sig_65'); const bn = r.party[1]; bn.hp = 1; E.act(r, { kind: 'move', i: 0 }); if (!(bn.hp > 1)) errs.push('손님맞이: 대기 동료가 회복 안 됨'); }
+  { const r = one('sig_91'); r.party[2].status = 'psn'; E.act(r, { kind: 'move', i: 0 }); if (r.party[2].status) errs.push('성녀의 종소리: 대기 동료 상태이상이 안 나음'); }
+  { const r = one('sig_34'); const p = E.playerMon(r), e = E.enemyMon(r); const a = E.powerOf ? null : null;
+    const est = () => E.estDamage(r, 0, p, e, 'sig_34'); e.hp = E.maxHp(e); const hi = est(); e.hp = Math.floor(E.maxHp(e) / 3); const lo = est(); if (!(lo > hi * 1.6)) errs.push(`마지막 길 안내: 절반 이하에서 2배가 아님 ${hi} → ${lo}`); }
+  { const r = one('sig_6'); const p = E.playerMon(r), e = E.enemyMon(r); const d0 = E.estDamage(r, 0, p, e, 'sig_6'); r.stages[0].def = 6; const d1 = E.estDamage(r, 0, p, e, 'sig_6'); if (!(d1 > d0 * 2)) errs.push('토스트 방패 밀치기: 방어로 계산 안 됨'); }
+  { const r = one('sig_69'); const ev = E.act(r, { kind: 'move', i: 0 }); if (!ev.some(x => x.t === 'msg' && /속성으로 바뀌었다/.test(x.text))) errs.push('금서 펼치기: 속성이 안 바뀜'); }
+  { const r = one('sig_73'); const p = E.playerMon(r); const ev = E.act(r, { kind: 'move', i: 0 }); if (!ev.some(x => x.t === 'msg' && /소원이 이루어졌다/.test(x.text))) errs.push('세 가지 소원: 아무 일도 없음'); }
+  { const r = one('sig_81'); r.field = null; E.act(r, { kind: 'move', i: 0 }); if (!r.field || r.field.id !== 'hot') errs.push('일출: 뜨거운 땅이 안 깔림'); }
+  { // 배우기: 좋을 때만 묻기 — 약한 기술은 안 묻고, 고유 기술은 물어요
+    const r = setup(9, 'fire3', 'guard'); const p = E.playerMon(r); p.moves = ['fire3', 'metal3', 'fire_blaze', 'metal_charge']; E.setLearnMode(r, 'good');
+    const ev = []; const a = E.learnMove(r, p, 'tackle', ev); if (a === 'ask') errs.push('좋을 때만: 약한 기술도 물어봄');
+    const ev2 = []; const b = E.learnMove(r, p, 'sig_1', ev2); if (b !== 'ask') errs.push('좋을 때만: 고유 기술을 안 물어봄');
+    E.setLearnMode(r, 'auto'); if (r.askLearn !== false) errs.push('알아서 모드 이상'); }
 }
 console.log(`기술 ${ids.length}개 · 전투 ${n}번`);
 console.log(errs.length ? [...new Set(errs)].slice(0, 40).join('\n') + `\n(${errs.length}건)` : 'no errors');

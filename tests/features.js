@@ -24,7 +24,7 @@ for (let s = 1; s <= 400; s++) {
       if (r.chest.grade === 1 && D.ITEMS[rw[0]].tier < 1) fail('은 상자 층인데 첫 보상이 에픽 미만');
     } else if (r.kind === 'wild') {
       if (r.wave >= 21) cnt.wild21++;
-      if (r.group) { cnt.group++; cnt.sizes[r.group] = (cnt.sizes[r.group] || 0) + 1; if (r.wave < 21) fail('21층 전에 무리'); if (r.enemy.length !== r.group || r.group > 7) fail('무리 마릿수 이상'); }
+      if (r.group) { cnt.group++; cnt.sizes[r.group] = (cnt.sizes[r.group] || 0) + 1; if (r.wave < 21) fail('21층 전에 무리'); if (r.enemy.length !== r.group || r.group > E.BAL.party) fail('무리 마릿수 이상'); }
     }
     r.party.forEach(m => m.hp = E.maxHp(m));
   }
@@ -40,6 +40,7 @@ if (!((cnt.sizes[2] || 0) > (cnt.sizes[3] || 0) && (cnt.sizes[3] || 0) > (cnt.si
 for (const id of Object.keys(D.MOVES)) {
   const mv = D.MOVES[id]; if (mv.hidden) continue;
   const it = D.ITEMS['tm_' + id];
+  if (mv.sig) { if (it) fail('고유 기술이 기술 노트로 나옴 ' + id); continue; }   // 고유 기술은 노트 없음
   if (!it) { fail('기술 노트 없음 ' + id); continue; }
   if (it.tier !== D.NOTE_TIER[mv.grade]) fail('기술 노트 등급 이상 ' + id);
 }
@@ -261,7 +262,7 @@ for (let w = 1; w <= 150; w++) { E.startWave(re2); if (w % 50 === 0 && (re2.kind
       const m = E.newMon(f.id, 100);
       for (const [id, mv] of Object.entries(D.MOVES)) {
         if (mv.hidden) continue;
-        const ok = mv.type === 'normal' || L.learn.includes(mv.type) || L.id === 69;   // 외눈 마도서(금서 탐독)는 어떤 속성이든
+        const ok = mv.sig ? mv.sig === L.id : mv.type === 'normal' || L.learn.includes(mv.type) || L.id === 69;   // 외눈 마도서(금서 탐독)는 어떤 속성이든 · 고유 기술은 그 계열만
         if (E.noteCompat(m, id) !== ok) fail(`${f.name}: 노트 ${id}(${mv.type}) 배울 수 있음=${E.noteCompat(m, id)}, 기대 ${ok}`);
       }
     }

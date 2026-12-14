@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.22';
+const GAME_VER = 'v0.23';
 DotSafe.setVer(GAME_VER);
 // 출시 정보: 스토어에 올리기 전에 채워요 (mail 이 비어 있으면 '메일 보내기' 버튼이 안 보여요)
 const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.html' };
@@ -12,6 +12,8 @@ const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.
 let saveWarned = false;
 function saveFail() { if (saveWarned) return; saveWarned = true; setTimeout(() => toast('저장하지 못했어요. 저장 공간이 꽉 찼거나 비공개(시크릿) 모드인지 확인해 주세요', true), 0); }
 const CFG_KEY = 'dotrogue_cfg';
+// 새 기술 배울 때: 좋을 때만 묻기(기본) · 늘 묻기 · 알아서
+const learnOpt = () => (cfg.learn === 'auto' ? false : cfg.learn === 'ask' ? true : 'good');
 const cfg = Object.assign({ speed: 1, text: 'normal', fx: true, vib: true, dice: 'full' }, (() => { try { return JSON.parse(localStorage.getItem(CFG_KEY)) || {}; } catch (e) { return {}; } })());
 const saveCfg = () => { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) { saveFail(); } };
 let speed = [1, 2, 3].includes(cfg.speed) ? cfg.speed : 1;
@@ -143,7 +145,7 @@ meta.artGot = meta.artGot || [];
 for (const id of ART_LINES) if (!meta.artGot.includes(id)) { meta.artGot.push(id); if (!meta.unlocked.includes(id)) meta.unlocked.push(id); saveMeta(); }
 ledgerOk();   // 켤 때 정리가 끝난 값이 장부의 출발점
 // 타이틀 아래 한 줄 팁 (드문 일들 귀띔)
-const TIPS = ['아주 드물게 돼지마차 상점이 길가에 멈춰 서요 (0.1%)', '보물상자 층에서는 돈이 쏟아져요. 황금 상자는 대박!', '21층부터는 야생 무리가 몰려올 때가 있어요. 7마리를 본 사람은 거의 없대요',
+const TIPS = ['아주 드물게 돼지마차 상점이 길가에 멈춰 서요 (0.1%)', '보물상자 층에서는 돈이 쏟아져요. 황금 상자는 대박!', '21층부터는 야생 무리가 몰려올 때가 있어요. 6마리를 본 사람은 거의 없대요',
   '잡을 때마다 그 캐릭터의 강화석이 쌓여요. 999개면 이로치 해방!', '색이 다른 개체를 잡으면 강화석이 5배!', '기술 노트로 동료에게 새 기술을 가르칠 수 있어요',
   '잿빛 마을의 시계탑 아래에는… 지하 미궁으로 가는 길이 있대요', '10의 배수 층 보스를 이기면 레전더리 보상 1칸 확정', '보스도 체력을 절반 아래로 깎으면 잡을 수 있어요', '한 상대와 30턴이 넘게 싸우면 모두 지쳐서 회복이 안 돼요', '정보 버튼을 누르면 상대가 쓴 기술과 걸린 효과를 볼 수 있어요'];
 let tipI = Math.floor(Math.random() * TIPS.length);
@@ -371,7 +373,7 @@ function openDexLine(line, back, stage) {
       <div class="dxStats">${STAT_NAMES.map(([nm, k]) => `<div class="st"><span>${nm}</span><div class="seg"><i style="width:${fk ? Math.min(100, b[k] / BST_RULE.stat[1] * 100) : 0}%"></i></div><span>${fk ? b[k] : '?'}</span></div>`).join('')}</div>
       <div class="ist">패시브 <small>첫 번째는 늘 켜져 있어요 (적도 써요)</small></div>
       <div class="dxP"><div class="dxPh"><span class="dxN">1</span><b>${esc(P.p1[0])}</b></div><div class="dxPd">${esc(P.p1[1])}</div>${dexEvoHtml(L, P.p1[2], stage)}</div>
-      <div class="dxP lk"><div class="dxPh"><span class="dxN">2</span><b>${esc(P.p2[0])}</b><span class="dxKey">각성의 열쇠로 깨움</span></div><div class="dxPd">${esc(P.p2[1])}</div></div>`;
+      <div class="dxP lk"><div class="dxPh"><span class="dxN">2</span><b>${esc(P.p2[0])}</b><span class="dxKey">강화석 ${AWAKE_COST}개로 해방</span></div><div class="dxPd">${esc(P.p2[1])}</div></div>`;
     const ls = E.learnset(f), have = new Set(ls.map(([, id]) => id));
     const any = line === 69, lt = L.learn || L.types, notes = Object.keys(MOVES).filter(id => { const mv = MOVES[id]; return !mv.hidden && !have.has(id) && (any || lt.includes(mv.type) || mv.type === 'normal') && (mv.grade !== 'legend' || L.kind === 'L'); }).length;
     body += `<div class="ist">배울 수 있는 속성 <small>노말은 누구나 배우는 기본기</small></div>
@@ -736,7 +738,7 @@ function renderCard(side) {
     else if (run.group) tag = `<span class="grp">무리 ${run.ei + 1}/${run.enemy.length}</span>`;
     else if (f.line >= 0 && meta.caught.includes(f.id)) tag = `<img class="ico" style="width:14px;height:14px" alt="잡은 적 있음" src="${iconURL('cube')}">`;
   }
-  $(side ? 'eCard' : 'pCard').innerHTML = `<div class="nm"><span>${shyMark(m.shiny)}${esc(f.name)}${statusChip(m)}</span><span>Lv${m.level}</span></div>
+  $(side ? 'eCard' : 'pCard').innerHTML = `<div class="nm"><span>${shyMark(m.shiny)}${esc(f.name)}${m.awake ? '<b class="awk2" title="두 번째 패시브까지 깨어 있음">★★</b>' : ''}${statusChip(m)}</span><span>Lv${m.level}</span></div>
     <div class="tp"><span>${E.typesOf(m).map(chip).join('')}</span>${side ? tag : `<span class="hpn">${Math.max(0, m.hp)}/${mx}</span>`}</div>
     ${side && m.boss ? bossBar(m, r) : `<div class="hp"><b>HP</b><div class="bar"><s style="width:${r * 100}%"></s><i class="${hpCls(r)}" style="width:${r * 100}%"></i></div></div>`}
     ${fxChips(side)}
@@ -853,12 +855,12 @@ function openInfo() {
   const fld = (run.field ? `<div class="efr"><span class="ec" style="background:${FIELDS[run.field.id].color};color:#fff">${esc(FIELDS[run.field.id].name)} ${run.field.map ? '지역 효과' : run.field.turns + '턴'}</span><span>${esc(FIELDS[run.field.id].desc)}</span></div>` : '') +
     (run.warp ? `<div class="efr"><span class="ec" style="background:${WARP.color};color:#fff">${esc(WARP.name)} ${run.warp}턴</span><span>${esc(WARP.desc)}</span></div>` : '') +
     (G ? `<div class="efr"><span class="ec" style="background:#f2c230;color:#1b1726">${esc(G.name)}</span><span>지역 기믹 · ${esc(G.desc)}</span></div>` : '');
-  // 패시브: 내 캐릭터는 두 개(두 번째는 각성해야 켜져요), 상대는 첫 번째만
+  // 패시브: 첫 번째는 늘, 두 번째는 해방한 캐릭터만 (적은 일반 180층·무한 201층부터 둘 다)
   const pasRow = (m, two) => { const T = PASSIVES[E.lineOf(m)]; if (!T) return ''; const on = two ? m.awake : true, P = two ? T.p2 : T.p1;
-    return `<div class="efr"><span class="ec" style="background:${on ? '#ffd24a' : '#d8d0c0'};color:#1b1726">${two ? '2' : '1'} ${esc(P[0])}</span><span>${esc(P[1])}${two && !on ? ' <small class="dim">(각성의 열쇠로 깨워요)</small>' : ''}</span></div>`; };
+    return `<div class="efr"><span class="ec" style="background:${on ? '#ffd24a' : '#d8d0c0'};color:#1b1726">${two ? '2' : '1'} ${esc(P[0])}</span><span>${esc(P[1])}${two && !on ? ` <small class="dim">(도감에서 강화석 ${AWAKE_COST}개로 해방)</small>` : ''}</span></div>`; };
   openSheet(`<h3>기술 · 효과</h3>
     <div class="ist">내 기술 <small>${esc(E.formOf(p).name)} Lv${p.level}</small></div>${E.movesOf(p).map(id => moveCard(id, p, 0)).join('')}
-    <div class="ist">패시브 <small>${esc(E.formOf(p).name)}${p.awake ? ' ★★ 각성' : ''} · 상대 ${esc(E.formOf(e).name)}</small></div>${pasRow(p, false)}${pasRow(p, true)}${pasRow(e, false)}
+    <div class="ist">패시브 <small>${esc(E.formOf(p).name)}${p.awake ? ' ★★ 각성' : ''} · 상대 ${esc(E.formOf(e).name)}</small></div>${pasRow(p, false)}${pasRow(p, true)}${pasRow(e, false)}${e.awake ? pasRow(e, true) : ''}
     ${fld ? `<div class="ist">장판 · 지역</div>${fld}` : ''}
     <div class="ist">${esc(E.formOf(p).name)}</div>${effList(0) || '<p class="dim">걸린 효과 없음</p>'}
     <div class="ist">상대 ${esc(E.formOf(e).name)} <small>Lv${e.level}</small></div>${effList(1) || '<p class="dim">걸린 효과 없음</p>'}
@@ -1327,7 +1329,7 @@ async function beginRun() {
     }
     clearRunSave();
     const gifts = mode === 'ranked' ? 0 : tierGifts();
-    run = E.newRun(picks.slice(), seed, mode, { shiny: picks.filter(id => shinyOn(id) === 2), spark: picks.filter(id => shinyOn(id) === 1), awake: picks.filter(awakeOn), askLearn: true, strict: true, gifts, giftTier: gifts ? myTier() : 0 });
+    run = E.newRun(picks.slice(), seed, mode, { shiny: picks.filter(id => shinyOn(id) === 2), spark: picks.filter(id => shinyOn(id) === 1), awake: picks.filter(awakeOn), askLearn: learnOpt(), strict: true, gifts, giftTier: gifts ? myTier() : 0 });
     run.recStart.ver = GAME_VER;   // 행동 기록: 어느 버전 규칙으로 한 판인지
     if (practice) run.recStart.practice = true;
     meta.runs++; saveMeta();
@@ -1419,7 +1421,8 @@ async function nextWave() {
 async function continueRun() {
   const r = savedRun(true);
   if (!r) { toast('이어할 판이 없어요', true); renderTitle(); return; }
-  run = r; run.askLearn = true; busy = false; SFX.play('select'); DotSafe.markContinue();
+  run = r; { const lm = cfg.learn || 'good'; if (run.askLearn !== (lm === 'auto' ? false : lm === 'ask' ? true : 'good')) E.setLearnMode(run, lm); }   // 설정과 다를 때만 (이어하기마다 기록이 쌓이지 않게)
+  busy = false; SFX.play('select'); DotSafe.markContinue();
   show('sBattle');
   if (!resumeN || run.wave === 0) return nextWave();
   return resumeRun();
@@ -2004,6 +2007,7 @@ function openSettings(inBattle) {
     ['주사위 연출', seg('dice', [['full', '전부 보기'], ['short', '짧게']], cfg.dice)],
     ['화면 흔들림·번쩍임', seg('fx', [[1, '켬'], [0, '끔']], cfg.fx ? 1 : 0)],
     ['진동', seg('vib', [[1, '켬'], [0, '끔']], cfg.vib ? 1 : 0)],
+    ['새 기술 배울 때', seg('learn', [['good', '좋을 때만'], ['ask', '늘 묻기'], ['auto', '알아서']], cfg.learn || 'good')],
   ];
   openSheet(`<h3>설정</h3><div class="setT">${rows.map(([l, h]) => `<div class="setR"><span>${l}</span>${h}</div>`).join('')}</div>
     ${inBattle ? `<button class="pb nt" id="sOut" style="width:100%;margin-top:10px">타이틀로 나가기</button><p class="sNote">판은 행동할 때마다 자동 저장돼요. 나갔다가 이어하면 마지막으로 한 행동 바로 뒤부터 계속해요.</p>`
@@ -2016,6 +2020,7 @@ function openSettings(inBattle) {
     if (k === 'snd') SFX.setMode(+v);
     else if (k === 'speed') { speed = +v; cfg.speed = speed; renderSpeed(); }
     else if (k === 'fx' || k === 'vib') cfg[k] = v === '1';
+    else if (k === 'learn') { cfg.learn = v; if (run && !run.over && !run.pvp) E.setLearnMode(run, v); }
     else cfg[k] = v;
     saveCfg(); SFX.play('select'); if (k === 'vib' && cfg.vib) buzz(30);
     b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
@@ -2119,18 +2124,19 @@ $('bHow').onclick = () => {
     <p>② 일반 모드는 200층을 돌파하면 엔딩, 엔드리스는 끝없이 이어져요(50층마다 대형 보스). 지역이 바뀔 때마다 파티 체력과 상태이상이 전부 회복돼요.</p>
     <p>③ 5·15·25…층은 패거리 전투(2~3마리, 마지막은 레벨이 높은 대장), 10의 배수 층은 지역 보스(보상에 레전더리 1칸 확정, 체력을 절반 아래로 깎으면 볼로 잡을 수도 있어요), 일반 모드 200층은 최종보스!</p>
     <p>③-2 일반 모드 100층은 '백 층의 관문': 지나온 지역의 주인 둘과 전설 하나가 차례로 나와요. 이기면 돈 5배, 보상이 한 칸 늘고 모두 레전더리!</p>
-    <p>③-2 기술은 ${Object.values(MOVES).filter(m => !m.hidden).length}개예요. 등급이 높을수록 좋고, 레벨이 되어야 배우고 쓸 수 있어요(일반 1 · 고급 15 · 희귀 30 · 영웅 50 · 전설 70, 전설은 전설 캐릭터만). 기술이 4개일 때 새 기술을 배우면 잊을 기술을 골라요.</p>
+    <p>③-2 기술은 ${Object.values(MOVES).filter(m => !m.hidden && !m.sig).length}개 + 캐릭터마다 <b style="color:#c8961e">고유 기술</b> ${Object.values(MOVES).filter(m => m.sig).length}개예요. 캐릭터마다 레벨로 배우는 기술표가 따로 있고(도감에서 볼 수 있어요), 고유 기술은 그 캐릭터만 배워요. 등급이 높을수록 좋고, 레벨이 되어야 배우고 쓸 수 있어요(일반 1 · 고급 15 · 희귀 30 · 영웅 50 · 전설 70, 전설은 전설 캐릭터만). 기술이 4개일 때 새 기술은 설정 '새 기술 배울 때'에 따라 물어봐요(기본: 지금 기술보다 나을 때와 고유 기술만).</p>
     <p>③-3 화상·독·마비·잠듦·부패·동상 같은 상태이상과 출혈·과열·냉기·균열 같은 쌓이는 효과, 장판(비·꽃밭 등)이 있어요. '정보' 버튼이나 캐릭터 카드를 누르면 기술 설명과 지금 걸린 효과를 볼 수 있어요. 상태이상은 만능 연고·구급 상자로 고쳐요.</p>
     <p>③-4 층을 시작할 때마다 16면 주사위를 굴려요. 판마다 좋은 면 8 · 나쁜 면 4 · 필드 4개가 정해지고, 나온 효과는 그 층 동안 이어져요. 화면의 주사위 칩을 누르면 16면을 모두 볼 수 있어요.</p>
     <p>④ 매 웨이브 뒤 보상 3개 중 1개를 골라요. 리롤할수록 비싸져요. 지닌 도구는 겹쳐서 강해져요. 보상 화면의 상점에서는 돈으로 반창고·부활 같은 회복 도구를 살 수 있어요.</p>
-    <p>⑤ 야생 몬스터는 볼로 잡으면 이번 판 동안 동료가 돼요(파티는 최대 7마리). 일반볼 1배, 에픽볼 2배, 레전더리볼은 99% 확률이에요. 스타터는 뽑기로만 늘어나요.</p>
+    <p>⑤ 야생 몬스터는 볼로 잡으면 이번 판 동안 동료가 돼요(파티는 최대 6마리). 일반볼 1배, 에픽볼 2배, 레전더리볼은 99% 확률이에요. 스타터는 뽑기로만 늘어나요.</p>
     <p>⑤-2 보상은 일반 91.7% · 에픽 8% · 레전더리 0.3% 등급으로 나와요(네잎클로버로 레전더리 확률 상승). 뽑기 1회권은 일반, 5회권은 에픽, 10회권은 레전더리 보상이에요. 리롤은 할 때마다 비싸져요.</p>
     <p>⑥ 지역은 10곳. 10웨이브마다 열린 길 중 하나로 이동해요. 길마다 열릴 확률이 다르고, ★희귀 지역에서만 나오는 캐릭터가 있어요. 희귀 보상 '지도'가 있으면 갈 곳을 직접 골라요. 웨이브 숫자를 누르면 지도를 볼 수 있어요.</p>
-    <p>⑥-2 21층부터 가끔(야생 층의 5%) 야생 무리가 나와요. 보통 2마리, 아주 드물게 7마리까지! 앞의 하나를 잡거나 쓰러뜨리면 다음이 나오고, 이기면 돈을 더 받아요(4마리 이상이면 보상 칸 +1).</p>
+    <p>⑥-2 21층부터 가끔(야생 층의 5%) 야생 무리가 나와요. 보통 2마리, 아주 드물게 6마리까지! 앞의 하나를 잡거나 쓰러뜨리면 다음이 나오고, 이기면 돈을 더 받아요(4마리 이상이면 보상 칸 +1).</p>
     <p>⑥-3 아주 드물게 싸우지 않는 층이 나와요. 돼지마차 상점(0.1%): 모든 물건을 돈으로 팔지만 아주 비싸요(물건마다 한 번에 9개까지). 보물상자(0.5%): 나무·은·황금 상자에서 돈이 쏟아지고, 은·황금 상자는 그 층 보상도 좋아져요.</p>
     <p>⑥-4 보상에 '기술 노트'가 나와요. 어떤 기술인지는 무작위지만 보상 칸에 바로 보여요. 일반·고급 기술은 일반 보상, 희귀·영웅은 에픽, 전설은 레전더리 보상이에요. 캐릭터마다 배울 수 있는 속성이 1~3개 정해져 있고(도감에서 확인), 노말 기술은 누구나 배워요. 파티가 지금 배울 수 있는 기술만 나와요. 기술이 4개면 잊을 기술을 골라요.</p>
-    <p>⑥-5 야생에서 잡을 때마다 그 캐릭터의 강화석이 쌓여요(판이 끝나도 남아요). 타이틀의 '도감'에서 확인하고, 999개로 이로치(색이 다른 모습)를 해방하면 시작할 때 켜고 끌 수 있어요. 고유 패시브 해방은 곧 열려요.</p>
+    <p>⑥-5 야생에서 잡을 때마다 그 캐릭터의 강화석이 쌓여요(판이 끝나도 남아요). 타이틀의 '도감'에서 확인하고, 99개면 두 번째 패시브를 영구 해방하고(그 뒤로 모든 판에서 패시브 2개), 999개면 색 이로치(색이 다른 모습)를 해방해 시작할 때 켜고 끌 수 있어요. 해방하지 않은 캐릭터는 패시브 1개만 써요.</p>
     <p>⑥-6 타이틀의 '도감'에서 캐릭터를 누르면 진화 모습별 능력치, 패시브 2개, 배우는 기술, 모은 강화석, 나오는 지역을 볼 수 있어요. 동료 고르기 화면의 '도감' 버튼도 같아요.</p>
+    <p>⑥-7 일반 모드 180층·무한 모드 201층부터는 적도 두 번째 패시브까지 써요(이름 옆 ★★). 그때 잡은 캐릭터는 그 판 동안만 패시브 2개를 쓰고, 새 판에서는 강화석으로 해방하지 않았으면 1개예요.</p>
     <p>⑦ 전투 첫 턴의 교체는 공짜. 상성을 보고 선두를 바꾸세요.</p>
     <p>⑧ 대사창을 누르면 글이 바로 넘어가요. 속도 버튼으로 1~3배속. 설정에서 글자 속도·주사위 연출·진동도 바꿀 수 있어요.</p>
     <p>⑨ 판은 층을 시작할 때마다 자동 저장돼요. 앱을 닫아도 타이틀의 '이어하기'로 계속할 수 있어요.</p></div>
