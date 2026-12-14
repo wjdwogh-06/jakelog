@@ -12,6 +12,8 @@ const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.
 let saveWarned = false;
 function saveFail() { if (saveWarned) return; saveWarned = true; setTimeout(() => toast('저장하지 못했어요. 저장 공간이 꽉 찼거나 비공개(시크릿) 모드인지 확인해 주세요', true), 0); }
 const CFG_KEY = 'dotrogue_cfg';
+// 새 기술 배울 때: 좋을 때만 묻기(기본) · 늘 묻기 · 알아서
+const learnOpt = () => (cfg.learn === 'auto' ? false : cfg.learn === 'ask' ? true : 'good');
 const cfg = Object.assign({ speed: 1, text: 'normal', fx: true, vib: true, dice: 'full' }, (() => { try { return JSON.parse(localStorage.getItem(CFG_KEY)) || {}; } catch (e) { return {}; } })());
 const saveCfg = () => { try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch (e) { saveFail(); } };
 let speed = [1, 2, 3].includes(cfg.speed) ? cfg.speed : 1;
@@ -126,7 +128,7 @@ meta.artGot = meta.artGot || [];
 for (const id of ART_LINES) if (!meta.artGot.includes(id)) { meta.artGot.push(id); if (!meta.unlocked.includes(id)) meta.unlocked.push(id); saveMeta(); }
 ledgerOk();   // 켤 때 정리가 끝난 값이 장부의 출발점
 // 타이틀 아래 한 줄 팁 (드문 일들 귀띔)
-const TIPS = ['아주 드물게 돼지마차 상점이 길가에 멈춰 서요 (0.1%)', '보물상자 층에서는 돈이 쏟아져요. 황금 상자는 대박!', '21층부터는 야생 무리가 몰려올 때가 있어요. 7마리를 본 사람은 거의 없대요',
+const TIPS = ['아주 드물게 돼지마차 상점이 길가에 멈춰 서요 (0.1%)', '보물상자 층에서는 돈이 쏟아져요. 황금 상자는 대박!', '21층부터는 야생 무리가 몰려올 때가 있어요. 6마리를 본 사람은 거의 없대요',
   '잡을 때마다 그 캐릭터의 강화석이 쌓여요. 999개면 이로치 해방!', '색이 다른 개체를 잡으면 강화석이 5배!', '기술 노트로 동료에게 새 기술을 가르칠 수 있어요',
   '잿빛 마을의 시계탑 아래에는… 지하 미궁으로 가는 길이 있대요', '10의 배수 층 보스를 이기면 레전더리 보상 1칸 확정', '보스도 체력을 절반 아래로 깎으면 잡을 수 있어요', '한 상대와 30턴이 넘게 싸우면 모두 지쳐서 회복이 안 돼요', '정보 버튼을 누르면 상대가 쓴 기술과 걸린 효과를 볼 수 있어요'];
 let tipI = Math.floor(Math.random() * TIPS.length);
@@ -1309,7 +1311,7 @@ async function beginRun() {
     }
     clearRunSave();
     const gifts = mode === 'ranked' ? 0 : tierGifts();
-    run = E.newRun(picks.slice(), seed, mode, { shiny: picks.filter(id => shinyOn(id) === 2), spark: picks.filter(id => shinyOn(id) === 1), awake: picks.filter(awakeOn), askLearn: true, strict: true, gifts, giftTier: gifts ? myTier() : 0 });
+    run = E.newRun(picks.slice(), seed, mode, { shiny: picks.filter(id => shinyOn(id) === 2), spark: picks.filter(id => shinyOn(id) === 1), awake: picks.filter(awakeOn), askLearn: learnOpt(), strict: true, gifts, giftTier: gifts ? myTier() : 0 });
     run.recStart.ver = GAME_VER;   // 행동 기록: 어느 버전 규칙으로 한 판인지
     if (practice) run.recStart.practice = true;
     meta.runs++; saveMeta();
@@ -1401,7 +1403,7 @@ async function nextWave() {
 async function continueRun() {
   const r = savedRun(true);
   if (!r) { toast('이어할 판이 없어요', true); renderTitle(); return; }
-  run = r; run.askLearn = true; busy = false; SFX.play('select'); DotSafe.markContinue();
+  run = r; E.setLearnMode(run, cfg.learn || 'good'); busy = false; SFX.play('select'); DotSafe.markContinue();
   show('sBattle');
   if (!resumeN || run.wave === 0) return nextWave();
   return resumeRun();
@@ -1984,6 +1986,7 @@ function openSettings(inBattle) {
     ['주사위 연출', seg('dice', [['full', '전부 보기'], ['short', '짧게']], cfg.dice)],
     ['화면 흔들림·번쩍임', seg('fx', [[1, '켬'], [0, '끔']], cfg.fx ? 1 : 0)],
     ['진동', seg('vib', [[1, '켬'], [0, '끔']], cfg.vib ? 1 : 0)],
+    ['새 기술 배울 때', seg('learn', [['good', '좋을 때만'], ['ask', '늘 묻기'], ['auto', '알아서']], cfg.learn || 'good')],
   ];
   openSheet(`<h3>설정</h3><div class="setT">${rows.map(([l, h]) => `<div class="setR"><span>${l}</span>${h}</div>`).join('')}</div>
     ${inBattle ? `<button class="pb nt" id="sOut" style="width:100%;margin-top:10px">타이틀로 나가기</button><p class="sNote">판은 행동할 때마다 자동 저장돼요. 나갔다가 이어하면 마지막으로 한 행동 바로 뒤부터 계속해요.</p>`
@@ -1996,6 +1999,7 @@ function openSettings(inBattle) {
     if (k === 'snd') SFX.setMode(+v);
     else if (k === 'speed') { speed = +v; cfg.speed = speed; renderSpeed(); }
     else if (k === 'fx' || k === 'vib') cfg[k] = v === '1';
+    else if (k === 'learn') { cfg.learn = v; if (run && !run.over && !run.pvp) E.setLearnMode(run, v); }
     else cfg[k] = v;
     saveCfg(); SFX.play('select'); if (k === 'vib' && cfg.vib) buzz(30);
     b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
@@ -2099,14 +2103,14 @@ $('bHow').onclick = () => {
     <p>② 일반 모드는 200층을 돌파하면 엔딩, 엔드리스는 끝없이 이어져요(50층마다 대형 보스). 지역이 바뀔 때마다 파티 체력과 상태이상이 전부 회복돼요.</p>
     <p>③ 5·15·25…층은 패거리 전투(2~3마리, 마지막은 레벨이 높은 대장), 10의 배수 층은 지역 보스(보상에 레전더리 1칸 확정, 체력을 절반 아래로 깎으면 볼로 잡을 수도 있어요), 일반 모드 200층은 최종보스!</p>
     <p>③-2 일반 모드 100층은 '백 층의 관문': 지나온 지역의 주인 둘과 전설 하나가 차례로 나와요. 이기면 돈 5배, 보상이 한 칸 늘고 모두 레전더리!</p>
-    <p>③-2 기술은 ${Object.values(MOVES).filter(m => !m.hidden).length}개예요. 등급이 높을수록 좋고, 레벨이 되어야 배우고 쓸 수 있어요(일반 1 · 고급 15 · 희귀 30 · 영웅 50 · 전설 70, 전설은 전설 캐릭터만). 기술이 4개일 때 새 기술을 배우면 잊을 기술을 골라요.</p>
+    <p>③-2 기술은 ${Object.values(MOVES).filter(m => !m.hidden && !m.sig).length}개 + 캐릭터마다 <b style="color:#c8961e">고유 기술</b> ${Object.values(MOVES).filter(m => m.sig).length}개예요. 캐릭터마다 레벨로 배우는 기술표가 따로 있고(도감에서 볼 수 있어요), 고유 기술은 그 캐릭터만 배워요. 등급이 높을수록 좋고, 레벨이 되어야 배우고 쓸 수 있어요(일반 1 · 고급 15 · 희귀 30 · 영웅 50 · 전설 70, 전설은 전설 캐릭터만). 기술이 4개일 때 새 기술은 설정 '새 기술 배울 때'에 따라 물어봐요(기본: 지금 기술보다 나을 때와 고유 기술만).</p>
     <p>③-3 화상·독·마비·잠듦·부패·동상 같은 상태이상과 출혈·과열·냉기·균열 같은 쌓이는 효과, 장판(비·꽃밭 등)이 있어요. '정보' 버튼이나 캐릭터 카드를 누르면 기술 설명과 지금 걸린 효과를 볼 수 있어요. 상태이상은 만능 연고·구급 상자로 고쳐요.</p>
     <p>③-4 층을 시작할 때마다 16면 주사위를 굴려요. 판마다 좋은 면 8 · 나쁜 면 4 · 필드 4개가 정해지고, 나온 효과는 그 층 동안 이어져요. 화면의 주사위 칩을 누르면 16면을 모두 볼 수 있어요.</p>
     <p>④ 매 웨이브 뒤 보상 3개 중 1개를 골라요. 리롤할수록 비싸져요. 지닌 도구는 겹쳐서 강해져요. 보상 화면의 상점에서는 돈으로 반창고·부활 같은 회복 도구를 살 수 있어요.</p>
-    <p>⑤ 야생 몬스터는 볼로 잡으면 이번 판 동안 동료가 돼요(파티는 최대 7마리). 일반볼 1배, 에픽볼 2배, 레전더리볼은 99% 확률이에요. 스타터는 뽑기로만 늘어나요.</p>
+    <p>⑤ 야생 몬스터는 볼로 잡으면 이번 판 동안 동료가 돼요(파티는 최대 6마리). 일반볼 1배, 에픽볼 2배, 레전더리볼은 99% 확률이에요. 스타터는 뽑기로만 늘어나요.</p>
     <p>⑤-2 보상은 일반 91.7% · 에픽 8% · 레전더리 0.3% 등급으로 나와요(네잎클로버로 레전더리 확률 상승). 뽑기 1회권은 일반, 5회권은 에픽, 10회권은 레전더리 보상이에요. 리롤은 할 때마다 비싸져요.</p>
     <p>⑥ 지역은 10곳. 10웨이브마다 열린 길 중 하나로 이동해요. 길마다 열릴 확률이 다르고, ★희귀 지역에서만 나오는 캐릭터가 있어요. 희귀 보상 '지도'가 있으면 갈 곳을 직접 골라요. 웨이브 숫자를 누르면 지도를 볼 수 있어요.</p>
-    <p>⑥-2 21층부터 가끔(야생 층의 5%) 야생 무리가 나와요. 보통 2마리, 아주 드물게 7마리까지! 앞의 하나를 잡거나 쓰러뜨리면 다음이 나오고, 이기면 돈을 더 받아요(4마리 이상이면 보상 칸 +1).</p>
+    <p>⑥-2 21층부터 가끔(야생 층의 5%) 야생 무리가 나와요. 보통 2마리, 아주 드물게 6마리까지! 앞의 하나를 잡거나 쓰러뜨리면 다음이 나오고, 이기면 돈을 더 받아요(4마리 이상이면 보상 칸 +1).</p>
     <p>⑥-3 아주 드물게 싸우지 않는 층이 나와요. 돼지마차 상점(0.1%): 모든 물건을 돈으로 팔지만 아주 비싸요(물건마다 한 번에 9개까지). 보물상자(0.5%): 나무·은·황금 상자에서 돈이 쏟아지고, 은·황금 상자는 그 층 보상도 좋아져요.</p>
     <p>⑥-4 보상에 '기술 노트'가 나와요. 어떤 기술인지는 무작위지만 보상 칸에 바로 보여요. 일반·고급 기술은 일반 보상, 희귀·영웅은 에픽, 전설은 레전더리 보상이에요. 캐릭터마다 배울 수 있는 속성이 1~3개 정해져 있고(도감에서 확인), 노말 기술은 누구나 배워요. 파티가 지금 배울 수 있는 기술만 나와요. 기술이 4개면 잊을 기술을 골라요.</p>
     <p>⑥-5 야생에서 잡을 때마다 그 캐릭터의 강화석이 쌓여요(판이 끝나도 남아요). 타이틀의 '도감'에서 확인하고, 999개로 이로치(색이 다른 모습)를 해방하면 시작할 때 켜고 끌 수 있어요. 고유 패시브 해방은 곧 열려요.</p>

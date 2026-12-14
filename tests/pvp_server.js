@@ -52,7 +52,7 @@ function botRun(seed, k, lose) {
       const alt = run.party.findIndex((m, i) => m.hp > 0 && i !== run.active);
       const ev = E.act(run, lose && (alt >= 0 || run.needSwitch) ? { kind: 'switch', i: alt } : lose ? { kind: 'move', i: 3 } : E.botAction(run)); for (const x of ev) if (x.t === 'learn') E.chooseLearn(run, x.uid, x.move, -1); }
     if (run.over) break;
-    while (E.nextCatch(run)) E.addCaught(run, run.party.length < 7 ? undefined : -1);
+    while (E.nextCatch(run)) E.addCaught(run, run.party.length < E.BAL.party ? undefined : -1);
     if (run.fled) continue;
     const rw = E.genRewards(run), id = rw.find(x => !D.ITEMS[x].target && !x.startsWith('tm_') && x !== 'recall');
     if (id) E.applyItem(run, id); E.rewardDone(run, rw, id || null);

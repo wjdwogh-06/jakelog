@@ -53,7 +53,7 @@ async def main():
         # 도움말 버그
         await pg.click('#bHow'); await pg.wait_for_timeout(200)
         how = await pg.evaluate("document.getElementById('sheet').textContent")
-        check('달콤' not in how and '기술은 243개' in how and '정보' in how and '주사위' in how and '이어하기' in how, '도움말 내용')
+        check('달콤' not in how and '기술은 243개' in how and '고유 기술' in how and '정보' in how and '주사위' in how and '이어하기' in how, '도움말 내용')
         await pg.click('#pClose')
         # 판 시작 → 몇 층 진행
         await pg.click('#bNew'); await pg.wait_for_timeout(300); await pg.click('#bGo'); await pg.wait_for_timeout(1500)

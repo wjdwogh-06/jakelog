@@ -1,13 +1,14 @@
 // ===== 도트로그 엔진 (화면과 분리된 게임 규칙) =====
 const ENGINE_DATA = (typeof module !== 'undefined') ? require('./data.js') : null;
 const PAS_TEXT = (typeof module !== 'undefined') ? require('./passives.js').PASSIVES : PASSIVES;
-const D = ENGINE_DATA || { ATK_TYPES, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, MOVES, MOVE_GRADES, GRADE_ORDER, EFFECTS, FIELDS, WARP, LINES, LINE_LIST, FORMS, START_UNLOCKED, BIOMES, GIMMICKS, ITEMS, TIER_ODDS, NOTE_TIER };
+const D = ENGINE_DATA || { ATK_TYPES, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, MOVES, MOVE_GRADES, GRADE_ORDER, EFFECTS, FIELDS, WARP, LINES, LINE_LIST, LINE_MOVES, FORMS, START_UNLOCKED, BIOMES, GIMMICKS, ITEMS, TIER_ODDS, NOTE_TIER };
 
 const BAL = {
-  maxWave: 200, startLevel: 5, budget: 10, party: 7, levelCap: 999,   // party: 파티 최대 마릿수
+  maxWave: 200, startLevel: 5, budget: 10, party: 6, levelCap: 999,   // party: 파티 최대 마릿수
   wildLevel: w => Math.max(2, Math.round(1 + w * 1.05 + w * w * 0.0006)),
-  trained: 1.1, enemyScale: w => 1 + Math.min(w, 200) * 0.0022 + Math.max(0, w - 200) * 0.004,
-  bossHp: w => Math.min(2.6, 1.3 + w / 60), finalHp: 2.6, endlessBossHp: w => 2.6 + (w - 200) / 100,
+  trained: 1.1, enemyScale: w => 1 + Math.min(w, 200) * 0.0018 + Math.max(0, w - 200) * 0.004,
+  gang: { lead: 2 },   // 패거리: 마지막에 나오는 대장만 레벨 +2 · 단련(×trained)
+  bossHp: w => Math.min(2.6, 1.2 + w / 60), finalHp: 2.6, endlessBossHp: w => 2.6 + (w - 200) / 100,
   xpNeed: L => 6 * L + 6,
   stageExp: [40, 65, 90], singleExp: 75, legendExp: 110,
   benchShare: 0.5, benchUp: 0.15,   // 싸우지 않은 동료 경험치 비율 · 응원 깃발 1개당 +15%p
@@ -39,8 +40,8 @@ const BAL = {
   wagonMax: 9,                // 한 번 들를 때 물건마다 최대 9개 (겹치기 한도가 더 작으면 그만큼)
   // 보물상자: [확률, 최소, 최대] × 그 층 기본 승리 돈 — 나무 상자 · 은 상자 · 황금 상자
   chest: [[0.7, 5, 10], [0.25, 12, 20], [0.05, 35, 50]],
-  // 야생 무리: 21층부터 야생 층의 5%. 마릿수 [수, 비중] — 보통 2마리, 7마리는 아주 드묾
-  group: { from: 21, rate: 0.05, sizes: [[2, 62], [3, 22], [4, 9], [5, 4.5], [6, 2], [7, 0.5]], money: 0.6, bonusAt: 4 },
+  // 야생 무리: 21층부터 야생 층의 5%. 마릿수 [수, 비중] — 보통 2마리, 6마리(파티 최대와 같음)는 아주 드묾
+  group: { from: 21, rate: 0.05, sizes: [[2, 64], [3, 23], [4, 8.5], [5, 3.5], [6, 1]], money: 0.6, bonusAt: 4 },
   // 지닌 도구 수치 (설명은 src/data.js ITEMS의 desc와 같게)
   // stat: 공격반지·방어망토·신속깃털 1개당 · coin: 황금동전 1개당 승리 돈(파티 합쳐 coinMax개까지)
   // boss: 용사의 방패 1개당 보스에게 받는 피해 감소 · knuckle: 황금 너클 1개당 입힌 피해 → 돈
@@ -110,11 +111,13 @@ function gradeOK(m, id) {
   return m.level >= g.lv && (!g.legendOnly || isLegendMon(m));
 }
 const gradeLv = id => D.MOVE_GRADES[MV(id).grade].lv;
+// 등급 순서 번호 (고유 기술은 희귀와 영웅 사이)
+const gradeIdx = mv => mv.grade === 'sig' ? 2.5 : D.GRADE_ORDER.indexOf(mv.grade);
 // 기술 종류(배울 기술 고르기·AI용)
 function moveKind(mv) {
   if (mv.cat === 'atk') return 'atk';
   const sp = mv.sp, self = (mv.self || []).map(x => x[0]);
-  if (mv.heal || ['sun', 'rest', 'bandage', 'swallow', 'worldtree', 'rewind'].includes(sp) || self.includes('regen') || self.includes('rooted')) return 'heal';
+  if (mv.heal || mv.healParty || ['sun', 'rest', 'bandage', 'swallow', 'worldtree', 'rewind', 'wish'].includes(sp) || self.includes('regen') || self.includes('rooted')) return 'heal';
   if (sp === 'protect' || mv.shield || sp === 'substitute' || self.some(k => ['bubble', 'aegis', 'mirrorSea', 'thorns', 'flameMantle', 'frostMantle', 'soul'].includes(k))) return 'guard';
   if (mv.field) return 'field';
   if (mv.boost && !mv.drop) return 'buff';
@@ -128,7 +131,8 @@ const MULTI = { fire: 'fire_flurry', water: 'water_flurry', leaf: 'leaf_flurry',
 function estPow(id, types) {
   const mv = MV(id); if (!mv || mv.cat !== 'atk') return 0;
   let p = typeof mv.pow === 'number' ? mv.pow : mv.pow === 'fix' ? 70 : 75;
-  if (mv.hits === 'multi') p *= 3.1;
+  if (mv.hits === 'multi') p *= 3.1; else if (typeof mv.hits === 'number') p *= mv.hits;
+  if (mv.when) p *= 1 + ((mv.whenX || 2) - 1) * 0.4;   // 조건이 맞을 때 세지는 기술은 대충 40%쯤 맞는다고 봐요
   if (types && types.includes(mv.type)) p *= 1.5;
   const acc = mv.acc === true || mv.acc == null ? 100 : mv.acc;
   p *= acc / 100;
@@ -143,6 +147,8 @@ const LS = {};
 function learnset(form) {
   const key = form.line >= 0 ? 'L' + form.line : 'F' + form.id;
   if (LS[key]) return LS[key];
+  const own = form.line >= 0 && D.LINE_MOVES && D.LINE_MOVES[form.line];   // 계열마다 직접 짠 기술표
+  if (own) return LS[key] = own.filter(([, id]) => MV(id)).map(([lv, id]) => [Math.max(lv, gradeLv(id)), id]).sort((a, b) => a[0] - b[0]);
   const L = form.line >= 0 ? D.LINES[form.line] : { types: form.types, role: 'bal', kind: '1' };
   const [t1, t2] = L.types, legend = L.kind === 'L', role = L.role;
   const extra = (L.learn || []).filter(t => !L.types.includes(t) && t !== 'normal');   // 컨셉으로 더 배우는 속성
@@ -186,7 +192,7 @@ function pickMoves(form, level, seed, loose) {
   const ls = learnset(form).filter(([lv, id]) => lv <= level && (MV(id).grade !== 'legend' || legend)).map(([, id]) => id);
   const h = id => hash01(String(seed) + id);
   const atks = ls.filter(id => MV(id).cat === 'atk' && !['selfKO', 'finalGambit'].includes(MV(id).sp)).sort((a, b) => estPow(b, form.types) - estPow(a, form.types));
-  const stas = ls.filter(id => MV(id).cat === 'sta').sort((a, b) => (h(b) + D.GRADE_ORDER.indexOf(MV(b).grade) * 0.35 - (MV(b).sp === 'nothing' ? 1 : 0)) - (h(a) + D.GRADE_ORDER.indexOf(MV(a).grade) * 0.35 - (MV(a).sp === 'nothing' ? 1 : 0)));
+  const stas = ls.filter(id => MV(id).cat === 'sta').sort((a, b) => (h(b) + gradeIdx(MV(b)) * 0.35 - (MV(b).sp === 'nothing' ? 1 : 0)) - (h(a) + gradeIdx(MV(a)) * 0.35 - (MV(a).sp === 'nothing' ? 1 : 0)));
   const out = [];
   if (atks[0]) out.push(atks[0]);
   if (loose) {   // 야생: 가장 센 기술 하나 + 나머지는 배운 것 중 아무거나
@@ -204,7 +210,7 @@ function pickMoves(form, level, seed, loose) {
 // 기술의 대략적인 값어치 (봇·적이 자동으로 바꿀 때)
 function moveValue(m, id) {
   const mv = MV(id); if (!mv) return 0;
-  const gi = D.GRADE_ORDER.indexOf(mv.grade);
+  const gi = gradeIdx(mv);
   if (mv.cat === 'atk') return estPow(id, formOf(m).types) * 0.6 + gi * 12;
   return 35 + gi * 14 - (mv.sp === 'nothing' ? 40 : 0);
 }
@@ -215,6 +221,7 @@ const learnTypes = f => { const L = f.line >= 0 ? D.LINES[f.line] : null; return
 function noteCompat(m, id) {
   const mv = MV(id), f = formOf(m);
   if (!mv || mv.hidden) return false;
+  if (mv.sig) return f.line === mv.sig;   // 고유 기술은 그 계열만
   if (mv.type === 'normal' || learnTypes(f).includes(mv.type) || P1(m, 69)) return true;   // 금서 탐독: 어떤 속성이든
   return learnset(f).some(([, x]) => x === id);
 }
@@ -240,7 +247,12 @@ function learnMove(run, mon, id, ev) {
   if (mon.moves.includes(id) || !gradeOK(mon, id)) return false;
   const nm = formOf(mon).name;
   if (mon.moves.length < 4) { mon.moves.push(id); if (ev) ev.push({ t: 'msg', text: `${josa(nm, '은', '는')} ${josa(MV(id).name, '을', '를')} 배웠다!` }); return true; }
-  if (run && run.askLearn && run.party.includes(mon) && ev) { ev.push({ t: 'learn', uid: mon.uid, move: id, name: nm }); (run.learnQ = run.learnQ || []).push([mon.uid, id]); return 'ask'; }
+  if (run && run.askLearn && run.party.includes(mon) && ev) {
+    // 'good'(기본): 지금 기술 중 가장 약한 것보다 나을 때와 고유 기술만 물어요. 아니면 넘어가요(추억의 일기장으로 다시 배울 수 있어요)
+    const worst = Math.min(...mon.moves.map(x => moveValue(mon, x)));
+    if (run.askLearn === 'good' && !MV(id).sig && moveValue(mon, id) <= worst) { ev.push({ t: 'msg', text: `${josa(nm, '은', '는')} ${josa(MV(id).name, '을', '를')} 배울 수 있었지만 지금 기술이 더 좋아서 넘어갔다.` }); return false; }
+    ev.push({ t: 'learn', uid: mon.uid, move: id, name: nm }); (run.learnQ = run.learnQ || []).push([mon.uid, id]); return 'ask';
+  }
   let wi = 0;
   mon.moves.forEach((x, i) => { if (moveValue(mon, x) < moveValue(mon, mon.moves[wi])) wi = i; });
   if (moveValue(mon, mon.moves[wi]) >= moveValue(mon, id)) return false;
@@ -248,6 +260,8 @@ function learnMove(run, mon, id, ev) {
   if (ev) ev.push({ t: 'msg', text: `${josa(nm, '은', '는')} ${josa(MV(old).name, '을', '를')} 잊고 ${josa(MV(id).name, '을', '를')} 배웠다!` });
   return old;
 }
+// 새 기술을 물어보는 방식: 'ask' 늘 묻기 · 'good' 좋을 때만(기본) · 'auto' 안 묻고 알아서
+function setLearnMode(run, mode) { run.askLearn = mode === 'auto' ? false : mode === 'ask' ? true : 'good'; }
 // 화면에서 고른 결과: slot = 잊을 칸 (-1 이면 안 배움)
 // 잊은 기술 기록: 추억의 일기장으로 다시 배워요 (최근 24개까지)
 function forget(m, id) {
@@ -514,7 +528,7 @@ function startWave(run) {
     run.enemy = [];
     for (let i = 0; i < n; i++) {
       const lv = L + Math.floor(rng() * 3) - 1;
-      const tl = lv + (w >= 15 ? 1 : 0) + (i === n - 1 ? 2 : 0), tm = newMon(wildForm(chooseLine(rng, biome, w, i === n - 1 ? 'ur' : 'cu').id, tl), tl, { shiny: shinyOf(rng(), shinyRate(run)), seed: rng() }); tm.trained = true; tm.hp = maxHp(tm);
+      const lead = i === n - 1, tl = lv + (lead ? BAL.gang.lead : 0), tm = newMon(wildForm(chooseLine(rng, biome, w, lead ? 'ur' : 'cu').id, tl), tl, { shiny: shinyOf(rng(), shinyRate(run)), seed: rng() }); tm.trained = lead; tm.hp = maxHp(tm);
       run.enemy.push(tm);
     }
     run.trainer = formOf(run.enemy[n - 1]).name + ' 패거리';
@@ -711,7 +725,8 @@ function calcDamage(run, att, def, move, as, ds, o = {}) {
   const rng = run.rng;
   const am = o.foul ? def : att, aside = o.foul ? ds : as;
   const dst = P2(att, 41) && !o.ignore ? Object.assign({}, run.stages[ds], { def: Math.min(0, run.stages[ds].def || 0) }) : run.stages[ds];   // 들배지기: 올린 방어 무시
-  const A = stat(am, 'atk', run.stages[aside]) * forgeMul(run, am, 'atk'), Df = stat(def, 'def', o.ignore ? null : dst) * forgeMul(run, def, 'def');
+  const ak = move.sp === 'press' ? 'def' : 'atk';   // 방패 밀치기: 내 방어로
+  const A = stat(am, ak, run.stages[aside]) * forgeMul(run, am, ak), Df = stat(def, 'def', o.ignore ? null : dst) * forgeMul(run, def, 'def');
   const pow = o.pow || move.pow || 40;
   const base = ((2 * att.level / 5 + 2) * pow * A / Df) / 50 + 2;
   const stab = typesOf(att).includes(move.type) ? 1.5 : 1;
@@ -974,7 +989,49 @@ function setField(run, id, ev, turns = 5, by) {
 }
 
 // ----- 위력 -----
+// 고유 기술의 덤 효과: 골드(우리 편만, 이기면 받음) · 우리 편 전원 회복·상태이상 치료 · 공격 기술의 장판
+function sigExtras(run, s, me, mv, ev) {
+  let did = false;
+  if (mv.goldHit && s === 0) { run.btl.payday = (run.btl.payday || 0) + me.level * mv.goldHit; msg(ev, `반짝이는 게 떨어졌다! (이기면 +${me.level * mv.goldHit}원)`); did = true; }
+  if (mv.cureParty) for (const m of teamAll(run, s)) if (m.hp > 0 && m.status) { m.status = null; m.sleep = 0; did = true; if (m === sideMon(run, s)) ev.push({ t: 'status', side: s, st: null, text: `${josa(nameOf(run, s, m), '은', '는')} 상태이상이 나았다!` }); }
+  if (mv.cureParty && did) msg(ev, '우리 편 모두의 상태이상이 나았다!');
+  if (mv.healParty) {
+    let n = 0;
+    for (const m of teamAll(run, s)) {
+      if (m.hp <= 0) continue;
+      const amt = maxHp(m) * mv.healParty;
+      if (m === sideMon(run, s)) { if (heal(run, s, m, amt, ev) > 0) n++; }
+      else if (m.hp < maxHp(m) && !tired(run)) { m.hp = Math.min(maxHp(m), m.hp + Math.max(1, Math.floor(amt * (mapGim(run) === 'frost' ? BAL.gim.frost : 1)))); n++; }
+    }
+    if (n) { msg(ev, '우리 편 모두가 기운을 되찾았다!'); did = true; }
+  }
+  if (mv.field && mv.cat === 'atk' && me.hp > 0) did = setField(run, mv.field, ev, 5, s) || did;
+  return did;
+}
+// 고유 기술의 조건 (맞으면 위력 ×whenX)
+function whenOk(run, w, s, me, foe) {
+  switch (w) {
+    case 'meHalf': return me.hp <= maxHp(me) / 2;
+    case 'foeHalf': return foe.hp <= maxHp(foe) / 2;
+    case 'faster': return speedOf(run, s) > speedOf(run, 1 - s);
+    case 'rain': return !!run.field && run.field.id === 'rain';
+    case 'snow': return !!run.field && run.field.id === 'snow';
+    case 'field': return !!run.field;
+    case 'foeBoost': return Object.values(run.stages[1 - s] || {}).some(v => v > 0);
+    case 'first': return !((foe.bt && foe.bt.out) > 0);
+    case 'stronger': return foe.level > me.level || !!foe.boss;
+    case 'allyDown': return teamAll(run, s).some(m => m !== me && m.hp <= 0);
+    case 'turn3': return run.turn > 0 && run.turn % 3 === 0;
+  }
+  return false;
+}
+// 우리 편 전부 (대기·기절 포함): 우리는 파티, 적은 이번 전투의 적 전부
+const teamAll = (run, s) => s === 0 ? run.party : (run.enemy || []);
 function powerOf(run, s, me, foe, id, opt = {}) {
+  const p = powerBase(run, s, me, foe, id, opt), mv = MV(id);
+  return mv.when && whenOk(run, mv.when, s, me, foe) ? Math.floor(p * (mv.whenX || 2)) : p;
+}
+function powerBase(run, s, me, foe, id, opt = {}) {
   const mv = MV(id), b = me.bt || {}, fb = foe.bt || {};
   if (opt.pow) return opt.pow;
   switch (mv.sp) {
@@ -1005,7 +1062,7 @@ function powerOf(run, s, me, foe, id, opt = {}) {
     case 'bag': return Math.min(150, 40 + 20 * Object.keys(me.held).filter(k => H(me, k) > 0).length);
     case 'cash': return s === 0 ? Math.min(150, 40 + 10 * Math.floor(run.money / 100)) : 60;
     case 'focus': return b.hitN > 0 ? 110 : 150;
-    case 'knockOff': return Object.keys(foe.held).some(k => foe.held[k] > 0) && !(foe.bp && foe.bp.noItems) ? 97 : 65;
+    case 'knockOff': return Object.keys(foe.held).some(k => foe.held[k] > 0) && !(foe.bp && foe.bp.noItems) ? Math.floor(mv.pow * 1.5) : mv.pow;
     case 'spitUp': return 100 * (b.stock || 0);
     case 'execute': return foe.boss ? 120 : 60;
   }
@@ -1216,6 +1273,12 @@ function rollHits(run, me) {
   return 2;
 }
 function attackMove(run, s, me, foe, mv, ev, opt) {
+  if (mv.sp === 'grimoire' || mv.sp === 'camo') {   // 금서 펼치기: 무작위 속성 · 보호색 기습: 가장 잘 듣는 속성
+    const ty = mv.sp === 'grimoire' ? pick(run.rng, D.ATK_TYPES.filter(t => t !== 'normal'))
+      : learnTypes(formOf(me)).slice().sort((a, c) => effMult(run, c, typesOf(foe)) - effMult(run, a, typesOf(foe)))[0];
+    mv = Object.assign({}, mv, { type: ty });
+    msg(ev, `${D.TYPES[ty].name} 속성으로 바뀌었다!`);
+  }
   const b = bt(me), fb = bt(foe), sp = mv.sp, who = nameOf(run, s, me), fn = nameOf(run, 1 - s, foe), rng = run.rng;
   const fail = t => { msg(ev, t || '하지만 실패했다!'); postMiss(run, s, me, mv, ev); return 'fail'; };
   if (sp === 'fakeOut' && (b.out || 0) > 0) return fail();
@@ -1250,7 +1313,7 @@ function attackMove(run, s, me, foe, mv, ev, opt) {
   }
   if (sp === 'rampage' && !b.rampage) b.rampage = { id: mv.id, n: rng() < 0.5 ? 1 : 2 };
   else if (sp === 'rampage' && b.rampage) { b.rampage.n--; }
-  let n = mv.hits === 'multi' ? rollHits(run, me) : 1;
+  let n = mv.hits === 'multi' ? rollHits(run, me) : typeof mv.hits === 'number' ? mv.hits : 1;
   if (n > 1 && P1(foe, 77)) { n = 1; pas(ev, 1 - s, 77, false, '닫힌 철문! 첫 타격만 들어왔다!'); if (D.FORMS[foe.formId].stage >= 1) fb.gate = 1; }
   let total = 0, hits = 0, last = null, over = 0;
   for (let i = 0; i < n; i++) {
@@ -1296,6 +1359,7 @@ function attackMove(run, s, me, foe, mv, ev, opt) {
   if (sp === 'reap' && foe.hp <= 0) { me.grow = me.grow || {}; if ((me.grow.metal_reap || 0) < 20) { me.grow.metal_reap = (me.grow.metal_reap || 0) + 1; msg(ev, `피 먹는 칼날이 강해졌다! (위력 ${Math.min(140, 40 + 5 * me.grow.metal_reap)})`); } }
   if (sp === 'spitUp') { addStages(run, s, { def: -(b.stockDef || 0) }, ev, true); b.stock = 0; b.stockDef = 0; }
   if (sp === 'trample' && foe.hp <= 0 && over > 0 && run.ei + 1 < run.enemy.length && s === 0) run.btl.trample = Math.floor(over / 2);
+  if (hits) sigExtras(run, s, me, mv, ev);
   if (sp === 'pivot' && s === 0 && me.hp > 0 && hasAlly(run)) run.pivot = { rider: mv.rider };
   return hits ? 'hit' : 'fail';
 }
@@ -1702,6 +1766,15 @@ function statusMove(run, s, me, foe, mv, ev, opt) {
   if (mv.heal) did = heal(run, s, me, mx * mv.heal * (opt.half ? 0.5 : 1), ev) > 0 || did;
   if (mv.shield) { b.shield = Math.max(b.shield || 0, Math.floor(mx * mv.shield * (opt.half ? 0.5 : 1))); ev.push({ t: 'guard', side: s, key: 'shield', text: `${josa(who, '은', '는')} 보호막을 둘렀다!` }); did = true; }
   if (mv.field) did = setField(run, mv.field, ev) || did;
+  if (sp === 'wish') {   // 요정의 소원: 넷 중 하나
+    const k = Math.floor(rng() * 4);
+    msg(ev, '소원이 이루어졌다!');
+    if (k === 0) did = heal(run, s, me, mx / 2, ev) > 0 || true;
+    else if (k === 1) did = addStages(run, s, { atk: 2 }, ev) || true;
+    else if (k === 2) did = addStages(run, s, { def: 2 }, ev) || true;
+    else { b.shield = Math.max(b.shield || 0, Math.floor(mx / 3)); ev.push({ t: 'guard', side: s, key: 'shield', text: `${josa(who, '은', '는')} 요정의 보호막에 싸였다!` }); did = true; }
+  }
+  if (mv.healParty || mv.cureParty || mv.goldHit) did = sigExtras(run, s, me, mv, ev) || did;
   if (sp === 'hpcost' || sp === 'therapy') did = true;
   if (!did) { if (ev.length === n0) msg(ev, '하지만 아무 일도 일어나지 않았다!'); return 'fail'; }
   return 'ok';
@@ -1875,12 +1948,12 @@ function estDamage(run, s, me, foe, id) {
   if (fixed != null) return fixed;
   const pow = mv.sp === 'diceRoll' ? 85 : mv.sp === 'coinFlip' ? 60 : powerOf(run, s, me, foe, id, {});
   const am = mv.sp === 'foul' ? foe : me, as = mv.sp === 'foul' ? 1 - s : s;
-  const A = stat(am, 'atk', run.stages[as]), Df = stat(foe, 'def', mv.sp === 'rend' ? null : run.stages[1 - s]);
+  const A = stat(am, mv.sp === 'press' ? 'def' : 'atk', run.stages[as]), Df = stat(foe, 'def', mv.sp === 'rend' ? null : run.stages[1 - s]);
   let d = ((2 * me.level / 5 + 2) * pow * A / Df) / 50 + 2;
   d *= typesOf(me).includes(mv.type) ? 1.5 : 1;
   d *= effMult(run, mv.type, typesOf(foe)) * fieldMult(run, mv.type) * gimMult(run, mv.type) * forgeMul(run, am, 'atk') / forgeMul(run, foe, 'def');
   if (foe.bt && foe.bt.soak) d *= mv.type === 'elec' || mv.type === 'ice' ? 1.5 : mv.type === 'fire' ? 0.5 : 1;
-  if (mv.hits === 'multi') d *= 3.1;
+  if (mv.hits === 'multi') d *= 3.1; else if (typeof mv.hits === 'number') d *= mv.hits;
   if (P1(foe, 52) && mv.type === 'fire') return 0;   // 속 빈 호박등: 불꽃은 오히려 회복시켜요
   const eff = effMult(run, mv.type, typesOf(foe));
   d *= pasAtk(run, me, foe, mv, s, 1 - s, eff) * pasDef(run, me, foe, mv, s, 1 - s, eff);   // 패시브까지 따져서 (둘 다 상태를 안 바꿔요)
@@ -2588,7 +2661,7 @@ function setLead(run, i) { if (run.party[i] && run.party[i].hp > 0) run.active =
 // 밖(화면·봇)에서 부르는 함수 중 판을 바꾸거나 주사위를 쓰는 것은 부를 때마다 run.rec 에 [이름, ...인자] 를 남겨요.
 // 화면은 판 값을 직접 고치지 말고 이 함수들만 불러야 기록이 맞아요 (화면 표시용 diceShown 은 예외, askLearn 은 시작 정보 opts 에 들어 있어요).
 const REC_FNS = ['startWave', 'act', 'addCaught', 'nextCatch', 'genRewards', 'applyItem', 'biomeOptions', 'pickBiome', 'scoutPick', 'chooseLearn', 'setControl',
-  'rewardDone', 'wagonBuy', 'openChest', 'chooseBiome', 'reroll', 'buy', 'setLead', 'startGifts'];
+  'rewardDone', 'wagonBuy', 'openChest', 'chooseBiome', 'reroll', 'buy', 'setLead', 'startGifts', 'setLearnMode'];
 const REC_SKIP = new Set(['askLearn', 'diceShown', 'rec', 'recStart', 'log']);   // 같은지 비교할 때 빼는 것 (화면용·기록 자체·글 기록)
 let recDepth = 0;
 // 캐릭터 번호 세기는 판마다 따로 (여러 판을 번갈아 불러도 각 판 번호가 이어지게)
@@ -2931,7 +3004,7 @@ function unpackRun(str) {
 const ENGINE = { BAL, packRun, unpackRun, mulberry32, newMon, maxHp, stat, formOf, learnset, pickMoves, nextForm, newRun, startWave, act, addCaught,
   genRewards, applyItem: takeOffer, shopPrice, rewardCount, tierOdds, effMult, rollDie, buildDie, curBiome, biomeOptions, pickBiome, isTransition, waveKind, alive, enemyMon, playerMon, checkEvolutions, typeMult: D.typeMult,
   movesOf, moveBlock, usableList, forcedMove, canSwitch, aiChoice, botAction, chooseLearn, setControl, gradeOK, typesOf, speedOf, effectsOf, estDamage, learnMove, recallMoves, moveKind, harmOf, josa, ro,
-  nextCatch, noteWhy, noteCompat, noteCands, pickNote, learnTypes, rewardDone, scoutPick, P1, P2, lineOf, onEnter, calcDamage, addStages, addVol, inflict, mapGim, slowFirst, legendsHere, allLegendReward, shinyRate, ballBlock, tideHigh, heal, moveValue, tired, wagonPrice, wagonLeft, wagonCap, wagonBuy, wagonStock, itemAvailable, openChest, stoneYield, CHEST_NAMES,
+  nextCatch, noteWhy, noteCompat, noteCands, pickNote, learnTypes, rewardDone, scoutPick, P1, P2, lineOf, onEnter, calcDamage, addStages, addVol, inflict, mapGim, slowFirst, legendsHere, allLegendReward, shinyRate, ballBlock, tideHigh, heal, moveValue, estPow, tired, setLearnMode, whenOk, wagonPrice, wagonLeft, wagonCap, wagonBuy, wagonStock, itemAvailable, openChest, stoneYield, CHEST_NAMES,
   chooseBiome, reroll, buy, setLead, replayRun, runDiff, REC_FNS, startGifts, shinyOf, shinyLv, luckOf, actBad, replayOn,
   pvpTeam, pvpCheckTeam, pvpNew, pvpNeeds, pvpValid, pvpAuto, pvpTurn, pvpView, pvpEvents, ENGINE_VER };
 const REC_RAW = {};

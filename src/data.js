@@ -158,7 +158,7 @@ const BST_RULE = {
   evoBonus: { 1: 0, 2: 20, 3: 40 },            // 진화 단계 수에 따른 최종 합계 보너스
   ratio: { 1: [1], 2: [0.62, 1], 3: [0.58, 0.8, 1] }, // 단계별 합계 = 최종 × 비율 (5 단위로 반올림)
   legend: 600, boss: 640,                      // 전설(코스트 8)은 어떤 3단 최종(최대 595)보다 높게
-  spread: 0.75,                                // 캐릭터별 능력치 비율(LINE_W)을 1 쪽으로 당기는 정도 (1 = 그대로). 느리고 단단한 쪽이 너무 세지 않게
+  spread: 1,                                   // 캐릭터별 능력치 비율(LINE_W)을 얼마나 살릴지 (1 = 그대로, 1보다 작으면 고르게). 개성은 비율 그대로, 균형은 기술·패시브로
 };
 const r5 = x => Math.round(x / 5) * 5;
 function stageBST(kind, cost, stage) {
@@ -188,6 +188,96 @@ function makeStats(bst, role) {   // role: 역할 이름 또는 비율 [체력, 
 // 비어 있는 자리(지운 캐릭터)가 있는 배열이에요. 전부 훑을 때는 LINE_LIST를 쓰세요 (for…of LINES 금지)
 // 캐릭터마다 기술로 배울 수 있는 속성 (1~3개, 자기 속성 포함). 노말 기술은 누구나 배우는 기본기라 따로 안 적어요.
 // 레벨업으로 배우는 기술·기술 노트 모두 이 속성 안에서만 (자기 속성이 아닌 속성은 기본기 몇 개만 레벨업으로 배워요)
+// 캐릭터별 기술표: [배우는 레벨, 기술]. 계열마다 직접 골랐어요(진화형끼리 같아요). 'sig_번호'는 그 계열만 배우는 고유 기술.
+// 속성 최강기(업화·해일 같은 3단계 기술)는 공격형만, 빠른 캐릭터는 선공기를 넣었어요. 기술 노트는 LINE_LEARN 속성으로 따로 배워요.
+const LINE_MOVES = {
+  1: [[1, 'fire1'], [1, 'focus'], [6, 'metal_ram'], [16, 'fire2'], [16, 'sig_1'], [20, 'metal_blade'], [25, 'fire_dash'], [32, 'fire3'], [38, 'metal_execute'], [44, 'fire_rage'], [52, 'fire_blaze']],
+  2: [[1, 'normal1'], [4, 'normal_bluff'], [8, 'sig_2'], [12, 'shadow1'], [16, 'normal_feint'], [20, 'normal_knock'], [26, 'normal_clap'], [30, 'shadow_backstab'], [36, 'shadow_steal'], [44, 'normal_sniff'], [52, 'normal_finisher']],
+  3: [[1, 'leaf_sap'], [1, 'guard'], [7, 'water1'], [14, 'sig_3'], [16, 'leaf2'], [20, 'leaf_seed'], [24, 'water_ring'], [30, 'leaf_root'], [36, 'leaf_sun'], [42, 'leaf_cone'], [52, 'leaf_timber']],
+  6: [[1, 'tackle'], [1, 'guard'], [6, 'metal1'], [16, 'metal_plate'], [18, 'sig_6'], [20, 'normal_block'], [24, 'fire_mantle'], [30, 'metal_weight'], [36, 'metal_shield'], [42, 'normal_counter'], [52, 'metal_charge']],
+  7: [[1, 'ice1'], [1, 'water1'], [8, 'ice_ram'], [14, 'sig_7'], [16, 'ice2'], [20, 'water_soak'], [26, 'ice_lance'], [32, 'ice3'], [38, 'ice_flash'], [44, 'ice_aim'], [52, 'ice_deepfreeze']],
+  11: [[1, 'normal1'], [5, 'leaf1'], [10, 'sig_11'], [16, 'normal_sprint'], [20, 'slam'], [24, 'normal_bandage'], [30, 'normal_momentum'], [36, 'leaf_cone'], [42, 'leaf_bind'], [52, 'normal_finisher']],
+  12: [[1, 'fire1'], [1, 'focus'], [7, 'fire_fist'], [16, 'fire_brand'], [20, 'fire2'], [22, 'sig_12'], [25, 'fire_dash'], [32, 'fire3'], [38, 'fire_ignite'], [44, 'fire_ground'], [52, 'fire_burnout']],
+  13: [[1, 'water_ram'], [1, 'guard'], [6, 'ice1'], [16, 'normal_stock'], [16, 'sig_13'], [20, 'water_ring'], [24, 'ice_snowball'], [28, 'normal_swallow'], [32, 'normal_sleep'], [38, 'ice_armor'], [52, 'normal_spit']],
+  14: [[1, 'leaf_ram'], [5, 'water1'], [12, 'sig_14'], [16, 'leaf2'], [20, 'normal_sprint'], [24, 'water_ride'], [30, 'leaf_vine'], [36, 'water_wash'], [42, 'leaf_rings'], [52, 'leaf_petals']],
+  15: [[1, 'shadow1'], [1, 'normal_bluff'], [7, 'ice1'], [16, 'shadow_lure'], [16, 'sig_15'], [20, 'shadow_flurry'], [24, 'ice_arrow'], [30, 'shadow_backstab'], [36, 'normal_stored'], [42, 'shadow_steal'], [52, 'shadow_scythe']],
+  16: [[1, 'shadow1'], [1, 'normal1'], [6, 'leaf1'], [16, 'shadow2'], [20, 'shadow_mark'], [22, 'sig_16'], [26, 'normal_feint'], [32, 'shadow3'], [38, 'shadow_drain'], [44, 'shadow_foul'], [52, 'shadow_howl']],
+  17: [[1, 'metal_ram'], [1, 'normal_yawn'], [6, 'metal1'], [16, 'metal_plate'], [16, 'sig_17'], [20, 'metal2'], [26, 'normal_sleepwalk'], [30, 'normal_sleep'], [36, 'metal_shield'], [44, 'shadow_nightmare'], [52, 'metal_charge']],
+  18: [[1, 'leaf1'], [1, 'focus'], [6, 'normal_bluff'], [10, 'sig_18'], [16, 'leaf_whistle'], [20, 'normal_torment'], [24, 'normal_psych'], [30, 'normal_stored'], [36, 'leaf_cone'], [42, 'normal_hush'], [52, 'leaf_timber']],
+  19: [[1, 'tackle'], [1, 'water1'], [7, 'guard'], [14, 'sig_19'], [16, 'normal_cash'], [20, 'water_ring'], [24, 'normal_shout'], [30, 'normal_insure'], [36, 'water_rain'], [42, 'normal_sniff'], [52, 'water_jet']],
+  20: [[1, 'shadow1'], [1, 'fire1'], [8, 'shadow_ram'], [16, 'shadow2'], [20, 'fire2'], [24, 'shadow_bloodgold'], [30, 'shadow_pact'], [32, 'sig_20'], [36, 'shadow3'], [42, 'shadow_grudge'], [52, 'shadow_scythe']],
+  21: [[1, 'elec1'], [1, 'elec_ram'], [8, 'metal1'], [16, 'elec2'], [20, 'elec_store'], [24, 'elec_therapy'], [28, 'sig_21'], [30, 'elec3'], [36, 'elec_invert'], [42, 'metal_turret'], [52, 'elec_max']],
+  22: [[1, 'tackle'], [1, 'normal_bluff'], [6, 'shadow1'], [12, 'sig_22'], [16, 'shadow_lure'], [20, 'shadow2'], [24, 'normal_roulette'], [30, 'normal_counter'], [36, 'shadow_foul'], [42, 'normal_dice'], [52, 'normal_twin']],
+  23: [[1, 'shadow1'], [1, 'metal_coins'], [8, 'shadow_ram'], [10, 'sig_23'], [16, 'normal_feint'], [20, 'shadow_flurry'], [24, 'shadow2'], [30, 'metal_lock'], [36, 'shadow_backstab'], [42, 'normal_sniff'], [52, 'shadow_scythe']],
+  24: [[1, 'leaf_ram'], [1, 'guard'], [6, 'metal1'], [14, 'sig_24'], [16, 'leaf_grow'], [20, 'metal_plate'], [24, 'leaf_anchor'], [30, 'metal_weight'], [36, 'leaf_sun'], [42, 'metal_top'], [52, 'leaf_timber']],
+  25: [[1, 'shadow1'], [1, 'normal_bluff'], [7, 'fire1'], [14, 'sig_25'], [16, 'normal_cash'], [20, 'shadow_flurry'], [24, 'normal_knock'], [30, 'shadow_backstab'], [36, 'normal_insure'], [42, 'shadow_steal'], [52, 'shadow_howl']],
+  26: [[1, 'ice_ram'], [1, 'guard'], [6, 'ice1'], [16, 'ice_snowball'], [20, 'ice_breath'], [24, 'ice_mantle'], [26, 'sig_26'], [30, 'ice_armor'], [36, 'ice_snow'], [42, 'ice_pillar'], [52, 'ice_glacier']],
+  27: [[1, 'tackle'], [1, 'normal_yawn'], [7, 'shadow1'], [14, 'sig_27'], [16, 'normal_echo'], [20, 'shadow_lure'], [24, 'normal_hush'], [30, 'normal_bustle'], [36, 'shadow_nightmare'], [42, 'normal_psych'], [52, 'shadow_knell']],
+  28: [[1, 'water1'], [1, 'leaf1'], [7, 'water_poke'], [16, 'water2'], [16, 'sig_28'], [20, 'leaf_bind'], [24, 'water_soak'], [30, 'water_rain'], [36, 'leaf_siphon'], [42, 'water_flush'], [52, 'leaf_petals']],
+  29: [[1, 'normal1'], [1, 'normal_bluff'], [7, 'metal1'], [14, 'sig_29'], [16, 'metal_blade'], [20, 'normal_feint'], [25, 'normal_cash'], [30, 'metal_execute'], [36, 'normal_momentum'], [42, 'metal_reap'], [52, 'normal_finisher']],
+  30: [[1, 'fire1'], [1, 'leaf1'], [7, 'fire_fist'], [16, 'fire2'], [20, 'leaf2'], [25, 'fire_flurry'], [26, 'sig_30'], [32, 'fire3'], [38, 'leaf_root'], [44, 'fire_ignite'], [52, 'fire_blaze']],
+  31: [[1, 'tackle'], [1, 'focus'], [7, 'metal_ram'], [16, 'slam'], [20, 'metal2'], [22, 'sig_31'], [25, 'normal_shout'], [32, 'normal3'], [38, 'metal_weight'], [44, 'metal_top'], [52, 'metal_cannon']],
+  32: [[1, 'normal1'], [1, 'elec1'], [7, 'elec_ram'], [10, 'sig_32'], [16, 'elec_flash'], [20, 'normal_sprint'], [25, 'elec_hop'], [30, 'elec_orb'], [36, 'normal_baton'], [42, 'elec_lockon'], [52, 'elec_max']],
+  33: [[1, 'leaf1'], [1, 'normal1'], [7, 'leaf_ram'], [14, 'sig_33'], [16, 'leaf_bind'], [20, 'leaf2'], [25, 'normal_bandage'], [32, 'leaf_vine'], [38, 'normal_baton'], [44, 'leaf_cone'], [52, 'leaf_timber']],
+  34: [[1, 'shadow1'], [1, 'fire1'], [7, 'shadow_ram'], [16, 'shadow2'], [18, 'sig_34'], [20, 'fire_wisp'], [25, 'shadow_weak'], [32, 'shadow3'], [38, 'shadow_doom'], [44, 'shadow_burst'], [52, 'shadow_bond']],
+  35: [[1, 'metal_ram'], [1, 'guard'], [7, 'ice1'], [16, 'metal_crack'], [18, 'sig_35'], [20, 'metal_plate'], [25, 'metal2'], [32, 'metal_split'], [38, 'ice_armor'], [44, 'metal_mirror'], [52, 'metal_charge']],
+  36: [[1, 'metal1'], [1, 'guard'], [7, 'tackle'], [12, 'sig_36'], [16, 'metal_plate'], [20, 'normal_feint'], [25, 'metal2'], [32, 'metal_shield'], [38, 'normal_counter'], [44, 'metal_weight'], [52, 'metal_charge']],
+  37: [[1, 'shadow1'], [1, 'leaf1'], [7, 'leaf_sap'], [16, 'shadow_fog'], [18, 'sig_37'], [20, 'shadow2'], [25, 'leaf_bind'], [32, 'shadow3'], [38, 'shadow_rot'], [44, 'shadow_steal'], [52, 'shadow_scythe']],
+  38: [[1, 'water1'], [1, 'elec1'], [7, 'water_ram'], [16, 'water2'], [20, 'elec_needle'], [22, 'sig_38'], [25, 'water_brine'], [32, 'water3'], [38, 'water_dive'], [44, 'shadow_drain'], [52, 'elec_bolt']],
+  39: [[1, 'leaf1'], [1, 'guard'], [7, 'shadow1'], [16, 'leaf_seed'], [16, 'sig_39'], [20, 'shadow_threat'], [25, 'leaf2'], [32, 'leaf_rings'], [38, 'leaf_siphon'], [44, 'shadow_doom'], [52, 'leaf_timber']],
+  40: [[1, 'shadow1'], [1, 'fire1'], [7, 'leaf1'], [14, 'sig_40'], [16, 'fire_kindle'], [20, 'shadow_lure'], [25, 'fire2'], [32, 'fire_fever'], [38, 'shadow_burst'], [44, 'fire_ignite'], [52, 'shadow_warp']],
+  41: [[1, 'tackle'], [1, 'leaf1'], [7, 'normal2'], [14, 'sig_41'], [16, 'slam'], [20, 'leaf_grow'], [25, 'normal_stock'], [32, 'normal_counter'], [38, 'leaf_anchor'], [44, 'normal_halve'], [52, 'leaf_timber']],
+  42: [[1, 'normal1'], [1, 'ice1'], [7, 'tackle'], [16, 'ice_arrow'], [20, 'normal_sprint'], [22, 'sig_42'], [25, 'ice2'], [32, 'elec_orb'], [38, 'normal_momentum'], [44, 'ice_pillar'], [52, 'normal_finisher']],
+  43: [[1, 'shadow1'], [1, 'leaf1'], [7, 'leaf_sap'], [16, 'shadow_fog'], [16, 'sig_43'], [20, 'leaf_seed'], [25, 'shadow_weak'], [32, 'shadow3'], [38, 'shadow_rot'], [44, 'leaf_siphon'], [52, 'shadow_knell']],
+  44: [[1, 'metal_ram'], [1, 'water1'], [7, 'guard'], [16, 'metal_plate'], [20, 'water_ring'], [20, 'sig_44'], [25, 'metal2'], [32, 'water_wash'], [38, 'metal_shield'], [44, 'water_flush'], [52, 'metal_charge']],
+  45: [[1, 'shadow1'], [1, 'fire1'], [7, 'shadow_ram'], [12, 'sig_45'], [16, 'shadow_mark'], [20, 'fire_dash'], [25, 'shadow_flurry'], [32, 'shadow_backstab'], [38, 'normal_halve'], [44, 'fire_rage'], [52, 'shadow_howl']],
+  46: [[1, 'normal1'], [1, 'shadow1'], [7, 'focus'], [16, 'normal_hush'], [16, 'sig_46'], [20, 'shadow2'], [24, 'elec_short'], [30, 'normal_counter'], [36, 'shadow_foul'], [42, 'elec_invert'], [52, 'normal_finisher']],
+  47: [[1, 'shadow1'], [1, 'leaf1'], [7, 'shadow_ram'], [12, 'sig_47'], [16, 'leaf_bind'], [20, 'shadow2'], [24, 'leaf_flurry'], [30, 'shadow_backstab'], [36, 'shadow_fog'], [42, 'shadow_weak'], [52, 'shadow_scythe']],
+  48: [[1, 'tackle'], [1, 'normal2'], [7, 'shadow1'], [10, 'sig_48'], [16, 'normal_torment'], [20, 'shadow_threat'], [24, 'normal_feint'], [30, 'normal_counter'], [36, 'normal_insure'], [42, 'shadow_foul'], [52, 'normal_twin']],
+  49: [[1, 'water1'], [1, 'elec1'], [7, 'water_ram'], [16, 'water2'], [16, 'sig_49'], [20, 'elec2'], [24, 'water_soak'], [30, 'water_rain'], [36, 'elec_field'], [42, 'ice_flash'], [52, 'elec_bolt']],
+  50: [[1, 'fire1'], [1, 'metal_ram'], [7, 'fire_fist'], [16, 'metal2'], [20, 'fire2'], [24, 'metal_crack'], [30, 'sig_50'], [32, 'fire3'], [38, 'metal_split'], [44, 'fire_rage'], [52, 'metal_cannon']],
+  51: [[1, 'shadow1'], [1, 'ice1'], [7, 'shadow_ram'], [16, 'shadow_threat'], [20, 'sig_51'], [22, 'ice2'], [26, 'normal_echo'], [32, 'shadow3'], [38, 'ice_echo'], [44, 'shadow_doom'], [52, 'shadow_howl']],
+  52: [[1, 'leaf_ram'], [1, 'fire1'], [7, 'guard'], [14, 'sig_52'], [16, 'leaf_seed'], [20, 'fire_kindle'], [24, 'leaf_anchor'], [30, 'fire_ignite'], [36, 'leaf_sun'], [42, 'shadow_gas'], [52, 'leaf_timber']],
+  53: [[1, 'shadow1'], [1, 'normal1'], [7, 'shadow_ram'], [12, 'sig_53'], [16, 'shadow_flurry'], [20, 'normal_feint'], [24, 'shadow2'], [30, 'shadow_backstab'], [36, 'shadow_steal'], [42, 'shadow_weak'], [52, 'shadow_scythe']],
+  54: [[1, 'water1'], [1, 'shadow1'], [7, 'water_ram'], [16, 'water2'], [20, 'shadow2'], [24, 'water_brine'], [26, 'sig_54'], [32, 'water3'], [38, 'metal_turret'], [44, 'water_dive'], [52, 'metal_cannon']],
+  55: [[1, 'water_ram'], [1, 'guard'], [7, 'metal1'], [16, 'sig_55'], [20, 'metal_plate'], [24, 'water2'], [28, 'water_backwash'], [32, 'metal_weight'], [38, 'water_depth'], [44, 'metal_mirror'], [52, 'metal_charge']],
+  56: [[1, 'water_ram'], [1, 'metal1'], [7, 'guard'], [16, 'water_backwash'], [20, 'sig_56'], [24, 'metal2'], [28, 'normal_stock'], [32, 'water_dive'], [38, 'water_tide'], [44, 'normal_counter'], [52, 'water_jet']],
+  57: [[1, 'water1'], [1, 'water_ram'], [7, 'guard'], [12, 'sig_57'], [16, 'water2'], [20, 'water_ring'], [24, 'water_ride'], [30, 'water_rain'], [36, 'water_tide'], [42, 'water_wash'], [52, 'water_jet']],
+  58: [[1, 'leaf_ram'], [1, 'shadow1'], [7, 'guard'], [14, 'sig_58'], [16, 'leaf_seed'], [20, 'leaf_thorns'], [24, 'leaf2'], [30, 'leaf_meadow'], [36, 'leaf_sun'], [42, 'leaf_root'], [52, 'shadow_chain']],
+  59: [[1, 'tackle'], [1, 'elec1'], [7, 'normal1'], [16, 'sig_59'], [18, 'elec_lockon'], [20, 'elec2'], [24, 'elec_net'], [28, 'normal_level'], [32, 'elec_field'], [38, 'ice_snow'], [44, 'normal_bustle'], [52, 'elec_max']],
+  60: [[1, 'tackle'], [1, 'leaf1'], [7, 'guard'], [12, 'sig_60'], [16, 'slam'], [20, 'leaf_grow'], [24, 'normal_bandage'], [30, 'leaf_meadow'], [36, 'leaf_sun'], [42, 'normal_counter'], [52, 'leaf_timber']],
+  61: [[1, 'ice1'], [1, 'fire1'], [7, 'normal1'], [16, 'ice2'], [18, 'sig_61'], [22, 'fire2'], [26, 'ice_breath'], [32, 'ice3'], [38, 'fire_fever'], [44, 'normal_random'], [52, 'normal_twin']],
+  62: [[1, 'shadow1'], [1, 'normal_yawn'], [7, 'tackle'], [12, 'sig_62'], [16, 'normal_echo'], [20, 'shadow_lure'], [24, 'shadow_flurry'], [30, 'normal_bustle'], [36, 'shadow_nightmare'], [42, 'shadow_backstab'], [52, 'shadow_knell']],
+  63: [[1, 'ice1'], [1, 'normal_yawn'], [7, 'shadow1'], [14, 'sig_63'], [18, 'ice_breath'], [22, 'ice2'], [26, 'normal_sleepwalk'], [32, 'shadow_nightmare'], [38, 'normal_sleep'], [44, 'shadow_weak'], [52, 'ice_rewind']],
+  64: [[1, 'normal1'], [1, 'leaf1'], [7, 'tackle'], [16, 'normal_sprint'], [18, 'sig_64'], [22, 'leaf_flurry'], [26, 'normal_feint'], [32, 'normal_momentum'], [38, 'leaf_cone'], [44, 'normal_stored'], [52, 'normal_finisher']],
+  65: [[1, 'leaf_ram'], [1, 'guard'], [7, 'leaf_sap'], [16, 'sig_65'], [20, 'normal_bandage'], [24, 'leaf_anchor'], [28, 'leaf2'], [32, 'normal_sleep'], [38, 'leaf_meadow'], [44, 'leaf_sun'], [52, 'leaf_timber']],
+  66: [[1, 'metal1'], [1, 'tackle'], [7, 'guard'], [16, 'normal_echo'], [20, 'sig_66'], [24, 'metal_plate'], [28, 'normal_shout'], [32, 'metal_turret'], [38, 'normal_bustle'], [44, 'metal_shield'], [52, 'metal_charge']],
+  67: [[1, 'normal1'], [1, 'shadow1'], [7, 'tackle'], [14, 'sig_67'], [16, 'normal_feint'], [20, 'shadow2'], [24, 'shadow_mark'], [30, 'shadow_backstab'], [36, 'normal_baton'], [42, 'shadow_steal'], [52, 'shadow_scythe']],
+  68: [[1, 'leaf1'], [1, 'shadow1'], [7, 'leaf_sap'], [14, 'sig_68'], [16, 'leaf_pollen'], [20, 'shadow_threat'], [24, 'leaf2'], [30, 'leaf_last'], [36, 'shadow_weak'], [42, 'leaf_siphon'], [52, 'leaf_petals']],
+  69: [[1, 'shadow1'], [1, 'elec1'], [7, 'fire1'], [16, 'shadow2'], [20, 'elec2'], [24, 'sig_69'], [28, 'elec_blackout'], [32, 'shadow3'], [38, 'shadow_pact'], [44, 'elec_invert'], [52, 'elec_control']],
+  70: [[1, 'metal_ram'], [1, 'metal_coins'], [7, 'shadow1'], [16, 'sig_70'], [20, 'metal_plate'], [24, 'shadow_threat'], [28, 'normal_knock'], [32, 'metal_lock'], [38, 'shadow_backstab'], [44, 'metal_shield'], [52, 'metal_charge']],
+  71: [[1, 'shadow1'], [1, 'fire1'], [7, 'shadow_ram'], [16, 'fire2'], [20, 'shadow2'], [25, 'normal_roulette'], [30, 'sig_71'], [36, 'fire3'], [40, 'fire_rage'], [46, 'normal_random'], [52, 'fire_lava']],
+  72: [[1, 'ice1'], [1, 'water1'], [7, 'ice_ram'], [16, 'ice2'], [20, 'ice_lance'], [24, 'ice_breath'], [26, 'sig_72'], [30, 'ice_frostbite'], [34, 'ice3'], [40, 'ice_snow'], [46, 'ice_shatter'], [52, 'ice_deepfreeze']],
+  73: [[1, 'tackle'], [1, 'elec1'], [7, 'guard'], [16, 'sig_73'], [20, 'elec2'], [24, 'elec_store'], [28, 'normal_train'], [32, 'normal_roulette'], [38, 'leaf_meadow'], [44, 'normal_halve'], [52, 'normal_twin']],
+  74: [[1, 'fire1'], [1, 'leaf1'], [7, 'fire_fist'], [14, 'sig_74'], [16, 'water_mist'], [20, 'fire2'], [24, 'fire_stoke'], [30, 'fire_fever'], [36, 'leaf_powder'], [42, 'fire_ignite'], [52, 'fire_burnout']],
+  75: [[1, 'normal1'], [1, 'elec1'], [7, 'tackle'], [10, 'sig_75'], [16, 'elec_flash'], [20, 'normal_sprint'], [24, 'elec_wave'], [30, 'elec_orb'], [36, 'elec_hop'], [42, 'normal_bustle'], [52, 'elec_bolt']],
+  76: [[1, 'shadow1'], [1, 'normal_yawn'], [7, 'shadow_ram'], [16, 'shadow_lure'], [20, 'shadow_flurry'], [22, 'sig_76'], [26, 'water_mist'], [30, 'shadow_nightmare'], [36, 'shadow_backstab'], [42, 'shadow_weak'], [52, 'shadow_howl']],
+  77: [[1, 'metal_ram'], [1, 'shadow1'], [7, 'guard'], [16, 'metal_plate'], [18, 'sig_77'], [22, 'shadow_threat'], [26, 'metal_rust'], [30, 'shadow_doom'], [36, 'metal_shield'], [42, 'shadow_grudge'], [52, 'shadow_bond']],
+  78: [[1, 'leaf1'], [1, 'normal1'], [7, 'shadow1'], [16, 'sig_78'], [18, 'normal_psych'], [22, 'leaf2'], [26, 'normal_hush'], [30, 'normal_baton'], [36, 'normal_stored'], [42, 'shadow_steal'], [52, 'normal_copyform']],
+  79: [[1, 'metal1'], [1, 'fire1'], [7, 'metal_ram'], [12, 'sig_79'], [16, 'metal_blade'], [20, 'fire2'], [24, 'fire_dash'], [32, 'metal3'], [38, 'metal_execute'], [44, 'fire_rage'], [52, 'metal_cannon']],
+  80: [[1, 'elec1'], [1, 'normal_bluff'], [7, 'tackle'], [12, 'sig_80'], [16, 'elec2'], [20, 'normal_roulette'], [24, 'elec_store'], [30, 'normal_random'], [36, 'elec_invert'], [42, 'normal_dice'], [52, 'elec_control']],
+  81: [[1, 'fire1'], [1, 'fire_fist'], [8, 'metal_ram'], [14, 'sig_81'], [20, 'fire2'], [24, 'fire_mantle'], [30, 'fire3'], [36, 'fire_ground'], [44, 'metal_weight'], [52, 'fire_blaze'], [70, 'fire_nova']],
+  82: [[1, 'shadow1'], [1, 'normal1'], [8, 'metal1'], [12, 'sig_82'], [16, 'shadow_lure'], [22, 'metal_magnet'], [30, 'shadow_backstab'], [36, 'metal_lock'], [44, 'shadow_steal'], [52, 'shadow_chain'], [70, 'shadow_soulsteal']],
+  83: [[1, 'water1'], [1, 'water_ram'], [8, 'ice1'], [14, 'sig_83'], [18, 'water_ring'], [22, 'water2'], [30, 'water_rain'], [36, 'water_depth'], [44, 'ice_echo'], [52, 'water_jet'], [70, 'water_mirrorsea']],
+  84: [[1, 'tackle'], [1, 'normal_bluff'], [8, 'fire1'], [14, 'sig_84'], [18, 'normal_echo'], [22, 'elec2'], [30, 'normal3'], [36, 'normal_stored'], [44, 'normal_random'], [52, 'normal_sketch'], [70, 'normal_fate'], [76, 'normal_rend']],
+  85: [[1, 'ice1'], [1, 'shadow1'], [8, 'ice_ram'], [12, 'sig_85'], [16, 'ice_arrow'], [22, 'shadow_lure'], [30, 'ice3'], [36, 'ice_snow'], [44, 'shadow_backstab'], [52, 'ice_deepfreeze'], [70, 'ice_timestop']],
+  86: [[1, 'leaf_ram'], [1, 'guard'], [8, 'water1'], [12, 'sig_86'], [16, 'leaf_anchor'], [22, 'water_ring'], [30, 'leaf3'], [36, 'leaf_sun'], [44, 'leaf_meadow'], [52, 'leaf_timber'], [70, 'leaf_worldtree']],
+  87: [[1, 'metal_ram'], [1, 'guard'], [8, 'metal1'], [14, 'sig_87'], [18, 'metal_plate'], [22, 'metal2'], [30, 'metal3'], [36, 'metal_shield'], [44, 'metal_weight'], [52, 'metal_charge'], [70, 'metal_aegis']],
+  88: [[1, 'elec1'], [1, 'elec_ram'], [8, 'water1'], [16, 'sig_88'], [20, 'elec2'], [24, 'elec_flash'], [30, 'elec3'], [36, 'elec_field'], [44, 'elec_surge'], [52, 'elec_bolt'], [70, 'elec_judgment']],
+  89: [[1, 'shadow1'], [1, 'elec1'], [7, 'normal_bluff'], [10, 'sig_89'], [16, 'elec_flash'], [20, 'shadow2'], [25, 'elec_encore'], [32, 'shadow_backstab'], [38, 'elec_orb'], [44, 'elec_invert'], [52, 'shadow_warp']],
+  90: [[1, 'shadow1'], [1, 'normal1'], [7, 'shadow_ram'], [16, 'shadow2'], [20, 'ice2'], [22, 'sig_90'], [26, 'shadow_mark'], [32, 'shadow3'], [38, 'shadow_drain'], [44, 'ice_echo'], [52, 'shadow_scythe']],
+  91: [[1, 'water1'], [1, 'tackle'], [7, 'guard'], [16, 'sig_91'], [20, 'water_ring'], [24, 'normal_bandage'], [26, 'water_brine'], [28, 'water2'], [32, 'water_wash'], [38, 'normal_bustle'], [44, 'water_bubble'], [52, 'water_jet']]
+};
 const LINE_LEARN = {
   1: 'fire metal', 2: 'normal shadow', 3: 'leaf water', 6: 'normal metal fire', 7: 'ice water', 11: 'normal leaf',
   12: 'fire', 13: 'water ice', 14: 'leaf water', 15: 'shadow ice', 16: 'shadow normal leaf', 17: 'metal shadow',
@@ -384,7 +474,7 @@ ITEMS.note0 = { name: '기술 노트', tier: 0, target: true, note: 0, w: 2, des
 ITEMS.note1 = { name: '기술 노트', tier: 1, target: true, note: 1, w: 2, desc: '희귀·영웅 기술 하나를 배운다' };
 ITEMS.note2 = { name: '기술 노트', tier: 2, target: true, note: 2, w: 1.5, desc: '전설 기술 하나를 배운다' };
 for (const id of Object.keys(MOVE_DATA.MOVES)) {
-  const mv = MOVE_DATA.MOVES[id]; if (mv.hidden) continue;
+  const mv = MOVE_DATA.MOVES[id]; if (mv.hidden || mv.sig) continue;   // 고유 기술은 노트로 안 나와요
   ITEMS['tm_' + id] = { name: `기술 노트 · ${mv.name}`, tier: NOTE_TIER[mv.grade], target: true, noPool: true, move: id, desc: mv.desc };
 }
 const TIER_NAMES = ['일반', '에픽', '레전더리'];
@@ -459,4 +549,4 @@ for (const t of ATK_TYPES)
 const DICE_MIX = { good: 8, bad: 4, field: 4 };   // 판마다 주사위 16면 구성 (32종 중에서 뽑음)
 const DICE_KIND = { good: { name: '좋음', color: '#2c8a4e' }, bad: { name: '나쁨', color: '#c0392b' }, field: { name: '필드', color: '#1f8a99' } };
 
-if (typeof module !== 'undefined') module.exports = { ...MOVE_DATA, RANK_TIERS, RANK_RULE, rankTier, rankDelta, ATK_TYPES, BST_RULE, ROLE_W, LINE_LEARN, LINE_W, stageBST, makeStats, ART_LINES, LINE_LIST, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, LINES, FORMS, START_UNLOCKED, BIOMES, GIMMICKS, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, GACHA_GRADES, lineGrade, NOTE_TIER };
+if (typeof module !== 'undefined') module.exports = { ...MOVE_DATA, RANK_TIERS, RANK_RULE, rankTier, rankDelta, ATK_TYPES, BST_RULE, ROLE_W, LINE_LEARN, LINE_MOVES, LINE_W, stageBST, makeStats, ART_LINES, LINE_LIST, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, LINES, FORMS, START_UNLOCKED, BIOMES, GIMMICKS, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, GACHA_GRADES, lineGrade, NOTE_TIER };

@@ -37,7 +37,7 @@ const rngFixed = v => () => v;
 { // 장난의 여왕: 상대의 행동 여부와 상태이상을 각각 확인
   const { r, me, foe } = duel(89, 3, { awake: true });
   r.rng = rngFixed(0.5);
-  const hit = () => E.calcDamage(r, me, foe, D.MOVES.normal1, 0, 1).dmg;
+  const hit = () => E.calcDamage(r, me, foe, D.MOVES.slam, 0, 1).dmg;   // 반올림에 묻히지 않게 위력 75로
   const first = hit();
   foe.bt.acted = true;
   const last = hit();
