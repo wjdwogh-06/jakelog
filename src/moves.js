@@ -362,4 +362,6 @@ const MOVES = {
   _cower: { name: '떨기', type: 'normal', grade: 'common', cat: 'sta', tgt: 'self', acc: null, hidden: true, tag: '숨은 기술', desc: '겁에 질려 아무것도 못 해요.' },
 };
 
+// 표에 없는 이름('constructor'·'__proto__' 같은)으로 찾으면 늘 '없음'이 되게: 표의 프로토타입을 지워요 (기록을 고친 가짜 판·버그 막기)
+for (const t of [EFFECTS, FIELDS, MOVES]) Object.setPrototypeOf(t, null);
 if (typeof module !== 'undefined') module.exports = { MOVE_GRADES, GRADE_ORDER, EFFECTS, FIELDS, WARP, MOVES };

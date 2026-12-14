@@ -92,7 +92,7 @@ const NET = {
     return this.ask(null, 'me', ms).then(() => {});
   },
   recv(m) {
-    if (m.t === 'me') { this.st = 'on'; this.me = m; meta.rank = { pts: m.pts, w: m.w, l: m.l, d: m.d || 0 }; meta.rname = m.name; saveMeta(); renderRank(); renderTitleRank(); }
+    if (m.t === 'me') { this.st = 'on'; this.me = m; meta.rank = { pts: m.pts, w: m.w, l: m.l, d: m.d || 0 }; meta.rname = m.name; ledgerOk(); saveMeta(); renderRank(); renderTitleRank(); }
     if (m.t === 'error' && m.code === 'ver') { this.want = false; this.st = 'fail'; this.lastErr = m.msg; }
     if (m.t === 'error' && m.code === 'auth') { this.want = false; this.st = 'fail'; this.lastErr = m.msg; }
     for (const w of this.waits.slice()) {
@@ -223,11 +223,11 @@ function startPractice() {
 // ---------- 대전 화면 ----------
 // 서버(또는 연습 엔진)가 보낸 상태(view)를 run 으로 두고, 이벤트는 평소 전투처럼 playEvents 로 그려요
 const PVP = {
-  on: false, mode: null, local: null, kind: '', foe: null, n: 0, inbox: [], busy: false, deadline: 0, tick: null, sent: false, endMsg: null,
+  on: false, mode: null, local: null, kind: '', foe: null, n: 0, inbox: [], busy: false, deadline: 0, tick: null, sent: false, endMsg: null, done: false,
   async begin(m, mode, localRun) {
     queueOn = false; closeSheet();
     if (this.on && m.resume && this.mode === 'net') { run = m.view; this.n = m.n; this.sent = false; this.deadline = Date.now() + (m.left || m.sec) * 1000; this.refresh(); return this.prompt(); }
-    this.on = true; this.mode = mode; this.local = localRun || null; this.kind = m.kind; this.foe = m.foe; this.n = m.n || 0; this.inbox = []; this.endMsg = null; this.sent = false;
+    this.on = true; this.mode = mode; this.local = localRun || null; this.kind = m.kind; this.foe = m.foe; this.n = m.n || 0; this.inbox = []; this.endMsg = null; this.sent = false; this.done = false;
     run = m.view;
     $('sBattle').classList.add('pvp');
     scene.biome = Math.max(0, BIOMES.findIndex(b => b && b.secret)); scene.special = null;   // 대전장: 별똥별 정원 배경 scene.anims = []; scene.fx = []; scene.cube = null; scene.motion = null;
@@ -236,11 +236,13 @@ const PVP = {
     show('sBattle'); setEnabled(false);
     this.refresh();
     await this.vs();
+    if (!this.on || this.done) return;   // 소개 중에 항복·나가기
     SFX.bgm('boss');
     scene.wipe = { t0: now(), dur: 520 };
     this.deadline = Date.now() + (m.sec || 0) * 1000;
     this.busy = true;
     await playEvents(m.ev || []);
+    if (!this.on || this.done) { this.busy = false; return; }
     scene.ev = scene.pv = true; renderCard(0); renderCard(1);
     this.busy = false;
     this.prompt();
@@ -267,10 +269,10 @@ const PVP = {
     const lk = E.luckOf(run), le = $('hLuck'); if (le) le.hidden = true; void lk;
     renderCard(0); renderCard(1); renderMoves();
   },
-  myTurn() { return !!(run && run.need && run.need[0] && !run.over); },
+  myTurn() { return !!(this.on && !this.done && run && run.need && run.need[0] && !run.over); },
   prompt() {
     clearInterval(this.tick);
-    if (!this.on || run.over) return;
+    if (!this.on || this.done || !run || run.over) return;   // 끝난 판(항복 등) 뒤에 기술 버튼이 다시 켜지지 않게
     this.refresh();
     if (!this.myTurn()) { setEnabled(false); say('상대가 고르는 중…'); return; }
     this.sent = false;
@@ -313,6 +315,7 @@ const PVP = {
         this.deadline = Date.now() + (m.sec || 0) * 1000;
         setEnabled(false);
         await playEvents(m.ev || []);
+        if (!this.on || this.done) return;   // 보는 중에 항복·나가기 → 남은 연출은 그만
         this.refresh();
       }
     } finally { this.busy = false; }
@@ -324,9 +327,10 @@ const PVP = {
     NET.send({ t: 'forfeit' });
   },
   async finish(m) {
+    if (this.done) return; this.done = true;   // 결과 창은 한 번만
     clearInterval(this.tick);
     const prevPts = rankNow().pts, prevTier = myTier();
-    if (m.kind !== 'practice' && m.pts != null) { meta.rank = { pts: m.pts, w: m.w, l: m.l, d: m.d || 0 }; saveMeta(); }
+    if (m.kind !== 'practice' && m.pts != null) { meta.rank = { pts: m.pts, w: m.w, l: m.l, d: m.d || 0 }; ledgerOk(); saveMeta(); }
     const win = m.win, delta = m.delta || 0, tier = myTier(), T = RANK_TIERS[tier];
     if (win) { SFX.play('victory'); if (E.playerMon(run) && E.playerMon(run).hp > 0) playMotion(0, 'win'); } else SFX.play(win === false ? 'lose' : 'back');
     await wait(600);

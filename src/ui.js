@@ -32,9 +32,12 @@ const seedMix = (...a) => { let h = 2166136261; for (const v of a) { const s = S
 // 이 값들은 정해진 곳(잡기·보상·뽑기·해방·조각 교환)에서만 바뀌고, 바꾼 곳이 ledgerOk() 로 알려 줘요.
 // 저장할 때 알려 주지 않은 변화가 있으면(메모리를 직접 고침·버그) 마지막으로 맞던 값으로 되돌리고 오류 기록에 남겨요.
 // 기록에는 이 값들의 확인값(lg, 저장 서명과 다른 방식)도 같이 넣어서, 게임 밖에서 서명까지 다시 맞춰 고쳐도 켤 때 알아차려요
-const PROT_KEYS = ['stones', 'tickets', 'shards', 'unlocked', 'shinyOpen', 'sparkOpen', 'awakeOpen'];
+// rank(경쟁전 점수)도 지켜요: 점수로 선물 상자 등급이 정해져서, 고치면 일반 판 보상이 좋아지거든요 (점수는 서버가 주는 값만)
+const PROT_KEYS = ['stones', 'tickets', 'shards', 'unlocked', 'shinyOpen', 'sparkOpen', 'awakeOpen', 'rank'];
+const LG_KEYS = PROT_KEYS.slice(0, 7);   // lg 확인값은 예전 기록과 맞게 이 7개만 (rank 는 lr 로 따로)
 const protOf = m => JSON.stringify(PROT_KEYS.map(k => m[k]));
-const lgOf = m => seedMix('ledger', m.gs, protOf(m), 'dot-rogue');
+const lgOf = m => seedMix('ledger', m.gs, JSON.stringify(LG_KEYS.map(k => m[k])), 'dot-rogue');
+const lrOf = m => seedMix('rank', m.gs, JSON.stringify(m.rank || null), 'dot-rogue');
 let lastGood = null;
 function ledgerOk() { lastGood = protOf(meta); }
 function ledgerCheck() {
@@ -46,8 +49,10 @@ function ledgerCheck() {
 }
 let ledgerBad = 0;
 if (meta.lg != null && Number.isInteger(meta.gs) && meta.lg !== lgOf(meta)) { DotSafe.note('tamper', '기록 장부가 맞지 않아요 (게임 밖에서 강화석·뽑기권·해금을 고친 흔적)'); meta.tamper = (meta.tamper | 0) + 1; }
+// 경쟁전 점수를 게임 밖에서 고쳤으면 지워요 (서버에 다시 붙으면 진짜 점수가 와요)
+if (meta.lr != null && Number.isInteger(meta.gs) && meta.lr !== lrOf(meta)) { DotSafe.note('tamper', '경쟁전 점수가 게임 밖에서 바뀌어서 지웠어요'); meta.tamper = (meta.tamper | 0) + 1; meta.rank = null; }
 // sg: 서명을 쓰는 버전이 저장했다는 표시 (DotSafe 조작 감지) · lg: 장부 확인값
-const saveMeta = () => { try { ledgerCheck(); meta.sg = 1; if (Number.isInteger(meta.gs)) meta.lg = lgOf(meta); DotSafe.put(SAVE_KEY, JSON.stringify(meta)); } catch (e) { saveFail(); } };
+const saveMeta = () => { try { ledgerCheck(); meta.sg = 1; if (Number.isInteger(meta.gs)) { meta.lg = lgOf(meta); meta.lr = lrOf(meta); } DotSafe.put(SAVE_KEY, JSON.stringify(meta)); } catch (e) { saveFail(); } };
 if (!meta.tickets) meta.tickets = { t1: 0, t5: 0, t10: 0 };
 if (!meta.stones) meta.stones = {}; if (!meta.shinyOpen) meta.shinyOpen = []; if (!meta.shinyOn) meta.shinyOn = [];   // 강화석 · 이로치 해방
 // sparkOpen: 반짝이 이로치를 얻은 캐릭터(뽑기) · shinyLv: 켤 때 쓸 이로치(1 반짝이 · 2 색) · awakeOpen: 두 번째 패시브를 영구 해방한 캐릭터
@@ -900,9 +905,10 @@ function gambleReveal(ev) {
   });
 }
 async function playEvents(evs) {
-  let end = null;
+  let end = null; const r0 = run;
   for (const ev of evs) {
-    switch (ev.t) {
+    if (!run || run !== r0) return end;   // 보는 중에 판이 바뀌거나 끝났으면(나가기·항복) 남은 연출은 버려요
+    try { switch (ev.t) {
       case 'msg': await say(ev.text); await wait(420); break;
       case 'use': {
         const mv = MOVES[ev.move], tier = Math.max(1, moveTier(ev.move));
@@ -1013,7 +1019,7 @@ async function playEvents(evs) {
         break;
       }
       case 'evolve': await playEvolution(ev); break;
-    }
+    } } catch (e) { if (run !== r0) return end; throw e; }   // 연출 도중에 판이 사라진 경우만 조용히 멈춰요
   }
   return end;
 }
@@ -1346,7 +1352,7 @@ function verifyFloor() {
   verifyStat.n++;
   const d = E.runDiff(run, r2);
   if (!d) return true;
-  verifyStat.bad++; verifyStat.last = d;
+  verifyStat.bad++; verifyStat.last = d; if (DotSafe.testMode) verifyStat.pair = [E.packRun(run), E.packRun(r2), run.rec.slice(tailBase)];   // 테스트: 무엇이 다른지 보려고
   // 테스트(?test)는 판 값을 일부러 고쳐서 빨리 진행하는 게 많아서, 세기만 하고 되돌리지는 않아요 (__dot.verifyFix 를 켜면 실제처럼 되돌림)
   if (DotSafe.testMode && !(window.__dot && window.__dot.verifyFix)) return true;
   DotSafe.note('tamper', `기록 대조: 판 값(${d})이 행동 기록과 달라서 기록대로 맞췄어요`);
@@ -1507,7 +1513,8 @@ $('bBag').onclick = () => {
 };
 // 잡은 캐릭터를 하나씩 파티에 넣어요 (무리에서 여럿 잡을 수도 있어요). 다 넣으면 done()
 function placeCatches(done) {
-  const m = E.nextCatch(run);
+  // 바뀌는 게 없으면 엔진을 부르지 않아요 (이어하기마다 같은 행동이 기록에 쌓이지 않게)
+  const m = run.pendingCatch || (run.caughtQ && run.caughtQ.length ? E.nextCatch(run) : null);
   if (!m) return done();
   if (run.party.length < E.BAL.party) { E.addCaught(run); return placeCatches(done); }
   const nf = E.formOf(m);
@@ -1523,7 +1530,7 @@ function placeCatches(done) {
 // ---------- 보상 ----------
 let rewards = [];
 function showRewards(regen = true) {
-  if (regen) { rewards = E.genRewards(run); if (rewards.some(id => ITEMS[id].tier >= 2)) setTimeout(() => SFX.play('level'), 200); }
+  if (regen) { rewards = run.strict && run.offer && !run.rerollOK ? run.offer.slice() : E.genRewards(run);   // 이미 정해진 보상은 그대로 (기록에 다시 안 쌓이게) if (rewards.some(id => ITEMS[id].tier >= 2)) setTimeout(() => SFX.play('level'), 200); }
   const w = run.wave, free = run.fxFree || 0, rc = free ? 0 : E.shopPrice(run, 'reroll');
   const SHOP = [['potion', '반창고'], ['gpotion', '붕대'], ['revive', '기상 알람'], ['salve', '만능 연고'], ['firstaid', '구급 상자'], ['cube1', '일반볼']];
   const hurt = run.party.some(m => m.hp > 0 && m.hp < E.maxHp(m)), dead = run.party.some(m => m.hp <= 0);

@@ -54,14 +54,17 @@ function audit(kind, pid, info) {
 const recent = (arr, ms) => (arr || []).filter(t => Date.now() - t < ms);
 function locked(p) { return p.lockUntil && Date.now() < p.lockUntil ? Math.ceil((p.lockUntil - Date.now()) / HOUR) : 0; }
 process.on('SIGINT', () => { dirty = true; saveDb(); process.exit(0); });
+// 예상 못 한 오류가 나도 서버 전체가 꺼지지 않게: 기록하고 저장하고 계속 (어떤 오류였는지 audit.log 에 남겨서 고쳐요)
+process.on('uncaughtException', e => { log('예상 못 한 오류', e.stack); audit('crash', null, { msg: String(e.message).slice(0, 200) }); dirty = true; saveDb(); });
+process.on('unhandledRejection', e => { log('예상 못 한 오류(약속)', e && e.stack); audit('crash', null, { msg: String(e && e.message).slice(0, 200) }); });
 process.on('SIGTERM', () => { dirty = true; saveDb(); process.exit(0); });
 
 const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
 const okId = s => typeof s === 'string' && /^[A-Za-z0-9_-]{16,40}$/.test(s);
-// 이름: 앞뒤 공백·제어 문자·꺾쇠 빼고 2~10자
+// 이름: 글자·숫자·빈칸·몇몇 기호만 (꺾쇠·제어 문자·글자 방향을 뒤집는 문자·안 보이는 문자는 빼서 다른 사람 이름 흉내 막기), 2~10자
 function cleanName(s) {
-  const n = String(s || '').replace(/[\u0000-\u001f\u007f<>&"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 10);
-  return n.length >= 2 ? n : '';
+  const n = String(s || '').normalize('NFC').replace(/[^\p{L}\p{N} ._\-~!?★☆♥♡♪]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 10);
+  return [...n].length >= 2 ? n : '';
 }
 function profile(p) {
   const t = D.rankTier(p.pts);
@@ -98,6 +101,7 @@ const server = http.createServer((req, res) => {
   res.writeHead(404); res.end();
 });
 const wss = new WebSocketServer({ server, maxPayload: MAX_MSG });
+wss.on('error', e => log('웹소켓 서버 오류', e.message));
 const newAcc = new Map();   // 주소 → 새 계정 만든 시각들
 wss.on('connection', (ws, req) => {
   ws.pid = null; ws.bucket = { n: 0, t: Date.now() };
@@ -109,6 +113,7 @@ wss.on('connection', (ws, req) => {
     if (!m || typeof m.t !== 'string') return;
     try { handle(ws, m); } catch (e) { log('처리 오류', m.t, e.stack); err(ws, 'server', '서버 오류'); }
   });
+  ws.on('error', e => { log('접속 오류', e.message); audit('ws-error', ws.pid, { msg: e.message.slice(0, 80) }); try { ws.terminate(); } catch (e2) {} });   // 너무 큰 메시지 등: 그 접속만 끊고 서버는 계속
   ws.on('close', () => { if (ws.pid && socks.get(ws.pid) === ws) { socks.delete(ws.pid); queue.delete(ws.pid); } });
 });
 
@@ -199,6 +204,10 @@ function submit(pid, p, m) {
   if (!Array.isArray(st.lineIds) || !st.lineIds.length || st.lineIds.length > E.BAL.party || st.lineIds.some(id => !D.LINES[id])) return no('스타터가 이상해요');
   if (st.lineIds.reduce((a, id) => a + D.LINES[id].cost, 0) > E.BAL.budget) return no('코스트를 넘었어요');
   if (st.opts.gifts) return no('경쟁전은 선물 상자 없이 시작해요');
+  // 이로치·해방은 고른 스타터에만 (게임은 스타터 것만 보내요). 같은 캐릭터가 색·반짝이 둘 다이거나 이상한 값이 섞이면 고친 기록
+  const claims = ['shiny', 'spark', 'awake'].map(k => st.opts[k] == null ? [] : st.opts[k]);
+  if (claims.some(a => !Array.isArray(a) || a.length > E.BAL.party || a.some(x => !Number.isInteger(x) || !st.lineIds.includes(x)) || new Set(a).size !== a.length)) return no('스타터가 아닌 캐릭터의 이로치·해방을 보냈어요');
+  if (claims[0].some(x => claims[1].includes(x))) return no('한 캐릭터가 이로치 두 가지를 같이 켰어요');
   let run;
   const t0 = Date.now();
   try { run = E.replayRun({ lineIds: st.lineIds, seed: st.seed, mode: 'ranked', opts: { shiny: arr(st.opts.shiny), spark: arr(st.opts.spark), awake: arr(st.opts.awake), askLearn: !!st.opts.askLearn, strict: true } }, rec); }

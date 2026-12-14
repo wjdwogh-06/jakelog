@@ -231,4 +231,4 @@ if (require.main === module) {
     console.log(`  평균 잡은 수 ${(res.reduce((a, r) => a + r.caught, 0) / N).toFixed(1)} · 파티 ${(res.reduce((a, r) => a + r.size, 0) / N).toFixed(1)}마리 · 질 때 (내 최고 레벨 − 적 레벨) 중앙 ${lvGap.sort((a, b) => a - b)[Math.floor(lvGap.length / 2)] ?? '-'}`);
   }
 }
-module.exports = { playRun, SCEN };
+module.exports = { playRun, SCEN, chooseAction, takeRewards, shop, worth };   // tests/fuzz_deep.js 가 봇 판단을 같이 써요

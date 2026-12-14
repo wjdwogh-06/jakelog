@@ -453,4 +453,6 @@ for (const t of ATK_TYPES)
 const DICE_MIX = { good: 8, bad: 4, field: 4 };   // 판마다 주사위 16면 구성 (32종 중에서 뽑음)
 const DICE_KIND = { good: { name: '좋음', color: '#2c8a4e' }, bad: { name: '나쁨', color: '#c0392b' }, field: { name: '필드', color: '#1f8a99' } };
 
+// 표에 없는 이름('constructor'·'__proto__' 같은)으로 찾으면 늘 '없음'이 되게: 표의 프로토타입을 지워요 (기록을 고친 가짜 판·버그 막기)
+for (const t of [TYPES, FORMS, GIMMICKS, ITEMS]) Object.setPrototypeOf(t, null);
 if (typeof module !== 'undefined') module.exports = { ...MOVE_DATA, RANK_TIERS, RANK_RULE, rankTier, rankDelta, ATK_TYPES, BST_RULE, ROLE_W, LINE_LEARN, LINE_W, stageBST, makeStats, ART_LINES, LINE_LIST, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, LINES, FORMS, START_UNLOCKED, BIOMES, GIMMICKS, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, GACHA_GRADES, lineGrade, NOTE_TIER };

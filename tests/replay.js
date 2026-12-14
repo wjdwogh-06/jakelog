@@ -35,11 +35,15 @@ for (let k = 0; k < 16; k++) {
   let R = E.newRun(pick, 500 + k, k % 4 ? 'classic' : 'endless', { shiny: k % 3 ? [] : [pick[0]], askLearn: k % 2 === 0 });
   for (let w = 0; w < 32 && !R.over; w++) {
     try {
+      const snap = E.packRun(R), base = R.rec.length;           // 화면처럼: 층 시작 저장 + 그 층 행동만 다시 돌리기 (이어하기·기록 대조)
       floor(R, k);
+      { const u = E.unpackRun(snap); u.strict = R.strict; E.replayOn(u, R.rec.slice(base)); const d2 = E.runDiff(R, u); checks++;
+        if (d2) { fail(`판${k} ${R.wave}층: 층 저장 + 층 행동으로 다시 돌린 판과 '${d2}' 가 다름`); break; } }
       if (w % 4 === 3) {                                       // 저장 → 불러오기 (이어하기) 뒤에도 기록이 이어져야
         const u = E.unpackRun(E.packRun(R));
         if (!u.rec || u.rec.length !== R.rec.length) fail(`판${k}: 불러온 뒤 기록 길이 ${u.rec && u.rec.length} ≠ ${R.rec.length}`);
-        R = u; R.askLearn = !!R.recStart.opts.askLearn;   // 화면도 이어할 때 다시 켜요
+        if (u.askLearn !== !!R.recStart.opts.askLearn) fail(`판${k}: 불러온 판의 기술 물어보기가 시작 정보와 다름`);
+        R = u;
       }
       const again = E.replayRun(R.recStart, R.rec), d = E.runDiff(R, again); checks++;
       if (d) { fail(`판${k} ${R.wave}층 (기록 ${R.rec.length}개): 다시 돌린 판과 '${d}' 가 다름`); break; }

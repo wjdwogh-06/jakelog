@@ -92,4 +92,6 @@ const PASSIVES = {
   88: { p1: ['갈라진 하늘', '전투에서 처음 쓰는 전기 공격의 위력이 30% 오른다', ''], p2: ['왕의 낙뢰', '마비된 상대에게 전기 기술을 쓰면 반드시 급소에 맞는다'] },   // 하늘을 가른 왕
 };
 
+// 표에 없는 이름('constructor'·'__proto__' 같은)으로 찾으면 늘 '없음'이 되게: 표의 프로토타입을 지워요 (기록을 고친 가짜 판·버그 막기)
+Object.setPrototypeOf(PASSIVES, null);
 if (typeof module !== 'undefined') module.exports = { PASSIVES };

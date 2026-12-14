@@ -265,9 +265,9 @@ function chooseLearn(run, uid, id, slot, name) {
   const m = run.party.find(x => x.uid === uid), ev = [];
   const q = (run.learnQ || []).findIndex(x => x[0] === uid && x[1] === id);   // 물어본 기술만 (판을 껐다 켜도 남아 있어서 다시 물어봐요)
   if (q >= 0) run.learnQ.splice(q, 1); else if (run.strict) return ev;
-  if (!m || m.moves.includes(id)) return ev;
-  const nm = name || formOf(m).name;   // 진화 장면 전이면 진화 전 이름으로
-  if (slot == null || slot < 0 || slot >= m.moves.length) { ev.push({ t: 'msg', text: `${josa(nm, '은', '는')} ${josa(MV(id).name, '을', '를')} 배우지 않았다.` }); return ev; }
+  if (!m || !MV(id) || m.moves.includes(id)) return ev;
+  const nm = typeof name === 'string' && name && name.length <= 20 ? name : formOf(m).name;   // 진화 장면 전이면 진화 전 이름으로
+  if (!Number.isInteger(slot) || slot < 0 || slot >= m.moves.length) { ev.push({ t: 'msg', text: `${josa(nm, '은', '는')} ${josa(MV(id).name, '을', '를')} 배우지 않았다.` }); return ev; }
   const old = m.moves[slot]; m.moves[slot] = id; forget(m, old);
   ev.push({ t: 'msg', text: `${josa(nm, '은', '는')} ${josa(MV(old).name, '을', '를')} 잊고 ${josa(MV(id).name, '을', '를')} 배웠다!` });
   return ev;
@@ -2058,7 +2058,7 @@ function doSwitch(run, i, ev, pv) {
 // 화면에서 할 수 있는 행동인지 (strict 판)
 function actBad(run, a) {
   if (!a || run.over || run.battleOver || run.pvp || !enemyMon(run) || !playerMon(run)) return '지금은 할 수 없어요';
-  if (a.kind === 'switch') { const m = run.party[a.i]; return m && m.hp > 0 && a.i !== run.active ? null : '그 동료로는 바꿀 수 없어요'; }
+  if (a.kind === 'switch') { const m = Number.isInteger(a.i) ? run.party[a.i] : null; return m && m.hp > 0 && a.i !== run.active ? null : '그 동료로는 바꿀 수 없어요'; }
   if (run.needSwitch) return '먼저 다음 동료를 골라야 해요';
   if (a.kind === 'move') return Number.isInteger(a.i) && a.i >= 0 && a.i < 4 ? null : '없는 기술이에요';
   if (a.kind === 'ball') return ballBlock(run) || (['cube', 'gcube', 'mcube'].includes(a.ball) && run.bag[a.ball] > 0 ? null : '볼이 없어요');   // 야생 · 체력이 줄어든 보스
@@ -2079,6 +2079,7 @@ function act(run, action) {
     if (drainQueue(run, ev)) endTurnIfAlive(run, ev);
   };
   if (action.kind === 'switch') {
+    if (!Number.isInteger(action.i) || !run.party[action.i] || run.party[action.i].hp <= 0 || action.i === run.active) { msg(ev, '그 동료로는 바꿀 수 없어요'); return ev; }
     const forced = run.needSwitch, pv = run.pivot;
     run.needSwitch = false; run.pivot = null;
     if (!forced && !canSwitch(run, 0)) { msg(ev, `${josa(formOf(p).name, '은', '는')} 묶여 있어서 교체할 수 없다!`); return ev; }
@@ -2292,8 +2293,9 @@ function nextCatch(run) {
 }
 function addCaught(run, replaceIdx) {
   if (!run.pendingCatch) nextCatch(run);
-  const m = run.pendingCatch; run.pendingCatch = null;
-  if (!m) return;
+  const m = run.pendingCatch;
+  if (!m) return;   // 넣을 캐릭터가 없으면 아무것도 안 바꿔요
+  run.pendingCatch = null;
   if (run.awakeLines && run.awakeLines.includes(lineOf(m))) m.awake = true;   // 두 번째 패시브를 해방한 캐릭터는 잡아도 깨어 있어요
   if (run.party.length < BAL.party) run.party.push(m);
   else if (replaceIdx != null && replaceIdx >= 0) run.party[replaceIdx] = m;
@@ -2472,8 +2474,9 @@ function stoneYield(formId, shiny, wave, first) {
 }
 // 아이템 적용. 실패하면 사유 문자열 반환
 function applyItem(run, id, idx, slot, pick) {   // pick: 추억의 일기장으로 고른 기술
-  const it = D.ITEMS[id], m = idx != null ? run.party[idx] : null, ev = [];
+  const it = D.ITEMS[id], m = Number.isInteger(idx) ? run.party[idx] || null : null, ev = [];   // 대상 번호는 정수만 (문자·'constructor' 같은 값은 대상 없음)
   if (!it) return '없는 아이템이에요';
+  if (idx != null && !m) return '대상이 없어요';
   if (id === 'cube5') { run.bag.cube += 5; return ev; }
   if (id === 'cube1') { run.bag.cube += 1; return ev; }
   if (id === 'gcube3') { run.bag.gcube += 3; return ev; }
@@ -2574,7 +2577,8 @@ function buy(run, id, idx) {
   run.money -= pr; return r;
 }
 // 다음 전투 선두 (기절한 동료는 안 됨)
-function setLead(run, i) { if (run.party[i] && run.party[i].hp > 0) run.active = i; }
+// 선두 바꾸기: 싸우는 중에는 안 돼요(공짜 교체가 되니까 — 싸우는 중 교체는 act 의 switch, 상대 공격을 받아요)
+function setLead(run, i) { if (run.strict && run.wave > 0 && !run.battleOver) return; if (Number.isInteger(i) && run.party[i] && run.party[i].hp > 0) run.active = i; }
 
 // ---------- 판 행동 기록 (다시 돌려 보기 · 버그 재현 · 나중에 멀티 서버 검증) ----------
 // 엔진은 판 주사위(run.rng)만 써서, 시작 정보(recStart)와 같은 순서의 호출이면 결과가 똑같아요.
@@ -2868,7 +2872,7 @@ function pvpEvents(ev, s) {
 // 층을 시작하기 직전에 저장해요. 불러오면 같은 난수 상태에서 그 층을 다시 시작해요.
 const SAVE_VER = 2;
 // 엔진 규칙 버전: 판 기록을 서버가 다시 돌려 볼 때 같은 규칙인지 확인해요. 전투·보상·층 규칙을 바꾸면 올려요
-const ENGINE_VER = 'e3';
+const ENGINE_VER = 'e4';
 function packRun(run) {
   const o = JSON.parse(JSON.stringify(run));
   delete o.askLearn;
@@ -2916,6 +2920,8 @@ function unpackRun(str) {
   if (o.pivot === undefined) o.pivot = null; if (o.queue === undefined) o.queue = null;
   if (!Array.isArray(o.rec) || !o.recStart) { o.rec = null; o.recStart = null; }   // 기록이 생기기 전 저장: 기록 없이 이어가요
   o.rng = mulberry32(o.rngState); delete o.rngState; delete o.saveV;
+  // 기술 물어보기는 시작 정보에서 되살려요: 없으면 층 행동을 다시 돌릴 때(이어하기·기록 대조) 물어본 기술 대신 약한 기술을 저절로 잊어서 판이 달라져요
+  o.askLearn = !!(o.recStart && o.recStart.opts && o.recStart.opts.askLearn);
   UID = Math.max(UID, ...mons.map(m => m.uid || 0)) + 1;
   if (o.uidNext == null) o.uidNext = Math.max(0, ...mons.map(m => m.uid || 0)) + 1;
   return o;

@@ -26,12 +26,14 @@ class Cli {
       ws.on('message', d => { const m = JSON.parse(d); this.box.push(m); this.waiters = this.waiters.filter(w => !w(m)); });
     });
   }
-  send(m) { this.ws.send(JSON.stringify(m)); }
+  // 사람처럼 1초에 20개 아래로 보내요 (서버는 1초 30개 넘으면 '너무 빨라요'로 버려요. 순서는 그대로)
+  send(m) { const now = Date.now(), at = Math.max(now, this.next || 0); this.next = at + 50; const ws = this.ws; setTimeout(() => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); }, at - now); }
   // 조건에 맞는 메시지가 올 때까지 (이미 온 것부터 봐요)
   wait(f, ms = 15000) {
     const i = this.box.findIndex(f); if (i >= 0) return Promise.resolve(this.box.splice(i, 1)[0]);
+    const at = (new Error().stack.split('\n')[2] || '').trim();   // 어디서 기다렸는지 (실패할 때 보여요)
     return new Promise((res, rej) => {
-      const to = setTimeout(() => rej(new Error(`${this.name}: 기다리던 메시지가 안 옴 (받은 것: ${JSON.stringify(this.box.slice(-3)).slice(0, 300)})`)), ms);
+      const to = setTimeout(() => rej(new Error(`${this.name}: 기다리던 메시지가 안 옴 ${at} (받은 것: ${this.box.slice(-6).map(m => m.t + (m.code ? ":" + m.code : "")).join(" ")})`)), ms);
       this.waiters.push(m => { if (!f(m)) return false; clearTimeout(to); const k = this.box.indexOf(m); if (k >= 0) this.box.splice(k, 1); res(m); return true; });
     });
   }
@@ -119,6 +121,14 @@ async function play(c, opts = {}) {
     F.send({ t: 'submit', start: { ...real.recStart, seed: s0.seed + 1 }, rec: real.rec }); if ((await F.wait(m => m.t === 'team')).ok) fail('다른 씨앗 판이 통함');
     F.send({ t: 'submit', start: { ...real.recStart, mode: 'classic' }, rec: real.rec }); if ((await F.wait(m => m.t === 'team')).ok) fail('일반 모드 판이 통함');
     F.send({ t: 'submit', start: real.recStart, rec: real.rec.slice(0, Math.floor(real.rec.length / 2)) }); if ((await F.wait(m => m.t === 'team')).ok) fail('중간까지만 한 판이 통함');
+    // 이로치·해방을 스타터 밖의 캐릭터로 보내거나 같은 캐릭터에 두 가지 이로치 → 거절 (다른 기록으로)
+    const G = await new Cli('해방검사').open(); await G.wait(m => m.t === 'me');
+    await sleep(60); G.send({ t: 'seed' }); const sg = await G.wait(m => m.t === 'seed'); const rg = botRun(sg.seed, 7, true), L0 = rg.recStart.lineIds;
+    const notStarter = [...Array(200).keys()].find(x => x > 0 && !L0.includes(x));
+    G.send({ t: 'submit', start: { ...rg.recStart, opts: { ...rg.recStart.opts, awake: [notStarter] } }, rec: rg.rec }); let rr = await G.wait(m => m.t === 'team');
+    if (rr.ok || !/스타터가 아닌/.test(rr.why)) fail('스타터 밖 해방이 통함: ' + rr.why);
+    G.send({ t: 'submit', start: { ...rg.recStart, opts: { ...rg.recStart.opts, shiny: [L0[0]], spark: [L0[0]] } }, rec: rg.rec }); rr = await G.wait(m => m.t === 'team');
+    if (rr.ok || !/두 가지/.test(rr.why)) fail('이로치 두 가지가 통함: ' + rr.why);
     // 진짜 판 → 랭크 대전
     const ra = await earnTeam(A, 3), rb = await earnTeam(B, 40);
     if (!ra || !rb) throw new Error('팀 없음');

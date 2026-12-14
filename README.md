@@ -168,6 +168,13 @@ python3 tests/exploits.py         # 저장 악용: 껐다 켜도 전투·보상 
 (cd server && npm install)        # 서버 테스트 준비 (한 번)
 node tests/pvp_server.js          # 경쟁전 서버: 씨앗·판 기록 검사(가짜 거절)·매칭·1대1·점수·친구 대전·기록 상대·다시 접속·시간 초과
 python3 tests/pvp_ui.py           # 브라우저 두 개 + 로컬 서버로 경쟁전 끝까지(판 → 파티 검사 → 대전 찾기 → VS → 1대1 → 점수) + 연습 대전
+# 버그·핵 찾기 (무작위라 씨앗을 바꿔 가며)
+node tests/fuzz_engine.js 300 1   # 엔진 함수에 이상한 값 마구 넣기 → 예외·값 망가짐·바뀌면 안 될 때 바뀜
+node tests/fuzz_deep.js 30 1      # 봇이 200층·엔드리스·경쟁전 끝까지 + 엉뚱한 행동 → 멈춤·값·다시 돌리기 달라짐
+node tests/fuzz_pvp.js            # 1대1 엔진 무작위·이상한 행동 + 같은 팀끼리 공정한지
+node tests/fuzz_server.js 120 1   # 서버에 이상한·아주 큰 메시지 폭탄 → 안 죽고 정상 대전
+python3 tests/monkey.py 700 1     # 화면 무작위 누르기·연타·뒤로·회전·다시 켜기
+python3 tests/fuzz_save.py 60 1   # 저장을 무작위로 망가뜨리고 켜기·이어하기
 ```
 
 ### 저장 악용 막기

@@ -25,7 +25,7 @@ async def main():
         await pg.evaluate("document.querySelector('#moves .mv[data-i=\"1\"]').click()")
         await pg.wait_for_timeout(1500)
         await pg.screenshot(path=OUT+'v_attack.png')
-        shots=set()
+        shots=set(); same=0; last_st=None
         for step in range(900):
             st = await pg.evaluate("""() => {
               const on = id => document.getElementById(id).classList.contains('on');
@@ -35,8 +35,9 @@ async def main():
                  const sh=document.getElementById('sheet');
                  if (sh.querySelector('[data-r]')) return 'reward';
                  if (sh.querySelector('[data-b]')) { const b=[...sh.querySelectorAll('[data-b]')].find(x=>!x.disabled); if(b){b.click(); return 'throw';} document.getElementById('pClose').click(); return 'close'; }
-                 const pm = [...sh.querySelectorAll('.pm[data-i]')].filter(x=>!x.classList.contains('dead') && !x.classList.contains('act'));
-                 if (pm.length) { pm[0].click(); return 'pick'; }
+                 // 기절 안 한 동료 중 무작위 (선두 포함: 회복 도구 대상은 선두일 수도, 체력이 가득한 동료는 거절돼요)
+                 const pm = [...sh.querySelectorAll('.pm[data-i]')].filter(x=>!x.classList.contains('dead'));
+                 if (pm.length) { pm[Math.floor(Math.random()*pm.length)].click(); return 'pick'; }
                  const pm2 = sh.querySelector('.pm[data-i]'); if (pm2) { pm2.click(); return 'pick2'; }
                  const rel=document.getElementById('pRelease'); if(rel){rel.click(); return 'rel';}
                  const wl=document.getElementById('wLeave')||document.getElementById('cOpen'); if(wl){wl.click(); return 'special';}
@@ -58,6 +59,11 @@ async def main():
             elif st=='bag' and 'bag' not in shots:
                 await pg.wait_for_timeout(300); await pg.screenshot(path=OUT+'v_bag.png'); shots.add('bag')
             elif st=='end': break
+            # 같은 시트에서 계속 같은 걸 누르면 멈춘 것: 무엇이 떠 있는지 남겨요
+            same = same + 1 if st == last_st and st in ('pick', 'pick2', 'close', 'sheet?') else 0; last_st = st
+            if same == 40:
+                info = await pg.evaluate("({ h: document.getElementById('sheet').innerText.slice(0, 300), w: __dot.run && __dot.run.wave, bo: __dot.run && __dot.run.battleOver, ns: __dot.run && __dot.run.needSwitch, act: __dot.run && __dot.run.active, hp: __dot.run && __dot.run.party.map(m => m.hp), pc: !!(__dot.run && __dot.run.pendingCatch), q: __dot.run && (__dot.run.caughtQ || []).length })")
+                await pg.screenshot(path=OUT+'v_stuck.png'); errs.append(f'멈춤: {st} 를 40번 {info}')
             if step==1: await pg.evaluate("document.getElementById('bSpeed').click();document.getElementById('bSpeed').click()")
             await pg.wait_for_timeout(110)
         await pg.screenshot(path=OUT+'v_end.png')
@@ -65,7 +71,19 @@ async def main():
         # 보통으로 한 판: 층마다 '층 저장 + 행동 기록'으로 다시 돌린 판이 화면의 판과 같아야 해요 (다르면 화면이 판을 몰래 바꾼 버그)
         v = await pg.evaluate("__dot.verify")
         print('기록 대조', v)
-        if v['bad']: errs.append(f'기록 대조가 다름: {v}')
+        if v['bad']:
+            pair = v.get('pair')
+            if pair:
+                import json as _j
+                ra, rb = _j.loads(pair[0]), _j.loads(pair[1])
+                def dd(x, y, path=''):
+                    if type(x) != type(y): return [f'{path}: {str(x)[:80]} ≠ {str(y)[:80]}']
+                    if isinstance(x, dict): return sum((dd(x.get(k), y.get(k), path + '.' + k) for k in sorted(set(x) | set(y))), [])
+                    if isinstance(x, list): return (sum((dd(p, q, f'{path}[{i}]') for i, (p, q) in enumerate(zip(x, y))), []) + ([f'{path}: 길이 {len(x)}≠{len(y)}'] if len(x) != len(y) else []))
+                    return [] if x == y else [f'{path}: {x} ≠ {y}']
+                print('다른 곳(화면 판 ≠ 다시 돌린 판):', dd(ra, rb)[:12]); print('그 층 행동:', str(pair[2])[:600])
+                v.pop('pair', None)
+            errs.append(f'기록 대조가 다름: {v}')
         if v['n'] < 1: errs.append(f'기록 대조를 안 함: {v}')
         print('\n'.join(errs) or 'no errors')
         await b.close()

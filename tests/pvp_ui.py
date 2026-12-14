@@ -79,6 +79,19 @@ async def main():
             await A.click('#rkPrac')
             if not await battle(A): fail('연습 대전이 안 끝남')
             await A.click('#resOk'); await A.wait_for_timeout(300)
+            # 연출 도중 항복 → 바로 나가기: 남은 연출이 사라진 판을 건드려 멈추면 안 되고, 결과 뒤에 기술 버튼이 다시 켜지면 안 돼요
+            A_err = []; A.on('pageerror', lambda e: A_err.append(str(e)[:160] + ' @ ' + ' | '.join(l.strip() for l in (getattr(e, 'stack', '') or '').split('\n')[1:6])[:500]))
+            await A.click('#rkPrac')
+            for i in range(200):
+                if await A.evaluate("[...document.querySelectorAll('#moves .mv[data-i]')].some(b=>!b.disabled)"): break
+                await A.wait_for_timeout(100)
+            await A.evaluate("document.querySelector('#moves .mv[data-i]:not([disabled])').click()"); await A.wait_for_timeout(60)
+            await A.evaluate("document.getElementById('bSnd').click()"); await A.wait_for_timeout(80)
+            await A.evaluate("document.getElementById('sOut').click()"); await A.wait_for_timeout(900)   # 설정 → 항복하기
+            if await A.evaluate("[...document.querySelectorAll('#moves .mv[data-i]')].some(b=>!b.disabled)"): fail('항복 뒤에 기술 버튼이 켜짐')
+            await A.evaluate("document.getElementById('resOk') && document.getElementById('resOk').click()"); await A.wait_for_timeout(2500)
+            if await A.evaluate("document.querySelectorAll('.resBox').length > 1"): fail('결과 창이 두 번 뜸')
+            for e in A_err: fail('항복 뒤 오류: ' + e)
             await b.close()
     finally:
         srv.terminate(); out = srv.communicate(timeout=5)[0].decode()
