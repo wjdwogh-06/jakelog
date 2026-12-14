@@ -1,5 +1,8 @@
 # 로비 도감: 타이틀 → 도감 목록 → 캐릭터 자세히(능력치·패시브·기술·강화석·나오는 곳), 동료 고르기 → 도감 버튼
 import os, pathlib, asyncio, json
+import subprocess
+# 캐릭터 수는 데이터에서 (지우거나 넣어도 테스트를 안 고치게)
+LINE_IDS = json.loads(subprocess.run(['node', '-e', "console.log(JSON.stringify(require('./src/data.js').LINE_LIST.map(L => L.id)))"], cwd=str(pathlib.Path(__file__).resolve().parent.parent), capture_output=True, text=True).stdout)
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
 GAME = (_ROOT / 'index.html').as_uri() + '?test'
 OUT = str(_ROOT / 'tests' / 'out') + '/'
@@ -29,7 +32,7 @@ async def main():
             await pg.click('#bDex'); await pg.wait_for_timeout(300)
             info = await pg.evaluate("()=>({n:document.querySelectorAll('#sheet .dxC').length, unk:document.querySelectorAll('#sheet .dxC.unk').length, sum:document.querySelector('#sheet .dxSum').textContent, bar:document.querySelector('#sheet .dxBar').textContent})")
             print('목록', info)
-            if info['n'] != 86 or info["unk"] != 80: errs.append('도감 칸 수·모르는 칸 이상 %s' % info)
+            if info['n'] != len(LINE_IDS) or info["unk"] != len(LINE_IDS) - 6: errs.append('도감 칸 수·모르는 칸 이상 %s' % info)
             await pg.screenshot(path=OUT + 'dex_list.png')
             # 강화석순
             await pg.click('#sheet .dxSort button[data-s="stone"]'); await pg.wait_for_timeout(200)

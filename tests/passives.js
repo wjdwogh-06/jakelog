@@ -150,9 +150,8 @@ for (const L of D.LINE_LIST) {
   E.act(r, { kind: 'move', i: 0 });
   if (me.hp < before) fail('속 빈 호박등: 불꽃에 체력이 줄어듦');
 }
-{ // 압력 적응(2단): 상대가 내 능력을 못 떨어뜨려요 / 투덜투덜 반골: 떨어뜨리면 공격 +1 / 감시하는 눈(2단): 올린 단계를 하나 지우고 가져와요
+{ // 압력 적응(2단): 상대가 내 능력을 못 떨어뜨려요 / 감시하는 눈(2단): 올린 단계를 하나 지우고 가져와요
   const a = duel(55, 3); a.r.cur = 1; E.addStages(a.r, 0, { atk: -1, def: -1 }, []); if ((a.r.stages[0].atk || 0) || (a.r.stages[0].def || 0)) fail('압력 적응: 능력이 떨어짐');
-  const b = duel(6, 3); b.r.cur = 1; E.addStages(b.r, 0, { def: -1 }, []); if ((b.r.stages[0].atk || 0) !== 1) fail('투덜투덜 반골: 공격이 안 오름');
   const c = duel(3, 46); c.r.cur = 0; E.addStages(c.r, 0, { atk: 2 }, []); if ((c.r.stages[0].atk || 0) !== 1 || (c.r.stages[1].atk || 0) !== 1) fail(`감시하는 눈: ${JSON.stringify(c.r.stages)}`);
 }
 { // 면역: 타는 수염(화상) · 늦잠 금지(각성, 잠) · 겁쟁이 몸집(겁먹음) · 모자 속 눈(눈부심)
@@ -194,7 +193,7 @@ for (const L of D.LINE_LIST) {
     if (q.enemy.every(m => !!m.awake) !== want) fail(`${mode} ${w}층 적 두 번째 패시브 ${!want ? '켜짐' : '꺼짐'}`);
   }
   // 예전 저장: 7마리 → 6마리, 강화석 해방이 아닌 각성은 꺼요
-  const o = E.newRun([1, 2, 3], 12); o.party.push(...[1, 2, 3, 6].map(i => E.newMon(D.LINES[i].forms[0].id, 9))); o.party[6] = E.newMon(D.LINES[7].forms[0].id, 3); o.party[4].awake = true; delete o.awakeRule;
+  const o = E.newRun([1, 2, 3], 12); o.party.push(...[1, 2, 3, 11].map(i => E.newMon(D.LINES[i].forms[0].id, 9))); o.party[6] = E.newMon(D.LINES[12].forms[0].id, 3); o.party[4].awake = true; delete o.awakeRule;
   const ob = E.unpackRun(E.packRun(o)); if (ob.party.length !== E.BAL.party) fail('예전 7마리 저장이 6마리가 안 됨 ' + ob.party.length);
   if (ob.party.some(m => m.awake)) fail('예전 저장의 열쇠 각성이 남음');
   if (ob.party.some(m => m.level === 3)) fail('7마리 저장에서 가장 약한 동료가 남음');

@@ -679,8 +679,6 @@ function pasAtk(run, att, def, mv, as, ds, eff) {
   if (P1(att, 1) && att.hp <= maxHp(att) / 3) k *= 1.3;
   if (P2(att, 1) && eff > 1) k *= 1.25;
   if (P2(att, 2) && (mv.pri || 0) > 0) k *= 1.5;
-  if (P1(att, 7) && (ty === 'ice' || ty === 'water')) k *= 1.3;
-  if (P2(att, 7) && ty === 'ice' && run.field && run.field.id === 'snow') k *= 1.3;
   if (P2(att, 11) && typesOf(def).includes('shadow')) k *= 1.3;
   if (P1(att, 12) && ty === 'fire') k *= 1 + Math.min(bySt(att, [0.15, 0.25, 0.4]), 0.05 * (ap.crown || 0));
   if (P2(att, 15)) k *= 1 + 0.08 * Math.max(0, run.stages[as].spd || 0);
@@ -802,14 +800,13 @@ function inflict(run, m, side, st, ev, quiet) {
 function addStages(run, s, ch, ev, quiet) {
   const m = sideMon(run, s); if (!m || m.hp <= 0) return false;
   const st = run.stages[s], nm = nameOf(run, s, m), byFoe = run.cur === 1 - s, w = sideMon(run, 1 - s), watch = !run.noWatch && w && w.hp > 0 && P1(w, 46);
-  let did = false, rebel = false; const took = {};
+  let did = false; const took = {};
   for (const k of Object.keys(ch)) {
     let d = ch[k]; if (!d) continue;
     if (mapGim(run) === 'banner') d += Math.sign(d) * BAL.gim.banner;   // 옛 군기: 1단계 더
     if (d < 0 && (bt(m).aegis)) { if (!quiet) msg(ev, `${josa(nm, '은', '는')} 절대 영역에 지켜지고 있다!`); continue; }
     if (d < 0 && byFoe && P1(m, 55) && (k === 'def' || D.FORMS[m.formId].stage >= 1)) { if (!quiet) pas(ev, s, 55, false, `${nm}의 능력은 떨어지지 않는다!`); continue; }   // 압력 적응
     if (d > 0 && watch) { d--; took[k] = 1; pas(ev, 1 - s, 46, false, `감시하는 눈이 ${nm}의 ${STAT_NAME[k]} 상승을 1단계 지웠다!`); if (!d) continue; }   // 감시하는 눈
-    if (d < 0 && byFoe && P1(m, 6)) rebel = true;
     const cur = st[k] || 0, nv = clamp(cur + d, -BAL.stageCap, BAL.stageCap);
     if (nv === cur) { if (!quiet) msg(ev, `${nm}의 ${josa(STAT_NAME[k], '은', '는')} 더 이상 ${d > 0 ? '오르지' : '떨어지지'} 않는다!`); continue; }
     st[k] = nv; did = true;
@@ -817,7 +814,6 @@ function addStages(run, s, ch, ev, quiet) {
     const a = Math.abs(nv - cur), deg = a >= 3 ? (d > 0 ? '엄청나게 ' : '엄청나게 ') : a === 2 ? '크게 ' : '';
     ev.push({ t: 'stage', side: s, up: d > 0, stat: k, text: `${nm}의 ${josa(STAT_NAME[k], '이', '가')} ${deg}${d > 0 ? '올랐다' : '떨어졌다'}!`, quiet });
   }
-  if (rebel && m.hp > 0) { pas(ev, s, 6, false, '투덜투덜! 오히려 오기가 생겼다!'); const c = run.cur; run.cur = s; addStages(run, s, { atk: 1 }, ev); run.cur = c; }   // 투덜투덜 반골
   if (Object.keys(took).length && D.FORMS[w.formId].stage >= 1) { run.noWatch = true; addStages(run, 1 - s, took, ev); run.noWatch = false; }   // 진화 후: 지운 단계를 내가 가져와요
   return did;
 }
@@ -1541,7 +1537,7 @@ function statusMove(run, s, me, foe, mv, ev, opt) {
     case 'hpcost': { const c = Math.floor(mx * mv.cost); if (me.hp <= c) return fail('체력이 모자라다!'); hurt(run, s, me, c, ev, 'self', `${josa(who, '은', '는')} 피를 끓였다!`); break; }
     case 'protect': {
       if (b.protTurn !== run.turn - 1) b.protN = 0;
-      const ok = b.fate || P2(me, 6) || rng() < 1 / Math.pow(2, b.protN || 0);   // 버터 바른 방패
+      const ok = b.fate || rng() < 1 / Math.pow(2, b.protN || 0);
       b.protTurn = run.turn;
       if (!ok) { b.protN = 0; return fail(); }
       b.protN = (b.protN || 0) + 1; b.protect = mv.kind;
@@ -1828,7 +1824,6 @@ function setControl(run, id) { const e = enemyMon(run); if (e && e.bt && e.bt.ct
 function pasTurnEnd(run, s, m, ev) {
   const b = bt(m), p = bp(m), mx = maxHp(m), nm = nameOf(run, s, m), o = sideMon(run, 1 - s), rng = run.rng;
   b.hair = 0;
-  if (P1(m, 7) && !(P2(m, 7) && run.field && run.field.id === 'snow')) hurt(run, s, m, mx / 16, ev, 'self', `${josa(nm, '은', '는')} 조금씩 녹아내린다…`);   // 녹아내리는 중
   if (m.hp <= 0) return;
   if (P1(m, 15) && (b.moonUp || 0) < 3) { b.moon = (b.moon || 0) + 1; if (b.moon % 2 === 0) { b.moonUp = (b.moonUp || 0) + 1; pas(ev, s, 15, false); addStages(run, s, { spd: 1 }, ev); } }
   if (P1(m, 17) && m.status === 'slp' && m.hp < mx) heal(run, s, m, mx / 8, ev, `${josa(nm, '은', '는')} 선잠 속에서 기운을 차렸다.`);
@@ -2968,7 +2963,7 @@ function pvpEvents(ev, s) {
 // 층을 시작하기 직전에 저장해요. 불러오면 같은 난수 상태에서 그 층을 다시 시작해요.
 const SAVE_VER = 2;
 // 엔진 규칙 버전: 판 기록을 서버가 다시 돌려 볼 때 같은 규칙인지 확인해요. 전투·보상·층 규칙을 바꾸면 올려요
-const ENGINE_VER = 'e9';
+const ENGINE_VER = 'e10';
 function packRun(run) {
   const o = JSON.parse(JSON.stringify(run));   // askLearn(새 기술 묻기: true·'good'·false)도 같이 저장해요 — 설정에서 바꾸면(setLearnMode) 판 값이라서
   for (const m of [...o.party, ...(o.enemy || [])]) { delete m.bt; delete m.bp; }   // 전투 중에만 쓰는 상태는 저장 안 해요

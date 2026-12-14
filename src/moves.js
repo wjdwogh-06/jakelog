@@ -360,8 +360,6 @@ const MOVES = {
   sig_1: { name: '용사의 불꽃검', type: 'fire', grade: 'sig', sig: 1, cat: 'atk', pow: 75, acc: 100, crit: 1, when: 'meHalf', whenX: 1.5, tag: '고유', desc: '급소에 잘 맞는다. 내 체력이 절반 이하면 위력 1.5배(112).' },
   sig_2: { name: '양말 바꿔치기', type: 'normal', grade: 'sig', sig: 2, cat: 'atk', pow: 50, acc: 100, pri: 1, goldHit: 2, tag: '고유', desc: '우리 편이 쓰면 전투에서 이겼을 때 레벨 × 2 골드를 더 받는다(쓸 때마다 쌓임).' },
   sig_3: { name: '유자 폭탄', type: 'leaf', grade: 'sig', sig: 3, cat: 'atk', pow: 70, acc: 100, drain: 0.5, drop: { atk: -1 }, dropCh: 30, tag: '고유', desc: '준 피해의 1/2만큼 회복. 30% 확률로 상대 공격 −1.' },
-  sig_6: { name: '토스트 방패 밀치기', type: 'metal', grade: 'sig', sig: 6, cat: 'atk', pow: 80, acc: 100, sp: 'press', tag: '고유', desc: '내 공격 대신 내 방어(능력 단계 포함)로 피해를 계산한다.' },
-  sig_7: { name: '세 덩이 아이스크림', type: 'ice', grade: 'sig', sig: 7, cat: 'atk', pow: 30, acc: 100, hits: 3, vol: [['chill', 20, 1]], tag: '고유', desc: '3번 연속으로 때린다. 20% 확률로 냉기 1개.' },
   sig_11: { name: '심부름 바구니', type: 'normal', grade: 'sig', sig: 11, cat: 'atk', pow: 55, acc: 100, pri: 1, healParty: 1 / 12, tag: '고유', desc: '맞히면 우리 편 전원(대기 중 포함)이 최대 체력 1/12씩 회복.' },
   sig_12: { name: '여왕의 불꽃 왕관', type: 'fire', grade: 'sig', sig: 12, cat: 'atk', pow: 85, acc: 100, vol: [['heat', 100, 1]], tag: '고유', desc: '맞히면 상대에게 과열 1개.' },
   sig_13: { name: '포동 깔아뭉개기', type: 'water', grade: 'sig', sig: 13, cat: 'atk', pow: 75, acc: 100, flinch: 30, tag: '고유', desc: '30% 확률로 움찔.' },

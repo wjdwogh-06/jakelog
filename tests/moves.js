@@ -112,7 +112,6 @@ for (const id of ids) {
   { const r = one('sig_91'); r.party[2].status = 'psn'; E.act(r, { kind: 'move', i: 0 }); if (r.party[2].status) errs.push('성녀의 종소리: 대기 동료 상태이상이 안 나음'); }
   { const r = one('sig_34'); const p = E.playerMon(r), e = E.enemyMon(r); const a = E.powerOf ? null : null;
     const est = () => E.estDamage(r, 0, p, e, 'sig_34'); e.hp = E.maxHp(e); const hi = est(); e.hp = Math.floor(E.maxHp(e) / 3); const lo = est(); if (!(lo > hi * 1.6)) errs.push(`마지막 길 안내: 절반 이하에서 2배가 아님 ${hi} → ${lo}`); }
-  { const r = one('sig_6'); const p = E.playerMon(r), e = E.enemyMon(r); const d0 = E.estDamage(r, 0, p, e, 'sig_6'); r.stages[0].def = 6; const d1 = E.estDamage(r, 0, p, e, 'sig_6'); if (!(d1 > d0 * 2)) errs.push('토스트 방패 밀치기: 방어로 계산 안 됨'); }
   { const r = one('sig_69'); const ev = E.act(r, { kind: 'move', i: 0 }); if (!ev.some(x => x.t === 'msg' && /속성으로 바뀌었다/.test(x.text))) errs.push('금서 펼치기: 속성이 안 바뀜'); }
   { const r = one('sig_73'); const p = E.playerMon(r); const ev = E.act(r, { kind: 'move', i: 0 }); if (!ev.some(x => x.t === 'msg' && /소원이 이루어졌다/.test(x.text))) errs.push('세 가지 소원: 아무 일도 없음'); }
   { const r = one('sig_81'); r.field = null; E.act(r, { kind: 'move', i: 0 }); if (!r.field || r.field.id !== 'hot') errs.push('일출: 뜨거운 땅이 안 깔림'); }

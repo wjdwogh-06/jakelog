@@ -3937,38 +3937,6 @@
    "isNew": false
   },
   {
-   "id": "sig_6",
-   "name": "토스트 방패 밀치기",
-   "type": "metal",
-   "cat": "공격",
-   "pow": 80,
-   "acc": 100,
-   "pri": 0,
-   "eff": "내 공격 대신 내 방어(능력 단계 포함)로 피해를 계산한다.",
-   "tag": "",
-   "insp": "",
-   "grade": "고유",
-   "minLevel": 1,
-   "legendOnly": false,
-   "isNew": false
-  },
-  {
-   "id": "sig_7",
-   "name": "세 덩이 아이스크림",
-   "type": "ice",
-   "cat": "공격",
-   "pow": 30,
-   "acc": 100,
-   "pri": 0,
-   "eff": "3번 연속으로 때린다. 20% 확률로 냉기 1개.",
-   "tag": "",
-   "insp": "",
-   "grade": "고유",
-   "minLevel": 1,
-   "legendOnly": false,
-   "isNew": false
-  },
-  {
    "id": "sig_11",
    "name": "심부름 바구니",
    "type": "normal",
