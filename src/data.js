@@ -135,6 +135,10 @@ const LINES_RAW = [
   [['둥지를 품은 거목'], ['leaf'], 8, 'bulk', [], 'img:nest_keeper'],
   [['강철 나무꾼'], ['metal'], 8, 'tank', [], 'img:steel_woodsman'],
   [['하늘을 가른 왕'], ['elec'], 8, 'atk', [], 'img:sky_rift_king'],
+  // 세 단계 진화 89~91
+  [['리본 악마', '장난꾸러기 악마', '장난의 여왕'], ['shadow', 'elec'], 3, 'spd', [16, 32], 'img:ribbon_imp,imp_lady,prank_star'],
+  [['꼬마흡혈귀', '뱀파이어 백작부인', '진홍의 여왕'], ['shadow'], 4, 'atk', [16, 32], 'img:cloak_vampire,vampire_countess,crimson_queen'],
+  [['꼬마 종지기', '종을 울리는 성녀', '여명의 성녀'], ['water', 'normal'], 3, 'bal', [16, 32], 'img:little_bell,bell_healer,dawn_saint'],
 ];
 // 직접 그린 도트 캐릭터 라인 번호
 const ART_LINES = LINES_RAW.flatMap((row, id) => row?.[5]?.startsWith('img:') ? [id] : []);
@@ -199,6 +203,7 @@ const LINE_LEARN = {
   72: 'ice water', 73: 'normal elec leaf', 74: 'fire leaf water', 75: 'normal elec metal', 76: 'shadow water', 77: 'metal shadow',
   78: 'leaf normal shadow', 79: 'metal fire', 80: 'elec normal fire', 81: 'fire metal', 82: 'shadow metal', 83: 'water ice fire',
   84: 'normal fire elec', 85: 'ice shadow', 86: 'leaf water', 87: 'metal', 88: 'elec water ice',
+  89: 'shadow elec fire', 90: 'shadow ice', 91: 'water normal leaf',
 };
 // 캐릭터마다 능력치를 나누는 비율 [체력, 공격, 방어, 속도] — 컨셉·속성·생김새로 정했어요(예: 기사 = 방어, 도둑 = 속도, 거인 = 체력).
 // 합계는 종족값 규칙(BST_RULE)이 정하고, 이 비율은 그 합계를 어떻게 나눌지만 정해요. 없으면 역할(ROLE_W) 비율
@@ -220,6 +225,7 @@ const LINE_W = {
   76: [0.9, 1.25, 0.75, 1.4], 77: [1.15, 1, 1.5, 0.5], 78: [1, 1, 0.95, 1.05], 79: [0.85, 1.45, 0.9, 1.1], 80: [1, 1.15, 0.95, 0.95],
   81: [1.3, 1.4, 0.95, 0.55], 82: [0.9, 1.15, 0.85, 1.4], 83: [1.45, 1, 1.05, 0.7], 84: [1, 1, 1, 1], 85: [0.85, 1.2, 0.85, 1.35],
   86: [1.5, 0.95, 1.2, 0.45], 87: [1.05, 1.2, 1.45, 0.5], 88: [0.9, 1.45, 0.8, 1.15],
+  89: [0.85, 1.1, 0.8, 1.35], 90: [1, 1.35, 0.8, 1.05], 91: [1.2, 0.95, 1.1, 0.9],
 };
 const LINES = [];
 LINES_RAW.forEach((r, i) => {
@@ -261,22 +267,22 @@ const BIOMES = [
   { name: '폐광 갱도', art: 'shaft', gim: 'ore', tier: 2, types: ['metal', 'elec', 'normal'], sky: ['#15131b', '#2c2834'], ground: '#302b38', ground2: '#1e1b24',
     pos: [150, 170], next: [[9, 1], [11, 0.5], [12, 0.35]], pool: { c: [47, 21, 25, 35], u: [70, 41, 17, 60, 49], r: [31, 79, 55, 50] } },
   { name: '안개 항구', art: 'harbor', gim: 'tide', tier: 2, types: ['water', 'ice', 'shadow'], sky: ['#101828', '#3a475c'], ground: '#3c3026', ground2: '#2e241c',
-    pos: [50, 310], next: [[4, 1], [8, 0.5], [10, 0.35]], pool: { c: [57, 13, 23], u: [27, 38, 55, 56, 49, 22], r: [54, 19, 7] } },
+    pos: [50, 310], next: [[4, 1], [8, 0.5], [10, 0.35]], pool: { c: [57, 13, 23], u: [27, 38, 55, 56, 49, 22], r: [54, 19, 7, 91] } },
   { name: '검은 숲', art: 'darkwood', gim: 'haunt', tier: 3, types: ['shadow', 'leaf'], sky: ['#0c0f18', '#26303c'], ground: '#1c2820', ground2: '#141c18',
-    pos: [150, 310], next: [[8, 1], [14, 0.5], [3, 0.35]], pool: { c: [16, 47, 23, 65], u: [11, 40, 68, 74, 52, 78], r: [37, 45, 58, 71, 76] } },
+    pos: [150, 310], next: [[8, 1], [14, 0.5], [3, 0.35]], pool: { c: [16, 47, 23, 65], u: [11, 40, 68, 74, 52, 78], r: [37, 45, 58, 71, 76, 90] } },
   { name: '대장간 협곡', art: 'forge', gim: 'forge', tier: 3, types: ['fire', 'metal'], sky: ['#1c0b0e', '#7e3018'], ground: '#2a1e1c', ground2: '#221816',
     pos: [250, 30], next: [[13, 1], [12, 0.35]], pool: { c: [1, 12, 79], u: [45, 50, 35, 6, 36], r: [30, 20, 31, 17] } },
   { name: '얼어붙은 고개', art: 'pass', gim: 'frost', tier: 3, rare: true, types: ['ice', 'normal'], sky: ['#1a2a4e', '#70809e'], ground: '#c2d0e8', ground2: '#9aaccc',
     pos: [50, 30], next: [[13, 1], [1, 0.5]], pool: { c: [7, 13, 26], u: [35, 61, 63, 42, 51], r: [72, 19, 38] }, legend: [85] },
   { name: '폐허 성채', art: 'ruins', gim: 'banner', tier: 3, rare: true, types: ['shadow', 'normal'], sky: ['#141426', '#2e2e4a'], ground: '#2c2c38', ground2: '#22222c',
-    pos: [250, 380], next: [[14, 1], [4, 0.5]], pool: { c: [17, 53, 15], u: [46, 77, 62, 44, 63, 33], r: [69, 80, 43, 37, 30, 20, 34, 67] }, legend: [82] },
+    pos: [250, 380], next: [[14, 1], [4, 0.5]], pool: { c: [17, 53, 15], u: [46, 77, 62, 44, 63, 33], r: [69, 80, 43, 37, 30, 20, 34, 67, 90] }, legend: [82] },
   { name: '잿빛 마을', art: 'ashtown', gim: 'bell', tier: 3, types: ['shadow', 'normal', 'fire'], sky: ['#0b0917', '#43354c'], ground: '#3b3743', ground2: '#2f2c36',
-    pos: [150, 380], next: [[14, 1], [7, 0.2]], pool: { c: [22, 48, 62, 16], u: [27, 34, 51, 52, 67, 73, 40, 2], r: [20, 43, 76, 77, 54] } },
+    pos: [150, 380], next: [[14, 1], [7, 0.2]], pool: { c: [22, 48, 62, 16], u: [27, 34, 51, 52, 67, 73, 40, 2], r: [20, 43, 76, 77, 54, 89] } },
   { name: '지하 미궁', art: 'dungeon', gim: 'trap', tier: 3, types: ['shadow', 'metal', 'normal'], sky: ['#0d0b12', '#2e2a34'], ground: '#322e38', ground2: '#2c2832',
     pos: [250, 170], next: [[12, 1], [15, 0.5]], pool: { c: [31, 25, 53, 70], u: [46, 77, 36, 37, 34, 62], r: [71, 69, 20, 17] } },
   // ── 새 지역 (기믹이 있어요) ──
   { name: '새벽 호수', art: 'lake', tier: 1, gim: 'fish', types: ['water', 'leaf', 'ice'], sky: ['#2c3a6e', '#f0b090'], ground: '#5a7a9a', ground2: '#3c5a7a',
-    pos: [50, 240], next: [[11, 1], [3, 0.5]], pool: { c: [28, 57, 74, 13], u: [3, 14, 38, 26, 65], r: [19, 76, 72, 56] }, legend: [83] },
+    pos: [50, 240], next: [[11, 1], [3, 0.5]], pool: { c: [28, 57, 74, 13], u: [3, 14, 38, 26, 65], r: [19, 76, 72, 56, 91] }, legend: [83] },
   { name: '둥지 거목', art: 'nesttree', tier: 2, gim: 'nest', types: ['leaf', 'normal'], sky: ['#8ec8e8', '#e8f0c0'], ground: '#7a5a38', ground2: '#5a4028',
     pos: [150, 240], next: [[4, 1], [2, 0.35], [10, 0.35]], pool: { c: [14, 60, 68, 24], u: [33, 64, 78, 19, 3, 73], r: [42, 58, 30] }, legend: [86] },
   { name: '해 잠든 사막', art: 'desert', tier: 3, gim: 'heat', types: ['fire', 'metal', 'shadow'], sky: ['#5a2a4a', '#f0a050'], ground: '#d8a060', ground2: '#a87040',
@@ -284,7 +290,7 @@ const BIOMES = [
   { name: '천둥 고원', art: 'plateau', tier: 3, gim: 'bolt', types: ['elec', 'ice', 'normal'], sky: ['#3a3a5e', '#9aa8c0'], ground: '#6a6e7a', ground2: '#4a4e5a',
     pos: [150, 30], next: [[16, 1], [5, 0.35], [6, 0.3]], pool: { c: [49, 42, 75, 59], u: [21, 26, 61, 13, 79, 32], r: [72, 80] }, legend: [88] },
   { name: '인형 극장', art: 'theater', tier: 3, gim: 'strings', types: ['shadow', 'normal'], sky: ['#2a0e18', '#7a1e2a'], ground: '#6a4428', ground2: '#4a2e1c',
-    pos: [250, 310], next: [[15, 1], [8, 0.35], [7, 0.3]], pool: { c: [22, 62, 53, 46], u: [15, 27, 51, 66, 18, 67, 64, 29], r: [80, 43, 20] }, legend: [82] },
+    pos: [250, 310], next: [[15, 1], [8, 0.35], [7, 0.3]], pool: { c: [22, 62, 53, 46], u: [15, 27, 51, 66, 18, 67, 64, 29], r: [80, 43, 20, 89] }, legend: [82] },
   { name: '끝없는 서고', art: 'library', tier: 3, gim: 'books', types: ['normal', 'elec', 'shadow'], sky: ['#1e1626', '#5a3a2a'], ground: '#6a4a30', ground2: '#4a3220',
     pos: [250, 240], next: [[11, 1], [9, 0.5], [14, 0.35]], pool: { c: [59, 61, 32, 47], u: [69, 7, 21, 40, 63, 56, 67], r: [34, 80, 73, 44] }, legend: [84] },
   { name: '녹슨 벌목장', art: 'sawmill', tier: 2, gim: 'rust', types: ['metal', 'leaf', 'normal'], sky: ['#3a4448', '#7a8478'], ground: '#4a3a2c', ground2: '#3a2c20',

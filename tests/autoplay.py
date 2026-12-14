@@ -52,7 +52,7 @@ async def main():
             }""")
             if st=='reward':
                 if 'reward' not in shots: await pg.wait_for_timeout(500); await pg.screenshot(path=OUT+'v_reward.png'); shots.add('reward')
-                await pg.evaluate("document.querySelector('#sheet [data-r]').click()")
+                await pg.evaluate("(()=>{ const r=[...document.querySelectorAll('#sheet [data-r]')]; r[Math.floor(Math.random()*r.length)].click(); })()")   # 보상은 무작위로
             elif st=='evodone':
                 if 'evo' not in shots: await pg.screenshot(path=OUT+'v_evo.png'); shots.add('evo')
                 await pg.click('#evoOk')
@@ -61,6 +61,8 @@ async def main():
             elif st=='end': break
             # 같은 시트에서 계속 같은 걸 누르면 멈춘 것: 무엇이 떠 있는지 남겨요
             same = same + 1 if st == last_st and st in ('pick', 'pick2', 'close', 'sheet?') else 0; last_st = st
+            if same and same % 8 == 0:   # 아무도 못 받는 대상 고르기(예: 못 배우는 기술 노트)면 사람처럼 '돌아가기'
+                await pg.evaluate("(()=>{ const b=document.getElementById('pBack')||document.getElementById('pClose'); if (b) b.click(); })()")
             if same == 40:
                 info = await pg.evaluate("({ h: document.getElementById('sheet').innerText.slice(0, 300), w: __dot.run && __dot.run.wave, bo: __dot.run && __dot.run.battleOver, ns: __dot.run && __dot.run.needSwitch, act: __dot.run && __dot.run.active, hp: __dot.run && __dot.run.party.map(m => m.hp), pc: !!(__dot.run && __dot.run.pendingCatch), q: __dot.run && (__dot.run.caughtQ || []).length })")
                 await pg.screenshot(path=OUT+'v_stuck.png'); errs.append(f'멈춤: {st} 를 40번 {info}')

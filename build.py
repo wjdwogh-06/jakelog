@@ -36,3 +36,14 @@ for k, v in rep.items():
 import hashlib
 (ROOT / 'sw.js').write_text(rd('src/sw.js').replace('__BUILD__', hashlib.sha256(t.encode('utf-8')).hexdigest()[:12]), encoding='utf-8')
 print('index.html', len(t), 'chars')
+# 문법 확인: 합친 스크립트에 괄호가 빠지거나 하면 게임이 아예 안 켜져요 (node 가 있으면)
+import re, shutil, subprocess, tempfile
+if shutil.which('node'):
+    for i, js in enumerate(re.findall(r'<script>(.*?)</script>', t, re.S)):
+        with tempfile.NamedTemporaryFile('w', suffix='.js', delete=False, encoding='utf-8') as f: f.write(js)
+        r = subprocess.run(['node', '--check', f.name], capture_output=True, text=True)
+        if r.returncode:
+            err = [l for l in r.stderr.splitlines() if 'Error' in l][:1]
+            n = int(re.search(r':(\d+)', r.stderr.splitlines()[0]).group(1)) if re.search(r':(\d+)', r.stderr.splitlines()[0]) else 0
+            near = js.splitlines()[max(0, n - 2):n + 1] if n else []
+            raise SystemExit(f'문법 오류 (index.html 스크립트 {i}, {n}번째 줄 근처): {err} {near}'[:600])

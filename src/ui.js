@@ -26,6 +26,17 @@ const SAVE_KEY = 'dotrogue_v1';
 let meta = { unlocked: START_UNLOCKED.slice(), seen: [], caught: [], best: 0, bestEndless: 0, mode: 'classic', runs: 0, wins: 0, biomes: [0], tickets: { t1: 0, t5: 0, t10: 0 }, shards: 0, gift: false, stones: {}, shinyOpen: [], shinyOn: [] };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.unlocked) meta = Object.assign(meta, s); }
 catch (e) { try { localStorage.setItem('dotrogue-meta-broken', localStorage.getItem(SAVE_KEY)); } catch (e2) {} DotSafe.note('bug', '기록을 읽지 못해 새로 시작 (원본은 dotrogue-meta-broken 에 보관)'); }
+// 모양 맞추기: 저장이 망가져서 목록·묶음 자리에 다른 값(글자·숫자·{})이 있어도 켜져야 해요 (값이 말이 되는지는 아래 GUARD 가)
+{
+  const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  const ARR = { unlocked: () => START_UNLOCKED.slice(), biomes: () => [0], seen: () => [], caught: () => [], shinyOpen: () => [], shinyOn: () => [], sparkOpen: () => [], awakeOpen: () => [], artGot: () => [], events: () => [] };
+  const OBJ = { tickets: () => ({ t1: 0, t5: 0, t10: 0 }), stones: () => ({}), shinyLv: () => ({}) };
+  const bad = [];
+  if (Object.getPrototypeOf(meta) !== Object.prototype) { Object.setPrototypeOf(meta, Object.prototype); bad.push('__proto__'); }   // 저장의 "__proto__" 키
+  for (const [k, mk] of Object.entries(ARR)) if (meta[k] !== undefined && !Array.isArray(meta[k])) { meta[k] = mk(); bad.push(k); }
+  for (const [k, mk] of Object.entries(OBJ)) if (meta[k] !== undefined && !isObj(meta[k])) { meta[k] = mk(); bad.push(k); }
+  if (bad.length) DotSafe.note('bug', '기록 모양이 이상해서 비움: ' + bad.join(', '));
+}
 // 씨앗 섞기 (같은 기록·같은 순번이면 같은 값)
 const seedMix = (...a) => { let h = 2166136261; for (const v of a) { const s = String(v); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= 0x9e37; h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); } return ((h ^ (h >>> 15)) >>> 0) || 1; };
 // ---------- 기록 장부 (강화석·뽑기권·조각·해금) ----------
@@ -115,10 +126,11 @@ function layout(W, H) {
 if (meta.rosterV !== 2) { meta.unlocked = START_UNLOCKED.slice(); meta.seen = []; meta.caught = []; meta.artGot = []; meta.rosterV = 2; saveMeta(); }
 // 지운 캐릭터(번호만 남은 빈자리)의 해금·강화석·이로치·도감 기록은 지워요. 기본 스타터는 늘 해금
 {
-  const ok = id => !!LINES[id], okF = id => !!FORMS[id];
-  meta.unlocked = meta.unlocked.filter(ok); for (const id of START_UNLOCKED) addUniq(meta.unlocked, id);
-  meta.artGot = (meta.artGot || []).filter(ok); meta.shinyOpen = meta.shinyOpen.filter(ok); meta.shinyOn = meta.shinyOn.filter(ok);
-  meta.sparkOpen = meta.sparkOpen.filter(ok); meta.awakeOpen = meta.awakeOpen.filter(ok);
+  const ok = id => Number.isInteger(id) && !!LINES[id], okF = id => typeof id === 'string' && !!FORMS[id];   // 번호·이름이 아닌 값('__proto__' 같은)은 버려요
+  const ids = a => a.map(x => typeof x === 'string' && /^\d{1,4}$/.test(x) ? +x : x).filter(ok);   // 혹시 글자로 된 번호("12")는 숫자로
+  meta.unlocked = ids(meta.unlocked); for (const id of START_UNLOCKED) addUniq(meta.unlocked, id);
+  meta.artGot = ids(meta.artGot || []); meta.shinyOpen = ids(meta.shinyOpen); meta.shinyOn = ids(meta.shinyOn);
+  meta.sparkOpen = ids(meta.sparkOpen); meta.awakeOpen = ids(meta.awakeOpen);
   for (const k of Object.keys(meta.shinyLv)) if (!ok(+k) || ![1, 2].includes(meta.shinyLv[k])) delete meta.shinyLv[k];
   for (const k of Object.keys(meta.stones)) if (!ok(+k)) delete meta.stones[k];
   meta.seen = meta.seen.filter(okF); meta.caught = meta.caught.filter(okF);
@@ -1530,7 +1542,8 @@ function placeCatches(done) {
 // ---------- 보상 ----------
 let rewards = [];
 function showRewards(regen = true) {
-  if (regen) { rewards = run.strict && run.offer && !run.rerollOK ? run.offer.slice() : E.genRewards(run);   // 이미 정해진 보상은 그대로 (기록에 다시 안 쌓이게) if (rewards.some(id => ITEMS[id].tier >= 2)) setTimeout(() => SFX.play('level'), 200); }
+  // 이미 정해진 보상은 그대로 보여 줘요 (엔진을 다시 부르면 이어하기마다 같은 행동이 기록에 쌓여요)
+  if (regen) { rewards = run.strict && run.offer && !run.rerollOK ? run.offer.slice() : E.genRewards(run); if (rewards.some(id => ITEMS[id].tier >= 2)) setTimeout(() => SFX.play('level'), 200); }
   const w = run.wave, free = run.fxFree || 0, rc = free ? 0 : E.shopPrice(run, 'reroll');
   const SHOP = [['potion', '반창고'], ['gpotion', '붕대'], ['revive', '기상 알람'], ['salve', '만능 연고'], ['firstaid', '구급 상자'], ['cube1', '일반볼']];
   const hurt = run.party.some(m => m.hp > 0 && m.hp < E.maxHp(m)), dead = run.party.some(m => m.hp <= 0);

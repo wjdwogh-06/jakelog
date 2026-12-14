@@ -680,6 +680,9 @@ function pasAtk(run, att, def, mv, as, ds, eff) {
   if (P2(att, 69) && !formOf(att).types.includes(ty)) k *= 1.3;
   if (P2(att, 87) && ty === 'metal' && db.acted) k *= 1.25;
   if (P1(att, 88) && ab.sky) k *= 1.3;
+  if (P1(att, 89) && !db.acted) k *= 1 + bySt(att, [0.05, 0.1, 0.15]);
+  if (P2(att, 89) && def.status) k *= 1.2;
+  if (P2(att, 90) && ty === 'shadow' && att.hp <= maxHp(att) / 2) k *= 1.25;
   return k;
 }
 // 패시브 피해 배율: 맞는 쪽
@@ -699,6 +702,7 @@ function pasDef(run, att, def, mv, as, ds, eff) {
   if (P1(def, 81) && def.hp >= mx / 2) k *= 0.85;
   if (P1(def, 82) && ab.prev === mv.id) k *= 0.75;
   if (P2(def, 85) && ab.chill > 0) k *= 0.8;
+  if (P2(def, 91) && def.hp <= mx / 2) k *= 0.8;
   if (db.hair) k *= 1 - db.hair;
   return k;
 }
@@ -1323,6 +1327,8 @@ function hitOnce(run, s, me, foe, mv, ev, o, multi) {
       heal(run, s, me, want, ev, `${josa(who, '은', '는')} 체력을 흡수했다!`);
       if (mv.sp === 'overheal' && want > room) { b.shield = (b.shield || 0) + (want - room); ev.push({ t: 'guard', side: s, key: 'shield', text: `넘친 양분이 보호막이 되었다!` }); }
     }
+    if (P1(me, 90) && mv.type === 'shadow' && me.hp > 0 && me.hp < maxHp(me))
+      heal(run, s, me, Math.max(1, Math.floor(r.dmg * bySt(me, [0.05, 0.1, 0.15]))), ev, '진홍의 송곳니로 체력을 흡수했다!');
     if (H(me, 'fang') && me.hp > 0) heal(run, s, me, Math.max(1, Math.floor(r.dmg * 0.1 * H(me, 'fang'))), ev, `${josa(who, '은', '는')} 체력을 흡수했다!`);
     if (s === 0 && fx(run, 'vamp') && me.hp > 0 && me.hp < maxHp(me)) heal(run, s, me, Math.max(1, Math.floor(r.dmg * 0.25)), ev, `흡혈의 밤! ${josa(who, '은', '는')} 체력을 빨아들였다.`);
     // 맞은 쪽의 반격 효과
@@ -1735,6 +1741,7 @@ function pasTurnEnd(run, s, m, ev) {
   if (P1(m, 56) && o && o.hp > 0) { b.clock = (b.clock || 0) + 1; if (b.clock % 3 === 0) { pas(ev, s, 56, false); hurt(run, 1 - s, o, maxHp(o) * bySt(m, [1 / 10, 1 / 6]), ev, 'self', '째깍째깍… 따르릉! 시계가 울렸다!', s); } }
   if (P1(m, 71) && (p.nonsense || 0) < bySt(m, [2, 3, 4])) { p.nonsense = (p.nonsense || 0) + 1; pas(ev, s, 71, false); addStages(run, s, { [pick(rng, ['atk', 'def', 'spd'])]: 1 }, ev); }
   if (P1(m, 76) && o && o.hp > 0 && o.status === 'slp') { pas(ev, s, 76, false); hurt(run, 1 - s, o, maxHp(o) * bySt(m, [1 / 8, 1 / 6]), ev, 'nightmare', `${josa(nameOf(run, 1 - s, o), '은', '는')} 악몽에 시달린다!`, s); }
+  if (P1(m, 91) && run.turn % 2 === 0 && m.hp < mx) heal(run, s, m, mx * bySt(m, [0.06, 0.08, 0.1]), ev, '저녁 종소리에 체력이 회복됐다!');
   if (P2(m, 86)) { b.root = (b.root || 0) + 1; if (b.root % 3 === 0) { pas(ev, s, 86, true); addStages(run, s, { def: 1 }, ev); } }
   if (b.plague && --b.plague <= 0) { b.plague = 0; if (m.status === 'psn') { m.status = 'rot'; b.rotN = 0; ev.push({ t: 'status', side: s, st: 'rot', text: `${nm}의 독이 부패로 악화됐다!` }); } }
 }
@@ -2872,7 +2879,7 @@ function pvpEvents(ev, s) {
 // 층을 시작하기 직전에 저장해요. 불러오면 같은 난수 상태에서 그 층을 다시 시작해요.
 const SAVE_VER = 2;
 // 엔진 규칙 버전: 판 기록을 서버가 다시 돌려 볼 때 같은 규칙인지 확인해요. 전투·보상·층 규칙을 바꾸면 올려요
-const ENGINE_VER = 'e4';
+const ENGINE_VER = 'e5';
 function packRun(run) {
   const o = JSON.parse(JSON.stringify(run));
   delete o.askLearn;
@@ -2885,6 +2892,8 @@ function unpackRun(str) {
   try { o = JSON.parse(str); } catch (e) { return null; }
   if (!o || (o.saveV !== SAVE_VER && o.saveV !== 1) || !Array.isArray(o.party) || !o.party.length) return null;
   if (!D.BIOMES[o.biome]) return null;
+  if (o.die !== undefined && (!Array.isArray(o.die) || !o.die.length || o.die.some(k => typeof k !== 'string' || !D.DICE_FX[k]))) return null;   // 망가진 주사위면 이 저장은 못 써요 (화면이 한 층 전 저장으로)
+  if (o.die === undefined) o.die = Object.keys(D.DICE_FX).filter(k => D.DICE_FX[k].kind !== 'field').slice(0, 6);   // 주사위가 생기기 전 저장
   // 지운 캐릭터는 파티·잡은 줄·적에서 빼요. 파티가 다 지워졌으면 이어할 수 없어요
   const cur = o.party[o.active];
   o.party = o.party.filter(m => D.FORMS[m.formId]);

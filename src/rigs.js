@@ -25,6 +25,15 @@
 //   eyes   깜빡임: at 영역 안의 from 색을 to 색으로
 const FIRE_KNIGHT = ['#ac2915', '#92291d', '#fb6b1a', '#fc711c', '#ed611c', '#fcd033', '#facd24', '#fdd125', '#d8a823'];
 const RIGS = {
+  ribbon_imp: { kind: 'biped', atk: 'hop', cast: 'aura', neck: 52, hip: 76 },
+  imp_lady: { kind: 'biped', atk: 'hop', cast: 'vanish', neck: 42, hip: 68 },
+  prank_star: { kind: 'biped', atk: 'bolt', cast: 'vanish', neck: 36, hip: 58, point: [32, 32], boltFrom: [32, 32] },
+  cloak_vampire: { kind: 'biped', atk: 'hop', cast: 'vanish', neck: 50, hip: 83 },
+  vampire_countess: { kind: 'float', atk: 'lunge', cast: 'aura', neck: 32, hip: 60 },
+  crimson_queen: { kind: 'float', atk: 'lunge', cast: 'vanish', neck: 30, hip: 60 },
+  little_bell: { kind: 'biped', atk: 'hop', cast: 'sing', neck: 51, hip: 79, point: [30, 64] },
+  bell_healer: { kind: 'biped', atk: 'bolt', cast: 'sing', neck: 38, hip: 69, point: [35, 48], boltFrom: [35, 48] },
+  dawn_saint: { kind: 'biped', atk: 'bolt', cast: 'sing', neck: 30, hip: 60, point: [24, 62], boltFrom: [24, 62] },
   flame_knight: {
     kind: 'biped', atk: 'swing', cast: 'hand', neck: 52, hip: 77, swing: [40, -110],
     arm: { seed: [31, 27], box: [0, 0, 37, 95], pivot: [36, 60], tip: [31, 27] },

@@ -34,6 +34,40 @@ function duel(myLine, foeLine, o = {}) {
   return { r, me, foe, ev };
 }
 const rngFixed = v => () => v;
+{ // 장난의 여왕: 상대의 행동 여부와 상태이상을 각각 확인
+  const { r, me, foe } = duel(89, 3, { awake: true });
+  r.rng = rngFixed(0.5);
+  const hit = () => E.calcDamage(r, me, foe, D.MOVES.normal1, 0, 1).dmg;
+  const first = hit();
+  foe.bt.acted = true;
+  const last = hit();
+  foe.status = 'psn';
+  if (!(first > last && hit() > first)) fail('한발 먼저 / 짓궂은 장난');
+}
+{ // 진홍의 여왕: 각성의 저체력 보너스, 그림자 기술의 흡혈
+  const { r, me, foe } = duel(90, 3);
+  r.rng = rngFixed(0.5);
+  me.hp = Math.floor(E.maxHp(me) / 2);
+  const hit = () => E.calcDamage(r, me, foe, D.MOVES.shadow1, 0, 1).dmg;
+  const base = hit();
+  me.awake = true;
+  if (hit() <= base) fail('한밤의 연회');
+  me.moves = ['shadow1'];
+  if (!E.act(r, { kind: 'move', i: 0 }).some(e => e.t === 'heal' && e.side === 0 && e.text.includes('진홍의 송곳니'))) fail('진홍의 송곳니');
+}
+{ // 여명의 성녀: 절반 이하에서만 피해 감소, 짝수 턴 회복
+  const { r, me, foe } = duel(91, 3);
+  r.rng = rngFixed(0.5);
+  me.hp = Math.floor(E.maxHp(me) / 2);
+  const hit = () => E.calcDamage(r, foe, me, D.MOVES.normal1, 1, 0).dmg;
+  const base = hit();
+  me.awake = true;
+  if (hit() >= base) fail('새벽의 축복');
+  me.moves = ['normal1'];
+  foe.moves = ['tackle'];
+  const ring = () => E.act(r, { kind: 'move', i: 0 }).some(e => e.t === 'heal' && e.side === 0 && e.text.includes('저녁 종소리'));
+  if (ring() || !ring()) fail('저녁 종소리');
+}
 
 // 2) 모든 캐릭터: 각성한 채로(우리 편) · 적으로 여러 전투 — 오류 없이, 체력·능력 단계가 정상 범위
 let battles = 0;

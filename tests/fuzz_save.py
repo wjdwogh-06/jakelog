@@ -55,6 +55,41 @@ async def main():
         keys = [k for k in base if k.startswith('dotrogue')]
         print('기준 저장 키:', keys)
         boot_fail = 0
+        async def boot(data, tag):
+            perr.clear()
+            await pg.evaluate("(d)=>{ localStorage.clear(); for (const [k,v] of Object.entries(d)) localStorage.setItem(k, v); }", data)
+            await pg.reload()
+            try: await pg.wait_for_function("()=>(typeof DotSafe !== 'undefined' && DotSafe.ready) || !!document.getElementById('errBox')", timeout=8000)
+            except Exception: pass
+            s = await pg.evaluate("()=>({ err: !!document.getElementById('errBox') && !document.getElementById('lockBox'), ready: typeof DotSafe !== 'undefined' && !!DotSafe.ready })")
+            if perr or s['err'] or not s['ready']: fail(f'켜다가 멈춤 ({tag}): {perr[:2]}'); return False
+            return True
+        # 1) 기록의 칸마다 모양이 다른 값(글자·숫자·묶음·목록·null)을 넣어 켜 보기 (서명은 게임처럼 다시 맞춰요)
+        m0 = json.loads(base['dotrogue_v1'])
+        for k in sorted(m0):
+            for wv in ['x', 7, {}, [], None]:
+                if type(wv) == type(m0[k]): continue
+                m = dict(m0); m[k] = wv
+                await pg.evaluate("(m)=>{ DotSafe.put('dotrogue_v1', JSON.stringify(m)); }", m)
+                d = await pg.evaluate("()=>{ const o={}; for (let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); o[k]=localStorage.getItem(k); } return o; }")
+                if not await boot(d, f'기록.{k} = {json.dumps(wv)}'): boot_fail += 1
+            await pg.evaluate("(d)=>{ localStorage.clear(); for (const [k,v] of Object.entries(d)) localStorage.setItem(k, v); }", base); await pg.reload(); await pg.wait_for_timeout(300)
+        print('칸마다 모양 바꾸기 끝:', len(m0), '칸')
+        # 2) 판 저장의 칸마다 모양이 다른 값 → 켜고 이어하기 (망가진 판은 버리거나 한 층 전으로, 멈추면 안 돼요)
+        r0 = json.loads(base['dotrogue_run'])
+        for k in sorted(r0):
+            for wv in ['x', {}, None]:
+                if type(wv) == type(r0[k]): continue
+                r = dict(r0); r[k] = wv
+                await pg.evaluate("(d)=>{ localStorage.clear(); for (const [k,v] of Object.entries(d)) localStorage.setItem(k, v); }", base)
+                await pg.evaluate("(r)=>{ DotSafe.put('dotrogue_run', JSON.stringify(r)); }", r)
+                d = await pg.evaluate("()=>{ const o={}; for (let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); o[k]=localStorage.getItem(k); } return o; }")
+                if not await boot(d, f'판.{k} = {json.dumps(wv)}'): boot_fail += 1; continue
+                if await pg.evaluate("!!document.getElementById('bCont') && !document.getElementById('bCont').hidden && document.getElementById('sTitle').classList.contains('on')"):
+                    await pg.click('#bCont'); await pg.wait_for_timeout(700)
+                    e2 = await pg.evaluate("!!document.getElementById('errBox') && !document.getElementById('lockBox')")
+                    if perr or e2: boot_fail += 1; fail(f'이어하기에서 멈춤 (판.{k} = {json.dumps(wv)}): {perr[:2]}')
+        print('판 칸마다 모양 바꾸기 끝:', len(r0), '칸')
         for it in range(N):
             # 키 1~3개를 망가뜨려요: JSON 값 바꾸기 / 잘라 먹기 / 통째로 이상한 글자
             data = dict(base)
