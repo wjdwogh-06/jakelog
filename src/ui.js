@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.29';
+const GAME_VER = 'v0.30';
 DotSafe.setVer(GAME_VER);
 // 출시 정보: 스토어에 올리기 전에 채워요 (mail 이 비어 있으면 '메일 보내기' 버튼이 안 보여요)
 const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.html' };
@@ -268,7 +268,7 @@ function renderInfo() {
   $('startInfo').innerHTML = `<div class="portrait ${shinyOn(L.id) ? 'shy' : ''}${spk(shinyOn(L.id))}"><img class="pix" alt="" src="${spriteURL(L.forms[0].id, false, shinyOn(L.id))}"></div><div>
     <h3>${esc(L.forms[0].name)} <span class="cbadge">코스트 ${L.cost}</span>${dexBtn}</h3>
     <div style="margin:3px 0">${L.types.map(chip).join('')}<span class="mut" style="color:#6b5d44">${kinds[L.kind]}${L.evo.length ? ' · Lv' + L.evo.join('/') : ''}</span></div>
-    ${[['체력', 'hp'], ['공격', 'atk'], ['방어', 'def'], ['속도', 'spd']].map(([n, k]) => `<div class="st"><span>${n}</span><div class="seg"><i style="width:${Math.min(100, b[k] / 130 * 100)}%"></i></div><span>${b[k]}</span></div>`).join('')}
+    ${[['체력', 'hp'], ['공격', 'atk'], ['방어', 'def'], ['속도', 'spd']].map(([n, k]) => `<div class="st"><span>${n}</span><div class="seg"><i style="width:${Math.min(100, b[k] / 180 * 100)}%"></i></div><span>${b[k]}</span></div>`).join('')}
     <div class="chain">${L.forms.map((x, i) => `${i ? '▸' : ''}<img class="pix" alt="${esc(x.name)}" title="${esc(x.name)}" src="${spriteURL(x.id, !meta.seen.includes(x.id) && x.stage > 0)}">`).join('')}<span class="grow" style="text-align:right;color:#6b5d44">최종 합계 ${sum}</span></div>
     ${stoneRow(L.id)}
   </div>`;
