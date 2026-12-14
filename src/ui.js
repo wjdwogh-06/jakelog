@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.20';
+const GAME_VER = 'v0.21';
 DotSafe.setVer(GAME_VER);
 // 출시 정보: 스토어에 올리기 전에 채워요 (mail 이 비어 있으면 '메일 보내기' 버튼이 안 보여요)
 const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.html' };
@@ -30,6 +30,13 @@ catch (e) { try { localStorage.setItem('dotrogue-meta-broken', localStorage.getI
 const saveMeta = () => { try { meta.sg = 1; DotSafe.put(SAVE_KEY, JSON.stringify(meta)); } catch (e) { saveFail(); } };
 if (!meta.tickets) meta.tickets = { t1: 0, t5: 0, t10: 0 };
 if (!meta.stones) meta.stones = {}; if (!meta.shinyOpen) meta.shinyOpen = []; if (!meta.shinyOn) meta.shinyOn = [];   // 강화석 · 이로치 해방
+// sparkOpen: 반짝이 이로치를 얻은 캐릭터(뽑기) · shinyLv: 켤 때 쓸 이로치(1 반짝이 · 2 색) · awakeOpen: 두 번째 패시브를 영구 해방한 캐릭터
+if (!meta.sparkOpen) meta.sparkOpen = []; if (!meta.shinyLv || typeof meta.shinyLv !== 'object') meta.shinyLv = {}; if (!meta.awakeOpen) meta.awakeOpen = [];
+// gs: 이 기록의 씨앗(뽑기·판 씨앗을 여기서 만들어서, 백업을 되돌리거나 판을 버리고 다시 해도 같은 결과) · gn: 뽑기 횟수 · rs: 판 순번(10층에 닿거나 끝나야 다음 씨앗)
+if (!Number.isInteger(meta.gs) || meta.gs <= 0) meta.gs = (Math.floor(Math.random() * 4294967295) >>> 0) || 1;
+if (!Number.isInteger(meta.gn) || meta.gn < 0) meta.gn = 0; if (!Number.isInteger(meta.rs) || meta.rs < 0) meta.rs = 0;
+// 씨앗 섞기 (같은 기록·같은 순번이면 같은 값)
+const seedMix = (...a) => { let h = 2166136261; for (const v of a) { const s = String(v); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= 0x9e37; h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); } return ((h ^ (h >>> 15)) >>> 0) || 1; };
 if (!meta.events) meta.events = [];   // 처음 만난 특별 층 (돼지마차·상자)
 if (!meta.gift) { meta.tickets.t1 += 3; meta.gift = true; saveMeta(); }
 const pullsLeft = () => meta.tickets.t1 + meta.tickets.t5 * 5 + meta.tickets.t10 * 10;
@@ -88,6 +95,8 @@ if (meta.rosterV !== 2) { meta.unlocked = START_UNLOCKED.slice(); meta.seen = []
   const ok = id => !!LINES[id], okF = id => !!FORMS[id];
   meta.unlocked = meta.unlocked.filter(ok); for (const id of START_UNLOCKED) addUniq(meta.unlocked, id);
   meta.artGot = (meta.artGot || []).filter(ok); meta.shinyOpen = meta.shinyOpen.filter(ok); meta.shinyOn = meta.shinyOn.filter(ok);
+  meta.sparkOpen = meta.sparkOpen.filter(ok); meta.awakeOpen = meta.awakeOpen.filter(ok);
+  for (const k of Object.keys(meta.shinyLv)) if (!ok(+k) || ![1, 2].includes(meta.shinyLv[k])) delete meta.shinyLv[k];
   for (const k of Object.keys(meta.stones)) if (!ok(+k)) delete meta.stones[k];
   meta.seen = meta.seen.filter(okF); meta.caught = meta.caught.filter(okF);
   const fixed = GUARD.checkMeta(meta);                 // 있을 수 없는 값(숫자 아님·음수·말이 안 되는 크기)은 고치고 기록
@@ -112,6 +121,7 @@ function renderTitle() {
   $('bCont').hidden = !sv;
   if (sv) $('bCont').innerHTML = `<span class="cpt">${sv.party.slice(0, 3).map(m => `<img class="pix" alt="" src="${spriteURL(m.formId, false, m.shiny)}">`).join('')}</span><span><b>▶ 이어하기</b><small>${sv.wave + 1}층부터 · ${esc(BIOMES[sv.biome].name)} · ${sv.mode === 'classic' ? '일반 모드' : '엔드리스'}</small></span>`;
   $('bNew').textContent = sv ? '새 모험' : '새 모험 시작';
+  if (DotSafe.ready) renderTitleRank();   // 경쟁전 버튼 (rank.js 는 화면 코드 뒤에 실행돼서, 켜지는 중에는 rank.js 가 직접 그려요)
   $('bNew').classList.toggle('go', !sv);
 }
 $('bCont').onclick = () => continueRun();
@@ -178,7 +188,7 @@ function renderStart() {
     return `<button class="cell ${sel ? 'sel' : ''} ${un ? '' : 'lock'} ${infoLine === L.id ? 'ins' : ''}" data-l="${L.id}"><span class="cs" style="${lineGrade(L) ? `background:${GACHA_GRADES[lineGrade(L)].color};color:#fff` : ''}">${L.cost}</span>${un && shinyOn(L.id) ? '<b class="shyc">★</b>' : ''}<img class="pix" alt="" src="${spriteURL(L.forms[0].id, !un, un && shinyOn(L.id))}"><div class="nm">${un ? esc(L.forms[0].name) : '???'}</div></button>`;
   }).join('');
   renderInfo();
-  $('slots').innerHTML = Array.from({ length: E.BAL.party }, (_, i) => picks[i] != null ? `<div class="f"><img class="pix" alt="" src="${spriteURL(LINES[picks[i]].forms[0].id, false, shinyOn(picks[i]))}"></div>` : '<div></div>').join('');
+  $('slots').innerHTML = Array.from({ length: E.BAL.party }, (_, i) => picks[i] != null ? `<div class="f${spk(shinyOn(picks[i]))}"><img class="pix" alt="" src="${spriteURL(LINES[picks[i]].forms[0].id, false, shinyOn(picks[i]))}"></div>` : '<div></div>').join('');
   $('bGo').disabled = !picks.length;
 }
 const dexBtn = '<button class="pb nt dxInfo" id="bDexInfo">도감</button>';
@@ -189,7 +199,7 @@ function renderInfo() {
   const b = L.forms[0].base;
   const kinds = { '3': '3단 진화', '2': '2단 진화', '1': '단일형', 'L': '전설' };
   const sum = Object.values(f.base).reduce((a, v) => a + v, 0);
-  $('startInfo').innerHTML = `<div class="portrait ${shinyOn(L.id) ? 'shy' : ''}"><img class="pix" alt="" src="${spriteURL(L.forms[0].id, false, shinyOn(L.id))}"></div><div>
+  $('startInfo').innerHTML = `<div class="portrait ${shinyOn(L.id) ? 'shy' : ''}${spk(shinyOn(L.id))}"><img class="pix" alt="" src="${spriteURL(L.forms[0].id, false, shinyOn(L.id))}"></div><div>
     <h3>${esc(L.forms[0].name)} <span class="cbadge">코스트 ${L.cost}</span>${dexBtn}</h3>
     <div style="margin:3px 0">${L.types.map(chip).join('')}<span class="mut" style="color:#6b5d44">${kinds[L.kind]}${L.evo.length ? ' · Lv' + L.evo.join('/') : ''}</span></div>
     ${[['체력', 'hp'], ['공격', 'atk'], ['방어', 'def'], ['속도', 'spd']].map(([n, k]) => `<div class="st"><span>${n}</span><div class="seg"><i style="width:${Math.min(100, b[k] / 130 * 100)}%"></i></div><span>${b[k]}</span></div>`).join('')}
@@ -199,48 +209,66 @@ function renderInfo() {
   bindStoneRow(L.id); bindDexBtn(L.id);
 }
 // ---------- 강화석 · 해방 ----------
-const SHINY_COST = 999;
-const shinyOn = line => meta.shinyOpen.includes(line) && meta.shinyOn.includes(line);
+const SHINY_COST = 999, AWAKE_COST = 99;   // 강화석: 색 이로치 해방 · 두 번째 패시브 영구 해방
+// 이로치: 가진 단계(0 없음 · 1 반짝이 · 2 색) / 켠 단계(시작할 때 쓰는 것, 끄면 0)
+const shinyOpenLv = line => (meta.shinyOpen.includes(line) ? 2 : meta.sparkOpen.includes(line) ? 1 : 0);
+const shinyOn = line => { const o = shinyOpenLv(line); return o && meta.shinyOn.includes(line) ? Math.min(o, meta.shinyLv[line] || o) : 0; };
+const awakeOn = line => meta.awakeOpen.includes(line);
+const SHY_NAME = ['', '반짝이 이로치', '색 이로치'];
+// 이로치 표시: ✦ 반짝이 · ★ 색
+const shyMark = lv => (lv >= 2 || lv === true ? '<b class="shy">★</b>' : lv >= 1 ? '<b class="shy sp1">✦</b>' : '');
+const spk = lv => (lv >= 1 || lv === true ? ` spk${lv >= 2 || lv === true ? ' spk2' : ''}` : '');
 function stoneRow(line) {
-  const n = meta.stones[line] || 0, open = meta.shinyOpen.includes(line);
+  const n = meta.stones[line] || 0, o = shinyOpenLv(line), on = shinyOn(line), aw = awakeOn(line);
+  const goal = !aw ? AWAKE_COST : SHINY_COST, bar = !aw || o < 2 ? `<span class="stBar" title="${!aw ? '두 번째 패시브' : '색 이로치'} 해방까지"><i style="width:${Math.min(100, n / goal * 100)}%"></i></span>` : '';
   return `<div class="stRow"><img class="pix" alt="" src="${stoneIcon(line)}"><b>강화석 ${n}</b>
-    <button class="pb nt" id="bStone">해방</button>${open ? `<button class="pb nt ${shinyOn(line) ? 'on' : ''}" id="bShy">★ 이로치 ${shinyOn(line) ? '켬' : '끔'}</button>` : `<span class="stBar" title="이로치 해방까지"><i style="width:${Math.min(100, n / SHINY_COST * 100)}%"></i></span>`}</div>`;
+    <button class="pb nt" id="bStone">해방</button>${aw ? '<small class="awk">★★ 패시브 2개</small>' : ''}${o ? `<button class="pb nt ${on ? 'on' : ''}" id="bShy">${on === 2 ? '★ 색 이로치' : on === 1 ? '✦ 반짝이' : '이로치 끔'}</button>` : ''}${bar}</div>`;
 }
 function bindStoneRow(line) {
   $('bStone').onclick = e => { e.stopPropagation(); SFX.play('select'); openStoneSheet(line); };
-  if ($('bShy')) $('bShy').onclick = e => {
+  if ($('bShy')) $('bShy').onclick = e => {   // 끔 → 반짝이 → 색(가졌으면) → 끔
     e.stopPropagation();
-    if (meta.shinyOn.includes(line)) meta.shinyOn = meta.shinyOn.filter(x => x !== line); else meta.shinyOn.push(line);
-    saveMeta(); SFX.play(shinyOn(line) ? 'sparkle' : 'back'); renderStart();
+    const o = shinyOpenLv(line), on = shinyOn(line), nx = on >= o ? 0 : on + 1;
+    if (nx) { addUniq(meta.shinyOn, line); meta.shinyLv[line] = nx; } else meta.shinyOn = meta.shinyOn.filter(x => x !== line);
+    saveMeta(); SFX.play(nx ? 'sparkle' : 'back'); renderStart();
   };
 }
 function stoneHowHtml() {
   const S = E.BAL.stones;
-  return `<div class="stHow"><b>얻는 법</b> 야생에서 그 캐릭터를 잡으면 쌓여요 (판이 끝나도 남아요)<br>1단 ${S.stage[0]}개 · 2단 ${S.stage[1]}개 · 최종 ${S.stage[2]}개 · 단일형 ${S.single}개 · 전설 ${S.legend}개<br>+ ${S.perFloors}층마다 1개 더 · 색이 다른 개체는 ×${S.shiny} · 처음 잡는 모습은 +${S.first}</div>`;
+  return `<div class="stHow"><b>얻는 법</b> 야생에서 그 캐릭터를 잡으면 쌓여요 (판이 끝나도 남아요)<br>1단 ${S.stage[0]}개 · 2단 ${S.stage[1]}개 · 최종 ${S.stage[2]}개 · 단일형 ${S.single}개 · 전설 ${S.legend}개<br>+ ${S.perFloors}층마다 1개 더 · 이로치는 ×${S.shiny} · 처음 잡는 모습은 +${S.first} · 뽑기 중복 +1</div>`;
 }
 function openStoneSheet(line, back, backLabel) {
-  const L = LINES[line], n = meta.stones[line] || 0, open = meta.shinyOpen.includes(line), f0 = L.forms[0].id;
+  const L = LINES[line], n = meta.stones[line] || 0, open = meta.shinyOpen.includes(line), f0 = L.forms[0].id, aw = awakeOn(line), T = PASSIVES[line];
+  const bar = c => `<span class="stBar big"><i style="width:${Math.min(100, n / c * 100)}%"></i><em>${n} / ${c}</em></span>`;
   openSheet(`<h3><img class="ico" alt="" src="${stoneIcon(line)}">${esc(stoneName(line))} <span style="font-size:13px;color:#2a7ab0">${n}개</span></h3>
     <div class="ul">
-      <div class="uli done"><div class="ulp"><span>★</span></div><div><b>고유 패시브</b><small>첫 번째는 늘 켜져 있어요 · 두 번째는 레전더리 보상 '각성의 열쇠'로 그 판 동안 깨워요</small></div><span class="ulc ok">적용 중</span></div>
-      <div class="uli ${open ? 'done' : ''}"><div class="ulp sh"><img class="pix" alt="" src="${spriteURL(f0, false, true)}"></div><div><b>★ 이로치 해방</b><small>색이 다른 모습으로 시작할 수 있어요 (능력은 그대로)</small>${open ? '' : `<span class="stBar big"><i style="width:${Math.min(100, n / SHINY_COST * 100)}%"></i><em>${n} / ${SHINY_COST}</em></span>`}</div>
+      <div class="uli done"><div class="ulp"><span>★</span></div><div><b>첫 번째 패시브${T ? ` · ${esc(T.p1[0])}` : ''}</b><small>늘 켜져 있어요</small></div><span class="ulc ok">적용 중</span></div>
+      <div class="uli ${aw ? 'done' : ''}"><div class="ulp aw"><span>★★</span></div><div><b>두 번째 패시브 영구 해방${T ? ` · ${esc(T.p2[0])}` : ''}</b><small>해방하면 이 캐릭터는 모든 판에서 패시브 2개가 다 켜져요 (판에서 잡은 같은 캐릭터도). 해방 전에는 레전더리 보상 '각성의 열쇠'로 그 판 동안만 깨워요</small>${aw ? '' : bar(AWAKE_COST)}</div>
+        ${aw ? '<span class="ulc ok">해방함</span>' : `<button class="pb gold nt" id="bUnAw" ${n < AWAKE_COST ? 'disabled' : ''}>강화석 ${AWAKE_COST}</button>`}</div>
+      <div class="uli ${open ? 'done' : ''}"><div class="ulp sh spk spk2"><img class="pix" alt="" src="${spriteURL(f0, false, 2)}"></div><div><b>★ 색 이로치 해방</b><small>반짝이면서 색까지 바뀐 모습으로 시작해요. 파티에 있으면 행운력 +2 (반짝이만 있는 이로치는 +1 · 뽑기에서 ${Math.round(1 / E.BAL.gachaShiny)}분의 1)</small>${open ? '' : bar(SHINY_COST)}</div>
         ${open ? '<span class="ulc ok">해방함</span>' : `<button class="pb gold nt" id="bUnShy" ${n < SHINY_COST ? 'disabled' : ''}>강화석 ${SHINY_COST}</button>`}</div>
     </div>
     ${stoneHowHtml()}
     <button class="pb dk nt" id="pClose" style="width:100%">${back ? backLabel || '목록으로' : '닫기'}</button>`);
   $('pClose').onclick = () => { if (back) back(); else closeSheet(); };
   if ($('bUnShy')) $('bUnShy').onclick = () => {
-    if ((meta.stones[line] || 0) < SHINY_COST) return toast('강화석이 모자라요', true);
-    meta.stones[line] -= SHINY_COST; addUniq(meta.shinyOpen, line); addUniq(meta.shinyOn, line); saveMeta();
+    if ((meta.stones[line] || 0) < SHINY_COST || meta.shinyOpen.includes(line)) return toast('강화석이 모자라요', true);
+    meta.stones[line] -= SHINY_COST; addUniq(meta.shinyOpen, line); addUniq(meta.shinyOn, line); meta.shinyLv[line] = 2; saveMeta();
     shinyReveal(line, back);
+  };
+  if ($('bUnAw')) $('bUnAw').onclick = () => {
+    if ((meta.stones[line] || 0) < AWAKE_COST || meta.awakeOpen.includes(line)) return toast('강화석이 모자라요', true);
+    meta.stones[line] -= AWAKE_COST; addUniq(meta.awakeOpen, line); saveMeta();
+    SFX.play('unlock'); buzz(60); toast(`★★ ${L.forms[0].name}의 두 번째 패시브를 해방했어요!`);
+    openStoneSheet(line, back, backLabel); renderStart();
   };
 }
 // 이로치 해방 연출: 원래 모습 → 번쩍 → 반짝이는 색이 다른 모습
 function shinyReveal(line, back) {
   const L = LINES[line], f0 = L.forms[0].id;
-  openSheet(`<div class="shRev"><div class="shStage"><img class="pix a" alt="" src="${spriteURL(f0)}"><img class="pix b" alt="" src="${spriteURL(f0, false, true)}">${Array.from({ length: 14 }, (_, i) => `<i style="--a:${i * 360 / 14}deg;--d:${(i % 4) * 0.08}s">★</i>`).join('')}</div>
+  openSheet(`<div class="shRev"><div class="shStage"><img class="pix a" alt="" src="${spriteURL(f0)}"><img class="pix b" alt="" src="${spriteURL(f0, false, 2)}">${Array.from({ length: 14 }, (_, i) => `<i style="--a:${i * 360 / 14}deg;--d:${(i % 4) * 0.08}s">★</i>`).join('')}</div>
     <b>★ 이로치 해방! ★</b><small>${esc(L.forms[0].name)}${L.forms.length > 1 ? '부터 진화한 모습까지' : ''} 색이 다른 모습으로 시작해요</small>
-    <div class="shChain">${L.forms.map(x => `<img class="pix" alt="" src="${spriteURL(x.id, !meta.seen.includes(x.id) && x.stage > 0, true)}">`).join('')}</div></div>
+    <div class="shChain">${L.forms.map(x => `<img class="pix" alt="" src="${spriteURL(x.id, !meta.seen.includes(x.id) && x.stage > 0, 2)}">`).join('')}</div></div>
     <button class="pb gold nt" id="pClose" style="width:100%">좋아요!</button>`, true);
   SFX.play('unlock'); buzz(60);
   $('pClose').onclick = () => { closeSheet(); renderStart(); if (back) back(); };
@@ -259,11 +287,11 @@ function openDex(keepScroll) {
   const all = LINE_LIST, total = all.reduce((a, L) => a + (meta.stones[L.id] || 0), 0);
   const rows = dexSort === 'stone' ? all.slice().sort((a, b) => (meta.stones[b.id] || 0) - (meta.stones[a.id] || 0) || a.id - b.id) : all;
   openSheet(`<h3>도감 <span class="dxSum">만남 ${all.filter(lineKnown).length}/${all.length} · 잡음 ${all.filter(lineCaught).length}</span></h3>
-    <div class="dxBar"><span><img class="pix" alt="" src="${iconURL('cs_elec')}">강화석 모두 <b>${total}</b> · 이로치 ${meta.shinyOpen.length}</span>
+    <div class="dxBar"><span><img class="pix" alt="" src="${iconURL('cs_elec')}">강화석 모두 <b>${total}</b> · 이로치 ${meta.shinyOpen.length + meta.sparkOpen.filter(id => !meta.shinyOpen.includes(id)).length} · 패시브 해방 ${meta.awakeOpen.length}</span>
       <div class="opt3 dxSort">${[['no', '번호순'], ['stone', '강화석순']].map(([k, t]) => `<button class="${dexSort === k ? 'on' : ''}" data-s="${k}">${t}</button>`).join('')}</div></div>
     <div class="dxGrid">${rows.map(L => {
       const k = lineKnown(L), n = meta.stones[L.id] || 0;
-      return `<button class="dxC nt ${k ? '' : 'unk'}" data-l="${L.id}"><span class="no">${L.id}</span>${meta.shinyOpen.includes(L.id) ? '<b class="shyc">★</b>' : ''}<img class="pix" alt="" src="${spriteURL(L.forms[0].id, !k, k && shinyOn(L.id))}"><span class="nm">${k ? esc(L.forms[0].name) : '???'}</span><small><img class="pix" alt="강화석" src="${stoneIcon(L.id)}">${n}</small></button>`;
+      return `<button class="dxC nt ${k ? '' : 'unk'}" data-l="${L.id}"><span class="no">${L.id}</span>${shinyOpenLv(L.id) ? `<b class="shyc">${shinyOpenLv(L.id) === 2 ? '★' : '✦'}</b>` : ''}${awakeOn(L.id) ? '<b class="awc">★★</b>' : ''}<img class="pix" alt="" src="${spriteURL(L.forms[0].id, !k, k && shinyOn(L.id))}"><span class="nm">${k ? esc(L.forms[0].name) : '???'}</span><small><img class="pix" alt="강화석" src="${stoneIcon(L.id)}">${n}</small></button>`;
     }).join('')}</div>
     <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
   if (keepScroll) $('sheet').scrollTop = dexScroll;
@@ -294,7 +322,7 @@ function openDexLine(line, back, stage) {
   if (stage == null || !L.forms[stage]) stage = (seenF.length ? seenF[seenF.length - 1] : L.forms[0]).stage;
   const f = L.forms[stage], fk = known && formSeen(f), P = PASSIVES[line];
   const again = st => openDexLine(line, back, st);
-  const head = `<div class="dxHead"><div class="portrait ${fk && shinyOn(line) ? 'shy' : ''}"><img class="pix" alt="" src="${spriteURL(f.id, !fk, fk && shinyOn(line))}"></div><div>
+  const head = `<div class="dxHead"><div class="portrait ${fk && shinyOn(line) ? 'shy' : ''}${fk ? spk(shinyOn(line)) : ''}"><img class="pix" alt="" src="${spriteURL(f.id, !fk, fk && shinyOn(line))}"></div><div>
       <h3 class="dxT"><span class="cbadge">No.${line}</span>${fk ? esc(f.name) : '???'}${open ? ' <b class="dxShy">★</b>' : ''}</h3>
       <div class="dxTags"><span class="cbadge">코스트 ${L.cost}</span>${lineUnlocked(line) ? '<span class="dxOwn">스타터 보유</span>' : ''}${lineCaught(L) ? '<span class="dxOwn c">잡은 적 있음</span>' : ''}</div>
       ${known ? `<div style="margin:4px 0 2px">${L.types.map(chip).join('')}</div><div class="dxSub">${KIND_NAMES[L.kind]}${L.evo.length ? ' · Lv' + L.evo.join('/') + '에 진화' : ''} · ${ROLE_NAMES[L.role] || ''}</div>` : '<div class="dxSub">아직 만나지 못했어요</div>'}
@@ -351,16 +379,51 @@ DotSafe.setLive(() => (run && Array.isArray(run.rec) && run.recStart ? { start: 
 // ---------- 판 이어하기: 층을 시작할 때마다 이 기기에 저장 ----------
 const RUN_KEY = 'dotrogue_run';
 // 새로 저장할 때 바로 전 층 저장은 한 칸 남겨 둬요(이어하기 직후 오류가 나면 오류 창에서 되돌릴 수 있게)
+// 층 시작 저장(스냅샷) 뒤에 그 층에서 한 행동은 할 때마다 TAIL 에 바로 적어요 (아래 commit). 다시 켜면 스냅샷 + 행동 = 마지막 행동 바로 뒤
+const TAIL_KEY = DotSafe.keys.TAIL;
+let snapHash = null, tailBase = 0, resumeN = 0;
 const saveRunNow = () => {
-  try { const old = localStorage.getItem(RUN_KEY), str = E.packRun(run); if (old && old !== str) DotSafe.put(DotSafe.keys.PREV, old); DotSafe.put(RUN_KEY, str); }
-  catch (e) { saveFail(); }
+  try {
+    const old = localStorage.getItem(RUN_KEY), str = E.packRun(run);
+    if (old && old !== str) DotSafe.put(DotSafe.keys.PREV, old);
+    DotSafe.put(RUN_KEY, str); DotSafe.drop(TAIL_KEY);
+    snapHash = DotSafe.hash(str); tailBase = Array.isArray(run.rec) ? run.rec.length : 0;
+  } catch (e) { saveFail(); }
 };
-const clearRunSave = () => { try { DotSafe.drop(RUN_KEY); DotSafe.drop(DotSafe.keys.PREV); } catch (e) {} };
+const clearRunSave = () => { snapHash = null; try { DotSafe.drop(RUN_KEY); DotSafe.drop(DotSafe.keys.PREV); DotSafe.drop(TAIL_KEY); } catch (e) {} };
+// 판을 바꾸는 엔진 함수가 끝날 때마다(화면이 결과를 보여 주기 전에) 바로:
+//  ① 그 행동으로 생긴 영구 기록(잡은 캐릭터 강화석·뽑기권)을 기록에 넣고 ② 이번 층 행동 목록을 저장하고 ③ 기록도 저장
+// 셋 다 한 번에(중간에 화면을 그리지 않고) 해서, 결과를 본 뒤 앱을 꺼도 되돌릴 수 없고 두 번 받을 수도 없어요
+function commit(r, name, res) {
+  if (!run || r !== run || run.pvp || !Array.isArray(run.rec) || snapHash == null) return;
+  let g = false;
+  if (Array.isArray(res)) for (const ev of res) {
+    if (!ev || typeof ev !== 'object') continue;
+    if (ev.t === 'caught') { grantCatch(ev); g = true; }
+    else if (ev.t === 'ticket' && !ev.granted) { if (meta.tickets['t' + ev.n] != null) meta.tickets['t' + ev.n]++; ev.granted = true; g = true; }
+  }
+  try { DotSafe.put(TAIL_KEY, JSON.stringify({ h: snapHash, w: run.wave, rec: run.rec.slice(tailBase) })); } catch (e) { saveFail(); }
+  if (g) saveMeta();
+}
+E.onCommit = commit;
+// 잡았을 때 강화석·도감 (commit 에서 한 번만). 화면은 ev 에 적어 둔 값으로 보여 줘요
+function grantCatch(ev) {
+  const first = !meta.caught.includes(ev.formId), n = E.stoneYield(ev.formId, ev.shiny, run.wave, first);
+  addUniq(meta.caught, ev.formId); noteSeen(ev.formId);
+  ev.first = first; ev.stoneN = 0;
+  if (n > 0 && ev.line >= 0) {
+    const was = meta.stones[ev.line] || 0;
+    meta.stones[ev.line] = was + n; ev.stoneN = n; ev.stoneTotal = was + n;
+    ev.readyShiny = was < SHINY_COST && was + n >= SHINY_COST && !meta.shinyOpen.includes(ev.line);
+    ev.readyAwake = was < AWAKE_COST && was + n >= AWAKE_COST && !meta.awakeOpen.includes(ev.line);
+  }
+}
 const unpackSafe = str => { try { return E.unpackRun(str); } catch (e) { DotSafe.note('bug', '판 불러오기 실패: ' + e.message); return null; } };
-function savedRun() {
+function savedRun(withTail) {
   let str = null; try { str = localStorage.getItem(RUN_KEY); } catch (e) {}
   if (!str) return null;
   let r = unpackSafe(str);
+  if (r && withTail) r = withTailOf(r, str);
   if (!r) {   // 못 쓰는 저장(버전이 바뀜·망가짐)은 따로 빼 두고, 한 층 전 저장이 멀쩡하면 그걸로 이어가요
     try { localStorage.setItem(DotSafe.keys.ASIDE, str); } catch (e) {}
     let prev = null; try { prev = localStorage.getItem(DotSafe.keys.PREV); } catch (e) {}
@@ -371,6 +434,18 @@ function savedRun() {
   const fixed = GUARD.checkRun(r);
   if (fixed.length) DotSafe.note('bug', '판 값 고침: ' + fixed.slice(0, 8).join(', '));
   return r;
+}
+// 층 저장 + 그 층에서 한 행동 → 지금 상태. 행동 목록이 이 층 저장 것이 아니거나 다시 돌리다 오류가 나면 층 처음으로 (오류는 기록)
+function withTailOf(r, str) {
+  resumeN = 0; snapHash = DotSafe.hash(str); tailBase = Array.isArray(r.rec) ? r.rec.length : 0;
+  if (!r.strict) r.strict = true;   // 예전 판도 이제부터 엔진이 순서를 확인해요
+  let t = null; try { t = JSON.parse(localStorage.getItem(TAIL_KEY) || 'null'); } catch (e) {}
+  if (!t || t.h !== snapHash || !Array.isArray(t.rec) || !t.rec.length || !Array.isArray(r.rec)) return r;
+  try { E.replayOn(r, t.rec); resumeN = t.rec.length; return r; }
+  catch (e) {
+    DotSafe.note('bug', '이어하기: 층 안 행동을 다시 돌리다 오류 → 층 처음부터 (' + e.message + ')');
+    const r2 = unpackSafe(str); if (r2) { r2.strict = true; tailBase = Array.isArray(r2.rec) ? r2.rec.length : 0; } return r2 || r;
+  }
 }
 // 판 값 검사 (행동·보상 뒤). 버그로 생긴 이상한 값이나 메모리를 건드린 값을 고치고 기록
 function guardRun() {
@@ -401,11 +476,11 @@ function target(side) { const p = L_()[side]; return { x: p.x, y: p.y - 16 * p.s
 function fxSparkleUp(side) { const p = target(side); for (let i = 0; i < 10; i++) scene.fx.push({ kind: 'part', t0: now() + i * 40 / speed, dur: 600 / speed, x: p.x + (Math.random() - 0.5) * 30, y: p.y + 14, vx: 0, vy: -50, g: 0, sz: 2, col: i % 2 ? '#4fd6c0' : '#ffffff', star: 1 }); }
 // 그림 크기: 직접 그린 96칸 캐릭터는 원본의 약 2/3~4/5 크기로, 실제 픽셀 정수배로만 줄인다
 const ART_SCALE = { 1: 0.68, 0: 0.8 };
-function monShiny(side, formId) { const m = run && (side ? E.enemyMon(run) : E.playerMon(run)); return !!(m && m.formId === formId && m.shiny); }
+function monShiny(side, formId) { const m = run && (side ? E.enemyMon(run) : E.playerMon(run)); return m && m.formId === formId ? E.shinyLv(m) : 0; }
 // 동작(공격·기술·맞기·쓰러짐·승리)을 그 자리 캐릭터에 걸기. 리그가 없는 그림이면 false (예전처럼 통째로 움직임)
 function playMotion(side, name, mana) {
   const formId = side ? scene.enemy : scene.player, m = run && (side ? E.enemyMon(run) : E.playerMon(run));
-  const R = formId && rigFor(formId, !!(m && m.formId === formId && m.shiny)), M = R && rigMotion(R, name, mana);
+  const R = formId && rigFor(formId, m && m.formId === formId ? m.shiny : 0), M = R && rigMotion(R, name, mana);
   if (!M) return false;
   scene.motion = scene.motion || {};
   scene.motion[side] = { name, mana, form: formId, t0: now(), ms: M.ms, n: M.frames.length };
@@ -476,6 +551,26 @@ function drawShinySparkle(c, t, L) {
     if (on === 2) { c.fillRect(x - 2, y, 1, 1); c.fillRect(x + 2, y, 1, 1); c.fillRect(x, y - 2, 1, 1); c.fillRect(x, y + 2, 1, 1); }
   }
 }
+// 이로치는 싸우는 동안 몸 둘레에서 반짝이가 계속 났다 사라져요 (반짝이 4개 · 색 이로치는 5개, 색도 더 화려하게)
+const twk = n => { n = Math.imul(n ^ 0x2c1b3c6d, 0x297a2d39); n ^= n >>> 15; return (n >>> 0) / 4294967296; };
+function drawShinyAura(c, t) {
+  if (!run || !cfg.fx) return;
+  for (const side of [0, 1]) {
+    const id = side ? scene.enemy : scene.player, on = side ? scene.ev : scene.pv, lv = monShiny(side, id), b = scene.monBox && scene.monBox[side];
+    if (!id || !on || !lv || !b) continue;
+    const n = lv >= 2 ? 5 : 4, cols = lv >= 2 ? ['#fff6b0', '#ffffff', '#ffc8ee', '#b8f0ff', '#fff6b0'] : ['#ffffff', '#fff6b0', '#ffffff', '#e8f4ff'];
+    for (let i = 0; i < n; i++) {
+      const per = 1500 + i * 260, tt = t + i * 977 + side * 431, cyc = Math.floor(tt / per), ph = (tt % per) / per;
+      if (ph > 0.5) continue;
+      const k = ph / 0.5, sz = k < 0.5 ? k * 2 : (1 - k) * 2, seed = cyc * 31 + i * 7 + side * 101;
+      const x = Math.round(b.x + (twk(seed) - 0.5) * b.w * 0.9), y = Math.round(b.y + (twk(seed + 3) - 0.62) * b.w * 0.95), arm = Math.round(sz * (lv >= 2 ? 3 : 2));
+      c.fillStyle = cols[i % cols.length];
+      c.fillRect(x, y, 1, 1);
+      if (arm > 0) { c.fillRect(x - arm, y, arm * 2 + 1, 1); c.fillRect(x, y - arm, 1, arm * 2 + 1); }
+      if (arm > 1) { c.globalAlpha = 0.6; c.fillRect(x - 1, y - 1, 1, 1); c.fillRect(x + 1, y - 1, 1, 1); c.fillRect(x - 1, y + 1, 1, 1); c.fillRect(x + 1, y + 1, 1, 1); c.globalAlpha = 1; }
+    }
+  }
+}
 function flashFill(c, col) { c.fillStyle = col; c.fillRect(0, 0, c.canvas.width, c.canvas.height); }
 function drawScene(t) {
   const { W, H, K } = stageDim, c = cx, L = L_();
@@ -491,7 +586,7 @@ function drawScene(t) {
   if (scene.special) drawSpecial(c, t, L);
   if (scene.enemy && scene.ev) drawMon(c, scene.enemy, 1, t, L);
   if (scene.player && scene.pv) drawMon(c, scene.player, 0, t, L);
-  drawShinySparkle(c, t, L);
+  drawShinySparkle(c, t, L); drawShinyAura(c, t);
   drawSummons(c, t);
   c.drawImage(bg.fg, 0, 0);
   drawFieldAmbient(c, t);
@@ -600,7 +695,7 @@ function renderCard(side) {
     else if (run.group) tag = `<span class="grp">무리 ${run.ei + 1}/${run.enemy.length}</span>`;
     else if (f.line >= 0 && meta.caught.includes(f.id)) tag = `<img class="ico" style="width:14px;height:14px" alt="잡은 적 있음" src="${iconURL('cube')}">`;
   }
-  $(side ? 'eCard' : 'pCard').innerHTML = `<div class="nm"><span>${m.shiny ? '<b class="shy">★</b>' : ''}${esc(f.name)}${statusChip(m)}</span><span>Lv${m.level}</span></div>
+  $(side ? 'eCard' : 'pCard').innerHTML = `<div class="nm"><span>${shyMark(m.shiny)}${esc(f.name)}${statusChip(m)}</span><span>Lv${m.level}</span></div>
     <div class="tp"><span>${E.typesOf(m).map(chip).join('')}</span>${side ? tag : `<span class="hpn">${Math.max(0, m.hp)}/${mx}</span>`}</div>
     <div class="hp"><b>HP</b><div class="bar"><s style="width:${r * 100}%"></s><i class="${hpCls(r)}" style="width:${r * 100}%"></i></div></div>
     ${fxChips(side)}
@@ -625,8 +720,11 @@ function tweenHp(side, to) {
   });
 }
 function renderHud() {
-  $('hWave').textContent = run.wave; $('hMax').textContent = run.mode === 'classic' ? '/200' : '/∞'; $('hBiome').textContent = E.curBiome(run).name;
+  if (run && run.pvp && typeof PVP !== 'undefined' && PVP.on) return PVP.refresh();
+  $('hWave').textContent = run.wave; $('hMax').textContent = run.mode === 'classic' ? '/200' : run.mode === 'ranked' ? '/' + E.BAL.ranked.maxWave : '/∞'; $('hBiome').textContent = E.curBiome(run).name;
   $('hMoney').textContent = run.money; $('hCube').textContent = run.bag.cube + run.bag.gcube + run.bag.mcube;
+  const lk = E.luckOf(run), le = $('hLuck');   // 행운력 (파티 이로치)
+  if (le) { le.hidden = !lk; le.innerHTML = `✦<b>${lk}</b>`; le.title = `행운력 ${lk}: 좋은 보상이 나올 확률이 올라가요`; }
   const st = Math.floor((run.wave - 1) / 10) * 10 + 1;
   if (typeof renderDiceChip === 'function') renderDiceChip();
   $('pips').innerHTML = Array.from({ length: 10 }, (_, i) => { const w = st + i; return `<i class="${w < run.wave ? 'd' : w === run.wave ? 'c' : run.mode === 'classic' && w === E.BAL.rush.wave ? 'g' : w % 10 === 0 ? 'b' : w % 10 === 5 ? 't' : ''}"></i>`; }).join('');
@@ -866,16 +964,14 @@ async function playEvents(evs) {
       case 'caught': {
         SFX.play('catch'); floatText(1, 'CATCH!', '#f2c230'); fxSparkleUp(1);
         await say(ev.text); await wait(700); scene.cube = null;
-        const first = !meta.caught.includes(ev.formId), n = E.stoneYield(ev.formId, ev.shiny, run.wave, first);
-        addUniq(meta.caught, ev.formId);
+        // 강화석은 잡은 순간(commit) 이미 기록에 들어갔어요. 여기서는 보여 주기만
+        const n = ev.stoneN || 0;
         if (n > 0 && ev.line >= 0) {
-          const was = meta.stones[ev.line] || 0;
-          meta.stones[ev.line] = was + n;
           SFX.play('stone'); floatText(1, '+' + n, '#7ce0ff');
-          await say(`${stoneName(ev.line)} +${n}${ev.shiny ? ' (색이 다른 개체라 ×' + E.BAL.stones.shiny + '!)' : ''}${first ? ' (처음 잡은 보너스!)' : ''} · 모두 ${meta.stones[ev.line]}개`); await wait(350);
-          if (was < SHINY_COST && meta.stones[ev.line] >= SHINY_COST && !meta.shinyOpen.includes(ev.line)) { SFX.play('sparkle'); await say(`★ ${LINES[ev.line].forms[0].name} 이로치 해방 가능! (타이틀 → 도감)`); await wait(400); }
+          await say(`${stoneName(ev.line)} +${n}${ev.shiny ? ' (이로치라 ×' + E.BAL.stones.shiny + '!)' : ''}${ev.first ? ' (처음 잡은 보너스!)' : ''} · 모두 ${ev.stoneTotal}개`); await wait(350);
+          if (ev.readyAwake) { SFX.play('sparkle'); await say(`★★ ${LINES[ev.line].forms[0].name} 두 번째 패시브 해방 가능! (타이틀 → 도감)`); await wait(400); }
+          if (ev.readyShiny) { SFX.play('sparkle'); await say(`★ ${LINES[ev.line].forms[0].name} 이로치 해방 가능! (타이틀 → 도감)`); await wait(400); }
         }
-        saveMeta();
         if (!ev.cont) end = end || 'caught';   // 무리면 다음 상대가 이어서 나와요
         break;
       }
@@ -907,7 +1003,7 @@ function drawEvoBg(t) {
 function playEvolution(ev) {
   return new Promise(res => {
     const box = $('evo'), c = $('evoCv').getContext('2d'); c.imageSmoothingEnabled = false;
-    const mm = run && run.party.find(x => x.uid === ev.uid), sh = !!(mm && mm.shiny);
+    const mm = run && run.party.find(x => x.uid === ev.uid), sh = mm ? mm.shiny : 0;
     const A = sprite(ev.from, sh), B = sprite(ev.to, sh), N = Math.max(A.size, B.size), ecv = $('evoCv');
     if (ecv.width !== N) { ecv.width = ecv.height = N; }
     c.imageSmoothingEnabled = false;
@@ -1032,8 +1128,7 @@ async function wagonPick(id) {
   const r = E.wagonBuy(run, id, idx, slot, pick);
   if (typeof r === 'string') { toast(r, true); return openWagon(true); }
   SFX.play('coin'); renderHud(); toast(`${it.name} 샀어요! · ${pickLine(PIG_BUY)}`);
-  const tk = r.find(e => e.t === 'ticket'); if (tk) { meta.tickets['t' + tk.n]++; saveMeta(); }
-  const rest = r.filter(e => e.t !== 'ticket');
+  const rest = r.filter(e => e.t !== 'ticket');   // 뽑기권은 산 순간(commit) 기록에 들어갔어요
   if (rest.length) { closeSheet(); await playEvents(rest); renderCard(0); }
   if (run.party[run.active] && idx === run.active) { scene.player = E.playerMon(run).formId; renderCard(0); }
   openWagon(!rest.length);
@@ -1125,7 +1220,7 @@ function openMap() {
     <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
   $('pClose').onclick = closeSheet;
 }
-$('bMap').onclick = () => { if (!busy) openMap(); };
+$('bMap').onclick = () => { if (!busy && !(run && run.pvp)) openMap(); };
 $('bMap0').onclick = () => openMap();
 $('bDex').onclick = () => { SFX.play('select'); openDex(); };
 function biomeOptHtml(id) {
@@ -1160,15 +1255,46 @@ function chooseNextBiome() {
 }
 
 // ---------- 진행 ----------
+// 판 씨앗: 이 기록의 씨앗(gs) + 판 순번(rs) + 모드. 순번은 판이 10층에 닿거나 끝나야 넘어가서, 1층부터 마음에 들 때까지 버리고 다시 하기(선물 상자·첫 층 고르기)가 안 돼요
+// 경쟁전은 서버가 씨앗을 줘요 (연결이 안 되면 연습 경쟁전: 점수 없이 연습 대전만)
+let starting = false;
 async function beginRun() {
-  clearRunSave();
-  const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
-  run = E.newRun(picks.slice(), seed, meta.mode || 'classic', { shiny: picks.filter(shinyOn), askLearn: true });
-  run.recStart.ver = GAME_VER;   // 행동 기록: 어느 버전 규칙으로 한 판인지
-  meta.runs++; saveMeta();
-  show('sBattle'); SFX.play('select');
+  if (starting) return; starting = true;
+  try {
+    const mode = meta.mode || 'classic';
+    let seed = seedMix('run', meta.gs, meta.rs, mode), practice = false;
+    if (mode === 'ranked') {
+      const s = await rankedSeed();
+      if (s) seed = s;
+      else if (!(await askYesNo('서버에 연결할 수 없어요', '연습 경쟁전으로 할까요? 50층을 깨면 연습 대전만 할 수 있어요 (점수 없음).', '연습으로 시작', '취소'))) return;
+      else practice = true;
+    }
+    clearRunSave();
+    const gifts = mode === 'ranked' ? 0 : tierGifts();
+    run = E.newRun(picks.slice(), seed, mode, { shiny: picks.filter(id => shinyOn(id) === 2), spark: picks.filter(id => shinyOn(id) === 1), awake: picks.filter(awakeOn), askLearn: true, strict: true, gifts });
+    run.recStart.ver = GAME_VER;   // 행동 기록: 어느 버전 규칙으로 한 판인지
+    if (practice) run.recStart.practice = true;
+    meta.runs++; saveMeta();
+    show('sBattle'); SFX.play('select');
+    if (gifts) { scene.biome = run.biome; renderHud(); await openGifts(E.startGifts(run)); }
+  } finally { starting = false; }
   await nextWave();
 }
+async function rankedSeed() {
+  if (!rankUrl()) return null;
+  openSheet('<div class="qBox"><h3>경쟁전 준비 중…</h3><p class="dim">서버에서 이번 판 씨앗을 받고 있어요</p></div>', true);
+  try { await NET.ready(5000); const m = await NET.ask({ t: 'seed' }, 'seed', 6000); closeSheet(); return m.seed >>> 0; }
+  catch (e) { closeSheet(); return null; }
+}
+function askYesNo(title, body, yes, no) {
+  return new Promise(res => {
+    openSheet(`<h3>${esc(title)}</h3><p>${esc(body)}</p><div class="row2"><button class="pb dk nt" id="ynNo">${esc(no)}</button><button class="pb go nt" id="ynYes">${esc(yes)}</button></div>`, true);
+    $('ynNo').onclick = () => { closeSheet(); SFX.play('back'); res(false); };
+    $('ynYes').onclick = () => { closeSheet(); SFX.play('select'); res(true); };
+  });
+}
+// 판 순번 넘기기 (10층에 닿았거나 판이 끝났을 때 한 번)
+function bumpRunSeq() { if (run && !run.pvp && meta.rsAt !== run.recStart.seed) { meta.rs++; meta.rsAt = run.recStart.seed; saveMeta(); } }
 async function nextWave() {
   closeSheet();
   guardRun();
@@ -1176,6 +1302,8 @@ async function nextWave() {
   if (E.isTransition(run.wave + 1)) await chooseNextBiome();
   if (E.playerMon(run).hp <= 0) E.setLead(run, run.party.findIndex(m => m.hp > 0));
   const evs = E.startWave(run);
+  if (run.wave >= 10) bumpRunSeq();
+  DotSafe.floorOk();
   const newBiome = !meta.biomes.includes(run.biome);
   scene.biome = run.biome; addUniq(meta.biomes, run.biome);
   scene.special = null; $('eCard').style.visibility = '';
@@ -1192,7 +1320,7 @@ async function nextWave() {
   if (run.kind === 'boss' || run.kind === 'final') { scene.warn = { t0: now(), dur: 1500 }; SFX.play('boss'); }
   else if (run.group) { SFX.play('horde'); shake(2, 500); flash('#3a2030', 180); }
   else SFX.play('appear');
-  if (E.enemyMon(run).shiny) { await wait(450); shinyFx(1); await say(`반짝! 색이 다른 ${josa(E.formOf(E.enemyMon(run)).name, '이', '가')} 나타났다!`); await wait(500); }
+  if (E.enemyMon(run).shiny) { await wait(450); shinyFx(1); await say(`반짝! ${E.enemyMon(run).shiny >= 2 ? '색까지 다른 ' : ''}이로치 ${josa(E.formOf(E.enemyMon(run)).name, '이', '가')} 나타났다!`); await wait(500); }
   for (const ev of evs) {
     if (ev.t === 'biome') await biomeBanner(ev, newBiome);
     else if (ev.t === 'legend') await legendBanner(ev);
@@ -1208,13 +1336,51 @@ async function nextWave() {
   setEnabled(true);
 }
 async function continueRun() {
-  const r = savedRun();
+  const r = savedRun(true);
   if (!r) { toast('이어할 판이 없어요', true); renderTitle(); return; }
   run = r; run.askLearn = true; busy = false; SFX.play('select'); DotSafe.markContinue();
   show('sBattle');
-  await nextWave();
+  if (!resumeN || run.wave === 0) return nextWave();
+  return resumeRun();
+}
+// 층 중간에서 이어가기: 엔진 상태를 보고 하던 자리로 (전투 · 다음 동료 고르기 · 배울 기술 · 잡은 캐릭터 넣기 · 보상 · 상점 · 상자)
+async function resumeRun() {
+  closeSheet();
+  if (run.over) return gameOver(run.won);
+  scene.biome = run.biome; scene.anims = []; scene.cube = null; scene.fx = []; scene.motion = null;
+  if (run.kind === 'shop' || run.kind === 'chest') {
+    await specialFloor([], false);
+    return;
+  }
+  scene.special = null; $('eCard').style.visibility = '';
+  const e = E.enemyMon(run);
+  scene.enemy = e && e.hp > 0 && !run.battleOver ? e.formId : null; scene.ev = !!scene.enemy;
+  scene.player = E.playerMon(run).formId; scene.pv = E.playerMon(run).hp > 0;
+  warmMotion(scene.player, E.playerMon(run).shiny); if (scene.enemy) warmMotion(scene.enemy, e.shiny);
+  renderHud(); renderCard(0); if (scene.enemy) renderCard(1); else $('eCard').style.visibility = 'hidden';
+  renderMoves(); setEnabled(false);
+  scene.wipe = { t0: now(), dur: 520 };
+  SFX.bgm(bgmFor());
+  await say('저장한 곳부터 이어서 해요.'); await wait(300);
+  for (const q of (run.learnQ || []).slice()) { const m = run.party.find(x => x.uid === q[0]); if (m) await askLearn({ uid: q[0], move: q[1], name: E.formOf(m).name }); }
+  if (!run.battleOver) {
+    if (run.needSwitch) return openParty(true);
+    renderCard(0); renderCard(1); renderMoves(); prompt_(); setEnabled(true);
+    return;
+  }
+  return afterBattle();
+}
+// 전투가 끝난 뒤: 잡은 캐릭터 넣기 → 보상 (도망쳤으면 보상 없이 다음 층). 받은 보상이 이미 있으면 바로 다음 층
+function afterBattle() {
+  const next = () => {
+    if (run.fled || run.offerDone) return nextWave();
+    if (run.offerUsed) { afterReward(null); return nextWave(); }
+    return showRewards();
+  };
+  return placeCatches(next);
 }
 async function doAction(a) {
+  if (typeof PVP !== 'undefined' && PVP.on) return PVP.act(a);   // 경쟁전 1대1: 서버(또는 연습 엔진)로
   if (busy) return; busy = true; setEnabled(false); closeSheet();
   const evs = E.act(run, a);
   const end = await playEvents(evs);
@@ -1223,8 +1389,7 @@ async function doAction(a) {
   busy = false;
   if (end === 'lose') return gameOver(false);
   if (end === 'victory') return gameOver(true);
-  if (end === 'fled') return placeCatches(() => nextWave());
-  if (end === 'caught' || end === 'win') return placeCatches(() => showRewards());
+  if (end === 'fled' || end === 'caught' || end === 'win') return afterBattle();
   if (end === 'switch') return openParty(true);
   renderCard(0); renderCard(1);
   prompt_();
@@ -1242,8 +1407,8 @@ renderSpeed();
 function partyHtml(noteMove) {
   return run.party.map((m, i) => {
     const f = E.formOf(m), mx = E.maxHp(m), r = Math.max(0, m.hp) / mx, why = noteMove ? E.noteWhy(m, noteMove) : null;
-    return `<button class="pb pm nt ${m.hp <= 0 && !noteMove ? 'dead' : ''} ${why ? 'dim' : ''} ${i === run.active ? 'act' : ''}" data-i="${i}"><div class="sp"><img class="pix" alt="" src="${spriteURL(f.id, false, m.shiny)}"></div><div>
-      <div class="nm"><span>${m.shiny ? '<b class="shy">★</b>' : ''}${esc(f.name)}${m.gamble ? ` <small class="gbt ${m.gamble > 1 ? 'up' : 'dn'}">종족값 ×${m.gamble}</small>` : ''}${m.awake ? ' <small class="gbt aw" title="두 번째 패시브 각성">★★</small>' : ''}${noteMove ? (why ? ` <small class="nok">${esc(why)}</small>` : ' <small class="ok">배울 수 있어요</small>') : m.hp <= 0 ? ' <small style="color:var(--red2)">기절</small>' : statusChip(m)}</span><span>Lv${m.level}</span></div>
+    return `<button class="pb pm nt ${m.hp <= 0 && !noteMove ? 'dead' : ''} ${why ? 'dim' : ''} ${i === run.active ? 'act' : ''}" data-i="${i}"><div class="sp${spk(m.shiny)}"><img class="pix" alt="" src="${spriteURL(f.id, false, m.shiny)}"></div><div>
+      <div class="nm"><span>${shyMark(m.shiny)}${esc(f.name)}${m.gamble ? ` <small class="gbt ${m.gamble > 1 ? 'up' : 'dn'}">종족값 ×${m.gamble}</small>` : ''}${m.awake ? ' <small class="gbt aw" title="두 번째 패시브 각성">★★</small>' : ''}${noteMove ? (why ? ` <small class="nok">${esc(why)}</small>` : ' <small class="ok">배울 수 있어요</small>') : m.hp <= 0 ? ' <small style="color:var(--red2)">기절</small>' : statusChip(m)}</span><span>Lv${m.level}</span></div>
       <div class="hp"><b>HP</b><div class="bar"><i class="${hpCls(r)}" style="width:${r * 100}%"></i></div><span style="font-size:11px">${Math.max(0, m.hp)}/${mx}</span></div>
       <div class="ml">${f.types.map(chip).join('')} ${m.moves.map(id => `<b style="color:${MOVE_GRADES[MOVES[id].grade].color}">${esc(MOVES[id].name)}</b>`).join(' · ')}</div>
       ${Object.keys(m.held).length ? `<div class="hd">${heldIcons(m)}</div>` : ''}
@@ -1300,7 +1465,7 @@ function showRewards(regen = true) {
   const SHOP = [['potion', '반창고'], ['gpotion', '붕대'], ['revive', '기상 알람'], ['salve', '만능 연고'], ['firstaid', '구급 상자'], ['cube1', '일반볼']];
   const hurt = run.party.some(m => m.hp > 0 && m.hp < E.maxHp(m)), dead = run.party.some(m => m.hp <= 0);
   openSheet(`<div class="rwHead"><b>웨이브 ${w} 클리어!</b><span class="row"><img class="ico" alt="" src="${iconURL('coin')}"><b style="font-size:15px">${run.money}</b></span></div>
-    <p style="margin:-4px 0 8px;color:#6b5d44">보상 ${rewards.length}개 중 1개를 골라요 · ${E.tierOdds(run).map((v, i) => `${TIER_NAMES[i]} ${+v.toFixed(1)}%`).join(' · ')}${run.rush ? ' · <b style="color:#b07a00">백 층의 관문: 모두 레전더리 + 1칸</b>' : run.wave % 10 === 0 ? ' · <b style="color:#b07a00">보스 보상: 레전더리 1칸 확정</b>' : run.kind === 'chest' && run.chest && run.chest.grade ? ` · <b style="color:#b07a00">${run.chest.grade === 2 ? '황금 상자: 레전더리 1칸 확정' : '은 상자: 첫 칸 에픽 이상'}</b>` : ''}</p>
+    <p style="margin:-4px 0 8px;color:#6b5d44">보상 ${rewards.length}개 중 1개를 골라요 · ${E.tierOdds(run).map((v, i) => `${TIER_NAMES[i]} ${+v.toFixed(1)}%`).join(' · ')}${E.luckOf(run) ? ` · <b style="color:#3d7fc4">✦ 행운 ${E.luckOf(run)}</b>` : ''}${run.rush ? ' · <b style="color:#b07a00">백 층의 관문: 모두 레전더리 + 1칸</b>' : run.wave % 10 === 0 ? ' · <b style="color:#b07a00">보스 보상: 레전더리 1칸 확정</b>' : run.kind === 'chest' && run.chest && run.chest.grade ? ` · <b style="color:#b07a00">${run.chest.grade === 2 ? '황금 상자: 레전더리 1칸 확정' : '은 상자: 첫 칸 에픽 이상'}</b>` : ''}</p>
     <div class="rw">${rewards.map((id, i) => { const it = ITEMS[id], col = TIER_COLORS[it.tier]; return `<button class="pb rwi nt ${it.tier === 2 ? 'leg' : ''}" data-r="${i}" style="box-shadow:inset 0 var(--p) 0 var(--wh),inset 0 calc(-2*var(--p)) 0 ${col}"><span class="ic" style="background:${mix(col, '#ffffff', 0.55)}"><img class="pix" alt="" src="${iconURL(id)}"></span><span><b>${esc(it.name)}</b><span class="tier" style="background:${col}">${TIER_NAMES[it.tier]}</span>${it.move ? noteTag(it.move) : ''}<small>${esc(it.desc)}${it.party ? ` (지금 ${run.perks[id] || 0}/${it.party})` : ''}${it.move ? noteWho(it.move) : ''}</small></span></button>`; }).join('')}</div>
     <div class="shop">
       <button class="pb nt" id="rReroll" ${run.money < rc ? 'disabled' : ''}>${free ? `<img class="pix" alt="" src="${iconURL('freeroll')}">무료 리롤 ×${free}` : `리롤 ${rc}원`}</button>
@@ -1352,7 +1517,7 @@ function chooseRecall() {
     const who = () => {
       openSheet(`<h3>${icon('recall')}누가 기술을 떠올릴까?</h3><p>${esc(ITEMS.recall.desc)}</p>${run.party.map((m, i) => {
         const n = E.recallMoves(m).length, f = E.formOf(m);
-        return `<button class="pb pm nt ${n ? '' : 'dim'}" data-i="${i}"><div class="sp"><img class="pix" alt="" src="${spriteURL(f.id, false, m.shiny)}"></div><div><div class="nm"><span>${esc(f.name)} ${n ? `<small class="ok">${n}개 떠올릴 수 있어요</small>` : '<small class="nok">떠올릴 기술 없음</small>'}</span><span>Lv${m.level}</span></div><div class="ml">${m.moves.map(id => `<b style="color:${MOVE_GRADES[MOVES[id].grade].color}">${esc(MOVES[id].name)}</b>`).join(' · ')}</div></div></button>`;
+        return `<button class="pb pm nt ${n ? '' : 'dim'}" data-i="${i}"><div class="sp${spk(m.shiny)}"><img class="pix" alt="" src="${spriteURL(f.id, false, m.shiny)}"></div><div><div class="nm"><span>${esc(f.name)} ${n ? `<small class="ok">${n}개 떠올릴 수 있어요</small>` : '<small class="nok">떠올릴 기술 없음</small>'}</span><span>Lv${m.level}</span></div><div class="ml">${m.moves.map(id => `<b style="color:${MOVE_GRADES[MOVES[id].grade].color}">${esc(MOVES[id].name)}</b>`).join(' · ')}</div></div></button>`;
       }).join('')}<button class="pb dk nt" id="pBack" style="width:100%">돌아가기</button>`, true);
       $('pBack').onclick = () => { SFX.play('back'); res(null); };
       $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = () => {
@@ -1385,16 +1550,18 @@ async function takeReward(id) {
     if (!sel) return showRewards(false);
     const r = E.applyItem(run, id, sel.idx, sel.slot, sel.pick);
     if (typeof r === 'string') { toast(r, true); return showRewards(false); }
+    afterReward(id);   // 받은 즉시 보상 끝 (연출 중에 앱을 꺼도 보상을 또 고를 수 없게)
     closeSheet(); SFX.play('buff'); fxLearnNote(); for (const e of r) { await say(e.text); await wait(400); }
-    afterReward(id); renderCard(0); renderMoves(); return nextWave();
+    renderCard(0); renderMoves(); return nextWave();
   }
   if (ITEMS[id].target) return pickTarget(id, true, 0);
   const r = E.applyItem(run, id, null);
   if (typeof r === 'string') return toast(r, true);
-  const tk = r.find(e => e.t === 'ticket');
-  if (tk) { meta.tickets['t' + tk.n]++; saveMeta(); SFX.play(tk.n >= 5 ? 'victory' : 'catch'); toast(`${ITEMS[id].name} 획득! 타이틀의 뽑기에서 써요`); }
+  afterReward(id);
+  const tk = r.find(e => e.t === 'ticket');   // 뽑기권은 받은 순간(commit) 기록에 들어갔어요
+  if (tk) { SFX.play(tk.n >= 5 ? 'victory' : 'catch'); toast(`${ITEMS[id].name} 획득! 타이틀의 뽑기에서 써요`); }
   else { SFX.play(id === 'fullheal' || id === 'rest' ? 'heal' : 'coin'); toast(`${ITEMS[id].name} 획득!`); }
-  afterReward(id); renderHud(); renderCard(0); nextWave();
+  renderHud(); renderCard(0); nextWave();
 }
 function pickTarget(id, isReward, price) {
   const it = ITEMS[id];
@@ -1404,28 +1571,38 @@ function pickTarget(id, isReward, price) {
     const i = +b.dataset.i;
     const r = price ? E.buy(run, id, i) : E.applyItem(run, id, i);   // 상점에서 산 것은 돈까지 엔진이 (행동 기록에 남게)
     if (typeof r === 'string') return toast(r, true);
+    if (isReward) afterReward(id);
     SFX.play(['potion', 'gpotion', 'spotion', 'revive'].includes(id) ? 'heal' : ITEMS[id].held ? 'buff' : 'select');
     renderHud(); closeSheet();
     if (r.length) await playEvents(r);
     if (run.party[run.active] === run.party[i]) { scene.player = E.playerMon(run).formId; renderCard(0); }
-    if (isReward) { afterReward(id); nextWave(); } else showRewards(false);
+    if (isReward) nextWave(); else showRewards(false);
   });
 }
 
 // ---------- 끝 ----------
 function gameOver(won) {
+  bumpRunSeq();
+  if (run.mode === 'ranked' && won) {   // 경쟁전 50층 돌파: 판 기록을 남겨 두고(서버가 다시 돌려 검사) 그 파티로 대전
+    const team = E.pvpTeam(run);
+    meta.lastTeam = team; meta.bestRanked = Math.max(meta.bestRanked || 0, run.wave);
+    try { DotSafe.put(RANK_RUN_KEY, JSON.stringify({ start: run.recStart, rec: run.rec, team, practice: !!run.recStart.practice, at: Date.now() })); } catch (e) { saveFail(); }
+  }
   clearRunSave();
-  if (run.mode === 'classic') meta.best = Math.max(meta.best, run.wave); else meta.bestEndless = Math.max(meta.bestEndless || 0, run.wave); if (won) meta.wins++; saveMeta();
+  if (run.mode === 'classic') meta.best = Math.max(meta.best, run.wave); else if (run.mode === 'endless') meta.bestEndless = Math.max(meta.bestEndless || 0, run.wave); if (won) meta.wins++; saveMeta();
   SFX.bgm(null); SFX.play(won ? 'victory' : 'lose');
-  $('endTitle').textContent = won ? '엔딩!' : run.mode === 'endless' ? `${run.wave}층에서 끝` : '게임 오버';
+  $('bRankGo').hidden = !(run.mode === 'ranked' && won);
+  const rk = run.mode === 'ranked';
+  $('endTitle').textContent = won ? (rk ? `${run.wave}층 돌파!` : '엔딩!') : run.mode === 'endless' ? `${run.wave}층에서 끝` : '게임 오버';
   $('endTitle').style.color = won ? 'var(--gold)' : 'var(--red)';
-  $('endBody').innerHTML = `<div class="big">${won ? '200층을 모두 돌파했어요! 수고했어요.<br>' : ''}${run.mode === 'classic' ? '일반 모드' : '엔드리스'} · 도달 <b>${run.wave}</b>층 · ${esc(E.curBiome(run).name)}${run.mode === 'endless' ? ` · 최고 ${meta.bestEndless}층` : ''}</div>
-    <div class="party6">${run.party.map(m => `<div><img class="pix" alt="" src="${spriteURL(m.formId, false, m.shiny)}">${m.shiny ? '★' : ''}${esc(E.formOf(m).name)}<br>Lv${m.level}</div>`).join('')}</div>
+  $('endBody').innerHTML = `<div class="big">${won ? (rk ? (run.recStart.practice ? '경쟁전(연습)을 모두 깼어요! 이 파티로 연습 대전을 할 수 있어요.<br>' : '경쟁전을 모두 깼어요! 이 파티로 다른 플레이어와 1대1 대전을 해요.<br>') : '200층을 모두 돌파했어요! 수고했어요.<br>') : ''}${run.mode === 'classic' ? '일반 모드' : rk ? '경쟁전' : '엔드리스'} · 도달 <b>${run.wave}</b>층 · ${esc(E.curBiome(run).name)}${run.mode === 'endless' ? ` · 최고 ${meta.bestEndless}층` : ''}</div>
+    <div class="party6">${run.party.map(m => `<div><img class="pix" alt="" src="${spriteURL(m.formId, false, m.shiny)}">${m.shiny >= 2 ? '★' : m.shiny ? '✦' : ''}${esc(E.formOf(m).name)}<br>Lv${m.level}</div>`).join('')}</div>
     <p style="margin:0">${run.tickets ? `이번 판에서 뽑기 ${run.tickets}회분을 얻었어요. 타이틀의 뽑기에서 새 스타터를 뽑아보세요!` : '이번 판엔 뽑기권을 못 얻었어요. 보상에서 뽑기권을 골라 모아보세요.'}</p>`;
   show('sEnd');
 }
 $('bAgain').onclick = () => { picks = picks.filter(lineUnlocked); infoLine = picks[0] != null ? picks[0] : START_UNLOCKED[0]; renderModes(); renderFilters(); renderStart(); show('sStart'); SFX.bgm('title'); };
 $('bHome').onclick = () => { renderTitle(); show('sTitle'); SFX.bgm('title'); };
+$('bRankGo').onclick = () => { SFX.play('select'); openRank(); };
 
 
 // ---------- 뽑기: 자판기 ----------
@@ -1625,7 +1802,7 @@ function renderGacha() {
   const T = meta.tickets;
   $('tix').innerHTML = `<div><img class="pix" alt="" src="${iconURL('ticket1')}"><b>${T.t1}</b>1회권</div><div><img class="pix" alt="" src="${iconURL('ticket5')}"><b>${T.t5}</b>5회권</div><div><img class="pix" alt="" src="${iconURL('ticket10')}"><b>${T.t10}</b>10회권</div>
     <div><b>조각 ${meta.shards}/10</b><button class="pb nt" id="gEx" style="min-height:30px;font-size:11px;padding:2px 6px" ${meta.shards >= 10 ? '' : 'disabled'}>1회권으로 교환</button></div>`;
-  $('gEx').onclick = () => { meta.shards -= 10; meta.tickets.t1++; saveMeta(); SFX.play('coin'); renderGacha(); };
+  $('gEx').onclick = () => { if (meta.shards < 10 || gAnim) return; meta.shards -= 10; meta.tickets.t1++; saveMeta(); SFX.play('coin'); renderGacha(); };
   $('g1').disabled = !T.t1 || !!gAnim; $('g5').disabled = !T.t5 || !!gAnim; $('g10').disabled = !T.t10 || !!gAnim;
 }
 // 확률표: 등급마다 확률·캐릭터 수·한 캐릭터가 나올 확률. 빈 등급은 바로 아래 등급으로 내려가요
@@ -1646,28 +1823,35 @@ function openGachaOdds() {
   $('pClose').onclick = closeSheet;
 }
 $('gOdds').onclick = () => { SFX.play('select'); openGachaOdds(); };
-function rollGrade() { let r = Math.random() * 100; for (let g = GACHA_ODDS.length - 1; g > 0; g--) { if (r < GACHA_ODDS[g]) return g; r -= GACHA_ODDS[g]; } return 0; }
+function rollGrade(rng) { let r = rng() * 100; for (let g = GACHA_ODDS.length - 1; g > 0; g--) { if (r < GACHA_ODDS[g]) return g; r -= GACHA_ODDS[g]; } return 0; }
+// 뽑기 주사위: 이 기록의 씨앗(gs)과 뽑은 횟수(gn)로만 정해요. 백업을 되돌리거나 앱을 꺼도 같은 순서라 '좋은 게 나올 때까지 되돌리기'가 안 돼요
+const gachaRng = () => mulberry32(seedMix('gacha', meta.gs, meta.gn));
 function pull(n) {
-  const key = 't' + n; if (gAnim || meta.tickets[key] < 1) return;
-  meta.tickets[key]--;
+  const key = 't' + n; if (gAnim || !(meta.tickets[key] >= 1)) return;
+  const rng = gachaRng();
+  meta.tickets[key]--; meta.gn++;
   const res = [];
   for (let i = 0; i < n; i++) {
-    let g = rollGrade(), pool = LINE_LIST.filter(L => lineGrade(L) === g);
+    let g = rollGrade(rng), pool = LINE_LIST.filter(L => lineGrade(L) === g);
     while (!pool.length && g > 0) { g--; pool = LINE_LIST.filter(L => lineGrade(L) === g); }
-    const L = pool[Math.floor(Math.random() * pool.length)];
+    const L = pool[Math.floor(rng() * pool.length)];
     const isNew = !meta.unlocked.includes(L.id), sh = isNew ? 0 : GACHA_GRADES[g].shard;
-    let ready = false;
+    const shy = E.shinyOf(rng(), E.BAL.gachaShiny);   // 이로치: 1 반짝이 · 2 색까지 (그 캐릭터의 이로치 모습이 풀려요)
+    let ready = false, shyNew = 0;
     if (isNew) meta.unlocked.push(L.id);
     else {   // 중복: 그 캐릭터 강화석 +1 (+ 조각)
       const was = meta.stones[L.id] || 0; meta.stones[L.id] = was + 1; meta.shards += sh;
       ready = was < SHINY_COST && was + 1 >= SHINY_COST && !meta.shinyOpen.includes(L.id);
     }
-    res.push({ L, g, isNew, sh, ready });
+    if (shy === 2 && !meta.shinyOpen.includes(L.id)) { meta.shinyOpen.push(L.id); shyNew = 2; }
+    else if (shy >= 1 && !meta.shinyOpen.includes(L.id) && !meta.sparkOpen.includes(L.id)) { meta.sparkOpen.push(L.id); shyNew = 1; }
+    if (shyNew) { addUniq(meta.shinyOn, L.id); meta.shinyLv[L.id] = shyNew; }
+    res.push({ L, g, isNew, sh, ready, shy, shyNew });
   }
-  saveMeta();
-  const best = Math.max(...res.map(r => r.g)), rng = mulberry32(Date.now() & 0xffff), cols = GRADE_SPARK[best];
-  const parts = Array.from({ length: [24, 30, 40, 52, 72][best] }, (_, i) => ({ i, a: rng() * Math.PI * 2, v: 0.6 + rng() * 1.2, life: 0.5 + rng() * 0.5, s: rng() < 0.35 ? 2 : 1, c: cols[i % cols.length] }));
-  gAnim = { t0: performance.now(), best, res, parts, n, sel: Math.floor(rng() * gSlots.length), timers: [] };
+  saveMeta();   // 뽑기권·결과를 연출 전에 한 번에 저장 (연출 중에 앱을 꺼도 결과는 그대로)
+  const best = Math.max(...res.map(r => r.g)), vr = mulberry32(Date.now() & 0xffff), cols = GRADE_SPARK[best];   // 연출용 (결과와 상관없음)
+  const parts = Array.from({ length: [24, 30, 40, 52, 72][best] }, (_, i) => ({ i, a: vr() * Math.PI * 2, v: 0.6 + vr() * 1.2, life: 0.5 + vr() * 0.5, s: vr() < 0.35 ? 2 : 1, c: cols[i % cols.length] }));
+  gAnim = { t0: performance.now(), best, res, parts, n, sel: Math.floor(vr() * gSlots.length), timers: [] };
   renderGacha(); $('gRes').classList.remove('on');
   const at = (ms, f) => gAnim.timers.push(setTimeout(f, ms));
   SFX.play('select'); at(GT.insert - 120, () => SFX.play('coin'));
@@ -1738,7 +1922,7 @@ function openSettings(inBattle) {
     ['진동', seg('vib', [[1, '켬'], [0, '끔']], cfg.vib ? 1 : 0)],
   ];
   openSheet(`<h3>설정</h3><div class="setT">${rows.map(([l, h]) => `<div class="setR"><span>${l}</span>${h}</div>`).join('')}</div>
-    ${inBattle ? `<button class="pb nt" id="sOut" style="width:100%;margin-top:10px">타이틀로 나가기</button><p class="sNote">판은 층을 시작할 때 자동 저장돼요. 나갔다가 이어하면 이번 층을 처음부터 다시 해요.</p>`
+    ${inBattle ? `<button class="pb nt" id="sOut" style="width:100%;margin-top:10px">타이틀로 나가기</button><p class="sNote">판은 행동할 때마다 자동 저장돼요. 나갔다가 이어하면 마지막으로 한 행동 바로 뒤부터 계속해요.</p>`
       : `<div class="bkRow" style="margin-top:10px"><button class="pb nt" id="sBackup">세이브 백업</button><button class="pb nt" id="sAbout">정보·문의</button></div>
          <button class="pb dk nt" id="sReset" style="width:100%;margin-top:8px">기록 모두 지우기</button><p class="sNote">스타터·최고 기록·뽑기권·진행 중인 판이 모두 지워져요. 지우기 전에 세이브 백업을 해 두세요.</p>`}
     <p class="sNote">도트로그 ${GAME_VER}</p>
@@ -1753,7 +1937,8 @@ function openSettings(inBattle) {
     b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
   });
   $('pClose').onclick = () => { SFX.play('back'); closeSheet(); };
-  if (inBattle) $('sOut').onclick = () => { closeSheet(); SFX.bgm('title'); renderTitle(); show('sTitle'); };
+  if (inBattle && run && run.pvp) { $('sOut').textContent = '항복하기'; $('sOut').nextElementSibling.textContent = '항복하면 이번 대전은 진 것으로 해요.'; $('sOut').onclick = () => { closeSheet(); PVP.forfeit(); }; }
+  else if (inBattle) $('sOut').onclick = () => { closeSheet(); SFX.bgm('title'); renderTitle(); show('sTitle'); };
   else { $('sBackup').onclick = () => { SFX.play('select'); openBackup(); }; $('sAbout').onclick = () => { SFX.play('select'); openAbout(); }; }
   if (!inBattle) $('sReset').onclick = function () {
     if (!this.dataset.armed) { this.dataset.armed = 1; this.textContent = '한 번 더 누르면 지워져요'; this.classList.remove('dk'); this.style.background = 'var(--red)'; this.style.color = '#fff'; SFX.play('error'); return; }
@@ -1870,4 +2055,4 @@ $('bHow').onclick = () => {
 };
 renderTitle();
 fitAll();
-if (DotSafe.testMode) window.__dot = { get run() { return run; }, motion: { rigFor, rigMotion, rigIdle, playMotion, drawScene, IDLE_LEN, MOT, get stage() { return stageDim; }, now }, motionSeen: {}, gacha: { get anim() { return gAnim; }, finish: () => finishPull(), GT }, E, SFX, scene, openInfo, FORMS, LINES, fx: { fxCast, fxHit, fxStatus, fxBuff, fxHeal, fxFaint, dmgNum, anim, hitStop, shake, fxAdd, now, fxCastStatus, fxDebuff, fxVol, fxGuard, fxField, fxTime } };
+if (DotSafe.testMode) window.__dot = { get run() { return run; }, get meta() { return meta; }, saveMeta, spriteURL, LINE_LIST, motion: { rigFor, rigMotion, rigIdle, playMotion, drawScene, IDLE_LEN, MOT, get stage() { return stageDim; }, now }, motionSeen: {}, gacha: { get anim() { return gAnim; }, finish: () => finishPull(), GT }, E, SFX, scene, openInfo, FORMS, LINES, fx: { fxCast, fxHit, fxStatus, fxBuff, fxHeal, fxFaint, dmgNum, anim, hitStop, shake, fxAdd, now, fxCastStatus, fxDebuff, fxVol, fxGuard, fxField, fxTime } };

@@ -17,7 +17,7 @@ async def main():
         await pg.click('#bNew'); await pg.click('#bGo'); await pg.wait_for_timeout(2500)
         await pg.evaluate("document.getElementById('bSpeed').click();document.getElementById('bSpeed').click()")
         # force a legendary-heavy reward set
-        await pg.evaluate("()=>{ __dot.run.perks.basket=3; __dot.run.fxFree=2; const g=__dot.E.genRewards; __dot.E.genRewards=(r)=>['piggy1','knuckle','clover','bshield','fang','mcube']; __dot._g=g; __dot.run.enemy.forEach(e=>e.hp=1); }")
+        await pg.evaluate("()=>{ __dot.run.perks.basket=3; __dot.run.fxFree=2; const g=__dot.E.genRewards; __dot.E.genRewards=(r)=>{ const l=['piggy1','knuckle','clover','bshield','fang','mcube']; r.offer=l.slice(); r.offerUsed=false; r.offerDone=false; return l; }; __dot._g=g; __dot.run.enemy.forEach(e=>e.hp=1); }")
         for i in range(250):
             st = await pg.evaluate("""()=>{ if(document.getElementById('ov').classList.contains('on') && document.getElementById('rSkip')) return 'reward'; const mv=[...document.querySelectorAll('#moves .mv[data-i]')].filter(b=>!b.disabled); if(mv.length){mv[0].click(); return 'move'} return 'wait'}""")
             if st=='reward': break
@@ -34,9 +34,9 @@ async def main():
             await pg.wait_for_timeout(150)
         await pg.wait_for_timeout(500)
         await pg.evaluate("document.querySelector('#sheet [data-r=\"4\"]').click()")  # ts_fire -> target picker
-        await pg.wait_for_timeout(400)
+        await pg.wait_for_selector('#sheet .pm[data-i]', timeout=8000)
         await pg.evaluate("document.querySelector('#sheet .pm[data-i]').click()")
-        await pg.wait_for_timeout(2500)
+        await pg.wait_for_function("()=>!document.getElementById('bParty').disabled && !document.getElementById('ov').classList.contains('on')", timeout=20000)   # 다음 층 시작 연출(주사위 등)이 끝날 때까지
         await pg.click('#bParty'); await pg.wait_for_timeout(400)
         await pg.screenshot(path=OUT+'i_party.png')
         await pg.evaluate("document.getElementById('pClose').click()")

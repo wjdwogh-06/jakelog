@@ -1,22 +1,27 @@
 // ===== 세이브 백업 · 오류 대비 =====
 // 게임 코드보다 먼저 따로 실행돼요. 그래서 게임이 켜지다 멈춰도 오류 창이 뜨고, 그 창에서 백업 코드를 꺼낼 수 있어요.
-// - 백업 코드: 이 기기에 저장된 'dotrogue_' 로 시작하는 값(도감·스타터·강화석·뽑기권·설정·진행 중인 판)을 통째로
+// - 백업 코드: 이 기기에 저장된 'dotrogue_' 로 시작하는 값(도감·스타터·강화석·뽑기권·설정)을 통째로. 진행 중인 판은 넣지 않아요
+//   (판을 백업했다 되돌리면 진 판·나쁜 보상을 몇 번이고 다시 할 수 있어서). 불러오기·되돌리기도 진행 중인 판은 건드리지 않아요
 //   JSON → 압축(deflate) → base64 로 만든 글자. 'DOTROGUE1.' (압축) 또는 'DOTROGUE0.' (압축 못 하는 브라우저) 로 시작해요.
 //   중간이 잘리거나 바뀌면 확인값(h)이 안 맞아서 불러오지 않아요.
 // - 오류 창: 처리 안 된 오류가 나면 기록(최근 8개, 'dotrogue-errlog')을 남기고 "다시 시작 / 계속하기"를 물어요.
-//   판은 층을 시작할 때 저장돼 있어서 다시 시작하면 그 층부터 이어져요.
-//   이어하기 직후 30초 안에 또 오류가 나면 한 층 전 저장('dotrogue-run-prev')으로 되돌리는 버튼도 나와요.
+//   판은 층을 시작할 때 저장하고, 그 층에서 한 행동은 할 때마다 바로 'dotrogue-run-tail'에 적어서 다시 켜면 마지막 행동 뒤부터 그대로 이어져요
+//   (껐다 켜서 진 전투·실패한 포획·보상을 다시 하는 걸 막아요).
+//   이어하기 직후 오류가 연달아 두 번 나면(같은 곳에서 계속 멈춤) 그때만 한 층 전 저장('dotrogue-run-prev')으로 되돌리는 버튼이 나와요.
+// - 창 하나만: 같은 기기에서 게임을 두 창(탭)으로 열면 나중에 연 창만 저장하고 먼저 연 창은 멈춰요(옛 창으로 되돌려 저장하는 것 막기).
 // - 조작 감지: 기록(dotrogue_v1)·판(dotrogue_run)·한 층 전 판은 게임이 쓸 때마다 서명('dotrogue-sig')과 사본('dotrogue-ok-…')을 같이 남겨요.
 //   게임 밖(개발자 도구·파일 편집)에서 값을 바꾸면 켤 때 서명이 안 맞아서 마지막으로 게임이 쓴 값으로 되돌려요.
 //   서버 없이 폰 안에서만 도는 게임이라 코드를 뜯어 서명까지 다시 만드는 사람은 못 막아요. 흔한 기록 고치기를 막는 장치예요.
 // 하이픈('dotrogue-…')으로 시작하는 키는 백업에 넣지 않는 이 기기 전용 값이에요.
 const DotSafe = (() => {
   const PRE = 'dotrogue_', MARK = 'DOTROGUE', LOG = 'dotrogue-errlog', UNDO = 'dotrogue-undo', PREV = 'dotrogue-run-prev', ASIDE = 'dotrogue-run-aside', RUN = 'dotrogue_run', META = 'dotrogue_v1';
-  const SIG = 'dotrogue-sig', OK = 'dotrogue-ok-', SIGNED = [META, RUN, PREV];
+  const TAIL = 'dotrogue-run-tail', OWNER = 'dotrogue-owner', CRASH = 'dotrogue-crash';
+  const SIG = 'dotrogue-sig', OK = 'dotrogue-ok-', SIGNED = [META, RUN, PREV, TAIL];
+  const NO_BACKUP = new Set([RUN]);   // 백업·불러오기·되돌리기에서 빼는 값 (진행 중인 판)
   const testMode = typeof location !== 'undefined' && /[?&]test\b/.test(location.search);   // 자동 테스트만 내부 값(__dot)을 열어 봐요
   const ls = () => { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { return null; } };   // 막힌 환경(일부 미리보기 창)에선 null
   const get = k => { try { return ls().getItem(k); } catch (e) { return null; } };
-  const keys = () => { const o = []; try { const s = ls(); for (let i = 0; i < s.length; i++) { const k = s.key(i); if (k && k.startsWith(PRE)) o.push(k); } } catch (e) {} return o.sort(); };
+  const keys = () => { const o = []; try { const s = ls(); for (let i = 0; i < s.length; i++) { const k = s.key(i); if (k && k.startsWith(PRE) && !NO_BACKUP.has(k)) o.push(k); } } catch (e) {} return o.sort(); };
   const hash = s => { let a = 2166136261, b = 5381; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = (Math.imul(b, 33) + c) | 0; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
   const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const unb64 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const t = atob(s), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u; };
@@ -30,6 +35,7 @@ const DotSafe = (() => {
   // 쓰기 순서: 사본 → 서명 → 값. 중간에 앱이 꺼져도 다음에 켤 때 맞는 쪽으로 돌아가요
   function put(k, v) {
     const s = ls(); if (!s) throw new Error('저장소를 쓸 수 없어요'); v = String(v);
+    if (L.lost) throw new Error('다른 창에서 게임을 열어서 이 창은 저장하지 않아요');
     if (SIGNED.includes(k)) { const g = sigs(); g[k] = sign(k, v); s.setItem(OK + k, v); s.setItem(SIG, JSON.stringify(g)); }
     s.setItem(k, v);
   }
@@ -94,7 +100,7 @@ const DotSafe = (() => {
   function applyBackup(p) {
     const s = ls(), cur = {}; if (!s) throw new Error('이 화면에서는 저장소를 쓸 수 없어요.'); for (const k of keys()) cur[k] = get(k);
     try { s.setItem(UNDO, JSON.stringify({ at: Date.now(), d: cur })); } catch (e) {}
-    const write = d => { for (const k of keys()) drop(k); drop(PREV); for (const k of Object.keys(d)) put(k, d[k]); };
+    const write = d => { for (const k of keys()) drop(k); for (const k of Object.keys(d)) if (!NO_BACKUP.has(k)) put(k, d[k]); };
     try { write(p.d); } catch (e) { try { write(cur); } catch (e2) {} throw new Error('저장 공간이 부족해서 불러오지 못했어요. 원래 기록은 그대로예요.'); }
   }
   const undoInfo = () => { try { const u = JSON.parse(get(UNDO)); return u && u.d ? u : null; } catch (e) { return null; } };
@@ -133,12 +139,14 @@ const DotSafe = (() => {
     if (typeof document === 'undefined' || !document.body) return;
     S.count++;
     if (box) { const n = box.querySelector('.ebN'); if (n) n.textContent = `오류 ${S.count}번`; return; }
-    const soon = S.contAt && Date.now() - S.contAt < 30000 && get(PREV);
+    // 한 층 전으로 되돌리기는 이어하기 직후 오류가 연달아 두 번 났을 때만 (마음대로 되돌려 다시 하기 막기)
+    let loop = 0; if (S.contAt && Date.now() - S.contAt < 30000) { try { const c = JSON.parse(get(CRASH) || '{}'); loop = (c.n || 0) + 1; ls().setItem(CRASH, JSON.stringify({ n: loop, t: Date.now() })); } catch (e2) {} }
+    const soon = loop >= 2 && get(PREV);
     box = document.createElement('div'); box.id = 'errBox'; box.className = 'nt';
     box.innerHTML = `<div class="eb"><h3>앗, 문제가 생겼어요</h3>
-      <p>${S.ready ? '화면이 멈췄거나 이상하면 다시 시작해 주세요. 진행 중인 판은 이번 층을 시작할 때 저장돼 있어서, 이어하기로 그 층부터 다시 할 수 있어요.' : '게임이 켜지다 멈췄어요. 다시 시작해도 안 되면 아래에서 백업 코드를 꼭 복사해 두세요.'}</p>
+      <p>${S.ready ? '화면이 멈췄거나 이상하면 다시 시작해 주세요. 진행 중인 판은 마지막으로 한 행동까지 저장돼 있어서, 이어하기로 그 자리부터 계속할 수 있어요.' : '게임이 켜지다 멈췄어요. 다시 시작해도 안 되면 아래에서 백업 코드를 꼭 복사해 두세요.'}</p>
       <div class="ebB">
-        <button class="pb go" data-a="reload">다시 시작${S.ready ? ' (저장한 층부터)' : ''}</button>
+        <button class="pb go" data-a="reload">다시 시작${S.ready ? ' (마지막 행동부터)' : ''}</button>
         ${soon ? '<button class="pb" data-a="prev">한 층 전 저장으로 되돌리기</button>' : ''}
         ${!S.ready && get(RUN) ? '<button class="pb" data-a="aside">진행 중인 판을 빼 두고 시작</button>' : ''}
         ${S.ready ? '<button class="pb dk" data-a="close">그냥 계속하기</button>' : ''}
@@ -150,8 +158,8 @@ const DotSafe = (() => {
       const a = b.dataset.a, say = t => { const o = b.textContent; b.textContent = t; setTimeout(() => { b.textContent = o; }, 1600); };
       if (a === 'reload') location.reload();
       else if (a === 'close') { box.remove(); box = null; S.count = 0; }
-      else if (a === 'prev') { try { put(RUN, get(PREV)); drop(PREV); } catch (e2) {} location.reload(); }
-      else if (a === 'aside') { try { ls().setItem(ASIDE, get(RUN)); drop(RUN); } catch (e2) {} location.reload(); }
+      else if (a === 'prev') { try { put(RUN, get(PREV)); drop(PREV); drop(TAIL); ls().removeItem(CRASH); } catch (e2) {} note('bug', '오류가 반복돼서 한 층 전 저장으로 되돌림'); location.reload(); }
+      else if (a === 'aside') { try { ls().setItem(ASIDE, get(RUN)); drop(RUN); drop(TAIL); } catch (e2) {} location.reload(); }
       else if (a === 'code') say((await copyText(await exportCode(S.ver))) ? '복사했어요' : '복사 못 했어요');
       else if (a === 'log') { let rc = null; try { rc = await replayCode(); } catch (e2) {} say((await copyText(logText() + (rc ? '\n\n[판 기록]\n' + rc : ''))) ? '복사했어요' : '복사 못 했어요'); }
     };
@@ -165,13 +173,36 @@ const DotSafe = (() => {
     const e = record(msg, stack);
     if (Date.now() - S.shown > 400) { S.shown = Date.now(); showBox(e); }
   }
+  // ---------- 창 하나만 ----------
+  // 켤 때 이 창 번호를 적고, 다른 창이 번호를 바꾸면(나중에 열림) 이 창은 저장을 멈추고 안내를 띄워요
+  const L = { id: Math.random().toString(36).slice(2) + Date.now().toString(36), lost: false, onLost: null };
+  function claim() { try { ls().setItem(OWNER, L.id); } catch (e) {} L.lost = false; }
+  function lostBox() {
+    if (typeof document === 'undefined' || !document.body || document.getElementById('lockBox')) return;
+    const b = document.createElement('div'); b.id = 'errBox'; b.className = 'nt lock'; b.setAttribute('id', 'lockBox');
+    b.innerHTML = `<div class="eb"><h3>다른 창에서 게임을 열었어요</h3><p>같은 기록을 두 곳에서 하면 서로 덮어써서, 먼저 연 이 창은 멈췄어요. 여기서 계속하려면 아래 버튼을 눌러 주세요 (다른 창은 멈춰요).</p>
+      <div class="ebB"><button class="pb go" data-a="here">여기서 계속하기</button></div></div>`;
+    b.onclick = ev => { if (ev.target.closest('[data-a="here"]')) { claim(); location.reload(); } };
+    document.body.appendChild(b);
+  }
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    claim();
+    window.addEventListener('storage', ev => {
+      if (ev.key !== OWNER || ev.newValue === L.id || !ev.newValue) return;
+      L.lost = true; if (L.onLost) try { L.onLost(); } catch (e) {} lostBox();
+    });
+  }
+  // 층을 하나 끝까지 하면 '연달아 멈춤' 세기를 지워요
+  const floorOk = () => { try { if (get(CRASH)) ls().removeItem(CRASH); } catch (e) {} };
+
   S.tamper = verify();
   for (const t of S.tamper) record(`${t.key}: 게임 밖에서 바뀐 값 (${{ restored: '마지막 저장으로 되돌림', removed: '판을 빼 둠', kept: '그대로 두고 값 검사' }[t.fix]})`, '', 'tamper');
   if (typeof window !== 'undefined' && window.addEventListener) {
     window.addEventListener('error', ev => { if (ev.error || ev.message) onError(ev.message || ev.error, ev.error && ev.error.stack, ev.filename); });
     window.addEventListener('unhandledrejection', ev => { const r = ev.reason; if (r && /AbortError|NotAllowedError/.test(r.name || '')) return; onError(r && r.message ? r.message : r, r && r.stack); });
   }
-  return { encode, decode, replayCode, readReplay, exportCode, readCode, applyBackup, undoInfo, undo, copyText, logText, log, hash, S, put, drop, wipe, verify, note, sign, testMode, SIGNED,
-    set ready(v) { S.ready = !!v; }, get ready() { return S.ready; }, setVer: v => { S.ver = v; }, setLive: f => { S.live = f; }, markContinue: () => { S.contAt = Date.now(); }, keys: { PREV, ASIDE, UNDO, LOG } };
+  return { encode, decode, replayCode, readReplay, exportCode, readCode, applyBackup, undoInfo, undo, copyText, logText, log, hash, S, put, drop, wipe, verify, note, sign, testMode, SIGNED, floorOk,
+    get lost() { return L.lost; }, set onLost(f) { L.onLost = f; },
+    set ready(v) { S.ready = !!v; }, get ready() { return S.ready; }, setVer: v => { S.ver = v; }, setLive: f => { S.live = f; }, markContinue: () => { S.contAt = Date.now(); }, keys: { PREV, ASIDE, UNDO, LOG, TAIL, RUN, META } };
 })();
 if (typeof module !== 'undefined') module.exports = DotSafe;

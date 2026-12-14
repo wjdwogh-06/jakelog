@@ -383,6 +383,27 @@ const GACHA_GRADES = [
   { name: '전설', cost: '8',   odds: 0.1, shard: 10, color: '#e8731c' },
 ];
 const GACHA_ODDS = GACHA_GRADES.map(g => g.odds);
+// ---------- 경쟁전 티어 ----------
+// min: 이 점수부터 · gifts: 일반·엔드리스를 시작할 때 받는 선물 상자 수(보상 무작위) · 한 번 오른 티어 아래로는 안 떨어져요(브론즈 제외 바닥)
+// 점수: 이기면 +win, 지면 -lose (상대 점수가 높을수록 이길 때 더 받고 질 때 덜 잃어요, step 점수 차마다 1, 최대 ±cap). 친구 대전은 점수 없음, 기록 상대(봇)는 절반
+const RANK_TIERS = [
+  { name: '브론즈', min: 0, color: '#c07a46', dark: '#6b3d1e', gifts: 0 },
+  { name: '실버', min: 300, color: '#b9c4d2', dark: '#5b6676', gifts: 1 },
+  { name: '골드', min: 700, color: '#f2c230', dark: '#8a5a00', gifts: 2 },
+  { name: '플래티넘', min: 1200, color: '#4fd6c0', dark: '#1d6b62', gifts: 3 },
+  { name: '다이아', min: 1800, color: '#6ab4ff', dark: '#24508e', gifts: 4 },
+  { name: '마스터', min: 2500, color: '#c58cff', dark: '#5a2a8e', gifts: 5 },
+];
+const RANK_RULE = { win: 30, lose: 22, step: 25, cap: 10, ghost: 0.5 };
+const rankTier = pts => { let t = 0; for (let i = 0; i < RANK_TIERS.length; i++) if ((pts || 0) >= RANK_TIERS[i].min) t = i; return t; };
+// 한 판 점수 변화: me·foe = 두 사람 점수, win = 이겼나(null 이면 비김)
+function rankDelta(me, foe, win, ghost) {
+  const R = RANK_RULE, d = Math.max(-R.cap, Math.min(R.cap, Math.round(((foe || 0) - (me || 0)) / R.step)));
+  let v = win == null ? 0 : win ? R.win + d : -Math.max(1, R.lose - d);
+  if (ghost) v = Math.round(v * R.ghost);
+  const floor = (me || 0) >= RANK_TIERS[1].min ? RANK_TIERS[rankTier(me)].min : 0;   // 오른 티어 바닥 아래로는 안 내려가요
+  return Math.max(floor, (me || 0) + v) - (me || 0);
+}
 const lineGrade = L => L.cost >= 8 ? 4 : L.cost >= 5 ? 3 : L.cost === 4 ? 2 : L.cost === 3 ? 1 : 0;
 
 // ===== 16면 주사위 (층을 시작할 때 굴려서 그 층 동안 효과 적용) =====
@@ -420,4 +441,4 @@ for (const t of ATK_TYPES)
 const DICE_MIX = { good: 8, bad: 4, field: 4 };   // 판마다 주사위 16면 구성 (32종 중에서 뽑음)
 const DICE_KIND = { good: { name: '좋음', color: '#2c8a4e' }, bad: { name: '나쁨', color: '#c0392b' }, field: { name: '필드', color: '#1f8a99' } };
 
-if (typeof module !== 'undefined') module.exports = { ...MOVE_DATA, ATK_TYPES, BST_RULE, ROLE_W, LINE_LEARN, LINE_W, stageBST, makeStats, ART_LINES, LINE_LIST, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, LINES, FORMS, START_UNLOCKED, BIOMES, GIMMICKS, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, GACHA_GRADES, lineGrade, NOTE_TIER };
+if (typeof module !== 'undefined') module.exports = { ...MOVE_DATA, RANK_TIERS, RANK_RULE, rankTier, rankDelta, ATK_TYPES, BST_RULE, ROLE_W, LINE_LEARN, LINE_W, stageBST, makeStats, ART_LINES, LINE_LIST, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, LINES, FORMS, START_UNLOCKED, BIOMES, GIMMICKS, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, GACHA_GRADES, lineGrade, NOTE_TIER };

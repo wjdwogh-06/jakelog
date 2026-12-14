@@ -211,6 +211,7 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
   <div class="tTip nt" id="tTip"></div>
   <div class="meta pf nt" id="metaLine"></div>
   <button class="pb go cont nt" id="bCont" hidden></button>
+  <button class="pb nt rankBtn" id="bRank"></button>
   <div class="tMain"><button class="pb go nt" id="bNew">새 모험 시작</button><button class="pb gold nt" id="bGacha"><img class="ico" alt="" id="icTicket">뽑기<span class="badge" id="tixBadge"></span></button></div>
   <div class="tBtns"><button class="pb nt" id="bDex">도감</button><button class="pb nt" id="bMap0">지도</button><button class="pb nt" id="bHow">방법</button><button class="pb dk nt" id="bSet">⚙ 설정</button></div>
 </section>
@@ -224,7 +225,7 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .blocks{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;margin-top:4px}
 .blocks i{height:9px;background:#d0c09a;border:2px solid var(--ink)}
 .blocks i.on{background:var(--gold);box-shadow:inset 0 2px 0 #fff0a0}.blocks i.over{background:var(--red)}
-.modes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.modes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.modes .md{padding:5px 6px}.md.rk:not(.on){background:#3a2660}
 .md{background:var(--nav2);color:var(--cr);border:2px solid var(--ink);padding:5px 8px;text-align:left;display:flex;flex-direction:column;min-height:44px}
 .md b{font:15px/1.2 var(--F)}.md small{font-size:11px;opacity:.8}
 .md.on{background:var(--gold);color:var(--ink)}
@@ -262,7 +263,7 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 <section class="screen" id="sStart">
   <div class="sHead"><button class="pb dk nt" id="bBack1" aria-label="뒤로">◀</button>
     <div class="costBox pf nt"><div class="row"><span>동료 고르기</span><span>코스트 <b id="budget">0</b>/10</span></div><div class="blocks" id="blocks"></div></div></div>
-  <div class="modes" id="modes"><button class="md nt" data-m="classic"><b>일반 모드</b><small>200층 · 엔딩</small></button><button class="md nt" data-m="endless"><b>엔드리스</b><small>무한 · 50층마다 대형 보스</small></button></div>
+  <div class="modes" id="modes"><button class="md nt" data-m="classic"><b>일반 모드</b><small>200층 · 엔딩</small></button><button class="md nt" data-m="endless"><b>엔드리스</b><small>무한 · 50층마다 대형 보스</small></button><button class="md nt rk" data-m="ranked"><b>경쟁전</b><small>50층 · 깨면 1대1 대전</small></button></div>
   <div class="filters" id="filters"></div>
   <div class="grid pf nt" id="startGrid"></div>
   <div class="info pf nt" id="startInfo"></div>
@@ -295,6 +296,72 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .card .tp{display:flex;justify-content:space-between;align-items:center;margin:2px 0 3px;font-size:11px}
 .ecard{left:6px;top:6px;width:min(56%,232px)}
 .shy{color:#e8a91c;margin-right:2px;text-shadow:1px 1px 0 var(--ink)}
+.shy.sp1{color:#9fd6ff}
+/* ---- 경쟁전 ---- */
+.rankBtn{display:flex;align-items:center;gap:8px;text-align:left;min-height:48px;padding:4px 10px;background:linear-gradient(90deg,#2b1d46,#3a2660);color:var(--cr);box-shadow:inset 0 var(--p) 0 rgba(255,255,255,.15),inset 0 calc(-2*var(--p)) 0 var(--tc,#c07a46)}
+.rankBtn .em{width:34px;height:34px;flex:none}.rankBtn span{flex:1;display:flex;flex-direction:column}.rankBtn b{font:17px/1.1 var(--F)}.rankBtn small{font-size:11px;opacity:.85}.rankBtn em{font-style:normal;color:#ffd24a}.rankBtn i{font-style:normal;color:var(--tc,#c07a46)}
+#sRank{gap:8px}
+.rkHead{flex:1;padding:6px 10px;display:flex;flex-direction:column}.rkHead b{font:18px var(--F)}.rkHead small{font-size:11px;color:#6b5d44}
+.rkCard{display:flex;gap:12px;align-items:center;padding:12px;background:radial-gradient(circle at 20% 30%,#3a2a5e,#1b1430);color:var(--cr)}
+#rkEm{width:112px;height:112px;flex:none;filter:drop-shadow(0 0 8px rgba(255,255,255,.25))}
+.rkInfo{flex:1;display:flex;flex-direction:column;gap:6px}
+.rkTier{display:flex;align-items:baseline;gap:8px}.rkTier b{font:26px var(--F);text-shadow:2px 2px 0 #000}.rkTier span{font:16px var(--F)}
+.rkBar{position:relative;height:16px;background:#120d20;border:2px solid #000}.rkBar i{position:absolute;left:0;top:0;bottom:0}.rkBar em{position:absolute;inset:0;font:10px/12px var(--f);font-style:normal;text-align:center;color:#fff;text-shadow:1px 1px 0 #000}
+.rkRec{font-size:12px;opacity:.9}
+.rkNet{font-size:12px;padding:4px 8px;border:2px solid var(--ink);background:#fff6e0;color:#6b5d44}.rkNet.on{background:#dff5e4;color:#1f6b3a}.rkNet.fail{background:#fde2dc;color:#9b2f22}
+.rkTeam{padding:6px 8px}.rkTeam small{font-size:11px;color:#6b5d44}.rkTeam div{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.rkTeam span{display:flex;flex-direction:column;align-items:center;width:44px}.rkTeam img{width:40px;height:40px;background:#fff6e0;border:2px solid var(--ink)}.rkTeam b{font:10px var(--f)}
+.rkBig{font-size:18px;min-height:54px;display:flex;flex-direction:column;align-items:center}.rkBig small{font-size:11px;opacity:.8}
+.rkGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.rkGrid .pb{min-height:48px;font-size:15px}
+.rkIn{width:100%;font:18px var(--F);padding:8px;border:2px solid var(--ink);margin:6px 0;box-sizing:border-box;background:#fff}
+.frJoin{display:flex;gap:6px;align-items:center;margin:6px 0}.frJoin .rkIn{flex:1}
+.tierChip{display:inline-flex;align-items:center;gap:3px;font:11px var(--f);padding:1px 5px 1px 2px;border:2px solid #000;background:var(--td);color:#fff}.tierChip img{width:16px;height:16px}
+.tierT div{display:grid;grid-template-columns:40px 1fr 70px 90px;align-items:center;gap:6px;padding:4px;border-bottom:2px dashed #d6c8a8}.tierT div.me{background:#fff2c0}
+.tierT img{width:36px;height:36px}.tierT b{font:15px var(--F);color:var(--ink)}.tierT span{font-size:12px}.tierT em{font-style:normal;font-size:12px;color:#8a5a00}
+.qBox{text-align:center}.qEm{width:84px;height:84px;animation:qSpin 1.6s steps(8) infinite}.qT{font:28px var(--F);margin:4px 0}
+@keyframes qSpin{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.roomCode{font:40px/1.1 var(--F);letter-spacing:6px;margin:8px 0;color:var(--ink)}
+.vsBox{text-align:center;padding:4px 0}.vsBox>small{font-size:12px;color:#6b5d44}
+.vsRow{display:flex;align-items:center;justify-content:center;gap:6px;margin:8px 0}
+.vsP{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;animation:vsIn .5s steps(5) both}.vsP:last-child{animation-name:vsIn2}
+.vsP img{width:72px;height:72px}.vsP b{font:16px var(--F);max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vsX{font:34px var(--F);color:#e0544c;text-shadow:2px 2px 0 var(--ink);animation:vsX .6s steps(6) both .3s}
+@keyframes vsIn{from{transform:translateX(-60px);opacity:0}}@keyframes vsIn2{from{transform:translateX(60px);opacity:0}}@keyframes vsX{from{transform:scale(3);opacity:0}}
+.vsTeam{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;align-items:center}.vsTeam img{width:34px;height:34px}.vsTeam i{font:14px var(--F);margin:0 4px;color:#e0544c}
+.pvpT{position:absolute;right:6px;bottom:6px;z-index:3;font:15px var(--F);color:#fff;background:#241a2e;border:2px solid #000;padding:2px 8px}.pvpT.hot{background:#c0392b;animation:qSpin .5s steps(2) infinite}
+.pvp #bBag,.pvp #bRun{visibility:hidden}.pvp .res{visibility:hidden}
+.pvpDots{display:flex;gap:2px;align-items:center}.pvpDots i{width:8px;height:8px;background:#5fd38a;border:1px solid #000}.pvpDots.foe i{background:#e0544c}.pvpDots i.d{background:#3a3448}
+.pvp .pips{display:flex;justify-content:space-between;gap:6px}
+.resBox{text-align:center}.resBox h3{font:34px var(--F);margin:4px 0}.resBox.win h3{color:var(--gold);text-shadow:2px 2px 0 var(--ink)}.resBox.lose h3{color:var(--red)}
+.resEm{width:96px;height:96px}.resPts{font:20px var(--F);margin:4px 0}.resPts em{font-style:normal;margin-left:6px}.resPts em.up{color:#2c8a4e}.resPts em.dn{color:#c0392b}
+.resUp{font:18px var(--F);text-shadow:1px 1px 0 var(--ink);animation:vsX .6s steps(6) both .6s}
+/* 선물 상자 */
+.gfBox{text-align:center}.gfEm{width:60px;height:60px}
+.gfRow{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:10px 0}
+.gfB{position:relative;width:96px;height:104px;background:none;border:0;padding:0;cursor:pointer}
+.gfB .bx{position:absolute;left:14px;right:14px;bottom:24px;height:44px;background:var(--gc);border:3px solid var(--ink);box-shadow:inset 0 -6px 0 rgba(0,0,0,.2)}
+.gfB .bx::after{content:'';position:absolute;left:50%;top:0;bottom:0;width:10px;margin-left:-5px;background:#fff6e0;border-inline:2px solid var(--ink)}
+.gfB .lid{position:absolute;left:8px;right:8px;bottom:66px;height:16px;background:var(--gc);border:3px solid var(--ink);z-index:1;transition:transform .35s steps(5)}
+.gfB .lid::before,.gfB .lid::after{content:'';position:absolute;top:-14px;width:14px;height:12px;border:3px solid var(--ink);background:#fff6e0;border-radius:8px 8px 0 8px}.gfB .lid::before{left:22px;transform:rotate(-20deg)}.gfB .lid::after{right:22px;transform:rotate(20deg) scaleX(-1)}
+.gfB:not(.open){animation:gfShake 1.4s steps(4) infinite}
+.gfB .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;opacity:0;transform:scale(.4);transition:all .3s steps(4)}
+.gfB .in img{width:40px;height:40px;background:#fff6e0;border:2px solid var(--ink)}.gfB .in b{font:11px/1.2 var(--F);color:var(--ink)}.gfB .in small{font-size:9px;color:#6b5d44}
+.gfB.open .lid{transform:translate(-10px,-40px) rotate(-30deg);opacity:0;transition:all .4s steps(5)}.gfB.open .bx{opacity:0;transition:opacity .3s steps(3) .2s}.gfB.open .in{opacity:1;transform:none}
+.gfB.t2.open .in img{box-shadow:0 0 0 3px #f2c230,0 0 12px #f2c230}.gfB.t1.open .in img{box-shadow:0 0 0 3px #b36cf0}
+@keyframes gfShake{0%,70%,100%{transform:none}80%{transform:rotate(-4deg)}90%{transform:rotate(4deg)}}
+.res .luck{color:#bfe4ff;font-size:12px;gap:1px}.res .luck b{color:#fff}
+/* 이로치 반짝이 (목록·초상화): 반짝이 2개가 번갈아 났다 사라짐. 색 이로치(spk2)는 금색·분홍 */
+.spk{position:relative}
+.spk::before,.spk::after{content:'✦';position:absolute;z-index:2;pointer-events:none;color:#fff;text-shadow:0 0 2px #bfe4ff,1px 1px 0 rgba(40,30,60,.5);font-size:11px;line-height:1;opacity:0;animation:spkT 1.7s steps(6) infinite}
+.spk::before{left:6%;top:8%}
+.spk::after{right:6%;top:46%;font-size:8px;animation-delay:.85s}
+.spk2::before{color:#fff6b0;text-shadow:0 0 3px #ffd84a,1px 1px 0 rgba(60,30,40,.5)}
+.spk2::after{color:#ffd6f0;text-shadow:0 0 3px #ff9ad6,1px 1px 0 rgba(60,30,40,.5)}
+@keyframes spkT{0%{opacity:0;transform:scale(.3)}20%{opacity:1;transform:scale(1.15)}40%{opacity:.4;transform:scale(.7)}55%,100%{opacity:0;transform:scale(.3)}}
+@media (prefers-reduced-motion:reduce){.spk::before,.spk::after{animation:none;opacity:.8}}
+.stRow .awk{font-size:10px;color:#8a4ee0;font-weight:bold;white-space:nowrap}
+.ulp.aw{background:#efe4ff;color:#8a4ee0;font-weight:bold}
+.dxC .awc{position:absolute;left:2px;bottom:1px;color:#8a4ee0;font-size:9px;text-shadow:1px 1px 0 #fff;z-index:1}
 .pcard{right:6px;bottom:6px;width:min(56%,240px)}
 .boss{font:10px/1 var(--f);background:var(--red);color:#fff;padding:2px 4px;border:2px solid var(--ink)}
 .banner{position:absolute;left:0;right:0;top:40%;text-align:center;font:18px/1.4 var(--F);color:var(--wh);background:var(--ink);border-block:var(--p) solid var(--gold);padding:8px 0;display:none;text-shadow:2px 2px 0 #000}
@@ -373,11 +440,12 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
   <div class="hud pd nt">
     <button class="wv" id="bMap" aria-label="지도 보기"><b id="hWave">1</b><small id="hMax">/200</small><div id="hBiome"></div></button>
     <div class="pips" id="pips"></div>
-    <div class="res"><span><img alt="" id="icCoin"><b id="hMoney">0</b></span><span><img alt="" id="icCube"><b id="hCube">0</b></span></div>
+    <div class="res"><span><img alt="" id="icCoin"><b id="hMoney">0</b></span><span><img alt="" id="icCube"><b id="hCube">0</b></span><span class="luck" id="hLuck" hidden></span></div>
     <button class="ib" id="bSnd" aria-label="설정">⚙</button>
   </div>
   <div class="stage pd nt" id="stage">
     <canvas id="cv"></canvas>
+    <div class="pvpT" id="pvpT" hidden></div>
     <div class="card ecard pf nt" id="eCard"></div>
     <div class="card pcard pf nt" id="pCard"></div>
     <div class="banner" id="banner"></div>
@@ -485,9 +553,29 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .party6 div{text-align:center;font-size:11px}
 .party6 img{width:60px;height:60px;background:#fff6e0;border:2px solid var(--ink);display:block;margin:0 auto 2px}
 </style>
+<!-- ===== 경쟁전 로비 ===== -->
+<section class="screen" id="sRank">
+  <div class="sHead"><button class="pb dk nt" id="rkBack" aria-label="뒤로">◀</button><div class="rkHead pf nt"><b>경쟁전</b><small>50층을 깨고, 그 파티로 1대1</small></div></div>
+  <div class="rkCard pd nt">
+    <canvas id="rkEm" class="pix"></canvas>
+    <div class="rkInfo"><div id="rkTier" class="rkTier"></div><div id="rkBar" class="rkBar"></div><div id="rkRec" class="rkRec"></div></div>
+  </div>
+  <div class="rkNet" id="rkNet"></div>
+  <div class="rkTeam pf nt" id="rkTeam"></div>
+  <button class="pb go nt rkBig" id="rkPlay">경쟁전 시작 <small>50층 · 10층마다 보스</small></button>
+  <div class="rkGrid">
+    <button class="pb gold nt" id="rkFind">대전 찾기</button>
+    <button class="pb nt" id="rkFriend">친구 대전</button>
+    <button class="pb nt" id="rkPrac">연습 대전</button>
+    <button class="pb nt" id="rkTiers">티어·보상</button>
+  </div>
+  <button class="pb dk nt" id="rkName">이름 바꾸기</button>
+</section>
+
 <section class="screen" id="sEnd">
   <h2 class="endT" id="endTitle">게임 오버</h2>
   <div class="endB pf nt" id="endBody"></div>
+  <button class="pb gold nt" id="bRankGo" style="font-size:18px;min-height:52px" hidden>대전하러 가기</button>
   <button class="pb go nt" id="bAgain" style="font-size:18px;min-height:52px">다시 도전</button>
   <button class="pb nt" id="bHome">타이틀로</button>
 </section>
@@ -596,6 +684,7 @@ const CHAR_ART = /*CHARART*/;
 /*UI*/
 /*DICE*/
 /*FX*/
+/*RANK*/
 /*APP*/
 DotSafe.ready = true;   // 여기까지 왔으면 게임이 다 켜짐 (오류 창 문구가 바뀜)
 }

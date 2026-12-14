@@ -31,7 +31,7 @@ const GUARD = (() => {
   function checkMeta(meta) {
     const out = [], F = fixer(out, '기록 '), okL = id => !!DD.LINES[id], okF = id => !!DD.FORMS[id];
     if (!meta || typeof meta !== 'object') return ['기록 전체가 이상함'];
-    for (const k of ['unlocked', 'shinyOpen', 'shinyOn', 'artGot']) F.arr(meta, k, okL);
+    for (const k of ['unlocked', 'shinyOpen', 'shinyOn', 'artGot', 'sparkOpen', 'awakeOpen']) F.arr(meta, k, okL);
     for (const k of ['seen', 'caught']) F.arr(meta, k, okF);
     F.arr(meta, 'biomes', id => fin(id) && !!DD.BIOMES[id]);
     F.num(meta, 'best', 0, EE.BAL.maxWave, 0); F.num(meta, 'bestEndless', 0, 999999, 0);
@@ -40,7 +40,15 @@ const GUARD = (() => {
     F.bag(meta, 'tickets', LIM.tickets); for (const t of ['t1', 't5', 't10']) F.num(meta.tickets, t, 0, LIM.tickets, 0, 'tickets.' + t);
     F.bag(meta, 'stones', LIM.stone);
     for (const k of Object.keys(meta.stones)) if (!okL(+k)) { delete meta.stones[k]; out.push(`기록 stones.${k}: 없는 캐릭터`); }
-    meta.shinyOn = meta.shinyOn.filter(id => meta.shinyOpen.includes(id));
+    meta.shinyOn = meta.shinyOn.filter(id => meta.shinyOpen.includes(id) || meta.sparkOpen.includes(id));
+    if (!meta.shinyLv || typeof meta.shinyLv !== 'object' || Array.isArray(meta.shinyLv)) meta.shinyLv = {};
+    for (const k of Object.keys(meta.shinyLv)) if (!okL(+k) || ![1, 2].includes(meta.shinyLv[k])) { delete meta.shinyLv[k]; out.push(`기록 shinyLv.${k}: 이상한 값`); }
+    // 씨앗·순번 (뽑기·판 씨앗) · 경쟁전 점수(서버가 정하고 여기엔 보여 주기용으로만)
+    F.num(meta, 'gs', 1, 4294967295, 1); F.num(meta, 'gn', 0, 1e9, 0); F.num(meta, 'rs', 0, 1e9, 0);
+    if (meta.rank != null) {
+      if (typeof meta.rank !== 'object' || Array.isArray(meta.rank)) { out.push('기록 rank: 모양이 이상함'); meta.rank = null; }
+      else { F.num(meta.rank, 'pts', 0, 99999, 0, 'rank.pts'); F.num(meta.rank, 'w', 0, LIM.runs, 0, 'rank.w'); F.num(meta.rank, 'l', 0, LIM.runs, 0, 'rank.l'); }
+    }
     return out;
   }
   // 진행 중인 판 (파티·돈·가방·층)
@@ -54,7 +62,7 @@ const GUARD = (() => {
     run.party.forEach((m, i) => checkMon(m, F, `파티${i + 1}.`, out));
     if (Array.isArray(run.enemy)) run.enemy = run.enemy.filter(m => m && DD.FORMS[m.formId]);
     F.num(run, 'money', 0, LIM.money, 0);
-    F.num(run, 'wave', 0, run.mode === 'classic' ? EE.BAL.maxWave : 999999, 0);
+    F.num(run, 'wave', 0, run.mode === 'classic' ? EE.BAL.maxWave : run.mode === 'ranked' ? EE.BAL.ranked.maxWave : 999999, 0);
     F.num(run, 'active', 0, Math.max(0, run.party.length - 1), 0);
     if (!DD.BIOMES[run.biome]) { out.push(`판 biome ${run.biome} → 0`); run.biome = 0; }
     F.bag(run, 'bag', LIM.bag);
@@ -63,6 +71,7 @@ const GUARD = (() => {
   function checkMon(m, F, p, out) {
     F.num(m, 'level', 1, EE.BAL.levelCap, 1, p + 'level');
     F.num(m, 'xp', 0, 1e12, 0, p + 'xp');
+    if (m.shiny === true) m.shiny = 2; else if (m.shiny !== undefined) F.num(m, 'shiny', 0, 2, 0, p + 'shiny');
     if (!fin(m.hpMul) || m.hpMul <= 0 || m.hpMul > 20) { out.push(`${p}hpMul ${m.hpMul} → 1`); m.hpMul = 1; }
     if (!Array.isArray(m.moves)) { out.push(`${p}moves: 목록이 아님`); m.moves = []; }
     const mv = m.moves.filter(id => DD.MOVES[id] || id === 'struggle').slice(0, 4);   // 같은 기술 두 칸은 변신 기술로 생길 수 있어 그대로

@@ -15,7 +15,7 @@ const meta0 = () => JSON.stringify({ unlocked: [1, 2, 3], seen: ['1-0'], caught:
   const code = await S.exportCode('v0.20');
   if (!/^DOTROGUE[01]\.[A-Za-z0-9_-]+$/.test(code)) fail('코드 모양: ' + code.slice(0, 30));
   const p = await S.readCode('  ' + code.slice(0, 20) + '\n' + code.slice(20) + '  ');   // 줄바꿈·공백이 섞여도 됨
-  assert.deepStrictEqual(Object.keys(p.d).sort(), ['dotrogue_cfg', META, RUN].sort(), '백업에 들어가는 키 (하이픈 키는 빼요)');
+  assert.deepStrictEqual(Object.keys(p.d).sort(), ['dotrogue_cfg', META].sort(), '백업에 들어가는 키 (하이픈 키·진행 중인 판은 빼요)');
   if (p.d[META] !== meta0() || p.ver !== 'v0.20') fail('백업 값이 다름');
   for (const bad of [code.slice(0, -6), code.slice(0, 40) + (code[40] === 'A' ? 'B' : 'A') + code.slice(41), 'hello', '', 'DOTROGUE1.@@@']) {
     let ok = false; try { await S.readCode(bad); } catch (e) { ok = /[가-힣]/.test(e.message); }
@@ -28,6 +28,15 @@ const meta0 = () => JSON.stringify({ unlocked: [1, 2, 3], seen: ['1-0'], caught:
   if (S.verify().length) fail('불러온 값의 서명이 안 맞음');
   if (!S.undoInfo()) fail('되돌리기 정보가 없음');
   S.undo(); if (JSON.parse(LS.getItem(META)).unlocked.length !== 1 || LS.getItem('dotrogue_extra') !== 'x') fail('되돌리기 실패');
+  // 2-1) 진행 중인 판은 백업·불러오기·되돌리기로 바뀌지 않아요 (판을 백업했다 되돌려 진 판 다시 하기 막기)
+  LS.clear(); S.put(META, meta0()); S.put(RUN, '{"wave":30}');
+  const codeR = await S.exportCode('v');
+  if ('dotrogue_run' in (await S.readCode(codeR)).d) fail('백업에 판이 들어감');
+  S.put(RUN, '{"wave":35}');
+  S.applyBackup({ d: { [META]: meta0(), [RUN]: '{"wave":1}' } });   // 예전 백업에 판이 들어 있어도 무시
+  if (LS.getItem(RUN) !== '{"wave":35}') fail('불러오기가 판을 바꿈: ' + LS.getItem(RUN));
+  S.put(RUN, '{"wave":40}'); S.undo();
+  if (LS.getItem(RUN) !== '{"wave":40}') fail('되돌리기가 판을 바꿈: ' + LS.getItem(RUN));
 
   // 3) 조작 감지
   LS.clear(); LS.setItem(META, JSON.stringify({ unlocked: [1, 2] })); LS.setItem(RUN, '{"a":1}');

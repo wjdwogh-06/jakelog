@@ -14,7 +14,14 @@ const BAL = {
   money: w => 15 + w * 3,
   rerollCost: (w, n) => (10 + 2 * w) * (1 + n),
   interestCap: w => 60 + w * 12,
-  shinyRate: 0.001,   // 색이 다른 형태(관상용)가 나올 확률 0.1%
+  // 이로치: 야생·스타터는 shinyRate, 뽑기는 gachaShiny. 이로치 중 shinyColor 만큼은 색까지 바뀐 이로치(행운 +2), 나머지는 반짝이만(행운 +1)
+  shinyRate: 1 / 1029, gachaShiny: 1 / 500, shinyColor: 0.2,
+  // 행운력: 파티 이로치 합(반짝이 1 · 색 2, 최대 14). 1당 에픽 보상 확률 ×(1+ep), 레전더리 ×(1+leg)
+  luck: { ep: 0.08, leg: 0.15, max: 14 },
+  // 경쟁전: 50층까지 (10층마다 보스, 50층은 대형 보스). 다 깨면 그 파티로 다른 플레이어와 1대1
+  ranked: { maxWave: 50 },
+  // 티어 선물 상자: 일반·엔드리스를 시작할 때 티어만큼(최대 max개) 보상을 무작위로 받아요
+  gifts: { max: 5 },
   price: { potion: w => 25 + 2 * w, gpotion: w => 45 + 3 * w, revive: w => 60 + 4 * w, salve: w => 20 + w, firstaid: w => 40 + 2 * w, cube1: w => 10 + w },
   catchBase: [0.6, 0.42, 0.28], catchSingle: 0.32, catchLegend: 0.08,
   stageCap: 6,                       // 능력 단계 한도 ±6
@@ -72,6 +79,12 @@ function hash01(s) {
   h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15;
   return (h >>> 0) / 4294967296;
 }
+
+// 이로치 굴리기: 주사위 한 번(r)으로 0 보통 · 1 반짝이만 · 2 색까지 (예전 저장의 true 는 색 이로치)
+const shinyOf = (r, rate) => (r < rate ? (r < rate * BAL.shinyColor ? 2 : 1) : 0);
+const shinyLv = m => (m && m.shiny ? (m.shiny === true ? 2 : Math.max(0, Math.min(2, m.shiny | 0))) : 0);
+// 행운력: 파티(기절한 동료 포함)의 이로치 합
+const luckOf = run => Math.min(BAL.luck.max, ((run && run.party) || []).reduce((a, m) => a + shinyLv(m), 0));
 
 // ---------- 기술 ----------
 const MV = id => D.MOVES[id];
@@ -215,7 +228,7 @@ function learnMove(run, mon, id, ev) {
   if (mon.moves.includes(id) || !gradeOK(mon, id)) return false;
   const nm = formOf(mon).name;
   if (mon.moves.length < 4) { mon.moves.push(id); if (ev) ev.push({ t: 'msg', text: `${josa(nm, '은', '는')} ${josa(MV(id).name, '을', '를')} 배웠다!` }); return true; }
-  if (run && run.askLearn && run.party.includes(mon) && ev) { ev.push({ t: 'learn', uid: mon.uid, move: id, name: nm }); return 'ask'; }
+  if (run && run.askLearn && run.party.includes(mon) && ev) { ev.push({ t: 'learn', uid: mon.uid, move: id, name: nm }); (run.learnQ = run.learnQ || []).push([mon.uid, id]); return 'ask'; }
   let wi = 0;
   mon.moves.forEach((x, i) => { if (moveValue(mon, x) < moveValue(mon, mon.moves[wi])) wi = i; });
   if (moveValue(mon, mon.moves[wi]) >= moveValue(mon, id)) return false;
@@ -238,6 +251,8 @@ function recallMoves(m) {
 }
 function chooseLearn(run, uid, id, slot, name) {
   const m = run.party.find(x => x.uid === uid), ev = [];
+  const q = (run.learnQ || []).findIndex(x => x[0] === uid && x[1] === id);   // 물어본 기술만 (판을 껐다 켜도 남아 있어서 다시 물어봐요)
+  if (q >= 0) run.learnQ.splice(q, 1); else if (run.strict) return ev;
   if (!m || m.moves.includes(id)) return ev;
   const nm = name || formOf(m).name;   // 진화 장면 전이면 진화 전 이름으로
   if (slot == null || slot < 0 || slot >= m.moves.length) { ev.push({ t: 'msg', text: `${josa(nm, '은', '는')} ${josa(MV(id).name, '을', '를')} 배우지 않았다.` }); return ev; }
@@ -250,7 +265,7 @@ function chooseLearn(run, uid, id, slot, name) {
 let UID = 1;
 function newMon(formId, level, opts = {}) {
   const form = D.FORMS[formId];
-  const mon = { uid: UID++, formId, level, xp: 0, moves: [], held: {}, hpMul: opts.hpMul || 1, boss: !!opts.boss, hp: 0, shiny: !!opts.shiny, grow: {}, bt: {}, bp: {} };
+  const mon = { uid: UID++, formId, level, xp: 0, moves: [], held: {}, hpMul: opts.hpMul || 1, boss: !!opts.boss, hp: 0, shiny: opts.shiny === true ? 2 : Math.max(0, Math.min(2, opts.shiny | 0)), grow: {}, bt: {}, bp: {} };
   mon.moves = opts.moves ? opts.moves.slice() : pickMoves(form, level, opts.seed != null ? opts.seed : mon.uid, opts.wild);
   mon.hp = maxHp(mon);
   return mon;
@@ -321,14 +336,21 @@ function wildForm(line, level) {
 
 // ---------- 런 ----------
 function newRun(lineIds, seed, mode = 'classic', opts = {}) {
-  const sd = seed || (Date.now() & 0xffffffff), rng = mulberry32(sd), shinyPick = opts.shiny || [];
+  const sd = seed || (Date.now() & 0xffffffff), rng = mulberry32(sd), shinyPick = opts.shiny || [], sparkPick = opts.spark || [], awake = opts.awake || [];
   UID = 1;   // 캐릭터 번호(uid)는 판마다 1부터 (기술을 고를 때 씨앗으로도 써서, 다시 돌려도 같게)   // shinyPick: 강화석으로 해방한 이로치를 켠 캐릭터
   // 스타터는 진화가 있어도 늘 1단(stage 0) 모습으로 시작해요 (저장 번호가 바뀐 캐릭터는 '-0'이 1단이 아닐 수 있어서 stage로 찾아요)
-  const party = lineIds.map(id => { const lucky = rng() < BAL.shinyRate; const m = newMon(D.LINES[id].forms.find(f => f.stage === 0).id, BAL.startLevel, { shiny: lucky || shinyPick.includes(id), seed: rng() }); m.trained = true; m.hp = maxHp(m); return m; });
+  // shiny: 색 이로치를 켠 캐릭터 · spark: 반짝이 이로치를 켠 캐릭터 · awake: 강화석으로 두 번째 패시브를 영구 해방한 캐릭터
+  const party = lineIds.map(id => {
+    const lv = Math.max(shinyOf(rng(), BAL.shinyRate), shinyPick.includes(id) ? 2 : sparkPick.includes(id) ? 1 : 0);
+    const m = newMon(D.LINES[id].forms.find(f => f.stage === 0).id, BAL.startLevel, { shiny: lv, seed: rng() }); m.trained = true; if (awake.includes(id)) m.awake = true; m.hp = maxHp(m); return m;
+  });
   return { rng, seed, mode, wave: 0, party, active: 0, money: 100, bag: { cube: 5, gcube: 0, mcube: 0, map: 0 }, perks: {}, biome: 0, path: [0], nextBiome: null,
     rerolls: 0, enemy: [], ei: 0, kind: 'wild', stages: [{}, {}], log: [], over: false, won: false, caughtLines: [],
     die: buildDie(rng), face: 0, fx: null, fxFree: 0, caughtQ: [], group: 0, chest: null, wagon: null,
     askLearn: !!opts.askLearn,   // 기술이 4개일 때 새 기술을 물어볼지 (화면은 늘 true, 봇은 자동)
+    // strict: 화면에서 하는 판. 보여 준 보상만 받기·물어본 기술만 배우기·열린 길로만 가기·싸우는 중엔 다음 층 못 가기 등 순서를 엔진이 확인해요
+    // (판 기록을 고쳐 만든 가짜 판을 서버가 다시 돌려 볼 때 걸러지게). 보상·길 후보는 한 번 정하면 리롤 전까지 같아요(앱을 껐다 켜도)
+    strict: !!opts.strict, awakeLines: awake.slice(), offer: null, offerUsed: false, offerDone: false, rerollOK: false, fled: false, learnQ: [],
     recStart: { lineIds: lineIds.slice(), seed: sd, mode, opts: JSON.parse(JSON.stringify(opts)) }, rec: [], uidNext: UID };
 }
 // ---------- 16면 주사위 ----------
@@ -356,15 +378,23 @@ function effMult(run, type, types) {
 const curBiome = run => D.BIOMES[run.biome];
 // 다음 지역 후보: 각 길이 확률로 열린다 (항상 열린 길은 1)
 function biomeOptions(run) {
+  if (run.strict && run.bOpts && run.bOptsW === run.wave) return run.bOpts.slice();   // 한 번 열린 길은 그대로
   const B = D.BIOMES[run.biome], out = [];
   for (const [id, p] of B.next) if (p >= 1 || run.rng() < p) out.push(id);
   if (!out.length) out.push(B.next[0][0]);
   // ★★ 비밀 지역: 어느 지역에서든 아주 가끔 길이 하나 더 열려요 (21층부터)
   const sec = D.BIOMES.findIndex(b => b.secret);
   if (sec >= 0 && run.biome !== sec && !out.includes(sec) && run.wave + 1 >= 21 && run.rng() < BAL.secret) out.push(sec);
+  if (run.strict) { run.bOpts = out.slice(); run.bOptsW = run.wave; }
   return out;
 }
-const pickBiome = (run, opts) => opts[Math.floor(run.rng() * opts.length)];
+function pickBiome(run, opts) {
+  if (!run.strict) return opts[Math.floor(run.rng() * opts.length)];
+  if (run.bPickW === run.wave) return run.bPick;   // 룰렛 결과도 한 번만
+  const o = biomeOptions(run);
+  run.bPick = o[Math.floor(run.rng() * o.length)]; run.bPickW = run.wave;
+  return run.bPick;
+}
 const isTransition = w => w > 1 && (w - 1) % 10 === 0;
 const waveKind = (w, mode = 'classic') => (mode === 'classic' ? w === BAL.maxWave : w % 50 === 0) ? 'final' : w % 10 === 0 ? 'boss' : w % 10 === 5 ? 'trainer' : 'wild';
 const alive = run => run.party.filter(m => m.hp > 0);
@@ -390,6 +420,8 @@ function chooseLine(rng, biome, w, tiers = 'cur', filter) {
 }
 const FINAL_MOVES = ['elec_max', 'shadow_doom', 'shadow3', 'normal_momentum'];
 function startWave(run) {
+  if (run.strict && (run.over || run.pvp || (run.wave > 0 && !run.battleOver))) return [];   // 싸우는 중·끝난 판은 다음 층으로 못 가요
+  if (run.mode === 'ranked' && run.wave >= BAL.ranked.maxWave) return [];   // 경쟁전은 마지막 층 다음이 없어요
   run.wave++;
   run.rerolls = 0;
   const w = run.wave, rng = run.rng;
@@ -406,6 +438,7 @@ function startWave(run) {
   for (const m of run.party) { const a = lead && lead !== m && lead.hp > 0 && P2(lead, 19) ? 0.1 : 0; if ((m.aura || 0) !== a) { const before = maxHp(m); m.aura = a; if (m.hp > 0) m.hp = Math.max(1, Math.min(maxHp(m), m.hp + maxHp(m) - before)); } }
   const biome = curBiome(run);
   run.kind = waveKind(w, run.mode);
+  run.offer = null; run.offerUsed = false; run.offerDone = false; run.rerollOK = false; run.fled = false; run.learnQ = [];
   run.group = 0; run.chest = null; run.wagon = null; run.caughtQ = []; run.rush = false;
   if (run.kind === 'wild' && w > 1) {   // 특별 층은 야생 층 대신 나와요
     const r = rng();
@@ -447,7 +480,7 @@ function startWave(run) {
     const legs = legendsHere(biome), lr = mapGim(run) === 'star' ? BAL.star.legend : BAL.legend.wild;
     if (legs.length && w >= BAL.legend.wildFrom && rng() < lr) {
       const LL = pick(rng, legs), lv = L + 2;
-      run.enemy = [newMon(LL.forms[0].id, lv, { shiny: rng() < shinyRate(run), seed: rng(), wild: true })];
+      run.enemy = [newMon(LL.forms[0].id, lv, { shiny: shinyOf(rng(), shinyRate(run)), seed: rng(), wild: true })];
       ev.push({ t: 'legend', line: LL.id, text: `땅이 울린다… 전설의 ${josa(LL.forms[0].name, '이', '가')} 모습을 드러냈다!` });
     } else {
     let n = 1;
@@ -457,7 +490,7 @@ function startWave(run) {
     for (let i = 0; i < n; i++) {
       const lineId = i === 0 || rng() < 0.5 ? lead : chooseLine(rng, biome, w).id;   // 무리는 절반쯤 같은 종류
       const lv = L + Math.floor(rng() * 3) - 1 - (n >= 4 ? 1 : 0);
-      run.enemy.push(newMon(wildForm(lineId, lv), lv, { shiny: rng() < shinyRate(run), seed: rng(), wild: true }));
+      run.enemy.push(newMon(wildForm(lineId, lv), lv, { shiny: shinyOf(rng(), shinyRate(run)), seed: rng(), wild: true }));
     }
     run.group = n > 1 ? n : 0;
     if (n > 1) ev.push({ t: 'msg', text: `야생 무리다! ${josa(formOf(run.enemy[0]).name, '이', '가')} 앞장선 ${n}마리가 나타났다!` });
@@ -469,7 +502,7 @@ function startWave(run) {
     run.enemy = [];
     for (let i = 0; i < n; i++) {
       const lv = L + Math.floor(rng() * 3) - 1;
-      const tl = lv + (w >= 15 ? 1 : 0) + (i === n - 1 ? 2 : 0), tm = newMon(wildForm(chooseLine(rng, biome, w, i === n - 1 ? 'ur' : 'cu').id, tl), tl, { shiny: rng() < shinyRate(run), seed: rng() }); tm.trained = true; tm.hp = maxHp(tm);
+      const tl = lv + (w >= 15 ? 1 : 0) + (i === n - 1 ? 2 : 0), tm = newMon(wildForm(chooseLine(rng, biome, w, i === n - 1 ? 'ur' : 'cu').id, tl), tl, { shiny: shinyOf(rng(), shinyRate(run)), seed: rng() }); tm.trained = true; tm.hp = maxHp(tm);
       run.enemy.push(tm);
     }
     run.trainer = formOf(run.enemy[n - 1]).name + ' 패거리';
@@ -482,7 +515,7 @@ function startWave(run) {
     const legends = D.LINE_LIST.filter(x => x.kind === 'L'), home = legendsHere(biome);
     const lines = from.map(b => chooseLine(rng, D.BIOMES[b], w, 'cur', x => x.kind === '3' || x.kind === '1'));
     lines.push(legends.length ? pick(rng, home.length ? home : legends) : chooseLine(rng, biome, w, 'cur', x => x.kind === '3' || x.kind === '1'));
-    run.enemy = lines.map((line, i) => { const lv = L + R.lv[i]; return newMon(line.forms[line.forms.length - 1].id, lv, { hpMul: R.hp[i], boss: true, shiny: rng() < shinyRate(run), seed: rng() }); });
+    run.enemy = lines.map((line, i) => { const lv = L + R.lv[i]; return newMon(line.forms[line.forms.length - 1].id, lv, { hpMul: R.hp[i], boss: true, shiny: shinyOf(rng(), shinyRate(run)), seed: rng() }); });
     run.rush = true;
     ev.push({ t: 'msg', text: `${w}층 · 백 층의 관문! 지나온 지역의 주인들과 전설이 길을 막는다!` });
     ev.push({ t: 'msg', text: `첫 번째로 ${josa(formOf(run.enemy[0]).name, '이', '가')} 나섰다! (모두 ${run.enemy.length}마리)` });
@@ -490,7 +523,7 @@ function startWave(run) {
     const legs = legendsHere(biome);
     if (legs.length && w >= BAL.legend.bossFrom && rng() < BAL.legend.boss) {   // 낮은 확률로 전설이 이 지역의 주인. 이기면 보상이 전부 레전더리
       const LL = pick(rng, legs), lv = L + 2;
-      run.enemy = [newMon(LL.forms[0].id, lv, { hpMul: BAL.bossHp(w), boss: true, shiny: rng() < shinyRate(run), seed: rng() })];
+      run.enemy = [newMon(LL.forms[0].id, lv, { hpMul: BAL.bossHp(w), boss: true, shiny: shinyOf(rng(), shinyRate(run)), seed: rng() })];
       run.legendBoss = true;
       ev.push({ t: 'legend', line: LL.id, boss: true, text: `하늘이 어두워진다… 전설의 ${josa(LL.forms[0].name, '이', '가')} ${biome.name}의 주인으로 나타났다!` });
     } else {
@@ -498,7 +531,7 @@ function startWave(run) {
     const lv = L + 2;
     const nat = D.FORMS[wildForm(line.id, lv)].stage;
     const f = line.forms[Math.min(line.forms.length - 1, nat + (w >= 20 ? 1 : 0))];
-    run.enemy = [newMon(f.id, lv, { hpMul: BAL.bossHp(w), boss: true, shiny: rng() < shinyRate(run), seed: rng() })];
+    run.enemy = [newMon(f.id, lv, { hpMul: BAL.bossHp(w), boss: true, shiny: shinyOf(rng(), shinyRate(run)), seed: rng() })];
     ev.push({ t: 'msg', text: `${biome.name}의 주인 ${josa(f.name, '이', '가')} 길을 막는다!` });
     }
   } else {
@@ -1923,7 +1956,7 @@ function playerFirst(run, pid, eid) {
 }
 function checkFaints(run, ev) {
   let f = false;
-  if (enemyMon(run).hp <= 0 && !run.battleOver) { onEnemyFaint(run, ev); f = true; }
+  if (enemyMon(run).hp <= 0 && !run.battleOver && !(run.pvp && run.need[1])) { onEnemyFaint(run, ev); f = true; }
   if (playerMon(run).hp <= 0 && !run.over && run.needSwitch !== true) { onPlayerFaint(run, ev); f = true; }
   return f;
 }
@@ -1968,8 +2001,20 @@ function doSwitch(run, i, ev, pv) {
 }
 
 // action: {kind:'move', i} | {kind:'switch', i} | {kind:'ball', ball} | {kind:'run'}
+// 화면에서 할 수 있는 행동인지 (strict 판)
+function actBad(run, a) {
+  if (!a || run.over || run.battleOver || run.pvp || !enemyMon(run) || !playerMon(run)) return '지금은 할 수 없어요';
+  if (a.kind === 'switch') { const m = run.party[a.i]; return m && m.hp > 0 && a.i !== run.active ? null : '그 동료로는 바꿀 수 없어요'; }
+  if (run.needSwitch) return '먼저 다음 동료를 골라야 해요';
+  if (a.kind === 'move') return Number.isInteger(a.i) && a.i >= 0 && a.i < 4 ? null : '없는 기술이에요';
+  if (a.kind === 'ball') return run.kind !== 'wild' ? '야생만 잡을 수 있어요' : ['cube', 'gcube', 'mcube'].includes(a.ball) && run.bag[a.ball] > 0 ? null : '볼이 없어요';
+  if (a.kind === 'run') return run.kind === 'wild' && !(run.mode === 'ranked' && run.wave >= BAL.ranked.maxWave) ? null : '도망칠 수 없어요';
+  return '모르는 행동이에요';
+}
 function act(run, action) {
   const ev = [];
+  if (run.strict) { const bad = actBad(run, action); if (bad) { msg(ev, bad); return ev; } }
+  if (action && action.kind === 'ball' && !(run.bag[action.ball] > 0)) { msg(ev, '볼이 없어요'); return ev; }
   const p = playerMon(run), e = enemyMon(run);
   run.stagesUsed = true;
   const enemyOnly = () => {
@@ -1993,7 +2038,7 @@ function act(run, action) {
   if (action.kind === 'run') {
     if (!canSwitch(run, 0)) { msg(ev, '묶여 있어서 도망칠 수 없다!'); return ev; }
     msg(ev, '무사히 도망쳤다!');
-    ev.push({ t: 'fled' }); run.battleOver = true;
+    ev.push({ t: 'fled' }); run.battleOver = true; run.fled = true;
     return ev;
   }
   if (action.kind === 'ball' && fx(run, 'noball')) { msg(ev, '주사위 효과 [볼 금지]! 이번 층은 볼을 던질 수 없다.'); return ev; }
@@ -2011,7 +2056,7 @@ function act(run, action) {
     ev.push({ t: 'shake', n: shakes, ok });
     if (ok) {
       const more = run.group && run.ei + 1 < run.enemy.length;
-      ev.push({ t: 'caught', text: `${josa(f.name, '을', '를')} 잡았다!`, line: f.line, formId: f.id, shiny: !!e.shiny, cont: !!more });
+      ev.push({ t: 'caught', text: `${josa(f.name, '을', '를')} 잡았다!`, line: f.line, formId: f.id, shiny: shinyLv(e), cont: !!more });
       e.xp = 0; e.held = {}; e.trained = true; e.hp = Math.min(maxHp(e), e.hp + Math.floor(maxHp(e) * 0.1));
       e.bt = {}; e.bp = {}; e.grow = {};
       run.caughtLines.push(f.line);
@@ -2019,7 +2064,7 @@ function act(run, action) {
       (run.caughtQ = run.caughtQ || []).push(e);   // 전투가 끝나면 하나씩 파티에 넣어요
       if (more) sendNextFoe(run, ev);
       else if (run.group) winBattle(run, ev);   // 무리의 마지막을 잡으면 무리를 이긴 것으로
-      else { run.battleOver = true; battleEndPerks(run, ev); checkEvolutions(run, ev); }
+      else { run.battleOver = true; battleEndPerks(run, ev); checkEvolutions(run, ev); if (run.mode === 'ranked' && run.wave >= BAL.ranked.maxWave) { run.over = true; run.won = true; ev.push({ t: 'victory', ranked: true }); } }
     } else {
       msg(ev, '앗! 볼에서 빠져나왔다!');
       enemyOnly();
@@ -2073,6 +2118,7 @@ function pasFaint(run, s, dead, ev) {
   run.cur = c;
 }
 function onEnemyFaint(run, ev) {
+  if (run.pvp) return pvpFaint(run, 1, ev);
   const e = enemyMon(run);
   ev.push({ t: 'faint', side: 1, text: `${run.kind === 'wild' ? '야생 ' : ''}${josa(formOf(e).name, '은', '는')} 쓰러졌다!` });
   pasFaint(run, 1, e, ev);
@@ -2124,6 +2170,7 @@ function winBattle(run, ev) {
   checkEvolutions(run, ev);
   run.battleOver = true;
   if (run.kind === 'final' && run.mode === 'classic') { run.over = true; run.won = true; ev.push({ t: 'victory' }); }
+  if (run.mode === 'ranked' && run.wave >= BAL.ranked.maxWave) { run.over = true; run.won = true; ev.push({ t: 'victory', ranked: true }); }
 }
 // 이긴 뒤의 패시브 (우리 파티)
 function pasWin(run, ev) {
@@ -2163,6 +2210,7 @@ function checkEvolutions(run, ev) {
   }
 }
 function onPlayerFaint(run, ev) {
+  if (run.pvp) return pvpFaint(run, 0, ev);
   ev.push({ t: 'faint', side: 0, text: `${josa(formOf(playerMon(run)).name, '은', '는')} 쓰러졌다!` });
   const out = playerMon(run);
   pasFaint(run, 0, out, ev);
@@ -2179,6 +2227,7 @@ function addCaught(run, replaceIdx) {
   if (!run.pendingCatch) nextCatch(run);
   const m = run.pendingCatch; run.pendingCatch = null;
   if (!m) return;
+  if (run.awakeLines && run.awakeLines.includes(lineOf(m))) m.awake = true;   // 두 번째 패시브를 해방한 캐릭터는 잡아도 깨어 있어요
   if (run.party.length < BAL.party) run.party.push(m);
   else if (replaceIdx != null && replaceIdx >= 0) run.party[replaceIdx] = m;
 }
@@ -2206,7 +2255,8 @@ function effectsOf(run, s) {
 function tierOdds(run) {
   const o = (D.TIER_ODDS || [91.7, 8, 0.3]), lk = fx(run, 'lucky') ? 3 : 1;
   const wish = run.party.filter(x => x.hp > 0 && P1(x, 73)).reduce((a, x) => Math.max(a, bySt(x, [1.2, 1.35, 1.5])), 1);   // 요정의 소원
-  const leg = (o[2] + 0.2 * ((run.perks && run.perks.clover) || 0)) * lk, ep = o[1] * lk * wish;
+  const luck = luckOf(run);   // 행운력 (파티 이로치)
+  const leg = (o[2] + 0.2 * ((run.perks && run.perks.clover) || 0)) * lk * (1 + BAL.luck.leg * luck), ep = o[1] * lk * wish * (1 + BAL.luck.ep * luck);
   return [100 - ep - leg, ep, leg];
 }
 function rollTier(run) {
@@ -2235,6 +2285,10 @@ function itemAvailable(run, id, taken = []) {
   return true;
 }
 function genRewards(run) {
+  if (run.strict) {   // 이긴(또는 특별 층) 뒤 한 번만. 리롤 전까지는 같은 보상 (껐다 켜도 같은 보상)
+    if (run.over || !run.battleOver || run.fled || run.offerDone || run.offerUsed) return [];
+    if (run.offer && !run.rerollOK) return run.offer.slice();
+  }
   const out = [], n = rewardCount(run);
   const hurt_ = run.party.some(m => m.hp < maxHp(m) / 2), dead = run.party.some(m => m.hp <= 0);
   const TS = D.ATK_TYPES;
@@ -2257,17 +2311,31 @@ function genRewards(run) {
     out.push(id);
   }
   if (run.mimic && D.ITEMS[run.mimic] && !out.includes(run.mimic)) out.push(run.mimic);   // 보물 삼키기: 지난번에 삼켜 둔 칸
+  run.offer = out.slice(); run.offerUsed = false; run.rerollOK = false;
   return out;
+}
+// 보상 칸에서 하나 받기 (화면이 부르는 applyItem). strict 판은 지금 보여 준 보상 중 하나, 한 번만
+function takeOffer(run, id, idx, slot, pick) {
+  if (run.strict && (!run.offer || run.offerUsed || run.offerDone || !run.offer.includes(id))) return '고를 수 없는 보상이에요';
+  const r = applyItem(run, id, idx, slot, pick);
+  if (typeof r !== 'string') run.offerUsed = true;
+  return r;
 }
 // 보상을 골랐거나 넘길 때: 보물 삼키기(미믹 각성)가 고르지 않은 칸 하나를 삼켜 둬요
 function rewardDone(run, list, taken) {
+  if (run.strict && (!run.battleOver || run.over || run.offerDone)) return null;
+  run.offerDone = true;
   if (!teamHas(run, 0, 70, true)) { run.mimic = null; return null; }
   const rest = (list || []).filter(id => id !== taken && id !== run.mimic && D.ITEMS[id]);
   run.mimic = rest.length ? pick(run.rng, rest) : null;
   return run.mimic;
 }
 // 지름길 감각: 지도가 없어도 50% 확률로 다음 지역을 직접 골라요
-const scoutPick = run => teamHas(run, 0, 14) && run.rng() < 0.5;
+function scoutPick(run) {
+  if (!run.strict) return teamHas(run, 0, 14) && run.rng() < 0.5;
+  if (run.scoutW !== run.wave) { run.scout = teamHas(run, 0, 14) && run.rng() < 0.5; run.scoutW = run.wave; }
+  return run.scout;
+}
 function shopPrice(run, kind) {
   const w = run.wave, disc = 1 - 0.2 * (run.perks.coupon || 0);
   const brag = kind === 'reroll' ? run.party.filter(x => x.hp > 0 && P1(x, 29)).reduce((a, x) => Math.max(a, bySt(x, [0.1, 0.2, 0.3])), 0) : 0;   // 허풍 협상
@@ -2307,6 +2375,7 @@ function wagonLeft(run, id) {
   return Math.max(0, Math.min(BAL.wagonMax - (run.wagon.bought[id] || 0), wagonCap(run, id)));
 }
 function wagonBuy(run, id, idx, slot, pick) {
+  if (run.strict && (run.kind !== 'shop' || run.offer || run.offerDone)) return '지금은 살 수 없어요';   // 상점을 떠나 보상을 열면 끝
   if (!run.wagon || !run.wagon.stock.includes(id)) return '지금은 살 수 없어요';
   if (wagonLeft(run, id) <= 0) return (run.wagon.bought[id] || 0) >= BAL.wagonMax ? `한 번에 ${BAL.wagonMax}개까지만 팔아요` : '지금은 더 쓸 데가 없어요';
   const price = wagonPrice(run, id);
@@ -2408,15 +2477,25 @@ function applyItem(run, id, idx, slot, pick) {   // pick: 추억의 일기장으
 
 // ---------- 화면에서 하던 판 바꾸기 (행동 기록에 남게 엔진으로 옮김) ----------
 // 다음 지역 정하기: 지도를 쓰면 1장 줄어요 (지름길 감각·자동 룰렛은 useMap=false)
-function chooseBiome(run, b, useMap) { if (useMap) run.bag.map = Math.max(0, run.bag.map - 1); run.nextBiome = b; }
+function chooseBiome(run, b, useMap) {
+  if (run.strict) {   // 열린 길 중에서: 지도를 쓰거나, 지름길 감각이 떴거나, 아니면 룰렛이 고른 길만
+    const o = run.bOptsW === run.wave ? run.bOpts : null;
+    if (!o || !o.includes(b)) return false;
+    if (useMap ? !(run.bag.map > 0) : !(run.scoutW === run.wave && run.scout) && !(run.bPickW === run.wave && run.bPick === b)) return false;
+  }
+  if (useMap) run.bag.map = Math.max(0, run.bag.map - 1);
+  run.nextBiome = b; return true;
+}
 // 보상 다시 뽑기: 무료 리롤이 있으면 그걸, 없으면 돈. 다음에 genRewards 를 부르면 새 보상
 function reroll(run) {
-  if (run.fxFree > 0) { run.fxFree--; return true; }
+  if (run.strict && (!run.battleOver || run.over || run.offerUsed || run.offerDone || run.fled)) return false;
+  if (run.fxFree > 0) { run.fxFree--; run.rerollOK = true; return true; }   // 다음 genRewards 는 새 보상
   const c = shopPrice(run, 'reroll'); if (run.money < c) return false;
-  run.money -= c; run.rerolls++; return true;
+  run.money -= c; run.rerolls++; run.rerollOK = true; return true;
 }
 // 상점(보상 화면) 사기: 일반볼·구급 상자는 바로, 나머지는 대상(idx)에게. 못 쓰면 돈을 안 받아요
 function buy(run, id, idx) {
+  if (run.strict && (!run.battleOver || run.over || run.offerDone || run.fled || !['potion', 'gpotion', 'revive', 'salve', 'firstaid', 'cube1'].includes(id))) return '지금은 살 수 없어요';
   const pr = shopPrice(run, id);
   if (run.money < pr) return '돈이 모자라요';
   let r;
@@ -2434,7 +2513,7 @@ function setLead(run, i) { if (run.party[i] && run.party[i].hp > 0) run.active =
 // 밖(화면·봇)에서 부르는 함수 중 판을 바꾸거나 주사위를 쓰는 것은 부를 때마다 run.rec 에 [이름, ...인자] 를 남겨요.
 // 화면은 판 값을 직접 고치지 말고 이 함수들만 불러야 기록이 맞아요 (화면 표시용 diceShown 은 예외, askLearn 은 시작 정보 opts 에 들어 있어요).
 const REC_FNS = ['startWave', 'act', 'addCaught', 'nextCatch', 'genRewards', 'applyItem', 'biomeOptions', 'pickBiome', 'scoutPick', 'chooseLearn', 'setControl',
-  'rewardDone', 'wagonBuy', 'openChest', 'chooseBiome', 'reroll', 'buy', 'setLead'];
+  'rewardDone', 'wagonBuy', 'openChest', 'chooseBiome', 'reroll', 'buy', 'setLead', 'startGifts'];
 const REC_SKIP = new Set(['askLearn', 'diceShown', 'rec', 'recStart', 'log']);   // 같은지 비교할 때 빼는 것 (화면용·기록 자체·글 기록)
 let recDepth = 0;
 // 캐릭터 번호 세기는 판마다 따로 (여러 판을 번갈아 불러도 각 판 번호가 이어지게)
@@ -2449,8 +2528,23 @@ function recorded(name, fn) {
       while (args.length && args[args.length - 1] === undefined) args.pop();
       run.rec.push([name, ...JSON.parse(JSON.stringify(args.map(a => (a === undefined ? null : a))))]);
     }
-    return withUid(run, () => { recDepth++; try { return fn(run, ...args); } finally { recDepth--; } });
+    const top = !recDepth;
+    const res = withUid(run, () => { recDepth++; try { return fn(run, ...args); } finally { recDepth--; } });
+    // 화면이 행동마다 바로 저장하게 알려 줘요 (엔진은 저장을 몰라요). 화면이 정한 ENGINE.onCommit(run, 이름, 결과)
+    if (top && run && Array.isArray(run.rec) && typeof ENGINE.onCommit === 'function') ENGINE.onCommit(run, name, res);
+    return res;
   };
+}
+// 저장된 층 처음(run)에 그 층에서 한 행동(list)을 이어 붙여 지금 상태로 (앱을 껐다 켜도 마지막 행동 뒤부터). 행동마다 결과를 돌려줘요
+function replayOn(run, list) {
+  const out = [];
+  for (const r of list) {
+    const f = REC_RAW[r[0]];
+    if (!f) throw new Error(`모르는 행동 ${r[0]}`);
+    out.push(withUid(run, () => f(run, ...JSON.parse(JSON.stringify(r.slice(1))))));
+    if (Array.isArray(run.rec)) run.rec.push(r);
+  }
+  return out;
 }
 // 시작 정보와 기록으로 판을 처음부터 다시 돌려요. upto: 앞에서 몇 개까지만
 function replayRun(start, rec, upto) {
@@ -2475,9 +2569,232 @@ function runDiff(a, b) {
   return null;
 }
 
+// ---------- 티어 선물 상자 ----------
+// 일반·엔드리스를 시작할 때(1층 전) 경쟁전 티어만큼 보상을 무작위로 받아요. 수는 시작 정보(opts.gifts)에 남아서 다시 돌려도 같아요.
+// 고를 게 있는 것(기술 노트·추억의 일기장)과 뽑기권은 빼고, 대상이 필요한 것은 쓸 수 있는 동료 중 무작위로.
+const GIFT_SKIP = new Set(['recall', 'tstone']);
+function giftOK(run, id, tier) {
+  const it = D.ITEMS[id];
+  return it && it.tier === tier && it.note == null && !it.move && !id.startsWith('ticket') && !id.startsWith('tm_') && !GIFT_SKIP.has(id) && itemAvailable(run, id, []);
+}
+function startGifts(run) {
+  const n = Math.min(BAL.gifts.max, Math.max(0, ((run.recStart && run.recStart.opts && run.recStart.opts.gifts) | 0)));
+  if (run.giftsDone || run.wave > 0 || run.mode === 'ranked' || !n) return [];
+  run.giftsDone = true;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const tier = rollTier(run);
+    let pool = Object.keys(D.ITEMS).filter(id => giftOK(run, id, tier));
+    if (!pool.length) pool = Object.keys(D.ITEMS).filter(id => giftOK(run, id, 0));
+    if (!pool.length) break;
+    const id = pick(run.rng, pool);
+    let r = '대상이 없어요', idx = null;
+    if (D.ITEMS[id].target) {
+      const order = run.party.map((m, k) => k);
+      for (let k = order.length - 1; k > 0; k--) { const j = Math.floor(run.rng() * (k + 1)); [order[k], order[j]] = [order[j], order[k]]; }
+      for (const k of order) { r = applyItem(run, id, k); if (typeof r !== 'string') { idx = k; break; } }
+    } else r = applyItem(run, id, null);
+    out.push({ id, tier: D.ITEMS[id].tier, idx, uid: idx != null ? run.party[idx].uid : null, ok: typeof r !== 'string', ev: typeof r === 'string' ? [] : r });
+  }
+  return out;
+}
+
+// ---------- 경쟁전 1대1 (실시간 대전) ----------
+// 서버가 이 함수들로 전투를 판정하고, 두 화면은 결과(이벤트·상태)만 받아 그려요.
+// 0쪽 = run.party, 1쪽 = run.enemy. 둘이 고른 행동을 pvpTurn 한 번에 처리해요.
+// 엔진에는 0쪽(원래 플레이어)만 받는 작은 차이가 몇 개 남아 있어서, 누가 0쪽인지는 서버가 판마다 무작위로 정해요.
+// 1쪽 팀 순서: run.ei 앞은 기절, run.ei 가 지금 싸우는 캐릭터, 뒤는 대기
+const PVP_KEEP = ['level', 'held', 'grow', 'hpUp', 'gamble', 'awake', 'shiny', 'past', 'scale', 'aura'];
+function pvpTeam(run) {
+  return run.party.map(m => { const o = { formId: m.formId, moves: m.moves.slice() }; for (const k of PVP_KEEP) if (m[k] != null) o[k] = JSON.parse(JSON.stringify(m[k])); return o; });
+}
+// 서버가 받은 팀이 말이 되는지 (판 기록으로 다시 돌려 만든 팀이 아니면 쓰지 않지만, 한 번 더)
+function pvpCheckTeam(team) {
+  if (!Array.isArray(team) || !team.length || team.length > BAL.party) return '팀 수가 이상해요';
+  for (const m of team) {
+    if (!m || !D.FORMS[m.formId] || m.formId === 'boss' || D.FORMS[m.formId].line < 0) return '없는 캐릭터예요';
+    if (!Number.isInteger(m.level) || m.level < 1 || m.level > BAL.levelCap) return '레벨이 이상해요';
+    if (!Array.isArray(m.moves) || !m.moves.length || m.moves.length > 4 || m.moves.some(id => !MV(id) || MV(id).hidden)) return '기술이 이상해요';
+    for (const [k, n] of Object.entries(m.held || {})) if (!D.ITEMS[k] || !(n > 0) || n > 99) return '지닌 도구가 이상해요';
+  }
+  return null;
+}
+function pvpMon(x) {
+  const m = newMon(x.formId, x.level, { moves: x.moves, shiny: x.shiny || 0, seed: 1 });
+  for (const k of PVP_KEEP) if (x[k] != null) m[k] = JSON.parse(JSON.stringify(x[k]));
+  m.trained = true; m.boss = false; m.hpMul = 1; m.status = null; m.sleep = 0; m.bt = {}; m.bp = {}; if (!m.grow) m.grow = {}; if (!m.held) m.held = {};
+  m.hp = maxHp(m);
+  return m;
+}
+function pvpNew(teamA, teamB, seed) {
+  UID = 1;
+  const party = teamA.map(pvpMon), enemy = teamB.map(pvpMon);
+  const run = { pvp: true, rng: mulberry32(seed >>> 0), seed: seed >>> 0, mode: 'pvp', wave: BAL.ranked.maxWave, party, enemy, active: 0, ei: 0, kind: 'pvp',
+    stages: [{}, {}], perks: {}, bag: { cube: 0, gcube: 0, mcube: 0, map: 0 }, money: 0, biome: 0, path: [0], fx: null, face: 0, fxFree: 0, btl: {}, field: null, warp: 0,
+    fuse: [null, null], turret: [null, null], battleOver: false, over: false, won: false, turn: 0, needSwitch: false, pivot: null, queue: null,
+    berryUsed: {}, bandUsed: {}, transUsed: {}, caughtLines: [], caughtQ: [], group: 0, log: [], need: [false, false], winner: -1, strict: false, uidNext: 0 };
+  const ev = [];
+  ev.push({ t: 'send', side: 0, nm: formOf(party[0]).name, text: '' });
+  ev.push({ t: 'send', side: 1, nm: formOf(enemy[0]).name, text: '' });
+  onEnter(run, 0, ev); onEnter(run, 1, ev);
+  run.uidNext = UID;
+  return { run, ev };
+}
+const pvpTeamOf = (run, s) => (s ? run.enemy : run.party);
+const pvpCur = (run, s) => (s ? run.ei : run.active);
+// 지금 누가 골라야 하나: 보통 턴은 둘 다, 쓰러졌으면 그쪽만 다음 동료, 돌아오기 기술(pivot)이면 0쪽만
+function pvpNeeds(run) {
+  if (run.over) return [false, false];
+  const piv = run.needSwitch === 'pivot';
+  if (run.need[0] || run.need[1] || piv) return [!!run.need[0] || piv, !!run.need[1]];
+  return [true, true];
+}
+function pvpValid(run, s, a) {
+  if (!a || !pvpNeeds(run)[s]) return false;
+  const team = pvpTeamOf(run, s), cur = pvpCur(run, s);
+  if (a.kind === 'switch') return Number.isInteger(a.i) && !!team[a.i] && team[a.i].hp > 0 && a.i !== cur;
+  if (run.need[s] || (s === 0 && run.needSwitch === 'pivot')) return false;
+  return a.kind === 'move' && Number.isInteger(a.i) && a.i >= 0 && a.i < 4;
+}
+// 시간이 다 됐거나 기록 상대(봇)일 때 고르는 행동 (주사위를 쓰지 않아요)
+function pvpAuto(run, s) {
+  if (!pvpNeeds(run)[s]) return null;
+  const team = pvpTeamOf(run, s), cur = pvpCur(run, s);
+  if (run.need[s] || (s === 0 && run.needSwitch === 'pivot')) {
+    const foe = sideMon(run, 1 - s); let bi = -1, bv = -1e9;
+    team.forEach((m, i) => { if (m.hp <= 0 || i === cur) return; const v = m.level * 10 + m.hp / maxHp(m) * 20 + (foe && foe.hp > 0 ? Math.max(...formOf(m).types.map(t => D.typeMult(t, formOf(foe).types))) * 30 : 0); if (v > bv) { bv = v; bi = i; } });
+    return { kind: 'switch', i: bi };
+  }
+  const id = aiChoice(run, s, true), ms = movesOf(sideMon(run, s));
+  return { kind: 'move', i: Math.max(0, ms.indexOf(id)) };
+}
+function pvpMoveId(run, s, i) {
+  const p = sideMon(run, s), b = bt(p);
+  const f = forcedMove(run, s); if (f) return f;
+  if (b.ctrl) { b.ctrl = null; const u = usableList(run, s); if (u.length) { b.ctrlNote = 1; return pick(run.rng, u); } }   // 신경 조종: 대전에서는 무작위 기술
+  const id = movesOf(p)[i];
+  if (!id || moveBlock(run, s, p, id)) return usableList(run, s)[0] || 'struggle';
+  return id;
+}
+function pvpFirst(run, id0, id1) {
+  const p = playerMon(run), e = enemyMon(run), pb = bt(p), eb = bt(e);
+  if (pb.quash !== eb.quash) return !pb.quash;
+  const pr = P1(p, 32) && (pb.out || 0) < bySt(p, [1, 2, 3]), er = P1(e, 32) && (eb.out || 0) < bySt(e, [1, 2, 3]);   // 늦었다 늦었어
+  if (pr !== er) return pr;
+  const pp = priOf(id0), ep = priOf(id1);
+  if (pp !== ep) return pp > ep;
+  const s0 = H(p, 'sneaker'), s1 = H(e, 'sneaker');   // 운동화: 양쪽 다
+  if (s0 || s1) { const a = !!s0 && run.rng() < 0.2 * s0, b = !!s1 && run.rng() < 0.2 * s1; if (a !== b) return a; }
+  const ps = speedOf(run, 0), es = speedOf(run, 1);
+  if (ps === es) return run.rng() < 0.5;
+  return slowFirst(run) ? ps < es : ps > es;
+}
+// 1쪽 교체: 쓰러진 캐릭터는 ei 앞으로 (다음 캐릭터를 ei+1 자리로 옮긴 뒤 ei++), 살아 있으면 자리만 바꿔요
+function pvpSwitch1(run, j, ev, forced) {
+  const out = enemyMon(run);
+  if (!forced && P2(out, 13) && out.hp > 0 && out.hp < maxHp(out)) { out.hp = Math.min(maxHp(out), out.hp + Math.ceil(maxHp(out) / 3)); pas(ev, 1, 13, true, `${josa(formOf(out).name, '은', '는')} 쏙 들어가서 기운을 차렸다.`); }
+  if (out.bt && out.bt.xform) ev.push({ t: 'xform', side: 1, formId: null, text: '' });
+  out.bt = {}; run.stages[1] = {};
+  if (out.hp <= 0) { const [nw] = run.enemy.splice(j, 1); run.enemy.splice(run.ei + 1, 0, nw); run.ei++; }
+  else { const k = run.ei; [run.enemy[k], run.enemy[j]] = [run.enemy[j], run.enemy[k]]; }
+  const nw = enemyMon(run); nw.bt = {}; if (!nw.bp) nw.bp = {};
+  ev.push({ t: 'send', side: 1, nm: formOf(nw).name, text: '' });
+  onEnter(run, 1, ev);
+}
+function pvpSwitch(run, s, i, ev, forced, pv) {
+  if (s === 1) return pvpSwitch1(run, i, ev, forced);
+  run.needSwitch = false;
+  doSwitch(run, i, ev, pv);
+  const last = ev[ev.length - 1]; for (let k = ev.length - 1; k >= 0; k--) if (ev[k].t === 'send' && ev[k].side === 0) { ev[k].nm = formOf(playerMon(run)).name; ev[k].text = ''; break; }
+  void last;
+}
+// 쓰러짐 (onEnemyFaint · onPlayerFaint 가 대전이면 여기로)
+function pvpFaint(run, s, ev) {
+  const m = sideMon(run, s);
+  ev.push({ t: 'faint', side: s, text: `${josa(formOf(m).name, '은', '는')} 쓰러졌다!` });
+  pasFaint(run, s, m, ev);
+  m.bt = {};
+  const left = pvpTeamOf(run, s).filter(x => x.hp > 0).length;
+  if (s === 0) run.needSwitch = true;   // 같은 턴에 쓰러짐을 두 번 세지 않게
+  run.need[s] = left > 0;
+  if (left > 0) ev.push({ t: 'needSwitch', side: s });
+}
+function pvpCheckEnd(run, ev) {
+  const a = run.party.some(m => m.hp > 0), b = run.enemy.some(m => m.hp > 0);
+  if (a && b) return false;
+  run.over = true; run.battleOver = true; run.need = [false, false]; run.needSwitch = false; run.pivot = null;
+  run.winner = a ? 0 : b ? 1 : -1;
+  ev.push({ t: 'pvpEnd', winner: run.winner });
+  return true;
+}
+// 한 턴: a0 = 0쪽 행동, a1 = 1쪽 행동 (고를 차례가 아닌 쪽은 null). 틀린 행동은 자동 행동으로 바꿔요
+function pvpTurn(run, a0, a1) {
+  const ev = [];
+  if (run.over) return ev;
+  const need = pvpNeeds(run), acts = [a0, a1].map((a, s) => (need[s] ? (pvpValid(run, s, a) ? a : pvpAuto(run, s)) : null));
+  // 다음 동료 고르기 (쓰러졌거나 돌아오기 기술)
+  if (run.need[0] || run.need[1] || run.needSwitch === 'pivot') {
+    const piv = run.needSwitch === 'pivot' && !run.need[0], pv = run.pivot;
+    if (run.need[1]) { pvpSwitch(run, 1, acts[1].i, ev, true); run.need[1] = false; }
+    if (run.need[0]) { pvpSwitch(run, 0, acts[0].i, ev, true); run.need[0] = false; }
+    else if (piv) { run.pivot = null; pvpSwitch(run, 0, acts[0].i, ev, true, pv); if (drainQueue(run, ev)) endTurnIfAlive(run, ev); }
+    pvpCheckEnd(run, ev);
+    return ev;
+  }
+  run.turn++;
+  for (const m of [playerMon(run), enemyMon(run)]) { const b = bt(m); b.acted = false; b.hitN = 0; b.dmgIn = 0; }
+  // 교체가 먼저 (둘 다면 0쪽부터), 묶여 있으면 그 턴은 쉬어요
+  const ids = [null, null];
+  for (const s of [0, 1]) {
+    const a = acts[s];
+    if (a.kind === 'switch') {
+      if (!canSwitch(run, s)) msg(ev, `${josa(formOf(sideMon(run, s)).name, '은', '는')} 묶여 있어서 교체할 수 없다!`);
+      else pvpSwitch(run, s, a.i, ev, false);
+    }
+  }
+  for (const s of [0, 1]) if (acts[s].kind === 'move') ids[s] = pvpMoveId(run, s, acts[s].i);
+  const p = playerMon(run), e = enemyMon(run);
+  if (ids[0]) bt(p).chose = ids[0];
+  if (ids[1]) bt(e).chose = ids[1];
+  const q0 = ids[0] ? [0, ids[0], p.uid] : null, q1 = ids[1] ? [1, ids[1], e.uid] : null;
+  run.queue = q0 && q1 ? (pvpFirst(run, ids[0], ids[1]) ? [q0, q1] : [q1, q0]) : [q0 || q1].filter(Boolean);
+  if (drainQueue(run, ev)) endTurnIfAlive(run, ev);
+  pvpCheckEnd(run, ev);
+  return ev;
+}
+// 한쪽 화면에 보낼 상태: s=1 이면 좌우를 바꿔서 (내 팀이 늘 party/0쪽)
+function pvpView(run, s) {
+  const o = JSON.parse(JSON.stringify({ party: run.party, enemy: run.enemy, active: run.active, ei: run.ei, stages: run.stages, field: run.field, warp: run.warp,
+    fuse: run.fuse, turret: run.turret, turn: run.turn, over: run.over, winner: run.winner, need: pvpNeeds(run), btl: {} }));
+  o.pvp = true; o.kind = 'pvp'; o.mode = 'pvp'; o.wave = run.wave; o.biome = run.biome; o.fx = null; o.perks = {}; o.bag = { cube: 0, gcube: 0, mcube: 0, map: 0 }; o.money = 0;
+  // need: 지금 고를 차례인지 [나, 상대] · needSwitch: 내가 다음 동료를 골라야 하는지(쓰러짐·돌아오기 기술)
+  const sw = [!!run.need[0] || run.needSwitch === 'pivot', !!run.need[1]];
+  o.needSwitch = sw[0]; o.queue = null; o.pivot = null;
+  if (!s) return o;
+  // 1쪽 시점: 내 팀 = enemy, 상대 = party (상대 팀은 기절 → 지금 → 대기 순서로)
+  const foe = o.party, act = o.active, order = [...foe.keys()].filter(i => foe[i].hp <= 0 && i !== act).concat([act], [...foe.keys()].filter(i => foe[i].hp > 0 && i !== act));
+  const v = { ...o, party: o.enemy, active: o.ei, enemy: order.map(i => foe[i]), ei: order.indexOf(act), stages: [o.stages[1], o.stages[0]], fuse: [o.fuse[1], o.fuse[0]], turret: [o.turret[1], o.turret[0]],
+    winner: o.winner < 0 ? -1 : 1 - o.winner, need: [o.need[1], o.need[0]] };
+  v.needSwitch = sw[1];
+  if (v.field && v.field.by != null) v.field.by = 1 - v.field.by;
+  return v;
+}
+// 이벤트를 한쪽 시점으로: s=1 이면 side 를 뒤집고, 내보내기 글을 그 시점 말로
+function pvpEvents(ev, s) {
+  return ev.map(e => {
+    const o = { ...e };
+    if (s && typeof o.side === 'number') o.side = 1 - o.side;
+    if (s && o.t === 'pvpEnd') o.winner = o.winner < 0 ? -1 : 1 - o.winner;
+    if (o.t === 'send' && o.nm) o.text = o.side === 0 ? `가랏, ${o.nm}!` : `상대는 ${josa(o.nm, '을', '를')} 내보냈다!`;
+    return o;
+  });
+}
+
 // ---------- 판 저장 · 불러오기 ----------
 // 층을 시작하기 직전에 저장해요. 불러오면 같은 난수 상태에서 그 층을 다시 시작해요.
 const SAVE_VER = 2;
+// 엔진 규칙 버전: 판 기록을 서버가 다시 돌려 볼 때 같은 규칙인지 확인해요. 전투·보상·층 규칙을 바꾸면 올려요
+const ENGINE_VER = 'e3';
 function packRun(run) {
   const o = JSON.parse(JSON.stringify(run));
   delete o.askLearn;
@@ -2510,6 +2827,9 @@ function unpackRun(str) {
     if (m.hp > maxHp(m)) m.hp = maxHp(m);
   }
   for (const m of o.party) if (!m.grow) m.grow = {};
+  for (const m of mons) m.shiny = shinyLv(m);   // 예전 저장의 true(색 이로치) → 2
+  if (!Array.isArray(o.learnQ)) o.learnQ = [];
+  if (!Array.isArray(o.awakeLines)) o.awakeLines = [];
   if (!o.caughtQ) o.caughtQ = []; if (!o.group) o.group = 0; if (o.chest === undefined) o.chest = null; if (o.wagon === undefined) o.wagon = null;
   // 없어진 보상(리롤권·적금 통장·황금 금고·진화석·비전서)을 지운 예전 저장
   if (o.perks) for (const k of Object.keys(o.perks)) if (!D.ITEMS[k]) delete o.perks[k];
@@ -2528,10 +2848,11 @@ function unpackRun(str) {
 }
 
 const ENGINE = { BAL, packRun, unpackRun, mulberry32, newMon, maxHp, stat, formOf, learnset, pickMoves, nextForm, newRun, startWave, act, addCaught,
-  genRewards, applyItem, shopPrice, rewardCount, tierOdds, effMult, rollDie, buildDie, curBiome, biomeOptions, pickBiome, isTransition, waveKind, alive, enemyMon, playerMon, checkEvolutions, typeMult: D.typeMult,
+  genRewards, applyItem: takeOffer, shopPrice, rewardCount, tierOdds, effMult, rollDie, buildDie, curBiome, biomeOptions, pickBiome, isTransition, waveKind, alive, enemyMon, playerMon, checkEvolutions, typeMult: D.typeMult,
   movesOf, moveBlock, usableList, forcedMove, canSwitch, aiChoice, botAction, chooseLearn, setControl, gradeOK, typesOf, speedOf, effectsOf, estDamage, learnMove, recallMoves, moveKind, harmOf, josa, ro,
   nextCatch, noteWhy, noteCompat, noteCands, pickNote, learnTypes, rewardDone, scoutPick, P1, P2, lineOf, onEnter, calcDamage, addStages, addVol, inflict, mapGim, slowFirst, legendsHere, allLegendReward, shinyRate, wagonPrice, wagonLeft, wagonCap, wagonBuy, wagonStock, itemAvailable, openChest, stoneYield, CHEST_NAMES,
-  chooseBiome, reroll, buy, setLead, replayRun, runDiff, REC_FNS };
+  chooseBiome, reroll, buy, setLead, replayRun, runDiff, REC_FNS, startGifts, shinyOf, shinyLv, luckOf, actBad, replayOn,
+  pvpTeam, pvpCheckTeam, pvpNew, pvpNeeds, pvpValid, pvpAuto, pvpTurn, pvpView, pvpEvents, ENGINE_VER };
 const REC_RAW = {};
 for (const n of REC_FNS) { REC_RAW[n] = ENGINE[n]; ENGINE[n] = recorded(n, ENGINE[n]); }
 if (typeof module !== 'undefined') module.exports = ENGINE;

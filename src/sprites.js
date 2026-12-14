@@ -152,18 +152,24 @@ function shinyClass(c) {
   if (h >= 22 && h <= 46 && l >= 0.86 && ch <= 0.3) return 'B';
   return '';
 }
+// tint: 색이 거의 없는(회색·흰색·검은 옷) 캐릭터는 색상환을 돌려도 티가 안 나서, 회색 중간 톤에 그 캐릭터 이로치 색을 살짝 입혀요
 function shinyKeep(g) {
-  let a = 0, b = 0, all = 0;
-  for (const r of g) for (const c of r) if (c) { all++; const k = shinyClass(c); if (k === 'A') a++; else if (k === 'B') b++; }
+  let a = 0, b = 0, all = 0, col = 0;
+  for (const r of g) for (const c of r) if (c) {
+    all++; const k = shinyClass(c); if (k === 'A') a++; else if (k === 'B') b++;
+    const [, s, l] = hexToHsl(c); if (s >= 0.15 && l >= 0.16 && l <= 0.94) col++;
+  }
   const keepA = a > 0 && a / all < 0.25;
-  return { A: keepA, B: keepA && b / all < 0.1 };
+  return { A: keepA, B: keepA && b / all < 0.1, tint: all > 0 && col / all < 0.3 };
 }
+const SHINY_TINT = [270, 190, 330, 45, 215, 150];   // 회색 캐릭터에 입히는 색 (보라·청록·분홍·금색·파랑·민트)
 function shinyGrid(g, line, keep = { A: false, B: false }) {
   const deg = SHINY_SHIFT[Math.abs(line) % SHINY_SHIFT.length], memo = {};
   return g.map(r => r.map(c => {
     if (!c) return c;
     if (memo[c]) return memo[c];
     const [h, s, l] = hexToHsl(c), k = shinyClass(c);
+    if (keep.tint && s < 0.15 && l >= 0.18 && l <= 0.9 && !(k && keep[k])) return (memo[c] = hslToHex(SHINY_TINT[Math.abs(line) % SHINY_TINT.length], l < 0.35 ? 0.4 : 0.3, l));
     if (s < 0.15 || l < 0.16 || l > 0.94 || (k && keep[k])) return (memo[c] = c);
     return (memo[c] = hslToHex((h + deg) % 360, Math.min(1, s * 1.08), l));
   }));
@@ -185,7 +191,10 @@ function toCanvas(grid, mode) {
   c.bb = x1 < 0 ? [0, 0, 0, 0] : [x0, y0, x1, y1];
   return c;
 }
+// shiny: 이로치 단계(0 보통 · 1 반짝이만 · 2 색까지) 또는 true(색). 그림 색이 바뀌는 건 2(색 이로치)만이에요. 반짝이는 화면이 따로 그려요
+const colorShiny = v => v === true || v >= 2;
 function sprite(formId, shiny) {
+  shiny = colorShiny(shiny);
   const key = formId + (shiny ? '*' : '');
   if (!spriteCache[key]) {
     let gs = gridsFor(formId);
@@ -210,7 +219,7 @@ function cropSquare(c, size) {
   return o;
 }
 function spriteURL(formId, black, shiny) {
-  const s = sprite(formId, shiny);
+  const s = sprite(formId, colorShiny(shiny));
   if (black) return s.blackUrl || (s.blackUrl = cropSquare(toCanvas(gridsFor(formId)[0], 'black')).toDataURL());
   return s.url || (s.url = cropSquare(s.frames[0]).toDataURL());
 }
@@ -220,6 +229,7 @@ function spriteURL(formId, black, shiny) {
 const RIG_KEEP = 14, rigUse = new Map();   // 내 파티 6 + 상대 무리 + 타이틀
 const rigCache = {}, RIG_FX = new Set(['#ffffff', '#ffe28a', '#ffb347', '#fff3b0', '#8a8070', '#c8bca4']);   // 이펙트 색은 이로치여도 그대로
 function rigFor(formId, shiny) {
+  shiny = colorShiny(shiny);
   const f = FORMS[formId];
   if (!f || !f.img || typeof RIGS === 'undefined' || !RIGS[f.img] || typeof CHAR_ART === 'undefined' || !CHAR_ART[f.img]) return null;
   const key = formId + (shiny ? '*' : '');

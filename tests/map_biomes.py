@@ -18,6 +18,8 @@ async def main():
         await pg.click('#bMap0'); await pg.wait_for_timeout(500); await pg.screenshot(path=OUT+'z_map_title.png')
         await pg.evaluate("document.getElementById('pClose').click()")
         await pg.click('#bNew'); await pg.click('#bGo'); await pg.wait_for_timeout(2500)
+        # 이 테스트는 층·길 후보를 직접 바꿔서 지역 그림을 보는 거라, 엔진의 순서 확인(strict)을 꺼요
+        await pg.evaluate("__dot.run.strict=false")
         await pg.evaluate("document.getElementById('bSpeed').click()")
         async def win():
             await pg.evaluate("()=>{const r=__dot.run; r.party.forEach(m=>{m.level=Math.max(m.level,40); m.hp=__dot.E.maxHp(m)}); r.enemy.forEach(e=>e.hp=1)}")

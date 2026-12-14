@@ -1,0 +1,87 @@
+# 경쟁전 화면 끝까지 (브라우저 두 개 + 로컬 서버): 경쟁전 판(테스트는 2층) → 파티 검사 → 대전 찾기 → VS → 실시간 1대1 → 결과·점수
+# 그리고 연습 대전(서버 없이) 한 판. 사용법: (cd server && npm install) 한 번, 그다음 python3 tests/pvp_ui.py → "no errors"
+import asyncio, pathlib, subprocess, os, random, tempfile, time
+from playwright.async_api import async_playwright
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+PORT = 19000 + random.randint(0, 900)
+GAME = (ROOT / 'index.html').as_uri() + f'?test&server=ws://127.0.0.1:{PORT}'
+OUT = ROOT / 'tests' / 'out'; OUT.mkdir(exist_ok=True)
+errs = []
+def fail(m): errs.append(m); print('FAIL', m)
+
+STEP = """()=>{ const ov=document.getElementById('ov').classList.contains('on'), q=s=>document.querySelector(s);
+  if (document.getElementById('sEnd').classList.contains('on')) return 'end';
+  if (ov) { const b=q('#sheet #resOk')||q('#sheet #gfOk:not([disabled])')||q('#sheet #rSkip')||q('#sheet .pm[data-i]:not(.dead):not(.act)')||q('#sheet #pRelease')||q('#sheet #pClose')||q('#sheet .opt'); if(b){ if(b.id==='resOk') return 'result'; b.click(); return 'sheet'; } return 'wait'; }
+  const mv=[...document.querySelectorAll('#moves .mv[data-i]')].filter(b=>!b.disabled); if(mv.length){ mv[0].click(); return 'move'; } return 'wait' }"""
+
+async def ranked_run(pg, who):
+    for attempt in range(6):
+        await pg.click('#bRank'); await pg.wait_for_timeout(300)
+        await pg.click('#rkPlay'); await pg.wait_for_timeout(300)
+        await pg.click('#bGo')
+        for i in range(600):
+            st = await pg.evaluate(STEP)
+            if st == 'end': break
+            await pg.wait_for_timeout(120)
+        won = await pg.evaluate("!document.getElementById('bRankGo').hidden")
+        if won: return True
+        await pg.click('#bHome'); await pg.wait_for_timeout(300)
+    fail(who + ' 경쟁전 2층을 못 깸'); return False
+
+async def battle(pg, shots=None):
+    n = 0
+    for i in range(1500):
+        st = await pg.evaluate(STEP)
+        if st == 'result': return True
+        if shots and st == 'move' and n in (2, 8): await pg.screenshot(path=str(OUT / f'{shots}_{n}.png'))
+        if st == 'move': n += 1
+        await pg.wait_for_timeout(150)
+    return False
+
+async def main():
+    dd = tempfile.mkdtemp()
+    srv = subprocess.Popen(['node', str(ROOT / 'server' / 'index.js')], env={**os.environ, 'PORT': str(PORT), 'DATA_DIR': dd, 'RANKED_WAVES': '2', 'TURN_SEC': '25', 'GHOST_WAIT': '600'}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    try:
+        async with async_playwright() as p:
+            b = await p.chromium.launch(args=['--no-sandbox'])
+            pages = []
+            for nm in ['하나', '둘이']:
+                ctx = await b.new_context(viewport={'width': 390, 'height': 844})
+                pg = await ctx.new_page(); pg.on('pageerror', lambda e, nm=nm: errs.append(f'{nm} PAGEERR {e}'))
+                await pg.goto(GAME); await pg.wait_for_timeout(800)
+                await pg.evaluate("()=>{ __dot.E.BAL.ranked.maxWave = 2; document.getElementById('bSpeed') && 0; }")
+                await pg.evaluate("()=>{ const c=JSON.parse(localStorage.getItem('dotrogue_cfg')||'{}'); c.speed=3; c.text='instant'; c.dice='short'; localStorage.setItem('dotrogue_cfg', JSON.stringify(c)); }")
+                await pg.reload(); await pg.wait_for_timeout(800)
+                await pg.evaluate("()=>{ __dot.E.BAL.ranked.maxWave = 2; }")
+                pages.append(pg)
+            A, B = pages
+            ok = await asyncio.gather(ranked_run(A, '하나'), ranked_run(B, '둘이'))
+            if not all(ok): raise Exception('판 실패')
+            await A.screenshot(path=str(OUT / 'pvp_end.png'))
+            for pg in pages:
+                await pg.click('#bRankGo')
+                await pg.wait_for_function("()=>!document.getElementById('rkFind').disabled", timeout=20000)
+            await A.screenshot(path=str(OUT / 'pvp_lobby.png'))
+            await A.click('#rkFind'); await B.click('#rkFind')
+            await A.wait_for_selector('.vsBox', timeout=15000)
+            await A.screenshot(path=str(OUT / 'pvp_vs.png'))
+            r = await asyncio.gather(battle(A, 'pvp_a'), battle(B))
+            if not all(r): fail('대전이 안 끝남')
+            await A.screenshot(path=str(OUT / 'pvp_result.png'))
+            res = [await pg.evaluate("document.querySelector('.resBox h3').innerText + ' ' + (document.querySelector('.resPts')||{innerText:''}).innerText") for pg in pages]
+            print('결과:', res)
+            if sorted(x.split()[0] for x in res) != ['승리!', '패배'] and not all('무승부' in x for x in res): fail('결과 ' + str(res))
+            pts = [await pg.evaluate("__dot.meta.rank && __dot.meta.rank.pts") for pg in pages]
+            if sorted(pts) != [0, 30]: fail('점수 ' + str(pts))
+            for pg in pages: await pg.click('#resOk'); await pg.wait_for_timeout(500)
+            if not await A.evaluate("document.getElementById('rkFind').disabled"): fail('랭크 대전을 또 할 수 있음')
+            # 연습 대전 (서버 상관없이)
+            await A.click('#rkPrac')
+            if not await battle(A): fail('연습 대전이 안 끝남')
+            await A.click('#resOk'); await A.wait_for_timeout(300)
+            await b.close()
+    finally:
+        srv.terminate(); out = srv.communicate(timeout=5)[0].decode()
+        if errs: print(out[-1500:])
+    print('\n'.join(errs) or 'no errors')
+asyncio.run(main())
