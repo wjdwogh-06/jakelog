@@ -14,6 +14,7 @@
    - 보상 등급 확률: `src/data.js`의 `TIER_ODDS`, 뽑기 확률: `GACHA_ODDS`
    - 종족값(능력치 합계): `src/data.js`의 `BST_RULE` (아래 "종족값 규칙")
    - 캐릭터 패시브 글: `src/passives.js` (기획 시트와 같게, 캐릭터 번호가 키). 동작은 `src/engine.js`의 `P1(캐릭터, 번호)`·`P2(…)` — 글을 바꾸면 동작도 같게. 캐릭터를 추가하면 패시브 2개도 같이 넣어요(`node tests/features.js`가 확인)
+     전설(코스트 8)만 세 번째 패시브 `p3`(동작 `P3(…)`, 해방은 두 번째 뒤 강화석 99개 더 · `meta.awake3Open`). 사기적이어도 되지만 무적은 안 돼요. 적은 안 써요
    - 기술(이름·등급·위력·명중·효과)과 효과 사전·장판: `src/moves.js`. 기술 동작은 `src/engine.js`
    - 캐릭터별 기술표(레벨로 배우는 기술 10~12개): `src/data.js`의 `LINE_MOVES`. 계열마다 고유 기술(`sig_번호`, 등급 '고유') 하나 — 그 계열만 배우고 기술 노트로는 안 나와요. 속성 최강기는 공격형만
      기술을 고치면 `node tests/moves.js`를 돌리고, `node tools/skills_export.js`로 `design/skills.*` 정리표도 다시 뽑아요.
@@ -94,6 +95,7 @@ node tests/strict.js         # 엔진 순서 확인(가짜 행동 무효) · 층
 - 강화석·뽑기권·조각·해금 목록(`meta.stones`·`tickets`·`shards`·`unlocked`·`shinyOpen`·`sparkOpen`·`awakeOpen`)을 바꾸는 코드를 새로 넣으면 바꾼 바로 뒤에 `ledgerOk()`를 불러요. 안 부르면 저장할 때 '정해진 곳이 아닌 데서 바뀜'으로 보고 되돌려요.
 - 화면이 판(`run`)을 직접 바꾸면 층 끝의 기록 대조(`verifyFloor`)에서 걸려요. `tests/autoplay.py`가 보통 판에서 대조가 다 맞는지 확인해요.
 - 저장을 건드렸다면 `tests/exploits.py`도 돌려요.
+- 저장 칸 6개: 지금 하는 판은 늘 `RUN_KEY`·PREV·TAIL, 다른 칸은 `dotrogue-slot-N`(·`-prev`·`-tail`, 서명함)에 **옮겨** 둬요(복사 금지 — 같은 판 두 벌로 되돌려 하기 막기). 칸 번호는 `dotrogue-slot`. 경쟁전 판은 칸에 안 들어가요. 저장 칸을 건드렸다면 `python3 tests/slots.py`.
 - 경쟁전 점수(`meta.rank`)도 장부에 들어 있어요(선물 상자 등급을 정해서). 서버가 준 점수를 넣는 곳 말고는 바꾸지 말고, 바꾸면 `ledgerOk()`.
 - 판 저장(`packRun`)은 전투 중에만 쓰는 상태(`bt`·`bp`)를 빼요. 그래서 층 저장은 **층이 끝난 뒤(다음 층 직전)에만** 찍어요(`nextWave`의 `saveRunNow`). 전투 중에 찍으면 이어하기·기록 대조가 달라져요.
 - 연출(`playEvents`) 도중에 판이 사라질 수 있어요(1대1 항복·나가기). 연출 뒤에 판을 쓰는 코드는 판이 그대로인지 먼저 봐요.

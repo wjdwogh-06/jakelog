@@ -154,6 +154,67 @@ const rngFixed = v => () => v;
   if (d.me.hp !== 1) fail('다시 쓴 결말: 독 같은 지속 피해에 안 버팀');
 }
 
+{ // v0.32: 전설 세 번째 패시브 (m.awake3 — 두 번째를 해방한 뒤 강화석 99개 한 번 더)
+  const pasOf = (ev, name) => ev.filter(e => e.t === 'pas' && e.name === name).length;
+  const leg = (line, foe = 3, o = {}) => { const d = duel(line, foe, Object.assign({ awake: true }, o)); d.me.awake3 = true; d.me.bt = {}; d.me.bp = {}; d.foe.bt = {}; d.foe.bp = {}; d.r.stages = [{}, {}]; E.onEnter(d.r, 0, []); E.onEnter(d.r, 1, []); return d; };
+  for (const L of D.LINE_LIST) if ((L.kind === 'L') !== !!PASSIVES[L.id].p3) fail(`${L.forms[0].name}: 세 번째 패시브는 전설만, 전설은 꼭`);
+  { // 포식
+    const { r, me, foe } = leg(81); r.rng = rngFixed(0.5); foe.hp = 1; me.moves = ['normal1']; foe.moves = ['glare'];
+    E.act(r, { kind: 'move', i: 0 });
+    const dev = (me.grow && me.grow.dev) || {}, n = Object.values(dev).reduce((a, b) => a + b, 0);
+    if (n !== 1) fail('포식: 쓰러뜨렸는데 종족값이 안 오름 ' + JSON.stringify(dev));
+    const before = E.stat(me, 'atk'); me.grow.dev = { atk: 100 }; if (!(E.stat(me, 'atk') > before)) fail('포식: 종족값 +10(100개)인데 공격이 그대로');
+    me.grow.dev = { atk: 'x', hp: -5 }; if (!Number.isFinite(E.stat(me, 'atk')) || !Number.isFinite(E.maxHp(me))) fail('포식: 이상한 값에 능력치가 망가짐');
+  }
+  { // 조종 실
+    const { r, me, foe } = leg(82, 3, { foeLv: 60 }); r.rng = rngFixed(0.5); me.moves = ['normal1']; foe.moves = ['normal1', 'glare'];
+    foe.hp = Math.floor(E.maxHp(foe) / 3) + 3;
+    E.act(r, { kind: 'move', i: 0 });
+    if (!foe.bt.puppet) fail('조종 실: 1/3 아래인데 조종 안 됨');
+    const ev = E.act(r, { kind: 'move', i: 0 });
+    if (!ev.some(e => e.t === 'use' && e.side === 1 && e.move === 'glare')) fail('조종 실: 조종된 상대가 가장 약한 기술을 안 씀');
+  }
+  { // 기다림의 미학
+    const { r, me, foe } = leg(83); r.rng = rngFixed(0.5); me.moves = ['glare', 'normal1']; foe.moves = ['glare'];
+    E.act(r, { kind: 'move', i: 0 }); E.act(r, { kind: 'move', i: 0 });
+    if (me.bt.nib !== 2) fail('기다림의 미학: 입질이 2개가 아님 ' + me.bt.nib);
+    const ev = E.act(r, { kind: 'move', i: 1 });
+    if (!pasOf(ev, '기다림의 미학') || me.bt.nib) fail('기다림의 미학: 공격할 때 입질을 안 씀');
+    me.bt.nibUse = 2; const hi = E.calcDamage(r, me, foe, D.MOVES.normal1, 0, 1).dmg; me.bt.nibUse = 0; const lo = E.calcDamage(r, me, foe, D.MOVES.normal1, 0, 1).dmg;
+    if (Math.abs(hi / lo - 2) > 0.1) fail('기다림의 미학: 입질 2개면 위력 2배가 아님 ' + hi / lo);
+  }
+  { // 복선
+    const { r, me, foe } = leg(84); r.rng = rngFixed(0.5);
+    const f = me.bt.fore; if (!f || f.uid !== foe.uid) fail('복선: 상대 가장 센 기술을 안 읽음');
+    else { const mv = Object.assign({ id: f.id }, D.MOVES[f.id]), a = E.calcDamage(r, foe, me, mv, 1, 0).dmg; me.bt.fore = null; const b = E.calcDamage(r, foe, me, mv, 1, 0).dmg; if (Math.abs(a / b - 0.4) > 0.06) fail('복선: 읽은 기술 피해 −60%가 아님 ' + a / b); }
+  }
+  { // 극야
+    const { r, foe } = leg(85); foe.hp = Math.floor(E.maxHp(foe) / 2); const h = foe.hp;
+    E.heal(r, 1, foe, 50, []); if (foe.hp !== h) fail('극야: 상대가 회복함');
+  }
+  { // 나이테
+    const { r, me, foe } = leg(86); r.rng = rngFixed(0.5);
+    const a = E.calcDamage(r, foe, me, D.MOVES.normal1, 1, 0).dmg; me.bt.ring = 10; const b = E.calcDamage(r, foe, me, D.MOVES.normal1, 1, 0).dmg;
+    if (Math.abs(b / a - 0.6) > 0.06) fail('나이테: 10턴이면 −40%가 아님 ' + b / a);
+  }
+  { // 도끼날 (세 번째를 안 열면 안 켜짐)
+    const { r, me, foe } = leg(87); r.rng = rngFixed(0.5); me.moves = ['normal1']; foe.moves = ['glare'];
+    E.act(r, { kind: 'move', i: 0 }); if (r.stages[1].def !== -1) fail('도끼날: 상대 방어가 안 내려감');
+    const n = duel(87, 3, { awake: true }); n.r.rng = rngFixed(0.5); n.me.moves = ['normal1']; n.foe.moves = ['glare'];
+    E.act(n.r, { kind: 'move', i: 0 }); if (n.r.stages[1].def) fail('도끼날: 세 번째를 안 열었는데 켜짐');
+  }
+  { // 번개는 두 번 친다
+    const { r, me, foe } = leg(88, 3, { foeLv: 90 }); r.rng = rngFixed(0.5); me.moves = ['elec1']; foe.moves = ['glare'];
+    const ev = E.act(r, { kind: 'move', i: 0 });
+    if (ev.filter(e => e.t === 'hit' && e.side === 1 && e.dot == null).length < 2 && !pasOf(ev, '번개는 두 번 친다')) fail('번개는 두 번 친다: 한 번만 침');
+  }
+  { // 저장: awake3 · 잡은 같은 전설도
+    const r = E.newRun([84, 1, 2], 5, 'classic', { awake: [84], awake3: [84, 1] });
+    if (!r.party[0].awake3 || r.party[1].awake3) fail('세 번째 패시브: 두 번째를 안 연 캐릭터에도 켜짐');
+    const back = E.unpackRun(E.packRun(r)); if (!back.party[0].awake3 || !back.awake3Lines.includes(84)) fail('세 번째 패시브: 저장되지 않음');
+  }
+}
+
 // 2) 모든 캐릭터: 각성한 채로(우리 편) · 적으로 여러 전투 — 오류 없이, 체력·능력 단계가 정상 범위
 let battles = 0;
 for (const L of D.LINE_LIST) {

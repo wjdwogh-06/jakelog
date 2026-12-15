@@ -140,7 +140,17 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 @keyframes shB{0%,55%{opacity:0}60%{opacity:1;filter:brightness(4)}100%{opacity:1;filter:none}}
 @keyframes shS{0%{opacity:1;transform:rotate(var(--a)) translateY(-10px)}100%{opacity:0;transform:rotate(var(--a)) translateY(-70px)}}
 .shChain{display:flex;gap:4px;margin-top:4px}.shChain img{width:44px;height:44px;background:#2a2440;border:2px solid var(--ink)}
-.tMain{display:grid;grid-template-columns:2fr 1fr;gap:6px}.tMain .pb{font-size:18px;min-height:54px}
+.tMain{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:6px}.tMain .pb{font-size:18px;min-height:54px}.tMain #bLoad{font-size:16px;padding-inline:2px}
+/* 저장 칸 (불러오기 · 새 모험 칸 고르기) */
+.slts{display:grid;gap:6px;margin:8px 0}
+.slt{display:block;width:100%;text-align:left;background:#fff8e6;border:3px solid #2a2438;padding:7px 9px;color:#1b1726}
+.slt.emp{background:#efe6d2;opacity:.85}
+.slt.pick{cursor:pointer}.slt.pick:active{transform:translateY(1px)}
+.sltH{display:flex;align-items:center;gap:6px}.sltH b{font:16px/1.2 var(--F)}
+.sltNow{background:#ffd24a;padding:0 5px;font-size:11px;font-weight:700}
+.sltP{display:flex;gap:2px;margin:3px 0}.sltP img{width:34px;height:34px}
+.sltT{font-size:13px;margin-bottom:4px}
+.slt .row2 .pb{min-height:40px;font-size:14px}
 .pb.gold{background:var(--gold);box-shadow:inset 0 var(--p) 0 #fff0a0,inset 0 calc(-2*var(--p)) 0 var(--gold2);position:relative}
 .badge{position:absolute;top:-2px;right:2px;font:10px/1 var(--f);background:var(--red);color:#fff;padding:3px 4px;border:2px solid var(--ink)}
 .badge:empty{display:none}
@@ -230,7 +240,7 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
   <div class="meta pf nt" id="metaLine"></div>
   <button class="pb go cont nt" id="bCont" hidden></button>
   <button class="pb nt rankBtn" id="bRank"></button>
-  <div class="tMain"><button class="pb go nt" id="bNew">새 모험 시작</button><button class="pb gold nt" id="bGacha"><img class="ico" alt="" id="icTicket">뽑기<span class="badge" id="tixBadge"></span></button></div>
+  <div class="tMain"><button class="pb go nt" id="bNew">새 모험 시작</button><button class="pb nt" id="bLoad">불러오기</button><button class="pb gold nt" id="bGacha"><img class="ico" alt="" id="icTicket">뽑기<span class="badge" id="tixBadge"></span></button></div>
   <div class="tBtns"><button class="pb gold nt" id="bShop">상점</button><button class="pb nt" id="bDex">도감</button><button class="pb nt" id="bMap0">지도</button><button class="pb nt" id="bHow">방법</button><button class="pb dk nt" id="bSet">⚙ 설정</button></div>
 </section>
 

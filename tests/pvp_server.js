@@ -129,6 +129,8 @@ async function play(c, opts = {}) {
     if (rr.ok || !/스타터가 아닌/.test(rr.why)) fail('스타터 밖 해방이 통함: ' + rr.why);
     G.send({ t: 'submit', start: { ...rg.recStart, opts: { ...rg.recStart.opts, shiny: [L0[0]], spark: [L0[0]] } }, rec: rg.rec }); rr = await G.wait(m => m.t === 'team');
     if (rr.ok || !/두 가지/.test(rr.why)) fail('이로치 두 가지가 통함: ' + rr.why);
+    G.send({ t: 'submit', start: { ...rg.recStart, opts: { ...rg.recStart.opts, awake3: [L0[0]] } }, rec: rg.rec }); rr = await G.wait(m => m.t === 'team');   // 두 번째를 안 연(또는 전설 아닌) 세 번째
+    if (rr.ok || !/세 번째/.test(rr.why)) fail('두 번째 없이 세 번째 패시브가 통함: ' + rr.why);
     // 상점 결제 (PAY_TEST): 영수증 확인 → 받을 것, 같은 영수증 두 번·한 번만 상품 두 번·없는 상품·이상한 영수증·강화석 캐릭터 없음 → 거절
     const buy = async (m, want) => { G.send({ t: 'buy', ...m }); const r = await G.wait(x => x.t === 'grant' || (x.t === 'error' && x.code === 'buy')); if (want && r.t !== 'grant') fail('결제가 안 됨 ' + JSON.stringify(m) + ' ' + r.msg); if (!want && r.t === 'grant') fail('결제가 통함 ' + JSON.stringify(m)); return r; };
     const g1 = await buy({ id: 'tk10', receipt: 'test-aaaa1111' }, true);

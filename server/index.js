@@ -233,12 +233,13 @@ function submit(pid, p, m) {
   if (st.lineIds.reduce((a, id) => a + D.LINES[id].cost, 0) > E.BAL.budget) return no('코스트를 넘었어요');
   if (st.opts.gifts) return no('경쟁전은 선물 상자 없이 시작해요');
   // 이로치·해방은 고른 스타터에만 (게임은 스타터 것만 보내요). 같은 캐릭터가 색·반짝이 둘 다이거나 이상한 값이 섞이면 고친 기록
-  const claims = ['shiny', 'spark', 'awake'].map(k => st.opts[k] == null ? [] : st.opts[k]);
+  const claims = ['shiny', 'spark', 'awake', 'awake3'].map(k => st.opts[k] == null ? [] : st.opts[k]);
   if (claims.some(a => !Array.isArray(a) || a.length > E.BAL.party || a.some(x => !Number.isInteger(x) || !st.lineIds.includes(x)) || new Set(a).size !== a.length)) return no('스타터가 아닌 캐릭터의 이로치·해방을 보냈어요');
   if (claims[0].some(x => claims[1].includes(x))) return no('한 캐릭터가 이로치 두 가지를 같이 켰어요');
+  if (claims[3].some(x => !claims[2].includes(x) || D.LINES[x].kind !== 'L')) return no('세 번째 패시브는 두 번째를 연 전설만이에요');
   let run;
   const t0 = Date.now();
-  try { run = E.replayRun({ lineIds: st.lineIds, seed: st.seed, mode: 'ranked', opts: { shiny: arr(st.opts.shiny), spark: arr(st.opts.spark), awake: arr(st.opts.awake), askLearn: !!st.opts.askLearn, strict: true } }, rec); }
+  try { run = E.replayRun({ lineIds: st.lineIds, seed: st.seed, mode: 'ranked', opts: { shiny: arr(st.opts.shiny), spark: arr(st.opts.spark), awake: arr(st.opts.awake), awake3: arr(st.opts.awake3), askLearn: !!st.opts.askLearn, strict: true } }, rec); }
   catch (e) { return no('기록을 다시 돌리다 멈췄어요: ' + e.message.slice(0, 80)); }
   if (!(run.over && run.won && run.mode === 'ranked' && run.wave >= E.BAL.ranked.maxWave)) return no(`${run.wave}층에서 끝난 판이에요`);
   const team = E.pvpTeam(run), bad = E.pvpCheckTeam(team);

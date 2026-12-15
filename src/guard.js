@@ -32,6 +32,7 @@ const GUARD = (() => {
     const out = [], F = fixer(out, '기록 '), okL = id => !!DD.LINES[id], okF = id => !!DD.FORMS[id];
     if (!meta || typeof meta !== 'object') return ['기록 전체가 이상함'];
     for (const k of ['unlocked', 'shinyOpen', 'shinyOn', 'artGot', 'sparkOpen', 'awakeOpen']) F.arr(meta, k, okL);
+    if (meta.awake3Open !== undefined) F.arr(meta, 'awake3Open', id => okL(id) && DD.LINES[id].kind === 'L');   // 전설 세 번째 패시브
     for (const k of ['seen', 'caught']) F.arr(meta, k, okF);
     F.arr(meta, 'biomes', id => fin(id) && !!DD.BIOMES[id]);
     F.num(meta, 'best', 0, EE.BAL.maxWave, 0); F.num(meta, 'bestEndless', 0, 999999, 0);

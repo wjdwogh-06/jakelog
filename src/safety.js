@@ -16,7 +16,8 @@
 const DotSafe = (() => {
   const PRE = 'dotrogue_', MARK = 'DOTROGUE', LOG = 'dotrogue-errlog', UNDO = 'dotrogue-undo', PREV = 'dotrogue-run-prev', ASIDE = 'dotrogue-run-aside', RUN = 'dotrogue_run', META = 'dotrogue_v1';
   const TAIL = 'dotrogue-run-tail', OWNER = 'dotrogue-owner', CRASH = 'dotrogue-crash';
-  const SIG = 'dotrogue-sig', OK = 'dotrogue-ok-', SIGNED = [META, RUN, PREV, TAIL];
+  const SLOT_KEYS = [1, 2, 3, 4, 5, 6].flatMap(n => [`dotrogue-slot-${n}`, `dotrogue-slot-${n}-prev`, `dotrogue-slot-${n}-tail`]);   // 저장 칸에 빼 둔 판 (ui.js parkKeys)
+  const SIG = 'dotrogue-sig', OK = 'dotrogue-ok-', SIGNED = [META, RUN, PREV, TAIL, ...SLOT_KEYS];
   const NO_BACKUP = new Set([RUN]);   // 백업·불러오기·되돌리기에서 빼는 값 (진행 중인 판)
   const testMode = typeof location !== 'undefined' && /[?&]test\b/.test(location.search);   // 자동 테스트만 내부 값(__dot)을 열어 봐요
   const ls = () => { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { return null; } };   // 막힌 환경(일부 미리보기 창)에선 null
