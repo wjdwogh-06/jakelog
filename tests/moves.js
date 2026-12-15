@@ -112,7 +112,7 @@ for (const id of ids) {
     E.act(r, { kind: 'move', i: 0 }); if (!(p.book || []).includes(E.formOf(e).line)) errs.push('손님맞이: 숙박부에 안 적힘'); if (!(p.hp > h)) errs.push('손님맞이: 내 체력이 안 참'); }
   { const r = one('sig_91'); const p = E.playerMon(r); E.enemyMon(r).moves = ['glare']; p.status = 'psn'; p.hp = 10; r.party[1].hp = 0;
     E.act(r, { kind: 'move', i: 0 }); if (p.status) errs.push('성녀의 종소리: 내 상태이상이 안 나음');
-    if (!(p.hp - 10 >= Math.floor(E.maxHp(p) * (1 / 8 + 4 / 16)) - 1)) errs.push('성녀의 종소리: 살아 있는 우리 편이 적은데 더 회복 안 됨 ' + (p.hp - 10)); }
+    if (!(p.hp - 10 >= Math.floor(E.maxHp(p) * (1 / 8 + 4 / 24)) - 1)) errs.push('성녀의 종소리: 살아 있는 우리 편이 적은데 더 회복 안 됨 ' + (p.hp - 10)); }
   { const r = one('sig_86'); const p = E.playerMon(r), e = E.enemyMon(r); e.moves = ['tackle']; e.held = {}; e.bt.scare = 0; const ph = p.hp, eh = e.hp;
     E.act(r, { kind: 'move', i: 0 }); if (p.hp !== ph) errs.push('둥지 품기: 못 막음'); if (!(e.hp <= eh - Math.floor(E.maxHp(e) / 8))) errs.push('둥지 품기: 막힌 상대가 안 다침'); }
   { const r = one('sig_83'); const p = E.playerMon(r), e = E.enemyMon(r); r.rng = () => 0.5;

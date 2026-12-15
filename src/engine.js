@@ -758,7 +758,7 @@ function pasDef(run, att, def, mv, as, ds, eff) {
   if (P2(def, 25) && ds === 0) k *= 1 - Math.min(0.15, 0.03 * Math.floor(run.money / 1000));
   if (P1(def, 26) && def.hp <= mx / 2) k *= 1 - bySt(def, [0.2, 0.35]);
   if (P2(def, 31) && db.ram && db.ram.n >= 1) k *= 0.8;
-  if (P1(def, 35) && eff > 1) k *= 1 - bySt(def, [0.2, 0.25, 0.3]);
+  if (P1(def, 35) && eff > 1) k *= 1 - bySt(def, [0.15, 0.2, 0.25]);
   if (P1(def, 36) && att.level > def.level) k *= 1 - bySt(def, [0.15, 0.2, 0.25]);
   if (P2(def, 60) && def.hp >= mx) k *= 0.6;
   if (P2(def, 64)) k *= 1 - 0.05 * Math.max(0, run.stages[ds].spd || 0);
@@ -767,7 +767,7 @@ function pasDef(run, att, def, mv, as, ds, eff) {
   if (P1(def, 81) && def.hp >= mx / 2) k *= 0.85;
   if (P1(def, 82) && ab.prev === mv.id) k *= 0.75;
   if (P2(def, 85) && ab.chill > 0) k *= 0.8;
-  if (P1(def, 91)) { const miss = Math.min(5, BAL.party - teamAll(run, ds).filter(x => x.hp > 0).length); if (miss > 0) k *= 1 - bySt(def, [0.06, 0.07, 0.08]) * miss; }   // 외로운 종탑
+  if (P1(def, 91)) { const miss = Math.min(5, BAL.party - teamAll(run, ds).filter(x => x.hp > 0).length); if (miss > 0) k *= 1 - bySt(def, [0.04, 0.05, 0.06]) * miss; }   // 외로운 종탑
   if (db.hair) k *= 1 - db.hair;
   return k;
 }
@@ -1076,7 +1076,7 @@ function sigExtras(run, s, me, mv, ev) {
   if (mv.lonely) {   // 성녀의 종소리: 내 상태이상 치료 + 살아 있는 우리 편이 적을수록 더 회복
     if (me.status) { me.status = null; me.sleep = 0; ev.push({ t: 'status', side: s, st: null, text: `${josa(nameOf(run, s, me), '은', '는')} 상태이상이 나았다!` }); did = true; }
     const miss = Math.max(0, Math.min(5, BAL.party - teamAll(run, s).filter(x => x.hp > 0).length));
-    did = heal(run, s, me, maxHp(me) * (1 / 8 + miss / 16), ev) > 0 || did;
+    did = heal(run, s, me, maxHp(me) * (1 / 8 + miss / 24), ev) > 0 || did;
   }
   if (mv.field && mv.cat === 'atk' && me.hp > 0) did = setField(run, mv.field, ev, 5, s) || did;
   return did;
@@ -1275,7 +1275,7 @@ function onEnter(run, s, ev) {
     if (P1(m, 20)) { pas(ev, s, 20, false, '피의 계약서! 체력을 바치고 힘을 얻었다!'); if (m.hp > 1) hurt(run, s, m, Math.min(m.hp - 1, maxHp(m) * bySt(m, [1 / 10, 1 / 6])), ev, 'self'); addStages(run, s, { atk: bySt(m, [1, 2]) }, ev); }   // 계약으로는 쓰러지지 않아요(체력 1은 남겨요)
     if (P1(m, 49)) { pas(ev, s, 49, false); setField(run, 'rain', ev, bySt(m, [3, 5]), s); }
     if (P1(m, 60)) { pas(ev, s, 60, false); setField(run, 'meadow', ev, bySt(m, [3, 5]), s); }
-    if (P1(m, 72)) { pas(ev, s, 72, false); setField(run, 'snow', ev, bySt(m, [2, 3, 5]), s); }
+    if (P1(m, 72)) { pas(ev, s, 72, false); setField(run, 'snow', ev, bySt(m, [2, 2, 3]), s); }
     if (s === 0 && m.capt) { m.capt = 0; pas(ev, s, 54, true, '선장의 호령! 기세를 몰아 시작한다!'); addStages(run, s, { atk: 1 }, ev); }
     if (s === 0 && m.boost21) { const k = m.boost21; m.boost21 = null; pas(ev, s, 21, true, '광기의 처방이 효과를 냈다!'); addStages(run, s, k, ev); }
   }
@@ -1566,7 +1566,8 @@ function dealHit(run, s, me, foe, mv, dmg, ev, o) {
     else if (H(foe, 'transcend') && !run.transUsed[foe.uid]) { dmg = Math.max(0, foe.hp - 1); run.transUsed[foe.uid] = true; over = 0; msg(ev, `${josa(fn, '은', '는')} 초월자의 힘으로 버텼다!`); }
     else if (H(foe, 'band') && foe.hp === maxHp(foe) && !run.bandUsed[foe.uid]) { dmg = foe.hp - 1; run.bandUsed[foe.uid] = true; over = 0; msg(ev, `${josa(fn, '은', '는')} 버팀띠로 버텼다!`); }
     else if (P2(foe, 84) && !fp.rewrite) { dmg = foe.hp - 1; fp.rewrite = 1; over = 0; pas(ev, ds, 84, true, `다시 쓴 결말! ${josa(fn, '은', '는')} 체력 1로 버텼다!`); }
-    else if (P1(foe, 48) && (foe.rats || 0) < bySt(foe, [2, 3])) { dmg = foe.hp - 1; foe.rats = (foe.rats || 0) + 1; over = 0; pas(ev, ds, 48, false, `셋이 한 몸! 쥐 하나가 떨어져 나가며 버텼다! (남은 쥐 ${bySt(foe, [2, 3]) - foe.rats})`); }
+    else if (P1(foe, 48) && (foe.rats || 0) < (run.pvp ? 1 : bySt(foe, [2, 3]))) {   // 1대1 대전은 1번 (대전마다 새 캐릭터라 판 제한이 안 걸려서)
+      dmg = foe.hp - 1; foe.rats = (foe.rats || 0) + 1; over = 0; pas(ev, ds, 48, false, `셋이 한 몸! 쥐 하나가 떨어져 나가며 버텼다! (남은 쥐 ${bySt(foe, [2, 3]) - foe.rats})`); }
   }
   dmg = Math.max(0, Math.min(dmg, foe.hp));
   foe.hp -= dmg;
@@ -1908,7 +1909,7 @@ function pasTurnEnd(run, s, m, ev) {
   if (P3(m, 86)) b.ring = Math.min(10, (b.ring || 0) + 1);   // 나이테
   if (P1(m, 15) && (b.moonUp || 0) < 3) { b.moon = (b.moon || 0) + 1; if (b.moon % 2 === 0) { b.moonUp = (b.moonUp || 0) + 1; pas(ev, s, 15, false); addStages(run, s, { spd: 1 }, ev); } }
   if (P1(m, 17) && m.status === 'slp' && m.hp < mx) heal(run, s, m, mx / 8, ev, `${josa(nm, '은', '는')} 선잠 속에서 기운을 차렸다.`);
-  if (P1(m, 24) && m.hp < mx) heal(run, s, m, mx * bySt(m, [1 / 20, 1 / 14]), ev, `광합성 이끼가 ${nm}의 체력을 채웠다.`);
+  if (P1(m, 24) && m.hp < mx) heal(run, s, m, mx * bySt(m, [1 / 28, 1 / 20]), ev, `광합성 이끼가 ${nm}의 체력을 채웠다.`);
   if (P1(m, 28) && D.FORMS[m.formId].stage >= 1 && run.field && run.field.id === 'rain' && m.hp < mx) heal(run, s, m, mx / 16, ev, `${josa(nm, '은', '는')} 빗물을 마시고 기운을 차렸다.`);
   if (P1(m, 44) && b.statue > 0 && --b.statue === 0) {   // 낮의 석상: 깨어나요
     pas(ev, s, 44, false, `${josa(nm, '이', '가')} 석상에서 깨어났다!`);
@@ -1916,7 +1917,7 @@ function pasTurnEnd(run, s, m, ev) {
     addStages(run, s, { atk: 1 }, ev);
     if (P2(m, 44) && b.statueDmg > 0 && o && o.hp > 0) { pas(ev, s, 44, true); hurt(run, 1 - s, o, b.statueDmg / 2, ev, 'self', '석상의 기억! 받은 피해의 절반을 돌려준다!', s); }
   }
-  if (P1(m, 56) && o && o.hp > 0) { b.clock = (b.clock || 0) + 1; if (b.clock % 3 === 0) { pas(ev, s, 56, false); hurt(run, 1 - s, o, maxHp(o) * bySt(m, [1 / 10, 1 / 6]), ev, 'self', '째깍째깍… 따르릉! 시계가 울렸다!', s); } }
+  if (P1(m, 56) && o && o.hp > 0) { b.clock = (b.clock || 0) + 1; if (b.clock % 3 === 0) { pas(ev, s, 56, false); hurt(run, 1 - s, o, maxHp(o) * bySt(m, [1 / 12, 1 / 9]), ev, 'self', '째깍째깍… 따르릉! 시계가 울렸다!', s); } }
   if (P1(m, 71) && (p.nonsense || 0) < bySt(m, [2, 3, 4])) { p.nonsense = (p.nonsense || 0) + 1; pas(ev, s, 71, false); addStages(run, s, { [pick(rng, ['atk', 'def', 'spd'])]: 1 }, ev); }
   if (P1(m, 76) && o && o.hp > 0 && o.status === 'slp') { pas(ev, s, 76, false); hurt(run, 1 - s, o, maxHp(o) * bySt(m, [1 / 8, 1 / 6]), ev, 'nightmare', `${josa(nameOf(run, 1 - s, o), '은', '는')} 악몽에 시달린다!`, s); }
   if (P2(m, 86)) { b.root = (b.root || 0) + 1; if (b.root % 3 === 0) { pas(ev, s, 86, true); addStages(run, s, { def: 1 }, ev); } }
@@ -3059,7 +3060,7 @@ function pvpEvents(ev, s) {
 // 층을 시작하기 직전에 저장해요. 불러오면 같은 난수 상태에서 그 층을 다시 시작해요.
 const SAVE_VER = 2;
 // 엔진 규칙 버전: 판 기록을 서버가 다시 돌려 볼 때 같은 규칙인지 확인해요. 전투·보상·층 규칙을 바꾸면 올려요
-const ENGINE_VER = 'e15';
+const ENGINE_VER = 'e16';
 function packRun(run) {
   const o = JSON.parse(JSON.stringify(run));   // askLearn(새 기술 묻기: true·'good'·false)도 같이 저장해요 — 설정에서 바꾸면(setLearnMode) 판 값이라서
   for (const m of [...o.party, ...(o.enemy || [])]) { delete m.bt; delete m.bp; }   // 전투 중에만 쓰는 상태는 저장 안 해요

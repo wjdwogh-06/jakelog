@@ -76,7 +76,7 @@ const rngFixed = v => () => v;
   const alone = took();
   r.party = [me, ...[1, 2, 3, 11, 12].map(i => E.newMon(D.LINES[i].forms[0].id, 10))];
   const full = took();
-  if (!(alone < full * 0.66 && alone > full * 0.54)) fail(`외로운 종탑: 혼자일 때 −40%가 아님 (${alone}/${full})`);
+  if (!(alone < full * 0.8 && alone > full * 0.6)) fail(`외로운 종탑: 혼자일 때 −30%(최종 모습 마리당 −6%)가 아님 (${alone}/${full})`);
   const d = duel(1, 3, { foeLv: 99 });
   const bell = E.newMon(finalForm(91), 30); bell.awake = true; bell.hp = 0;
   d.r.party = [d.me, bell]; d.me.hp = 1; d.me.moves = ['guard']; d.foe.moves = ['normal1'];
@@ -266,7 +266,7 @@ for (const L of D.LINE_LIST) {
   const p = duel(20, 3); if ((p.r.stages[0].atk || 0) !== 2 || p.me.hp !== E.maxHp(p.me) - Math.floor(E.maxHp(p.me) / 6)) fail(`피의 계약서 이상 (공격 ${p.r.stages[0].atk}, 체력 ${p.me.hp}/${E.maxHp(p.me)})`);
 }
 { // 장판을 까는 패시브: 먹구름 타기(비 5턴) · 꽃다발 선물(꽃밭 5턴) · 영원한 겨울(함박눈 5턴)
-  for (const [id, f, n] of [[49, 'rain', 5], [60, 'meadow', 5], [72, 'snow', 5]]) { const d = duel(id, 3); if (!d.r.field || d.r.field.id !== f || d.r.field.turns !== n) fail(`${id}: 장판 ${JSON.stringify(d.r.field)} (기대 ${f} ${n}턴)`); }
+  for (const [id, f, n] of [[49, 'rain', 5], [60, 'meadow', 5], [72, 'snow', 3]]) { const d = duel(id, 3); if (!d.r.field || d.r.field.id !== f || d.r.field.turns !== n) fail(`${id}: 장판 ${JSON.stringify(d.r.field)} (기대 ${f} ${n}턴)`); }
   const sv = duel(49, 3, { mates: [E.newMon(finalForm(59), 30)] }); if (sv.r.field.turns !== 5 + 3) fail(`별자리 계산: 장판 ${sv.r.field.turns}턴 (기대 8)`);
 }
 { // 무도회 스텝: 들어올 때 속도 +2(2단) / 낮의 석상: 방어 +2
