@@ -87,6 +87,73 @@ const rngFixed = v => () => v;
   if (!d.r.over) fail('새벽을 부르는 종: 두 번째 전멸에도 일어남');
 }
 
+{ // v0.31: 다른 동료를 회복하던 패시브 8개를 나·상대에게만 작용하는 효과로 바꿈
+  const pasOf = (ev, name) => ev.filter(e => e.t === 'pas' && e.name === name).length;
+  { // 빨간망토 바구니 속 빵: 절반 아래가 되면 1/4 회복, 빵은 전투마다 1개, 고유 기술로 다시 채움
+    const { r, me, foe } = duel(11, 3, { foeLv: 70 }); r.rng = rngFixed(0.5);
+    const mx = E.maxHp(me); me.hp = Math.floor(mx * 0.55); me.moves = ['glare']; foe.moves = ['normal1'];
+    let ev = E.act(r, { kind: 'move', i: 0 });
+    if (!pasOf(ev, '바구니 속 빵') || me.bp.bread !== 0) fail('바구니 속 빵: 절반 아래에서 안 먹음');
+    me.hp = Math.floor(mx * 0.45); ev = E.act(r, { kind: 'move', i: 0 });
+    if (pasOf(ev, '바구니 속 빵')) fail('바구니 속 빵: 한 전투에 두 번 먹음');
+    me.moves = ['sig_11']; me.hp = Math.floor(mx * 0.4); ev = E.act(r, { kind: 'move', i: 0 });
+    if (!pasOf(ev, '바구니 속 빵')) fail('심부름 바구니: 빵을 채워 바로 먹지 않음');
+  }
+  { // 비극의 피에로 눈물 뒤의 웃음: 상대가 떨어뜨리면 반대로, 전투당 2번
+    const { r } = duel(22, 3, { awake: true });
+    r.cur = 1; E.addStages(r, 0, { atk: -1, def: -1, spd: -1 }, []); r.cur = null;
+    const st = r.stages[0];
+    if (st.atk !== 1 || st.def !== 1 || st.spd !== -1) fail('눈물 뒤의 웃음: 두 번 오르고 세 번째는 떨어져야 함 ' + JSON.stringify(st));
+    const n = duel(22, 3); n.r.cur = 1; E.addStages(n.r, 0, { atk: -1 }, []);
+    if (n.r.stages[0].atk !== -1) fail('눈물 뒤의 웃음: 각성 전에도 켜짐');
+  }
+  { // 단풍숲의 고대신 신목의 저주: 나를 친 기술 봉쇄
+    const { r, me, foe } = duel(58, 3); r.rng = rngFixed(0.1); me.moves = ['glare']; foe.moves = ['normal1'];
+    E.act(r, { kind: 'move', i: 0 });
+    if (!foe.bt.disable || foe.bt.disable.id !== 'normal1') fail('신목의 저주: 친 기술이 봉쇄 안 됨');
+  }
+  { // 갈비뼈 하프 명인 뼈만 남은 몸(독이 회복) · 셈여림(홀수 턴 −20%, 짝수 턴 +25%)
+    const { r, me, foe } = duel(62, 3); const mx = E.maxHp(me);
+    me.status = 'psn'; me.hp = Math.floor(mx / 2); me.moves = ['glare']; foe.moves = ['glare'];
+    E.act(r, { kind: 'move', i: 0 });
+    if (!(me.hp > Math.floor(mx / 2)) || me.status !== 'psn') fail('뼈만 남은 몸: 독이 회복이 안 됨');
+    const d = duel(62, 3, { awake: true }); d.r.rng = rngFixed(0.5);
+    const give = t => { d.r.turn = t; return E.calcDamage(d.r, d.me, d.foe, D.MOVES.normal1, 0, 1).dmg; };
+    const take = t => { d.r.turn = t; return E.calcDamage(d.r, d.foe, d.me, D.MOVES.normal1, 1, 0).dmg; };
+    const g = give(2) / give(1), k = take(1) / take(2);
+    if (Math.abs(g - 1.25) > 0.06) fail('셈여림: 짝수 턴 위력 +25%가 아님 ' + g);
+    if (Math.abs(k - 0.8) > 0.06) fail('셈여림: 홀수 턴 받는 피해 −20%가 아님 ' + k);
+  }
+  { // 걸어 다니는 여관 숙박부: 이번 전투에서 처음 적은 종류는 아직, 다음 전투부터 ±15%(진화 후 ±25%)
+    const { r, me, foe } = duel(65, 3); r.rng = rngFixed(0.5);
+    if (!(me.book || []).includes(3)) fail('숙박부: 만난 상대를 안 적음');
+    const g0 = E.calcDamage(r, me, foe, D.MOVES.normal1, 0, 1).dmg, t0 = E.calcDamage(r, foe, me, D.MOVES.normal1, 1, 0).dmg;
+    me.bp = {};   // 다음 전투
+    const g1 = E.calcDamage(r, me, foe, D.MOVES.normal1, 0, 1).dmg, t1 = E.calcDamage(r, foe, me, D.MOVES.normal1, 1, 0).dmg;
+    if (Math.abs(g1 / g0 - 1.25) > 0.05 || Math.abs(t1 / t0 - 0.75) > 0.05) fail(`숙박부: 다음 전투 ±25%(진화 후)가 아님 ${g1 / g0} ${t1 / t0}`);
+    const q = duel(65, 3), back = E.unpackRun(E.packRun(q.r)); if (!(back.party[0].book || []).includes(3)) fail('숙박부: 저장되지 않음');
+  }
+  { // 새벽을 낚는 노인 월척 낚기: 상대 첫 패시브를 나도 씀(나올 때 효과 포함), 전투 밖 패시브는 못 낚음
+    const a = duel(83, 1); if (a.me.bt.trace !== 1 || !E.P1(a.me, 1)) fail('월척 낚기: 불꽃용사 패시브를 못 낚음');
+    const b = duel(83, 16); if (b.r.stages[1].atk !== -1) fail('월척 낚기: 낚은 할머니 분장(나올 때 효과)이 안 켜짐');
+    const c = duel(83, 19); if (c.me.bt.trace || E.P1(c.me, 19)) fail('월척 낚기: 전투 밖 패시브(황금알)를 낚음');
+  }
+  { // 둥지를 품은 거목 둥지 지키기: 나를 친 상대가 1/12 피해
+    const { r, me, foe } = duel(86, 3); r.rng = rngFixed(0.5); me.moves = ['glare']; foe.moves = ['normal1'];
+    const fh = foe.hp; E.act(r, { kind: 'move', i: 0 });
+    if (!(foe.hp <= fh - Math.floor(E.maxHp(foe) / 12))) fail('둥지 지키기: 친 상대가 안 다침');
+  }
+}
+
+{ // 최초의 이야기꾼 다시 쓴 결말: 체력이 가득 차지 않아도 전투마다 한 번 체력 1로 (지속 피해도)
+  const { r, me, foe } = duel(84, 3, { awake: true, foeLv: 99 }); r.rng = rngFixed(0.5);
+  me.hp = 5; me.moves = ['glare']; foe.moves = ['normal1']; foe.bt.scare = 0;
+  E.act(r, { kind: 'move', i: 0 }); if (me.hp !== 1) fail('다시 쓴 결말: 가득 차지 않은 체력에서 안 버팀 ' + me.hp);
+  E.act(r, { kind: 'move', i: 0 }); if (me.hp !== 0) fail('다시 쓴 결말: 한 전투에 두 번 버팀');
+  const d = duel(84, 3, { awake: true }); d.me.hp = 3; E.hurt(d.r, 0, d.me, 50, [], 'psn', '');
+  if (d.me.hp !== 1) fail('다시 쓴 결말: 독 같은 지속 피해에 안 버팀');
+}
+
 // 2) 모든 캐릭터: 각성한 채로(우리 편) · 적으로 여러 전투 — 오류 없이, 체력·능력 단계가 정상 범위
 let battles = 0;
 for (const L of D.LINE_LIST) {
