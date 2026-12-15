@@ -400,6 +400,9 @@ LINES_RAW.forEach((r, i) => {
   };
 });
 const LINE_LIST = LINES.filter(Boolean);
+// 도감 순서: 일반 캐릭터(번호순) 뒤에 전설(번호순). 화면에 보이는 도감 번호(No.)도 이 순서로 1부터 — 캐릭터 번호(id)는 그대로라 저장·강화석은 안 바뀌어요
+const DEX_LIST = [...LINE_LIST.filter(L => L.kind !== 'L'), ...LINE_LIST.filter(L => L.kind === 'L')];
+const DEX_NO = {}; DEX_LIST.forEach((L, i) => { DEX_NO[L.id] = i + 1; });
 const FORMS = {};
 for (const L of LINE_LIST) for (const f of L.forms) FORMS[f.id] = f;
 FORMS['boss'] = { id: 'boss', line: -1, stage: 2, name: FINAL_BOSS.name, types: FINAL_BOSS.types,
@@ -631,4 +634,4 @@ const DICE_KIND = { good: { name: '좋음', color: '#2c8a4e' }, bad: { name: '�
 
 // 표에 없는 이름('constructor'·'__proto__' 같은)으로 찾으면 늘 '없음'이 되게: 표의 프로토타입을 지워요 (기록을 고친 가짜 판·버그 막기)
 for (const t of [TYPES, FORMS, GIMMICKS, ITEMS]) Object.setPrototypeOf(t, null);
-if (typeof module !== 'undefined') module.exports = { ...MOVE_DATA, RANK_TIERS, RANK_RULE, SHOP, shopItem, rankTier, rankDelta, ATK_TYPES, BST_RULE, ROLE_W, LINE_LEARN, LINE_MOVES, LINE_W, stageBST, makeStats, ART_LINES, LINE_LIST, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, LINES, FORMS, START_UNLOCKED, BIOMES, GIMMICKS, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, GACHA_GRADES, lineGrade, NOTE_TIER };
+if (typeof module !== 'undefined') module.exports = { ...MOVE_DATA, RANK_TIERS, RANK_RULE, SHOP, shopItem, rankTier, rankDelta, ATK_TYPES, BST_RULE, ROLE_W, LINE_LEARN, LINE_MOVES, LINE_W, stageBST, makeStats, ART_LINES, LINE_LIST, DEX_LIST, DEX_NO, DICE_FX, DICE_MIX, DICE_KIND, STATUS, TYPES, STRONG, typeMult, LINES, FORMS, START_UNLOCKED, BIOMES, GIMMICKS, ITEMS, TIER_NAMES, TIER_COLORS, TIER_ODDS, GACHA_ODDS, GACHA_GRADES, lineGrade, NOTE_TIER };

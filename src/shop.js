@@ -70,7 +70,7 @@ function openShop() {
 }
 // 강화석 상품: 받을 캐릭터 고르기 (해금한 캐릭터만)
 function shopPickLine(it) {
-  const list = LINE_LIST.filter(L => meta.unlocked.includes(L.id));
+  const list = DEX_LIST.filter(L => meta.unlocked.includes(L.id));
   openSheet(`<h3 class="shH">${esc(it.name)} · 누구에게?</h3>
     <div class="shPick">${list.map(L => `<button class="shL nt" data-line="${L.id}"><img class="pix" alt="" src="${spriteURL(L.forms[0].id, false)}"><small>${esc(L.forms[0].name)}</small><i>${meta.stones[L.id] || 0}</i></button>`).join('')}</div>
     <button class="pb dk nt" id="shBack" style="width:100%">돌아가기</button>`);

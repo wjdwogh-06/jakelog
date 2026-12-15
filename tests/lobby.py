@@ -44,6 +44,16 @@ async def main():
             await pg.goto(GAME); await pg.wait_for_timeout(900)
             check(await pg.evaluate("!document.getElementById('tCast') && !document.querySelector('#tStage .tc')"), '로비에 캐릭터가 남아 있음')
             check('준비 중' in await pg.evaluate("document.getElementById('tTop').textContent"), '서버가 없는데 준비 중이 아님')
+            # 처음 시작: 기본 캐릭터 3종(불꽃용사·양말도적·유자공작)만 해금
+            check(sorted(await pg.evaluate("__dot.meta.unlocked")) == [1, 2, 3], '처음 해금이 기본 3종이 아님 ' + str(await pg.evaluate("__dot.meta.unlocked")))
+            # 도감 순서: 전설(코스트 8)이 맨 뒤, 도감 번호는 1부터 차례대로
+            await pg.click('#bDex'); await pg.wait_for_timeout(400)
+            order = await pg.evaluate("[...document.querySelectorAll('#sheet .dxC')].map(b=>[+b.dataset.l, +b.querySelector('.no').textContent])")
+            kinds = await pg.evaluate("(ids)=>ids.map(id=>__dot.LINES[id].kind)", [x[0] for x in order])
+            n_leg = kinds.count('L')
+            check(n_leg == 8 and all(k == 'L' for k in kinds[-n_leg:]), '도감에서 전설이 맨 뒤가 아님')
+            check([x[1] for x in order] == list(range(1, len(order) + 1)), '도감 번호가 1부터 차례대로가 아님')
+            await pg.click('#pClose'); await pg.wait_for_timeout(300)
             # 새 모험: 일반·엔드리스만
             await pg.click('#bNew'); await pg.wait_for_timeout(300)
             vis = await pg.evaluate("[...document.querySelectorAll('#modes .md')].filter(b=>!b.hidden && getComputedStyle(b).display!=='none').map(b=>b.dataset.m)")

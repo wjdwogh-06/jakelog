@@ -18,7 +18,7 @@ async def main():
         b = await p.chromium.launch(**CHROME, args=['--no-sandbox'])
         # 1) 내보내기
         A = await b.new_context(viewport={'width': 390, 'height': 844})
-        await A.add_init_script("if(!localStorage.getItem('dotrogue_v1')) localStorage.setItem('dotrogue_v1', JSON.stringify({unlocked:[1,2,3,12],tickets:{t1:7,t5:0,t10:0},gift:true,rosterV:2,artGot:Array.from({length:120},(_, i)=>i),best:33}))")
+        await A.add_init_script("if(!localStorage.getItem('dotrogue_v1')) localStorage.setItem('dotrogue_v1', JSON.stringify({unlocked:[1,2,3,12],tickets:{t1:7,t5:0,t10:0},gift:true,rosterV:2,caught:['12-0'],artGot:Array.from({length:120},(_, i)=>i),best:33}))")
         pa = await A.new_page(); pe = []
         pa.on('pageerror', lambda e: pe.append(str(e)))
         await pa.goto(GAME); await settle(pa, 700)
