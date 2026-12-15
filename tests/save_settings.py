@@ -53,7 +53,8 @@ async def main():
         # 도움말 버그
         await pg.click('#bHow'); await pg.wait_for_timeout(200)
         how = await pg.evaluate("document.getElementById('sheet').textContent")
-        check('달콤' not in how and '기술은 243개' in how and '고유 기술' in how and '정보' in how and '주사위' in how and '이어하기' in how, '도움말 내용')
+        check('달콤' not in how and '정보' in how and '주사위' in how and '불러오기' in how and '강화석' in how, '도움말 내용')
+        check('%' not in how and len(how) < 900, f'도움말은 짧게, 확률 숫자 없이 ({len(how)}자)')   # 자세한 숫자는 업데이트 공지·공식 문서에
         await pg.click('#pClose')
         # 판 시작 → 몇 층 진행
         await pg.click('#bNew'); await pg.wait_for_timeout(300); await pg.click('#bGo'); await pg.wait_for_timeout(1500)

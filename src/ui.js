@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.34';
+const GAME_VER = 'v0.35';
 DotSafe.setVer(GAME_VER);
 // 출시 정보: 스토어에 올리기 전에 채워요 (mail 이 비어 있으면 '메일 보내기' 버튼이 안 보여요)
 const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.html' };
@@ -176,9 +176,9 @@ for (const id of ART_LINES) if (!meta.artGot.includes(id)) { meta.artGot.push(id
 if (meta.shards > 0) { const n = Math.ceil(meta.shards / 10); meta.tickets.t1 += n; meta.shards = 0; saveMeta(); setTimeout(() => toast(`조각이 없어져서 1회 뽑기권 ${n}장으로 바꿨어요`), 1500); }
 ledgerOk();   // 켤 때 정리가 끝난 값이 장부의 출발점
 // 타이틀 아래 한 줄 팁 (드문 일들 귀띔)
-const TIPS = ['아주 드물게 돼지마차 상점이 길가에 멈춰 서요 (0.1%)', '보물상자 층에서는 돈이 쏟아져요. 황금 상자는 대박!', '21층부터는 야생 무리가 몰려올 때가 있어요. 6마리를 본 사람은 거의 없대요',
-  '잡을 때마다 그 캐릭터의 강화석이 쌓여요. 999개면 이로치 해방!', '반짝이 이로치는 강화석 5개, 색까지 다른 이로치는 10개!', '기술 노트로 동료에게 새 기술을 가르칠 수 있어요',
-  '잿빛 마을의 시계탑 아래에는… 지하 미궁으로 가는 길이 있대요', '10의 배수 층 보스를 이기면 레전더리 보상 1칸 확정', '보스도 체력을 절반 아래로 깎으면 잡을 수 있어요', '한 상대와 30턴이 넘게 싸우면 모두 지쳐서 회복이 안 돼요', '정보 버튼을 누르면 상대가 쓴 기술과 걸린 효과를 볼 수 있어요'];
+const TIPS = ['아주 드물게 돼지마차 상점이 길가에 멈춰 서요', '보물상자 층에서는 돈이 쏟아져요. 황금 상자는 대박!', '높은 층에서는 야생 무리가 몰려올 때가 있어요',
+  '잡을 때마다 그 캐릭터의 강화석이 쌓여요', '이로치를 잡으면 강화석을 더 많이 줘요', '기술 노트로 동료에게 새 기술을 가르칠 수 있어요',
+  '잿빛 마을의 시계탑 아래에는… 지하 미궁으로 가는 길이 있대요', '보스를 이기면 좋은 보상이 나와요', '보스도 체력을 많이 깎으면 잡을 수 있어요', '한 상대와 너무 오래 싸우면 모두 지쳐서 회복이 안 돼요', '정보 버튼을 누르면 상대가 쓴 기술과 걸린 효과를 볼 수 있어요'];
 let tipI = Math.floor(Math.random() * TIPS.length);
 function showTip() { const el = $('tTip'); if (!el) return; el.textContent = '팁 · ' + TIPS[tipI++ % TIPS.length]; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
 setInterval(() => { if ($('sTitle').classList.contains('on')) showTip(); }, 6000);
@@ -278,7 +278,7 @@ function bindStoneRow(line) {
 }
 function stoneHowHtml() {
   const S = E.BAL.stones;
-  return `<div class="stHow"><b>얻는 법</b> 그 캐릭터를 잡거나 뽑으면 쌓여요 (판이 끝나도 남아요)<br>한 번에 ${S.base}개 · 반짝이 이로치 ${S.sparkle}개 · 색까지 다른 이로치 ${S.color}개</div>`;
+  return `<div class="stHow"><b>얻는 법</b> 그 캐릭터를 잡거나 뽑으면 쌓여요. 이로치면 더 많이!</div>`;
 }
 function openStoneSheet(line, back, backLabel) {
   const L = LINES[line], n = meta.stones[line] || 0, open = meta.shinyOpen.includes(line), f0 = L.forms[0].id, aw = awakeOn(line), T = PASSIVES[line];
@@ -286,11 +286,11 @@ function openStoneSheet(line, back, backLabel) {
   openSheet(`<h3><img class="ico" alt="" src="${stoneIcon(line)}">${esc(stoneName(line))} <span style="font-size:13px;color:#2a7ab0">${n}개</span></h3>
     <div class="ul">
       <div class="uli done"><div class="ulp"><span>★</span></div><div><b>첫 번째 패시브${T ? ` · ${esc(T.p1[0])}` : ''}</b><small>늘 켜져 있어요</small></div><span class="ulc ok">적용 중</span></div>
-      <div class="uli ${aw ? 'done' : ''}"><div class="ulp aw"><span>★★</span></div><div><b>두 번째 패시브 영구 해방${T ? ` · ${esc(T.p2[0])}` : ''}</b><small>해방하면 이 캐릭터는 모든 판에서 패시브 2개가 다 켜져요 (판에서 잡은 같은 캐릭터도). 해방 전에는 레전더리 보상 '각성의 열쇠'로 그 판 동안만 깨워요</small>${aw ? '' : bar(AWAKE_COST)}</div>
+      <div class="uli ${aw ? 'done' : ''}"><div class="ulp aw"><span>★★</span></div><div><b>두 번째 패시브 영구 해방${T ? ` · ${esc(T.p2[0])}` : ''}</b><small>모든 판에서 패시브 2개</small>${aw ? '' : bar(AWAKE_COST)}</div>
         ${aw ? '<span class="ulc ok">해방함</span>' : `<button class="pb gold nt" id="bUnAw" ${n < AWAKE_COST ? 'disabled' : ''}>강화석 ${AWAKE_COST}</button>`}</div>
-      ${T && T.p3 ? `<div class="uli ${awake3On(line) ? 'done' : ''}"><div class="ulp aw"><span>★★★</span></div><div><b>세 번째 패시브 영구 해방 · ${esc(T.p3[0])}</b><small>전설만 있는 패시브예요. ${esc(T.p3[1])}. 두 번째 패시브를 해방한 뒤에 강화석 ${AWAKE3_COST}개를 한 번 더 써요.</small></div>
+      ${T && T.p3 ? `<div class="uli ${awake3On(line) ? 'done' : ''}"><div class="ulp aw"><span>★★★</span></div><div><b>세 번째 패시브 영구 해방 · ${esc(T.p3[0])}</b><small>${esc(T.p3[1])}</small></div>
         ${awake3On(line) ? '<span class="ulc ok">해방함</span>' : `<button class="pb gold nt" id="bUnAw3" ${n < AWAKE3_COST || !aw ? 'disabled' : ''}>${aw ? `강화석 ${AWAKE3_COST}` : '두 번째 먼저'}</button>`}</div>` : ''}
-      <div class="uli ${open ? 'done' : ''}"><div class="ulp sh spk spk2"><img class="pix" alt="" src="${spriteURL(f0, false, 2)}"></div><div><b>★ 색 이로치 해방</b><small>반짝이면서 색까지 바뀐 모습으로 시작해요. 파티에 있으면 행운력 +2 (반짝이만 있는 이로치는 +1 · 뽑기에서 ${Math.round(1 / E.BAL.gachaShiny)}분의 1)</small>${open ? '' : bar(SHINY_COST)}</div>
+      <div class="uli ${open ? 'done' : ''}"><div class="ulp sh spk spk2"><img class="pix" alt="" src="${spriteURL(f0, false, 2)}"></div><div><b>★ 색 이로치 해방</b><small>색이 바뀐 모습으로 시작해요</small>${open ? '' : bar(SHINY_COST)}</div>
         ${open ? '<span class="ulc ok">해방함</span>' : `<button class="pb gold nt" id="bUnShy" ${n < SHINY_COST ? 'disabled' : ''}>강화석 ${SHINY_COST}</button>`}</div>
     </div>
     ${stoneHowHtml()}
@@ -361,7 +361,7 @@ function dexWhereHtml(L) {
   const at = [], hidden = [];
   BIOMES.forEach((B, i) => {
     for (const t of ['c', 'u', 'r']) if ((B.pool[t] || []).includes(L.id)) (biomeKnown(i) ? at : hidden).push(biomeKnown(i) ? `${esc(B.name)} <small>${POOL_NAMES[t]}</small>` : 1);
-    if ((B.legend || []).includes(L.id)) (biomeKnown(i) ? at : hidden).push(biomeKnown(i) ? `${esc(B.name)} <small>${B.gim === 'star' ? '0.5%' : '야생 0.1% · 보스 3% (21층부터)'}</small>` : 1);
+    if ((B.legend || []).includes(L.id)) (biomeKnown(i) ? at : hidden).push(biomeKnown(i) ? `${esc(B.name)} <small>아주 드물게</small>` : 1);
   });
   const g = lineGrade(L);
   return `<div class="dxWhere">${at.length ? at.join(' · ') : hidden.length ? '' : '야생에서는 안 나와요'}${hidden.length ? `${at.length ? ' · ' : ''}아직 못 가 본 지역 ${hidden.length}곳` : ''}</div>
@@ -384,17 +384,16 @@ function openDexLine(line, back, stage) {
     const b = f.base, sum = Object.values(b).reduce((a, v) => a + v, 0);
     body += `<div class="ist">능력치 <small>${fk ? esc(f.name) + ' · 합계 ' + sum : '아직 못 본 모습'}</small></div>
       <div class="dxStats">${STAT_NAMES.map(([nm, k]) => `<div class="st"><span>${nm}</span><div class="seg"><i style="width:${fk ? Math.min(100, b[k] / BST_RULE.stat[1] * 100) : 0}%"></i></div><span>${fk ? b[k] : '?'}</span></div>`).join('')}</div>
-      <div class="ist">패시브 <small>첫 번째는 늘 켜져 있어요 (적도 써요)</small></div>
+      <div class="ist">패시브</div>
       <div class="dxP"><div class="dxPh"><span class="dxN">1</span><b>${esc(P.p1[0])}</b></div><div class="dxPd">${esc(P.p1[1])}</div>${dexEvoHtml(L, P.p1[2], stage)}</div>
-      <div class="dxP lk"><div class="dxPh"><span class="dxN">2</span><b>${esc(P.p2[0])}</b><span class="dxKey">강화석 ${AWAKE_COST}개로 해방</span></div><div class="dxPd">${esc(P.p2[1])}</div></div>${P.p3 ? `
-      <div class="dxP lk"><div class="dxPh"><span class="dxN">3</span><b>${esc(P.p3[0])}</b><span class="dxKey">전설만 · 두 번째 뒤 ${AWAKE3_COST}개 더</span></div><div class="dxPd">${esc(P.p3[1])}</div></div>` : ''}`;
+      <div class="dxP lk"><div class="dxPh"><span class="dxN">2</span><b>${esc(P.p2[0])}</b><span class="dxKey">강화석 ${AWAKE_COST}개</span></div><div class="dxPd">${esc(P.p2[1])}</div></div>${P.p3 ? `
+      <div class="dxP lk"><div class="dxPh"><span class="dxN">3</span><b>${esc(P.p3[0])}</b><span class="dxKey">두 번째 뒤 ${AWAKE3_COST}개</span></div><div class="dxPd">${esc(P.p3[1])}</div></div>` : ''}`;
     const ls = E.learnset(f), have = new Set(ls.map(([, id]) => id));
     const any = line === 69, lt = L.learn || L.types, notes = Object.keys(MOVES).filter(id => { const mv = MOVES[id]; return !mv.hidden && !have.has(id) && (any || lt.includes(mv.type) || mv.type === 'normal') && (mv.grade !== 'legend' || L.kind === 'L'); }).length;
-    body += `<div class="ist">배울 수 있는 속성 <small>노말은 누구나 배우는 기본기</small></div>
+    body += `<div class="ist">배울 수 있는 속성</div>
       <div class="dxLearn">${lt.map(t => `${chip(t)}${L.types.includes(t) ? '' : '<small>컨셉</small>'}`).join('')}${lt.includes('normal') ? '' : `<span class="dxNrm">+ ${chip('normal')}</span>`}${any ? '<span class="dxNrm">+ 금서 탐독: 노트로는 모든 속성</span>' : ''}</div>
-      <div class="ist">기술 <small>레벨 업으로 ${ls.length}개 · 눌러서 설명 보기</small></div>
-      <div class="dxMoves">${ls.map(([lv, id]) => { const mv = MOVES[id], G = MOVE_GRADES[mv.grade]; return `<button class="dxMv nt" data-mv="${id}"><span class="lv">Lv${lv}</span><span class="ti" style="background:${TYPES[mv.type].color}"><img alt="" src="${typeIconURL(mv.type)}"></span><span class="t"><b>${esc(mv.name)}</b><span class="gt" style="background:${G.color}">${G.name}</span><small>${moveSub(mv)}</small></span><span class="mvd">${esc(mv.desc)}</span></button>`; }).join('')}</div>
-      <p class="dim" style="margin:4px 0 0">기술 노트로 ${[...lt, ...(lt.includes('normal') ? [] : ['normal'])].map(t => TYPES[t].name).join('·')} 속성 기술 ${notes}개를 더 배울 수 있어요.</p>`;
+      <div class="ist">기술 <small>눌러서 설명</small></div>
+      <div class="dxMoves">${ls.map(([lv, id]) => { const mv = MOVES[id], G = MOVE_GRADES[mv.grade]; return `<button class="dxMv nt" data-mv="${id}"><span class="lv">Lv${lv}</span><span class="ti" style="background:${TYPES[mv.type].color}"><img alt="" src="${typeIconURL(mv.type)}"></span><span class="t"><b>${esc(mv.name)}</b><span class="gt" style="background:${G.color}">${G.name}</span><small>${moveSub(mv)}</small></span><span class="mvd">${esc(mv.desc)}</span></button>`; }).join('')}</div>`;
   }
   body += `<div class="ist">강화석</div>
     <div class="stRow dxStone"><img class="pix" alt="" src="${stoneIcon(line)}"><b>${n}개</b>${open ? '<span class="ulc ok">★ 이로치 해방함</span>' : `<span class="stBar" title="이로치 해방까지"><i style="width:${Math.min(100, n / SHINY_COST * 100)}%"></i></span><small>${n}/${SHINY_COST}</small>`}<button class="pb nt" id="bDexStone">해방</button></div>
@@ -475,7 +474,7 @@ function openLoad() {
       <div class="row2"><button class="pb dk nt" data-del="${n}">지우기</button><button class="pb go nt" data-load="${n}" ${lr ? 'disabled' : ''}>${now ? '이어하기' : '불러오기'}</button></div>` : '<div class="sltT dim">빈 칸</div>'}</div>`;
   };
   openSheet(`<h3>불러오기</h3>
-    <p class="dim">일반·무한 판은 칸 6개에 따로 저장돼요. 층을 시작할 때마다 지금 칸에 자동으로 저장돼요.${lr ? '<br><b>경쟁전 판이 진행 중이에요.</b> 끝내거나 그만둬야 다른 칸을 불러올 수 있어요.' : ''}</p>
+    ${lr ? '<p class="dim"><b>경쟁전 판이 진행 중이에요.</b> 끝내야 다른 칸을 불러올 수 있어요.</p>' : ''}
     <div class="slts">${Array.from({ length: SLOTS }, (_, i) => row(i + 1)).join('')}</div>
     <button class="pb dk nt" id="ldClose" style="width:100%">닫기</button>`);
   $('ldClose').onclick = () => { SFX.play('back'); closeSheet(); renderTitle(); };
@@ -507,7 +506,7 @@ async function openSlotPick() {
   }
   const cs = curSlot(), any = Array.from({ length: SLOTS }, (_, i) => slotRun(i + 1, live)).some(Boolean);
   if (!any) { setSlot(1); return goStart(); }   // 저장이 하나도 없으면 바로 1번 칸
-  openSheet(`<h3>어느 칸에 저장할까요?</h3><p class="dim">새 모험은 고른 칸에 저장돼요. 지금 판은 자기 칸에 그대로 남아요.</p>
+  openSheet(`<h3>어느 칸에 저장할까요?</h3>
     <div class="slts">${Array.from({ length: SLOTS }, (_, i) => { const n = i + 1, r = slotRun(n, live); return `<button class="slt pick nt ${r ? '' : 'emp'}" data-pick="${n}"><div class="sltH"><b>칸 ${n}</b>${r && live && n === cs ? '<small class="sltNow">지금 판</small>' : ''}</div>${r ? `<div class="sltP">${slotPics(r)}</div><div class="sltT">${slotTxt(r)} · 덮어쓰기</div>` : '<div class="sltT">빈 칸</div>'}</button>`; }).join('')}</div>
     <button class="pb dk nt" id="spClose" style="width:100%">취소</button>`);
   $('spClose').onclick = () => { SFX.play('back'); closeSheet(); };
@@ -530,7 +529,7 @@ async function openExitSlot() {
   const live = savedRun(false);
   if (!live || live.mode === 'ranked' || (run && run.mode === 'ranked')) return leaveRun();
   const cs = curSlot();
-  openSheet(`<h3>어느 칸에 저장하고 나갈까요?</h3><p class="dim">지금 판은 칸 ${cs}에 저장돼 있어요. 다른 칸을 고르면 그 칸으로 옮겨요 (칸 ${cs}은 비어요).</p>
+  openSheet(`<h3>어느 칸에 저장하고 나갈까요?</h3><p class="dim">다른 칸을 고르면 그 칸으로 옮겨요.</p>
     <div class="slts">${Array.from({ length: SLOTS }, (_, i) => { const n = i + 1, r = n === cs ? live : slotRun(n, live); return `<button class="slt pick nt ${r ? '' : 'emp'}" data-out="${n}"><div class="sltH"><b>칸 ${n}</b>${n === cs ? '<small class="sltNow">지금 판</small>' : ''}</div>${r ? `<div class="sltP">${slotPics(r)}</div><div class="sltT">${slotTxt(r)}${n === cs ? '' : ' · <b>덮어써요</b>'}</div>` : '<div class="sltT dim">빈 칸</div>'}</button>`; }).join('')}</div>
     <button class="pb dk nt" id="soCancel" style="width:100%">계속 하기</button>`);
   $('soCancel').onclick = () => { SFX.play('back'); closeSheet(); };
@@ -975,7 +974,7 @@ function openInfo() {
   // 패시브: 첫 번째는 늘, 두 번째는 해방한 캐릭터만 (적은 BAL.foePas: 높은 층에서 두 번째, 더 높은 층 전설은 세 번째까지)
   const pasRow = (m, two) => { const T = PASSIVES[E.lineOf(m)]; if (!T || (two === 3 && !T.p3)) return ''; const on = two === 3 ? !!(m.awake && m.awake3) : two ? m.awake : true, P = two === 3 ? T.p3 : two ? T.p2 : T.p1;
     const dev = two === 3 && E.lineOf(m) === 81 && m.grow && m.grow.dev ? ` <small>(지금까지 ${['hp', 'atk', 'def', 'spd'].map(k => `${{ hp: '체', atk: '공', def: '방', spd: '속' }[k]}+${((m.grow.dev[k] || 0) / 10).toFixed(1)}`).join(' ')})</small>` : '';
-    const lock = !on ? ` <small class="dim">(도감에서 강화석 ${two === 3 ? AWAKE3_COST + '개로 한 번 더' : AWAKE_COST + '개로'} 해방)</small>` : '';
+    const lock = !on ? ` <small class="dim">(잠김)</small>` : '';
     return `<div class="efr"><span class="ec" style="background:${on ? '#ffd24a' : '#d8d0c0'};color:#1b1726">${two === 3 ? '3' : two ? '2' : '1'} ${esc(P[0])}</span><span>${esc(P[1])}${dev}${two && lock ? lock : ''}</span></div>`; };
   openSheet(`<h3>기술 · 효과</h3>
     <div class="ist">내 기술 <small>${esc(E.formOf(p).name)} Lv${p.level}</small></div>${E.movesOf(p).map(id => moveCard(id, p, 0)).join('')}
@@ -1219,7 +1218,7 @@ async function biomeBanner(ev, newBiome) {
 }
 // 전설 등장: 화면이 번쩍이고 배너
 async function legendBanner(ev) {
-  const b = $('banner'); b.innerHTML = `전설 출현!<small>${ev.boss ? '전설이 이 지역의 주인으로 나타났어요 · 이기면 보상이 모두 레전더리' : '0.1%의 만남 · 레전더리볼이면 거의 확실해요'}</small>`;
+  const b = $('banner'); b.innerHTML = `전설 출현!<small>${ev.boss ? '전설이 이 지역의 주인으로 나타났어요 · 이기면 보상이 모두 레전더리' : '아주 드문 만남!'}</small>`;
   b.classList.add('lg'); b.style.display = 'block'; flash('#fff2c0', 260); shake(4, 600); SFX.play('gLegend'); buzz(150);
   await wait(1700); b.style.display = 'none'; b.classList.remove('lg');
   await say(ev.text); await wait(500);
@@ -1393,11 +1392,11 @@ function openMap() {
   const inRun = run && $('sBattle').classList.contains('on');
   const path = inRun ? run.path : null;
   openSheet(`<h3><img class="ico" alt="" src="${iconURL('map')}">지역 지도</h3>
-    <div class="legend"><span><i style="background:#f4e9cf"></i>항상 열린 길</span><span><i style="background:#5aa8f0"></i>50% 확률로 열림</span><span><i style="background:#f2c230"></i>잘 안 열리는 길</span><span><i style="background:#f2c230;border-radius:50%"></i>기믹 있는 지역</span></div>
+    <div class="legend"><span><i style="background:#f4e9cf"></i>항상 열린 길</span><span><i style="background:#5aa8f0"></i>가끔 열림</span><span><i style="background:#f2c230"></i>잘 안 열리는 길</span><span><i style="background:#f2c230;border-radius:50%"></i>기믹 있는 지역</span></div>
     <div class="mapbox nt">${mapSvg(inRun ? run.biome : -1, path)}</div>
-    ${inRun ? `<p>지나온 길: ${run.path.map(b => esc(BIOMES[b].name)).join(' → ')}</p><p>지도 아이템 ×${run.bag.map} · 10웨이브마다 열린 길 중 하나로 이동해요. 지도 아이템이 있으면 직접 고를 수 있어요.</p>`
-      : `<p>매 판 새벽 들판에서 시작해 10웨이브마다 이동해요. ★희귀 지역에서만 나오는 캐릭터도 있어요.</p>`}
-    <p class="dim">★★ 비밀 지역은 정해진 길이 없어요. 21층부터 지역을 옮길 때마다 어디서든 아주 가끔(2%) 길이 열려요.</p>
+    ${inRun ? `<p>지나온 길: ${run.path.map(b => esc(BIOMES[b].name)).join(' → ')}</p><p>지도 아이템 ×${run.bag.map} · 지도가 있으면 갈 곳을 직접 골라요.</p>`
+      : `<p>새벽 들판에서 시작해 10층마다 다음 지역으로 가요.</p>`}
+    <p class="dim">★★ 비밀 지역은 아주 가끔 어디서든 길이 열려요.</p>
     <div class="ist">지역 기믹</div>${BIOMES.map((B, i) => B.gim && biomeKnown(i) ? `<div class="efr"><span class="ec" style="background:#f2c230;color:#1b1726">${esc(GIMMICKS[B.gim].name)}</span><span><b>${esc(B.name)}</b> · ${esc(GIMMICKS[B.gim].desc)}</span></div>` : '').join('') || '<p class="dim">아직 기믹이 있는 지역에 가 보지 않았어요</p>'}
     <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
   $('pClose').onclick = closeSheet;
@@ -1645,7 +1644,7 @@ function openParty(forced) {
 $('bParty').onclick = () => { if (!busy) openParty(false); };
 $('bBag').onclick = () => {
   if (busy) return;
-  const balls = [['cube', '일반볼', '포획률 1배'], ['gcube', '에픽볼', '포획률 2배'], ['mcube', '레전더리볼', '99% 확률로 잡힘']];
+  const balls = [['cube', '일반볼', '기본'], ['gcube', '에픽볼', '잘 잡혀요'], ['mcube', '레전더리볼', '거의 확실']];
   openSheet(`<h3><img class="ico" alt="" src="${iconURL('cube')}">볼 던지기</h3><p>체력을 많이 깎을수록 잘 잡혀요. 잡은 몬스터는 이번 판 동안만 동료가 돼요. (스타터 해금은 뽑기로만)</p>
     ${balls.map(([k, n, d]) => `<button class="pb pm nt" data-b="${k}" ${run.bag[k] ? '' : 'disabled'}><div class="sp" style="display:grid;place-items:center;background:#fff6e0"><img class="pix" alt="" style="width:30px;height:30px" src="${iconURL(k)}"></div><div><div class="nm"><span>${n}</span><span>×${run.bag[k]}</span></div><div class="ml">${d}</div></div></button>`).join('')}
     <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
@@ -1678,7 +1677,7 @@ function showRewards(regen = true) {
   const SHOP = [['potion', '반창고'], ['gpotion', '붕대'], ['revive', '기상 알람'], ['salve', '만능 연고'], ['firstaid', '구급 상자'], ['cube1', '일반볼']];
   const hurt = run.party.some(m => m.hp > 0 && m.hp < E.maxHp(m)), dead = run.party.some(m => m.hp <= 0);
   openSheet(`<div class="rwHead"><b>웨이브 ${w} 클리어!</b><span class="row"><img class="ico" alt="" src="${iconURL('coin')}"><b style="font-size:15px">${run.money}</b></span></div>
-    <p style="margin:-4px 0 8px;color:#6b5d44">보상 ${rewards.length}개 중 1개를 골라요 · ${E.tierOdds(run).map((v, i) => `${TIER_NAMES[i]} ${+v.toFixed(1)}%`).join(' · ')}${E.luckOf(run) ? ` · <b style="color:#3d7fc4">✦ 행운 ${E.luckOf(run)}</b>` : ''}${run.rush ? ' · <b style="color:#b07a00">백 층의 관문: 모두 레전더리 + 1칸</b>' : run.wave % 10 === 0 ? ' · <b style="color:#b07a00">보스 보상: 레전더리 1칸 확정</b>' : run.kind === 'chest' && run.chest && run.chest.grade ? ` · <b style="color:#b07a00">${run.chest.grade === 2 ? '황금 상자: 레전더리 1칸 확정' : '은 상자: 첫 칸 에픽 이상'}</b>` : ''}</p>
+    <p style="margin:-4px 0 8px;color:#6b5d44">보상 ${rewards.length}개 중 1개를 골라요${E.luckOf(run) ? ` · <b style="color:#3d7fc4">✦ 행운 ${E.luckOf(run)}</b>` : ''}${run.rush ? ' · <b style="color:#b07a00">백 층의 관문: 모두 레전더리 + 1칸</b>' : run.wave % 10 === 0 ? ' · <b style="color:#b07a00">보스 보상: 레전더리 1칸 확정</b>' : run.kind === 'chest' && run.chest && run.chest.grade ? ` · <b style="color:#b07a00">${run.chest.grade === 2 ? '황금 상자: 레전더리 1칸 확정' : '은 상자: 첫 칸 에픽 이상'}</b>` : ''}</p>
     <div class="rw">${rewards.map((id, i) => { const it = ITEMS[id], col = TIER_COLORS[it.tier]; return `<button class="pb rwi nt ${it.tier === 2 ? 'leg' : ''}" data-r="${i}" style="box-shadow:inset 0 var(--p) 0 var(--wh),inset 0 calc(-2*var(--p)) 0 ${col}"><span class="ic" style="background:${mix(col, '#ffffff', 0.55)}"><img class="pix" alt="" src="${iconURL(id)}"></span><span><b>${esc(it.name)}</b><span class="tier" style="background:${col}">${TIER_NAMES[it.tier]}</span>${it.move ? noteTag(it.move) : ''}<small>${esc(it.desc)}${it.party ? ` (지금 ${run.perks[id] || 0}/${it.party})` : ''}${it.move ? noteWho(it.move) : ''}</small></span></button>`; }).join('')}</div>
     <div class="shop">
       <button class="pb nt" id="rReroll" ${run.money < rc ? 'disabled' : ''}>${free ? `<img class="pix" alt="" src="${iconURL('freeroll')}">무료 리롤 ×${free}` : `리롤 ${rc}원`}</button>
@@ -2130,7 +2129,7 @@ function openSettings(inBattle) {
     ['새 기술 배울 때', seg('learn', [['good', '좋을 때만'], ['ask', '늘 묻기'], ['auto', '알아서']], cfg.learn || 'good')],
   ];
   openSheet(`<h3>설정</h3><div class="setT">${rows.map(([l, h]) => `<div class="setR"><span>${l}</span>${h}</div>`).join('')}</div>
-    ${inBattle ? `<button class="pb nt" id="sOut" style="width:100%;margin-top:10px">${run && run.mode !== 'ranked' && !run.pvp ? '저장하고 나가기' : '타이틀로 나가기'}</button><p class="sNote">판은 행동할 때마다 자동 저장돼요. 나갔다가 이어하면 마지막으로 한 행동 바로 뒤부터 계속해요.${run && run.mode !== 'ranked' && !run.pvp ? ' 나갈 때 저장할 칸(6개)을 고를 수 있어요.' : ''}</p>`
+    ${inBattle ? `<button class="pb nt" id="sOut" style="width:100%;margin-top:10px">${run && run.mode !== 'ranked' && !run.pvp ? '저장하고 나가기' : '타이틀로 나가기'}</button><p class="sNote">판은 자동 저장돼요.</p>`
       : `<div class="bkRow" style="margin-top:10px"><button class="pb nt" id="sBackup">세이브 백업</button><button class="pb nt" id="sAbout">정보·문의</button></div>
          <button class="pb dk nt" id="sReset" style="width:100%;margin-top:8px">기록 모두 지우기</button><p class="sNote">스타터·최고 기록·뽑기권·진행 중인 판이 모두 지워져요. 지우기 전에 세이브 백업을 해 두세요.</p>`}
     <p class="sNote">도트로그 ${GAME_VER}</p>
@@ -2240,27 +2239,14 @@ function openAbout() {
 }
 $('bHow').onclick = () => {
   openSheet(`<h3>게임 방법</h3><div class="how">
-    <p>① 코스트 10 안에서 스타터를 골라요. 강한 캐릭터일수록 비싸요.</p>
-    <p>② 일반 모드는 200층을 돌파하면 엔딩, 엔드리스는 끝없이 이어져요(50층마다 대형 보스). 지역이 바뀔 때마다 파티 체력과 상태이상이 전부 회복돼요.</p>
-    <p>③ 5·15·25…층은 패거리 전투(2~3마리, 마지막은 레벨이 높은 대장), 10의 배수 층은 지역 보스(보상에 레전더리 1칸 확정, 체력을 절반 아래로 깎으면 볼로 잡을 수도 있어요), 일반 모드 200층은 최종보스!</p>
-    <p>③-2 보스 체력 막대는 3구간으로 나뉘어 있어요. 구간 선을 넘을 때마다 보스가 분노하거나(공격 +1) 방어막(최대 체력 1/8)을 둘러요. 첫 구간은 둘 중 하나, 다음 구간은 나머지 하나예요. 한 방에 선 두 개를 넘기면 둘 다 일어나요.</p>
-    <p>③-2 일반 모드 100층은 '백 층의 관문': 지나온 지역의 주인 둘과 전설 하나가 차례로 나와요. 이기면 돈 5배, 보상이 한 칸 늘고 모두 레전더리!</p>
-    <p>③-2 기술은 ${Object.values(MOVES).filter(m => !m.hidden && !m.sig).length}개 + 캐릭터마다 <b style="color:#c8961e">고유 기술</b> ${Object.values(MOVES).filter(m => m.sig).length}개예요. 캐릭터마다 레벨로 배우는 기술표가 따로 있고(도감에서 볼 수 있어요), 고유 기술은 그 캐릭터만 배워요. 등급이 높을수록 좋고, 레벨이 되어야 배우고 쓸 수 있어요(일반 1 · 고급 15 · 희귀 30 · 영웅 50 · 전설 70, 전설은 전설 캐릭터만). 기술이 4개일 때 새 기술은 설정 '새 기술 배울 때'에 따라 물어봐요(기본: 지금 기술보다 나을 때와 고유 기술만).</p>
-    <p>③-3 화상·독·마비·잠듦·부패·동상 같은 상태이상과 출혈·과열·냉기·균열 같은 쌓이는 효과, 장판(비·꽃밭 등)이 있어요. '정보' 버튼이나 캐릭터 카드를 누르면 기술 설명과 지금 걸린 효과를 볼 수 있어요. 상태이상은 만능 연고·구급 상자로 고쳐요.</p>
-    <p>③-4 층을 시작할 때마다 16면 주사위를 굴려요. 판마다 좋은 면 8 · 나쁜 면 4 · 필드 4개가 정해지고, 나온 효과는 그 층 동안 이어져요. 화면의 주사위 칩을 누르면 16면을 모두 볼 수 있어요.</p>
-    <p>④ 매 웨이브 뒤 보상 3개 중 1개를 골라요. 리롤할수록 비싸져요. 지닌 도구는 겹쳐서 강해져요. 보상 화면의 상점에서는 돈으로 반창고·부활 같은 회복 도구를 살 수 있어요.</p>
-    <p>⑤ 야생 몬스터는 볼로 잡으면 이번 판 동안 동료가 돼요(파티는 최대 6마리). 일반볼 1배, 에픽볼 2배, 레전더리볼은 99% 확률이에요. 잡거나 뽑은 캐릭터는 스타터로 해금되고, 그 캐릭터 강화석도 쌓여요.</p>
-    <p>⑤-2 보상은 일반 91.7% · 에픽 8% · 레전더리 0.3% 등급으로 나와요(네잎클로버로 레전더리 확률 상승). 뽑기 1회권은 일반, 5회권은 에픽, 10회권은 레전더리 보상이에요. 리롤은 할 때마다 비싸져요.</p>
-    <p>⑥ 지역은 10곳. 10웨이브마다 열린 길 중 하나로 이동해요. 길마다 열릴 확률이 다르고, ★희귀 지역에서만 나오는 캐릭터가 있어요. 희귀 보상 '지도'가 있으면 갈 곳을 직접 골라요. 웨이브 숫자를 누르면 지도를 볼 수 있어요.</p>
-    <p>⑥-2 21층부터 가끔(야생 층의 5%) 야생 무리가 나와요. 보통 2마리, 아주 드물게 6마리까지! 앞의 하나를 잡거나 쓰러뜨리면 다음이 나오고, 이기면 돈을 더 받아요(4마리 이상이면 보상 칸 +1).</p>
-    <p>⑥-3 아주 드물게 싸우지 않는 층이 나와요. 돼지마차 상점(0.1%): 모든 물건을 돈으로 팔지만 아주 비싸요(물건마다 한 번에 9개까지). 보물상자(0.5%): 나무·은·황금 상자에서 돈이 쏟아지고, 은·황금 상자는 그 층 보상도 좋아져요.</p>
-    <p>⑥-4 보상에 '기술 노트'가 나와요. 어떤 기술인지는 무작위지만 보상 칸에 바로 보여요. 일반·고급 기술은 일반 보상, 희귀·영웅은 에픽, 전설은 레전더리 보상이에요. 캐릭터마다 배울 수 있는 속성이 1~3개 정해져 있고(도감에서 확인), 노말 기술은 누구나 배워요. 파티가 지금 배울 수 있는 기술만 나와요. 기술이 4개면 잊을 기술을 골라요.</p>
-    <p>⑥-5 야생에서 잡을 때마다 그 캐릭터의 강화석이 쌓여요(판이 끝나도 남아요). 타이틀의 '도감'에서 확인하고, 99개면 두 번째 패시브를 영구 해방하고(그 뒤로 모든 판에서 패시브 2개), 999개면 색 이로치(색이 다른 모습)를 해방해 시작할 때 켜고 끌 수 있어요. 해방하지 않은 캐릭터는 패시브 1개만 써요.</p>
-    <p>⑥-6 타이틀의 '도감'에서 캐릭터를 누르면 진화 모습별 능력치, 패시브 2개, 배우는 기술, 모은 강화석, 나오는 지역을 볼 수 있어요. 동료 고르기 화면의 '도감' 버튼도 같아요.</p>
-    <p>⑥-7 층이 오를수록 적도 패시브가 깨어나요. 일반 모드는 120층부터 보스·전설이 두 번째 패시브까지 쓰고(이름 옆 ★★), 다른 적도 점점 늘어 180층부터는 모두예요. 150층부터 전설 적은 세 번째 패시브까지(★★★). 무한 모드는 150층·201층·250층. 그때 잡은 캐릭터는 그 판 동안만 깨어난 패시브를 쓰고, 새 판에서는 강화석으로 해방하지 않았으면 1개예요.</p>
-    <p>⑦ 전투 첫 턴의 교체는 공짜. 상성을 보고 선두를 바꾸세요.</p>
-    <p>⑧ 대사창을 누르면 글이 바로 넘어가요. 속도 버튼으로 1~3배속. 설정에서 글자 속도·주사위 연출·진동도 바꿀 수 있어요.</p>
-    <p>⑨ 판은 층을 시작할 때마다 자동 저장돼요. 앱을 닫아도 타이틀의 '이어하기'로 계속할 수 있어요. 일반·무한 판은 저장 칸 6개에 따로 둘 수 있어요 — 타이틀의 '불러오기'. 판 중에 ⚙ → '저장하고 나가기'에서 저장할 칸을 고를 수 있어요. 경쟁전(50층)은 타이틀의 경쟁전 버튼에서만 시작해요.</p></div>
+    <p>① 코스트 10 안에서 동료를 골라 출발해요. 강한 캐릭터일수록 비싸요.</p>
+    <p>② 일반 모드는 200층을 넘으면 엔딩, 엔드리스는 끝없이 이어져요. 10층마다 보스가 나오고 다음 지역으로 가요.</p>
+    <p>③ 싸우고 나면 보상 중 하나를 골라요. 돈으로 회복 도구도 살 수 있어요.</p>
+    <p>④ 야생 캐릭터는 볼로 잡아 동료로 만들어요(최대 6마리). 잡거나 뽑은 캐릭터는 다음 판부터 고를 수 있어요.</p>
+    <p>⑤ 층마다 주사위를 굴려요. 좋은 일도, 나쁜 일도 생겨요.</p>
+    <p>⑥ 잡을 때마다 강화석이 쌓여요. 도감에서 패시브와 이로치를 해방해요.</p>
+    <p>⑦ 첫 턴 교체는 공짜예요. 상성을 보고 바꾸세요. '정보' 버튼으로 기술과 걸린 효과를 볼 수 있어요.</p>
+    <p>⑧ 판은 자동 저장돼요. 저장 칸 6개 · 타이틀의 '불러오기'.</p></div>
     <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
   $('pClose').onclick = closeSheet;
 };

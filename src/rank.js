@@ -187,7 +187,7 @@ function renderRank() {
   $('rkRec').textContent = `${r.w}승 ${r.l}패${r.d ? ` ${r.d}무` : ''} · 선물 상자 ${T.gifts}개`;
   const sr = savedRankRun(), team = (NET.me && NET.me.team && NET.me.team.length ? NET.me.team.map(x => ({ formId: x.f, level: x.lv, shiny: x.s })) : sr ? sr.team : meta.lastTeam) || [];
   $('rkTeam').innerHTML = team.length ? `<small>${NET.me && NET.me.hasTeam ? '대전할 파티' : sr && !sr.practice ? '서버로 보내는 중인 파티' : sr && sr.practice ? '연습 파티 (서버 없이 깬 판)' : '마지막으로 깬 파티'}</small><div>${team.map(m => `<span class="${spk(m.shiny)}"><img class="pix" alt="" src="${spriteURL(m.formId, false, m.shiny)}"><b>Lv${m.level}</b></span>`).join('')}</div>`
-    : '<small>경쟁전 50층을 깨면 그 파티로 대전해요. 지역은 10층마다 바뀌고, 다른 지역 캐릭터와 전설도 섞여 나와요</small>';
+    : '<small>50층을 깨면 그 파티로 대전해요</small>';
   renderRankStatus();
 }
 function openRank() {
@@ -209,7 +209,7 @@ function openTierTable() {
   const t = myTier();
   openSheet(`<h3>티어와 보상</h3>
     <div class="tierT">${RANK_TIERS.map((T, i) => `<div class="${i === t ? 'me' : ''}" style="--tc:${T.color}"><img class="pix" alt="" src="${emblemURL(i, 2)}"><b>${T.name}</b><span>${T.min}점~</span><em>${T.gifts ? `선물 상자 ${T.gifts}개` : '—'}</em></div>`).join('')}</div>
-    <p class="dim">일반·엔드리스 모드를 시작할 때 티어만큼 선물 상자를 받아요(층을 깰 때 나오는 보상 중 무작위). 이기면 +${RANK_RULE.win}점 안팎, 지면 −${RANK_RULE.lose}점 안팎이고 상대 점수가 높을수록 더 받고 덜 잃어요. 한 번 오른 티어 아래로는 내려가지 않아요. 친구 대전은 점수와 상관없고, 기록 상대(다른 플레이어의 파티를 봇이 조종)는 점수가 절반이에요.</p>
+    <p class="dim">티어가 높을수록 일반·엔드리스를 시작할 때 선물 상자를 더 받아요. 한 번 오른 티어 아래로는 안 내려가요.</p>
     <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
   $('pClose').onclick = closeSheet;
 }

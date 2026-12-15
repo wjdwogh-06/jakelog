@@ -59,7 +59,7 @@ function openShop() {
         <b>${esc(it.name)}</b><small>${shopGiveText(it)}</small>
         <span class="shPrice">${done ? '구매함' : shopWon(it.price)}</span></button>`;
     }).join('')}</div>
-    <p class="dim shNote">${test ? '실제 결제를 붙이면 결제사 확인 → 서버 확인을 거쳐 받아요.' : '결제가 끝나면 서버가 확인한 뒤 바로 들어와요.'} 받은 뽑기권은 뽑기에서, 강화석은 도감에서 써요.</p>
+    <p class="dim shNote">뽑기권은 뽑기에서, 강화석은 도감에서 써요.</p>
     <button class="pb dk nt" id="shClose" style="width:100%">닫기</button>`);
   $('shClose').onclick = () => { closeSheet(); renderTitle(); };
   $('sheet').querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {

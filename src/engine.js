@@ -345,9 +345,9 @@ function wakeFoes(run, ev) {
     if (m.boss || leg || k >= 1 || run.rng() < k) m.awake = true;
     if (leg && m.awake && w >= FP.p3) { m.awake3 = true; n3++; }
   }
-  if (w === FP.p2) ev.push({ t: 'msg', text: '이제부터 보스와 전설은 두 번째 패시브까지 깨어나 있다! 다른 적도 층이 오를수록 하나둘 깨어난다…' });
-  else if (w === FP.all) ev.push({ t: 'msg', text: '이제부터 모든 적이 두 번째 패시브까지 깨어나 있다!' });
-  if (n3) ev.push({ t: 'msg', text: '전설이 세 번째 패시브까지 깨어나 있다!' });
+  if (w === FP.p2) ev.push({ t: 'msg', text: '적들이 두 번째 패시브에 눈을 뜨기 시작했다!' });
+  else if (w === FP.all) ev.push({ t: 'msg', text: '이제 모든 적이 두 번째 패시브를 쓴다!' });
+  if (n3) ev.push({ t: 'msg', text: '전설이 세 번째 패시브까지 깨어났다!' });
 }
 const bySt = (m, a) => a[Math.min(a.length - 1, D.FORMS[m.formId].stage)];
 const teamOf = (run, s) => s === 0 ? run.party : run.enemy.slice(run.ei);
