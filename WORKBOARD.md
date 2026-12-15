@@ -18,6 +18,7 @@
 
 ## 진행 중
 
+- Claude(밸런스): 1대1에서 너무 센 캐릭터 조금 너프(금강석 군주·뻐꾸기시계 악어·둥지숲 골렘·빙좌의 여제·삼형제 재판장·여명의 성녀) + 너무 약한 몇 종 살짝 (`src/moves.js`·`src/passives.js`·`src/engine.js`·`src/data.js` LINE_W)
 
 ## 다음 할 일
 
