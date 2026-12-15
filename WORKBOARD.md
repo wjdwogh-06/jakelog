@@ -16,6 +16,7 @@
 
 ## 진행 중
 
+- Claude(동료 회복 효과 바꾸기): 다른 동료를 회복하던 패시브 8개·고유 기술 5개를 나·상대에게만 작용하는 새 효과로 (`src/passives.js`·`src/moves.js`·`src/engine.js`)
 
 ## 다음 할 일
 
