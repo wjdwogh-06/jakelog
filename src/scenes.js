@@ -1354,7 +1354,7 @@ function sceneAnim(cx, bi, W, H, t, A) {
     fogBands(A.mist, 0.1, 1.05);
     smoke('#8a7a86'); wins();
     for (let i = 0; i < 3; i++) { const x = ((t * 0.012 + i * 70) % (W + 40)) - 20, y = hz * (0.3 + i * 0.12) + Math.sin(t / 600 + i) * 3, f = Math.floor(t / 180 + i) % 2; R(x - 2, y - f, 2, 1, '#2a2438'); R(x, y, 1, 1, '#2a2438'); R(x + 1, y - f, 2, 1, '#2a2438'); }
-    A.dew.forEach((d, i) => { if ((Math.floor(t / 300) + i * 7) % 11 === 0) { R(d.x - 1, d.y, 3, 1, '#ffffff'); R(d.x, d.y - 1, 1, 3, '#ffffff'); } });
+    A.dew.forEach((d, i) => { if ((Math.floor(t / 300) + i * 7) % 11 === 0) { cx.globalAlpha = 0.7; R(d.x, d.y, 2, 1, '#d8f0dc'); cx.globalAlpha = 1; } });   // 이슬: 십자 반짝이는 이로치 표시라서 배경은 작은 물방울 빛만
   }
   if (art === 'shaft') {
     lamps();
@@ -1517,7 +1517,7 @@ function sceneAnim(cx, bi, W, H, t, A) {
     if (pc < 2600) { const k = pc / 2600, x = -6 + k * (W + 12), y = hz * 0.7 + Math.sin(k * 9) * 8 - k * 10, f = Math.floor(t / 120) % 2; R(x, y, f ? 4 : 3, f ? 2 : 3, '#f0e6cc'); }
   }
   if (art === 'starfall') {
-    (A.twk || []).forEach((s, i) => { const k = Math.sin(t / 400 + i * 2.3); if (k > 0.5) { const c = i % 3 ? '#ffffff' : '#ffe8a8'; R(s.x - 1, s.y, 3, 1, c); R(s.x, s.y - 1, 1, 3, c); if (k > 0.9) { R(s.x - 2, s.y, 1, 1, c); R(s.x + 2, s.y, 1, 1, c); R(s.x, s.y - 2, 1, 1, c); R(s.x, s.y + 2, 1, 1, c); } } });
+    (A.twk || []).forEach((s, i) => { const k = Math.sin(t / 400 + i * 2.3); if (k > 0.5) { cx.globalAlpha = 0.55 + (k - 0.5) * 0.6; const c = i % 3 ? '#c8d4ff' : '#e8dcb0'; R(s.x - 1, s.y, 3, 1, c); R(s.x, s.y - 1, 1, 3, c); cx.globalAlpha = 1; } });   // 하늘 별: 이로치 반짝이와 다르게 연한 푸른빛·작게·반투명
     for (let s = 0; s < 3; s++) {   // 별똥별이 자주 떨어져요
       const per = 2300 + s * 900, ph = (t + s * 777) % per; if (ph > 700) continue;
       const k = ph / 700, seed = Math.floor((t + s * 777) / per) * 3 + s, x0 = W * (0.2 + hash1(seed) * 0.8), y0 = hz * (0.05 + hash1(seed + 1) * 0.3), len = 18 + hash1(seed + 2) * 16;
@@ -1529,7 +1529,7 @@ function sceneAnim(cx, bi, W, H, t, A) {
     (A.vines || []).forEach((v, i) => { if (Math.sin(t / 500 + i * 1.3) > 0) { R(v.x, v.y, 1, 1, v.c); glow(v.x, v.y, v.c, 3, 0.25); } });
     (A.flowers || []).forEach((f, i) => { if ((Math.floor(t / 600) + i) % 5 === 0) glow(f.x, f.y, f.col, 4, 0.3); });
     glow(A.meteor.x, A.meteor.y, '#ffd870', 14, 0.3 + Math.sin(t / 500) * 0.1);
-    (A.pond || []).forEach((p, i) => { if ((Math.floor(t / 300) + i * 3) % 7 === 0) R(p.x - 1, p.y, 3, 1, '#ffffff'); });
+    (A.pond || []).forEach((p, i) => { if ((Math.floor(t / 300) + i * 3) % 7 === 0) { cx.globalAlpha = 0.75; R(p.x - 1, p.y, 3, 1, '#d8eeff'); cx.globalAlpha = 1; } });   // 물빛 반짝: 흰색은 이로치 반짝이와 헷갈려서 연한 푸른빛
     for (let i = 0; i < 24; i++) { const ph = ((t / 8000) + i / 24) % 1, x = ((i * 37 + Math.sin(ph * 6 + i) * 10) % W + W) % W, y = H - ph * (H - hz * 0.3); cx.globalAlpha = Math.sin(ph * Math.PI) * 0.7; R(x, y, 1, 1, ['#7af0d0', '#ff9ad8', '#ffe88a'][i % 3]); cx.globalAlpha = 1; }
   }
 }

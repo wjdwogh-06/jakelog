@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.35';
+const GAME_VER = 'v0.36';
 DotSafe.setVer(GAME_VER);
 // 출시 정보: 스토어에 올리기 전에 채워요 (mail 이 비어 있으면 '메일 보내기' 버튼이 안 보여요)
 const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.html' };
@@ -696,23 +696,24 @@ function drawShinySparkle(c, t, L) {
   const f = scene.shinyFx; if (!f) return;
   const k = (t - f.t0) / f.dur; if (k >= 1) { scene.shinyFx = null; return; }
   const b = (scene.monBox && scene.monBox[f.side]) || { x: L[f.side].x, y: L[f.side].y - 30, w: 60 };
+  const lv = monShiny(f.side, f.side ? scene.enemy : scene.player), pal = lv >= 2 ? ['#fff6b0', '#ffffff'] : ['#7ff0ff', '#d8fcff'];
   for (let i = 0; i < 7; i++) {
     const a = i / 7 * Math.PI * 2 + k * 3, r = b.w * (0.3 + 0.25 * Math.sin(k * 6 + i));
     const x = Math.round(b.x + Math.cos(a) * r), y = Math.round(b.y + Math.sin(a) * r * 0.8), on = Math.floor(t / 90 + i) % 3;
     if (!on) continue;
-    c.fillStyle = i % 2 ? '#fff6b0' : '#ffffff';
+    c.fillStyle = pal[i % 2];
     c.fillRect(x - 1, y, 3, 1); c.fillRect(x, y - 1, 1, 3);
     if (on === 2) { c.fillRect(x - 2, y, 1, 1); c.fillRect(x + 2, y, 1, 1); c.fillRect(x, y - 2, 1, 1); c.fillRect(x, y + 2, 1, 1); }
   }
 }
-// 이로치는 싸우는 동안 몸 둘레에서 반짝이가 계속 났다 사라져요 (반짝이 4개 · 색 이로치는 5개, 색도 더 화려하게)
+// 이로치는 싸우는 동안 몸 둘레에서 반짝이가 계속 났다 사라져요 (반짝이 이로치 4개·물빛 · 색 이로치는 5개·금색·분홍)
 const twk = n => { n = Math.imul(n ^ 0x2c1b3c6d, 0x297a2d39); n ^= n >>> 15; return (n >>> 0) / 4294967296; };
 function drawShinyAura(c, t) {
   if (!run || !cfg.fx) return;
   for (const side of [0, 1]) {
     const id = side ? scene.enemy : scene.player, on = side ? scene.ev : scene.pv, lv = monShiny(side, id), b = scene.monBox && scene.monBox[side];
     if (!id || !on || !lv || !b) continue;
-    const n = lv >= 2 ? 5 : 4, cols = lv >= 2 ? ['#fff6b0', '#ffffff', '#ffc8ee', '#b8f0ff', '#fff6b0'] : ['#ffffff', '#fff6b0', '#ffffff', '#e8f4ff'];
+    const n = lv >= 2 ? 5 : 4, cols = lv >= 2 ? ['#fff6b0', '#ffffff', '#ffc8ee', '#b8f0ff', '#fff6b0'] : ['#7ff0ff', '#d8fcff', '#4fd8f0', '#aef6ff'];   // 반짝이 이로치는 물빛 (배경 반짝임과 헷갈리지 않게)
     for (let i = 0; i < n; i++) {
       const per = 1500 + i * 260, tt = t + i * 977 + side * 431, cyc = Math.floor(tt / per), ph = (tt % per) / per;
       if (ph > 0.5) continue;

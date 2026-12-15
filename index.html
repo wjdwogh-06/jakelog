@@ -397,9 +397,9 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 @keyframes gfCard{from{transform:translateY(12px) scale(.9);opacity:0}}
 #gfOk{position:relative;width:100%;max-width:420px;min-height:52px;font-size:18px;flex:none}#gfOk.ready{animation:gfBob 1.2s steps(4) infinite}
 .res .luck{color:#bfe4ff;font-size:12px;gap:1px}.res .luck b{color:#fff}
-/* 이로치 반짝이 (목록·초상화): 반짝이 2개가 번갈아 났다 사라짐. 색 이로치(spk2)는 금색·분홍 */
+/* 이로치 반짝이 (목록·초상화): 반짝이 2개가 번갈아 났다 사라짐. 반짝이 이로치는 물빛, 색 이로치(spk2)는 금색·분홍 */
 .spk{position:relative}
-.spk::before,.spk::after{content:'✦';position:absolute;z-index:2;pointer-events:none;color:#fff;text-shadow:0 0 2px #bfe4ff,1px 1px 0 rgba(40,30,60,.5);font-size:11px;line-height:1;opacity:0;animation:spkT 1.7s steps(6) infinite}
+.spk::before,.spk::after{content:'✦';position:absolute;z-index:2;pointer-events:none;color:#b8f8ff;text-shadow:0 0 3px #3fd4f0,1px 1px 0 rgba(40,30,60,.5);font-size:11px;line-height:1;opacity:0;animation:spkT 1.7s steps(6) infinite}
 .spk::before{left:6%;top:8%}
 .spk::after{right:6%;top:46%;font-size:8px;animation-delay:.85s}
 .spk2::before{color:#fff6b0;text-shadow:0 0 3px #ffd84a,1px 1px 0 rgba(60,30,40,.5)}
@@ -1922,9 +1922,9 @@ const BIOMES = [
   { name: '폐광 갱도', art: 'shaft', gim: 'ore', tier: 2, types: ['metal', 'elec', 'normal'], sky: ['#15131b', '#2c2834'], ground: '#302b38', ground2: '#1e1b24',
     pos: [150, 170], next: [[9, 1], [11, 0.5], [12, 0.35]], pool: { c: [47, 21, 25, 35], u: [70, 41, 17, 60, 49], r: [31, 79, 55, 50] } },
   { name: '안개 항구', art: 'harbor', gim: 'tide', tier: 2, types: ['water', 'ice', 'shadow'], sky: ['#101828', '#3a475c'], ground: '#3c3026', ground2: '#2e241c',
-    pos: [50, 310], next: [[4, 1], [8, 0.5], [10, 0.35]], pool: { c: [57, 13, 23], u: [27, 38, 55, 56, 49, 22], r: [54, 19, 91] } },
+    pos: [50, 310], next: [[4, 1], [8, 0.5], [10, 0.35]], pool: { c: [57, 13, 23], u: [27, 38, 55, 56, 49, 22, 54], r: [19, 91] } },
   { name: '검은 숲', art: 'darkwood', gim: 'haunt', tier: 3, types: ['shadow', 'leaf'], sky: ['#0c0f18', '#26303c'], ground: '#1c2820', ground2: '#141c18',
-    pos: [150, 310], next: [[8, 1], [14, 0.5], [3, 0.35]], pool: { c: [16, 47, 23, 65], u: [11, 40, 68, 74, 52, 78], r: [37, 45, 58, 71, 76, 90] } },
+    pos: [150, 310], next: [[8, 1], [14, 0.5], [3, 0.35]], pool: { c: [16, 47, 23, 65], u: [11, 40, 68, 74, 52, 78, 90], r: [37, 45, 58, 71, 76] } },
   { name: '대장간 협곡', art: 'forge', gim: 'forge', tier: 3, types: ['fire', 'metal'], sky: ['#1c0b0e', '#7e3018'], ground: '#2a1e1c', ground2: '#221816',
     pos: [250, 30], next: [[13, 1], [12, 0.35]], pool: { c: [1, 12, 79], u: [45, 50, 35, 36], r: [30, 20, 31, 17] } },
   { name: '얼어붙은 고개', art: 'pass', gim: 'frost', tier: 3, rare: true, types: ['ice', 'normal'], sky: ['#1a2a4e', '#70809e'], ground: '#c2d0e8', ground2: '#9aaccc',
@@ -1932,12 +1932,12 @@ const BIOMES = [
   { name: '폐허 성채', art: 'ruins', gim: 'banner', tier: 3, rare: true, types: ['shadow', 'normal'], sky: ['#141426', '#2e2e4a'], ground: '#2c2c38', ground2: '#22222c',
     pos: [250, 380], next: [[14, 1], [4, 0.5]], pool: { c: [17, 53, 15], u: [46, 77, 62, 44, 63, 33], r: [69, 80, 43, 37, 30, 20, 34, 67, 90] }, legend: [82] },
   { name: '잿빛 마을', art: 'ashtown', gim: 'bell', tier: 3, types: ['shadow', 'normal', 'fire'], sky: ['#0b0917', '#43354c'], ground: '#3b3743', ground2: '#2f2c36',
-    pos: [150, 380], next: [[14, 1], [7, 0.2]], pool: { c: [22, 48, 62, 16], u: [27, 34, 51, 52, 67, 73, 40, 2], r: [20, 43, 76, 77, 54, 89] } },
+    pos: [150, 380], next: [[14, 1], [7, 0.2]], pool: { c: [22, 48, 62, 16], u: [27, 34, 51, 52, 67, 73, 40, 2], r: [20, 43, 76, 77, 54, 89, 90, 91] } },
   { name: '지하 미궁', art: 'dungeon', gim: 'trap', tier: 3, types: ['shadow', 'metal', 'normal'], sky: ['#0d0b12', '#2e2a34'], ground: '#322e38', ground2: '#2c2832',
     pos: [250, 170], next: [[12, 1], [15, 0.5]], pool: { c: [31, 25, 53, 70], u: [46, 77, 36, 37, 34, 62], r: [71, 69, 20, 17] } },
   // ── 새 지역 (기믹이 있어요) ──
   { name: '새벽 호수', art: 'lake', tier: 1, gim: 'fish', types: ['water', 'leaf', 'ice'], sky: ['#2c3a6e', '#f0b090'], ground: '#5a7a9a', ground2: '#3c5a7a',
-    pos: [50, 240], next: [[11, 1], [3, 0.5]], pool: { c: [28, 57, 74, 13], u: [3, 14, 38, 26, 65], r: [19, 76, 72, 56, 91] }, legend: [83] },
+    pos: [50, 240], next: [[11, 1], [3, 0.5]], pool: { c: [28, 57, 74, 13], u: [3, 14, 38, 26, 65, 91], r: [19, 76, 72, 56] }, legend: [83] },
   { name: '둥지 거목', art: 'nesttree', tier: 2, gim: 'nest', types: ['leaf', 'normal'], sky: ['#8ec8e8', '#e8f0c0'], ground: '#7a5a38', ground2: '#5a4028',
     pos: [150, 240], next: [[4, 1], [2, 0.35], [10, 0.35]], pool: { c: [14, 60, 68, 24], u: [33, 64, 78, 19, 3, 73], r: [42, 58, 30] }, legend: [86] },
   { name: '해 잠든 사막', art: 'desert', tier: 3, gim: 'heat', types: ['fire', 'metal', 'shadow'], sky: ['#5a2a4a', '#f0a050'], ground: '#d8a060', ground2: '#a87040',
@@ -1945,13 +1945,13 @@ const BIOMES = [
   { name: '천둥 고원', art: 'plateau', tier: 3, gim: 'bolt', types: ['elec', 'ice', 'normal'], sky: ['#3a3a5e', '#9aa8c0'], ground: '#6a6e7a', ground2: '#4a4e5a',
     pos: [150, 30], next: [[16, 1], [5, 0.35], [6, 0.3]], pool: { c: [49, 42, 75, 59], u: [21, 26, 61, 13, 79, 32], r: [72, 80] }, legend: [88] },
   { name: '인형 극장', art: 'theater', tier: 3, gim: 'strings', types: ['shadow', 'normal'], sky: ['#2a0e18', '#7a1e2a'], ground: '#6a4428', ground2: '#4a2e1c',
-    pos: [250, 310], next: [[15, 1], [8, 0.35], [7, 0.3]], pool: { c: [22, 62, 53, 46], u: [15, 27, 51, 66, 18, 67, 64, 29], r: [80, 43, 20, 89] }, legend: [82] },
+    pos: [250, 310], next: [[15, 1], [8, 0.35], [7, 0.3]], pool: { c: [22, 62, 53, 46], u: [15, 27, 51, 66, 18, 67, 64, 29, 89], r: [80, 43, 20] }, legend: [82] },
   { name: '끝없는 서고', art: 'library', tier: 3, gim: 'books', types: ['normal', 'elec', 'shadow'], sky: ['#1e1626', '#5a3a2a'], ground: '#6a4a30', ground2: '#4a3220',
     pos: [250, 240], next: [[11, 1], [9, 0.5], [14, 0.35]], pool: { c: [59, 61, 32, 47], u: [69, 21, 40, 63, 56, 67], r: [34, 80, 73, 44] }, legend: [84] },
   { name: '녹슨 벌목장', art: 'sawmill', tier: 2, gim: 'rust', types: ['metal', 'leaf', 'normal'], sky: ['#3a4448', '#7a8478'], ground: '#4a3a2c', ground2: '#3a2c20',
     pos: [150, 100], next: [[2, 1], [13, 0.5], [12, 0.35]], pool: { c: [41, 66, 24, 39], u: [18, 17, 36, 65, 55], r: [44, 77, 1] }, legend: [87] },
   { name: '별똥별 정원', art: 'starfall', tier: 3, gim: 'star', rare: true, secret: true, types: [], sky: ['#120a30', '#4a2a7a'], ground: '#1e3a4a', ground2: '#142a38',
-    pos: [50, 380], next: [[3, 1], [4, 0.5], [8, 0.5]], pool: { c: [30, 42, 72, 80], u: [58, 54, 71, 76, 43, 44, 69, 50, 73, 20, 45, 37] }, legend: [81, 82, 83, 84, 85, 86, 87, 88] },
+    pos: [50, 380], next: [[3, 1], [4, 0.5], [8, 0.5]], pool: { c: [30, 42, 72, 80], u: [58, 54, 71, 76, 43, 44, 69, 50, 73, 20, 45, 37, 89, 90, 91] }, legend: [81, 82, 83, 84, 85, 86, 87, 88] },
 ];
 // 지역 기믹: 그 지역의 모든 전투(또는 보상)에 늘 걸려 있어요. 동작은 engine.js의 mapGim
 const GIMMICKS = {
@@ -5212,7 +5212,7 @@ function pvpEvents(ev, s) {
 // 층을 시작하기 직전에 저장해요. 불러오면 같은 난수 상태에서 그 층을 다시 시작해요.
 const SAVE_VER = 2;
 // 엔진 규칙 버전: 판 기록을 서버가 다시 돌려 볼 때 같은 규칙인지 확인해요. 전투·보상·층 규칙을 바꾸면 올려요
-const ENGINE_VER = 'e17';
+const ENGINE_VER = 'e18';
 function packRun(run) {
   const o = JSON.parse(JSON.stringify(run));   // askLearn(새 기술 묻기: true·'good'·false)도 같이 저장해요 — 설정에서 바꾸면(setLearnMode) 판 값이라서
   for (const m of [...o.party, ...(o.enemy || [])]) { delete m.bt; delete m.bp; }   // 전투 중에만 쓰는 상태는 저장 안 해요
@@ -8522,7 +8522,7 @@ function sceneAnim(cx, bi, W, H, t, A) {
     fogBands(A.mist, 0.1, 1.05);
     smoke('#8a7a86'); wins();
     for (let i = 0; i < 3; i++) { const x = ((t * 0.012 + i * 70) % (W + 40)) - 20, y = hz * (0.3 + i * 0.12) + Math.sin(t / 600 + i) * 3, f = Math.floor(t / 180 + i) % 2; R(x - 2, y - f, 2, 1, '#2a2438'); R(x, y, 1, 1, '#2a2438'); R(x + 1, y - f, 2, 1, '#2a2438'); }
-    A.dew.forEach((d, i) => { if ((Math.floor(t / 300) + i * 7) % 11 === 0) { R(d.x - 1, d.y, 3, 1, '#ffffff'); R(d.x, d.y - 1, 1, 3, '#ffffff'); } });
+    A.dew.forEach((d, i) => { if ((Math.floor(t / 300) + i * 7) % 11 === 0) { cx.globalAlpha = 0.7; R(d.x, d.y, 2, 1, '#d8f0dc'); cx.globalAlpha = 1; } });   // 이슬: 십자 반짝이는 이로치 표시라서 배경은 작은 물방울 빛만
   }
   if (art === 'shaft') {
     lamps();
@@ -8685,7 +8685,7 @@ function sceneAnim(cx, bi, W, H, t, A) {
     if (pc < 2600) { const k = pc / 2600, x = -6 + k * (W + 12), y = hz * 0.7 + Math.sin(k * 9) * 8 - k * 10, f = Math.floor(t / 120) % 2; R(x, y, f ? 4 : 3, f ? 2 : 3, '#f0e6cc'); }
   }
   if (art === 'starfall') {
-    (A.twk || []).forEach((s, i) => { const k = Math.sin(t / 400 + i * 2.3); if (k > 0.5) { const c = i % 3 ? '#ffffff' : '#ffe8a8'; R(s.x - 1, s.y, 3, 1, c); R(s.x, s.y - 1, 1, 3, c); if (k > 0.9) { R(s.x - 2, s.y, 1, 1, c); R(s.x + 2, s.y, 1, 1, c); R(s.x, s.y - 2, 1, 1, c); R(s.x, s.y + 2, 1, 1, c); } } });
+    (A.twk || []).forEach((s, i) => { const k = Math.sin(t / 400 + i * 2.3); if (k > 0.5) { cx.globalAlpha = 0.55 + (k - 0.5) * 0.6; const c = i % 3 ? '#c8d4ff' : '#e8dcb0'; R(s.x - 1, s.y, 3, 1, c); R(s.x, s.y - 1, 1, 3, c); cx.globalAlpha = 1; } });   // 하늘 별: 이로치 반짝이와 다르게 연한 푸른빛·작게·반투명
     for (let s = 0; s < 3; s++) {   // 별똥별이 자주 떨어져요
       const per = 2300 + s * 900, ph = (t + s * 777) % per; if (ph > 700) continue;
       const k = ph / 700, seed = Math.floor((t + s * 777) / per) * 3 + s, x0 = W * (0.2 + hash1(seed) * 0.8), y0 = hz * (0.05 + hash1(seed + 1) * 0.3), len = 18 + hash1(seed + 2) * 16;
@@ -8697,7 +8697,7 @@ function sceneAnim(cx, bi, W, H, t, A) {
     (A.vines || []).forEach((v, i) => { if (Math.sin(t / 500 + i * 1.3) > 0) { R(v.x, v.y, 1, 1, v.c); glow(v.x, v.y, v.c, 3, 0.25); } });
     (A.flowers || []).forEach((f, i) => { if ((Math.floor(t / 600) + i) % 5 === 0) glow(f.x, f.y, f.col, 4, 0.3); });
     glow(A.meteor.x, A.meteor.y, '#ffd870', 14, 0.3 + Math.sin(t / 500) * 0.1);
-    (A.pond || []).forEach((p, i) => { if ((Math.floor(t / 300) + i * 3) % 7 === 0) R(p.x - 1, p.y, 3, 1, '#ffffff'); });
+    (A.pond || []).forEach((p, i) => { if ((Math.floor(t / 300) + i * 3) % 7 === 0) { cx.globalAlpha = 0.75; R(p.x - 1, p.y, 3, 1, '#d8eeff'); cx.globalAlpha = 1; } });   // 물빛 반짝: 흰색은 이로치 반짝이와 헷갈려서 연한 푸른빛
     for (let i = 0; i < 24; i++) { const ph = ((t / 8000) + i / 24) % 1, x = ((i * 37 + Math.sin(ph * 6 + i) * 10) % W + W) % W, y = H - ph * (H - hz * 0.3); cx.globalAlpha = Math.sin(ph * Math.PI) * 0.7; R(x, y, 1, 1, ['#7af0d0', '#ff9ad8', '#ffe88a'][i % 3]); cx.globalAlpha = 1; }
   }
 }
@@ -8857,7 +8857,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.35';
+const GAME_VER = 'v0.36';
 DotSafe.setVer(GAME_VER);
 // 출시 정보: 스토어에 올리기 전에 채워요 (mail 이 비어 있으면 '메일 보내기' 버튼이 안 보여요)
 const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.html' };
@@ -9549,23 +9549,24 @@ function drawShinySparkle(c, t, L) {
   const f = scene.shinyFx; if (!f) return;
   const k = (t - f.t0) / f.dur; if (k >= 1) { scene.shinyFx = null; return; }
   const b = (scene.monBox && scene.monBox[f.side]) || { x: L[f.side].x, y: L[f.side].y - 30, w: 60 };
+  const lv = monShiny(f.side, f.side ? scene.enemy : scene.player), pal = lv >= 2 ? ['#fff6b0', '#ffffff'] : ['#7ff0ff', '#d8fcff'];
   for (let i = 0; i < 7; i++) {
     const a = i / 7 * Math.PI * 2 + k * 3, r = b.w * (0.3 + 0.25 * Math.sin(k * 6 + i));
     const x = Math.round(b.x + Math.cos(a) * r), y = Math.round(b.y + Math.sin(a) * r * 0.8), on = Math.floor(t / 90 + i) % 3;
     if (!on) continue;
-    c.fillStyle = i % 2 ? '#fff6b0' : '#ffffff';
+    c.fillStyle = pal[i % 2];
     c.fillRect(x - 1, y, 3, 1); c.fillRect(x, y - 1, 1, 3);
     if (on === 2) { c.fillRect(x - 2, y, 1, 1); c.fillRect(x + 2, y, 1, 1); c.fillRect(x, y - 2, 1, 1); c.fillRect(x, y + 2, 1, 1); }
   }
 }
-// 이로치는 싸우는 동안 몸 둘레에서 반짝이가 계속 났다 사라져요 (반짝이 4개 · 색 이로치는 5개, 색도 더 화려하게)
+// 이로치는 싸우는 동안 몸 둘레에서 반짝이가 계속 났다 사라져요 (반짝이 이로치 4개·물빛 · 색 이로치는 5개·금색·분홍)
 const twk = n => { n = Math.imul(n ^ 0x2c1b3c6d, 0x297a2d39); n ^= n >>> 15; return (n >>> 0) / 4294967296; };
 function drawShinyAura(c, t) {
   if (!run || !cfg.fx) return;
   for (const side of [0, 1]) {
     const id = side ? scene.enemy : scene.player, on = side ? scene.ev : scene.pv, lv = monShiny(side, id), b = scene.monBox && scene.monBox[side];
     if (!id || !on || !lv || !b) continue;
-    const n = lv >= 2 ? 5 : 4, cols = lv >= 2 ? ['#fff6b0', '#ffffff', '#ffc8ee', '#b8f0ff', '#fff6b0'] : ['#ffffff', '#fff6b0', '#ffffff', '#e8f4ff'];
+    const n = lv >= 2 ? 5 : 4, cols = lv >= 2 ? ['#fff6b0', '#ffffff', '#ffc8ee', '#b8f0ff', '#fff6b0'] : ['#7ff0ff', '#d8fcff', '#4fd8f0', '#aef6ff'];   // 반짝이 이로치는 물빛 (배경 반짝임과 헷갈리지 않게)
     for (let i = 0; i < n; i++) {
       const per = 1500 + i * 260, tt = t + i * 977 + side * 431, cyc = Math.floor(tt / per), ph = (tt % per) / per;
       if (ph > 0.5) continue;
