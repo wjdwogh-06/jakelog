@@ -110,6 +110,94 @@ function topBody(me) {
   if (okId(me)) { const i = T.ids.indexOf(me), p = db.players[me]; out.me = i >= 0 ? { rank: i + 1, pts: p.pts || 0 } : null; }
   return JSON.stringify(out);
 }
+// ---------- 계정: 구글 로그인 · 클라우드 저장 (게스트는 서버를 안 써요) ----------
+// POST /auth/google {idToken} → 구글이 서명한 id 토큰을 확인(RS256, aud=GOOGLE_CLIENT_ID)하고 세션 토큰을 줘요. AUTH_TEST=1 이면 'test-…' 가짜 토큰도(개발·테스트용)
+// GET /save · PUT /save {code, base} (Authorization: Bearer 세션) → 그 계정의 저장(게임이 만든 'DOTCLOUD…' 코드). base 는 기기가 마지막으로 본 서버 저장 시각:
+//   다른 기기가 그사이 더 새로 올렸으면 409 로 거절해요(오래된 기기가 새 기록을 덮어쓰지 않게). POST /logout → 세션 지움
+// 저장은 계정마다 DATA_DIR/saves/계정.json 파일 하나. 구글 계정 번호(sub)는 해시로만 남겨요
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '', AUTH_TEST = process.env.AUTH_TEST === '1';
+const SAVE_DIR = path.join(DATA_DIR, 'saves'), SAVE_MAX = 3 * 1024 * 1024, SESSION_DAYS = 60;
+fs.mkdirSync(SAVE_DIR, { recursive: true });
+if (!db.accounts || typeof db.accounts !== 'object') db.accounts = {};
+if (!db.sessions || typeof db.sessions !== 'object') db.sessions = {};
+const b64u = s => Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+let googleJwks = { at: 0, keys: {} };
+async function googleKeys(kid) {
+  if (googleJwks.keys[kid] && Date.now() - googleJwks.at < 3600e3) return googleJwks.keys[kid];
+  let list;
+  if (process.env.GOOGLE_JWKS_FILE) list = JSON.parse(fs.readFileSync(process.env.GOOGLE_JWKS_FILE, 'utf8')).keys;   // 테스트용 열쇠 파일
+  else { const r = await fetch('https://www.googleapis.com/oauth2/v3/certs'); if (!r.ok) throw new Error('구글 열쇠를 못 받았어요'); list = (await r.json()).keys; }
+  googleJwks = { at: Date.now(), keys: Object.fromEntries((list || []).map(k => [k.kid, k])) };
+  return googleJwks.keys[kid];
+}
+async function verifyGoogle(tok) {
+  if (typeof tok !== 'string' || tok.length > 4096) return null;
+  if (AUTH_TEST && /^test-[A-Za-z0-9_-]{4,60}$/.test(tok)) return { provider: 'test', sub: tok.slice(5), name: '테스트 ' + tok.slice(5, 11), email: '' };
+  if (!GOOGLE_CLIENT_ID) return null;
+  const parts = tok.split('.'); if (parts.length !== 3) return null;
+  let h, p; try { h = JSON.parse(b64u(parts[0]).toString('utf8')); p = JSON.parse(b64u(parts[1]).toString('utf8')); } catch (e) { return null; }
+  if (!h || h.alg !== 'RS256' || typeof h.kid !== 'string') return null;
+  const jwk = await googleKeys(h.kid); if (!jwk) return null;
+  let ok = false; try { ok = crypto.verify('RSA-SHA256', Buffer.from(parts[0] + '.' + parts[1]), crypto.createPublicKey({ key: jwk, format: 'jwk' }), b64u(parts[2])); } catch (e) { return null; }
+  if (!ok) return null;
+  const now = Date.now() / 1000;
+  if (!['accounts.google.com', 'https://accounts.google.com'].includes(p.iss) || p.aud !== GOOGLE_CLIENT_ID || !(p.exp > now - 60) || !(p.iat < now + 300) || typeof p.sub !== 'string') return null;
+  return { provider: 'google', sub: p.sub, name: typeof p.name === 'string' ? p.name.slice(0, 30) : '', email: typeof p.email === 'string' ? p.email.slice(0, 80) : '' };
+}
+const maskEmail = e => { const m = /^([^@]{1,2})[^@]*(@.+)$/.exec(e || ''); return m ? m[1] + '***' + m[2] : ''; };
+const savePath = aid => path.join(SAVE_DIR, aid + '.json');
+function saveInfo(aid) { try { const o = JSON.parse(fs.readFileSync(savePath(aid), 'utf8')); return o && o.code ? o : null; } catch (e) { return null; } }
+function sessionOf(req) {
+  const m = /^Bearer ([A-Za-z0-9_-]{20,80})$/.exec(req.headers.authorization || ''); if (!m) return null;
+  const s = db.sessions[sha(m[1])]; if (!s || Date.now() - s.at > SESSION_DAYS * 864e5 || !db.accounts[s.aid]) return null;
+  return { key: sha(m[1]), aid: s.aid, acc: db.accounts[s.aid] };
+}
+const httpHits = new Map();   // 주소 → [시각…] (1분에 너무 많이 부르면 거절)
+function tooMany(req, kind, n) {
+  const ip = String((req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || ''), k = kind + ip, t = Date.now();
+  const a = (httpHits.get(k) || []).filter(x => t - x < 60e3); a.push(t); httpHits.set(k, a); return a.length > n;
+}
+setInterval(() => { const t = Date.now(); for (const [k, a] of httpHits) if (!a.some(x => t - x < 60e3)) httpHits.delete(k); for (const [k, s] of Object.entries(db.sessions)) if (t - s.at > SESSION_DAYS * 864e5) { delete db.sessions[k]; dirty = true; } }, 60e3).unref();
+function readBody(req, max) {
+  return new Promise((ok, no) => {
+    let n = 0; const ch = [];
+    let over = false;
+    req.on('data', c => { if (over) return; n += c.length; if (n > max) { over = true; ch.length = 0; no(Object.assign(new Error('too big'), { code: 413 })); } else ch.push(c); });   // 넘치면 나머지는 버리면서 413으로 답해요(연결은 안 끊어요)
+    req.on('end', () => { if (over) return; try { ok(JSON.parse(Buffer.concat(ch).toString('utf8') || '{}')); } catch (e) { no(Object.assign(new Error('bad json'), { code: 400 })); } });
+    req.on('error', no);
+  });
+}
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, PUT, POST, OPTIONS', 'access-control-max-age': '600' };
+const json = (res, code, o) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...CORS }); res.end(JSON.stringify(o)); };
+async function accountRoute(req, res, u) {
+  if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end(); }
+  if (u.pathname === '/auth/google' && req.method === 'POST') {
+    if (tooMany(req, 'auth', 20)) return json(res, 429, { error: '잠시 뒤에 다시 해 주세요' });
+    const b = await readBody(req, 8192), who = await verifyGoogle(b.idToken);
+    if (!who) { audit('auth-bad', null, {}); return json(res, 401, { error: '로그인을 확인하지 못했어요' }); }
+    const aid = 'a' + sha(who.provider + ':' + who.sub).slice(0, 23);
+    const acc = db.accounts[aid] = Object.assign(db.accounts[aid] || { made: Date.now(), provider: who.provider }, { name: who.name, email: maskEmail(who.email), last: Date.now() });
+    const token = crypto.randomBytes(24).toString('base64url'); db.sessions[sha(token)] = { aid, at: Date.now() }; dirty = true;
+    const sv = saveInfo(aid);
+    return json(res, 200, { token, account: { name: acc.name, email: acc.email, provider: acc.provider }, save: sv ? { at: sv.at, size: sv.code.length } : null });
+  }
+  const S = sessionOf(req);
+  if (!S) return json(res, 401, { error: '다시 로그인해 주세요' });
+  if (tooMany(req, 'save', 60)) return json(res, 429, { error: '잠시 뒤에 다시 해 주세요' });
+  if (u.pathname === '/save' && req.method === 'GET') { const sv = saveInfo(S.aid); return json(res, 200, sv ? { code: sv.code, at: sv.at } : { code: null, at: 0 }); }
+  if (u.pathname === '/save' && req.method === 'PUT') {
+    const b = await readBody(req, SAVE_MAX + 4096);
+    if (typeof b.code !== 'string' || !/^DOTCLOUD[01]\.[A-Za-z0-9_-]+$/.test(b.code) || b.code.length > SAVE_MAX) return json(res, 400, { error: '저장 형식이 이상해요' });
+    const cur = saveInfo(S.aid);
+    if (cur && b.force !== true && Number(b.base) !== cur.at) return json(res, 409, { error: '다른 기기에서 더 새로 저장했어요', at: cur.at });
+    const at = Math.max(Date.now(), cur ? cur.at + 1 : 0), tmp = savePath(S.aid) + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify({ code: b.code, at })); fs.renameSync(tmp, savePath(S.aid));
+    return json(res, 200, { at });
+  }
+  if (u.pathname === '/logout' && req.method === 'POST') { delete db.sessions[S.key]; dirty = true; return json(res, 200, { ok: true }); }
+  return json(res, 404, { error: '없는 주소' });
+}
+
 const server = http.createServer((req, res) => {
   if (req.url === '/health') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok'); }
   if (req.method === 'GET' && (req.url === '/top' || req.url.startsWith('/top?'))) {   // 누구나 읽는 공개 정보 (이름·점수·전적만)
@@ -120,6 +208,7 @@ const server = http.createServer((req, res) => {
   // 관리: /admin?key=…           → 의심 플레이어 목록 (가짜 기록·잠금·짜고 지기·잠수)
   //       /admin?key=…&lock=번호&hours=N  → 잠금 (0이면 풀기)
   const u = new URL(req.url, 'http://x');
+  if (/^\/(auth\/google|save|logout)$/.test(u.pathname)) return accountRoute(req, res, u).catch(e => { if (!res.headersSent) json(res, e.code === 413 ? 413 : e.code === 400 ? 400 : 500, { error: e.code === 413 ? '저장이 너무 커요' : '서버 오류' }); if (!e.code) log('계정 오류', e.stack); });
   if (u.pathname === '/admin') {
     if (!ADMIN_KEY || u.searchParams.get('key') !== ADMIN_KEY) { res.writeHead(403); return res.end(); }
     const lk = u.searchParams.get('lock');

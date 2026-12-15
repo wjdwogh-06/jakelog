@@ -5,6 +5,7 @@ from playwright.async_api import async_playwright
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
 GAME = (_ROOT / 'index.html').as_uri()          # 일부러 ?test 없이 (실제 플레이와 같게)
 OUT = str(_ROOT / 'tests' / 'out') + '/'
+GUEST = "if(!localStorage.getItem('dotrogue-auth')) localStorage.setItem('dotrogue-auth', '{\"kind\":\"guest\"}')"   # 처음 로그인 화면은 게스트로 넘겨요 (로그인은 tests/login.py)
 os.makedirs(OUT, exist_ok=True)
 CHROME = dict(executable_path=os.environ['CHROME']) if os.environ.get('CHROME') else ({'executable_path': '/usr/bin/google-chrome'} if os.path.exists('/usr/bin/google-chrome') else {})
 errs = []
@@ -18,6 +19,7 @@ async def main():
         b = await p.chromium.launch(**CHROME, args=['--no-sandbox'])
         # 1) 내보내기
         A = await b.new_context(viewport={'width': 390, 'height': 844})
+        await A.add_init_script(GUEST)
         await A.add_init_script("if(!localStorage.getItem('dotrogue_v1')) localStorage.setItem('dotrogue_v1', JSON.stringify({unlocked:[1,2,3,12],tickets:{t1:7,t5:0,t10:0},gift:true,rosterV:2,caught:['12-0'],artGot:Array.from({length:120},(_, i)=>i),best:33}))")
         pa = await A.new_page(); pe = []
         pa.on('pageerror', lambda e: pe.append(str(e)))
@@ -29,6 +31,7 @@ async def main():
         await pa.screenshot(path=OUT + 'bk_export.png')
         # 2) 다른 기기(새 브라우저)에서 불러오기
         B = await b.new_context(viewport={'width': 390, 'height': 844})
+        await B.add_init_script(GUEST)
         pb = await B.new_page(); pb.on('pageerror', lambda e: pe.append(str(e)))
         await pb.goto(GAME); await settle(pb, 700)
         await open_backup(pb); await pb.click('#bkLoadOpen'); await pb.fill('#bkPaste', 'DOTROGUE1.abc')
@@ -39,7 +42,7 @@ async def main():
         check('스타터 4명' in summ and '33층' in summ, '백업 요약이 이상함: ' + summ[:120])
         await pb.screenshot(path=OUT + 'bk_import.png')
         await pb.click('#bkApply'); await settle(pb, 150); check('한 번 더' in await pb.evaluate("document.getElementById('bkApply').textContent"), '덮어쓰기는 두 번 눌러야 함')
-        await pb.click('#bkApply'); await settle(pb, 900)
+        await pb.click('#bkApply'); await settle(pb, 2000)   # 덮어쓴 뒤 잠깐 있다가 다시 켜요(DotSafe.reloadSoon)
         meta = json.loads(await pb.evaluate("localStorage.getItem('dotrogue_v1')"))
         check(meta.get('best') == 33 and 12 in meta.get('unlocked', []), '불러온 기록이 다름 ' + json.dumps(meta)[:120])
         # 3) 개발자 도구로 뽑기권 고치기 → 켤 때 되돌림
@@ -80,6 +83,7 @@ async def main():
         check('한 번 더' in await pb.evaluate("document.getElementById('toast').textContent") and pb.url.startswith(GAME), '타이틀에서 뒤로 가기 안내')
         # 7) 폰을 가로로: 세로로 돌려 달라는 안내
         C = await b.new_context(viewport={'width': 844, 'height': 390}, is_mobile=True, has_touch=True)
+        await C.add_init_script(GUEST)
         pc = await C.new_page(); await pc.goto(GAME); await settle(pc, 500)
         check(await pc.evaluate("getComputedStyle(document.getElementById('rotate')).display") == 'flex', '가로 화면 안내가 안 뜸')
         await pc.screenshot(path=OUT + 'bk_rotate.png')

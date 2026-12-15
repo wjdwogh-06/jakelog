@@ -24,6 +24,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**CHROME, args=['--no-sandbox'])
         ctx = await b.new_context(viewport={'width': 390, 'height': 844})
+        await ctx.add_init_script("if(!localStorage.getItem('dotrogue-auth')) localStorage.setItem('dotrogue-auth', '{\"kind\":\"guest\"}')")   # 처음 로그인 화면은 게스트로 (로그인은 tests/login.py)
         pg = await ctx.new_page(); pe = []
         pg.on('pageerror', lambda e: pe.append(str(e)))
         await pg.goto(URL); await pg.wait_for_timeout(800)

@@ -41,7 +41,7 @@ const DotSafe = (() => {
     s.setItem(k, v);
   }
   function drop(k) {
-    const s = ls(); if (!s) return; s.removeItem(k);
+    const s = ls(); if (!s || L.frozen) return; s.removeItem(k);
     if (SIGNED.includes(k)) { const g = sigs(); delete g[k]; s.removeItem(OK + k); s.setItem(SIG, JSON.stringify(g)); }
   }
   // 켤 때 한 번 (게임 코드가 값을 읽기 전에). 돌려주는 목록: { key, fix: 'restored' | 'removed' | 'kept' }
@@ -63,7 +63,7 @@ const DotSafe = (() => {
     return res;
   }
   // 기록 모두 지우기: 백업 키·서명·사본까지 (오류 기록은 남김)
-  function wipe() { try { const s = ls(), ks = []; for (let i = 0; i < s.length; i++) { const k = s.key(i); if (k && (k.startsWith(PRE) || k.startsWith('dotrogue-')) && k !== LOG) ks.push(k); } ks.forEach(k => s.removeItem(k)); } catch (e) {} }
+  function wipe() { try { const s = ls(), ks = []; for (let i = 0; i < s.length; i++) { const k = s.key(i); if (k && (k.startsWith(PRE) || k.startsWith('dotrogue-')) && k !== LOG) ks.push(k); } ks.forEach(k => s.removeItem(k)); } catch (e) {} freeze(); }   // 지운 뒤에는 이 창이 더 못 써요(다시 켜기 전, 경쟁전 연결 등이 메모리의 옛 기록을 다시 쓰지 않게)
 
   // 값 → 글자 코드 ('표시1.' 압축 / '표시0.' 압축 못 하는 브라우저). 안에 확인값(h)이 있어서 잘리거나 바뀌면 못 풀어요
   async function encode(mark, obj) {
@@ -105,6 +105,34 @@ const DotSafe = (() => {
     try { write(p.d); } catch (e) { try { write(cur); } catch (e2) {} throw new Error('저장 공간이 부족해서 불러오지 못했어요. 원래 기록은 그대로예요.'); }
   }
   const undoInfo = () => { try { const u = JSON.parse(get(UNDO)); return u && u.d ? u : null; } catch (e) { return null; } };
+  // ---------- 클라우드 저장 (구글 로그인 계정, src/auth.js) ----------
+  // 백업과 달리 진행 중인 판·저장 칸·경쟁전 판까지 올려요(로그아웃하면 이 기기에서 지우니까). 'DOTCLOUD1.…' 코드.
+  // 서명하는 값은 서명이 맞는 것(아니면 게임이 마지막으로 쓴 사본)만 올려요 — 게임 밖에서 고친 값이 클라우드를 거쳐 서명을 새로 받는 걸 막아요
+  const AUTH = 'dotrogue-auth', CLOUD_EXTRA = [RUN, PREV, TAIL, 'dotrogue-slot', 'dotrogue-rankrun', ...SLOT_KEYS];
+  const cloudOk = k => typeof k === 'string' && (k.startsWith(PRE) || CLOUD_EXTRA.includes(k));
+  async function exportCloud(ver) {
+    const d = {}, g = sigs(), s = ls(); if (!s) throw new Error('저장소를 쓸 수 없어요');
+    const ks = []; for (let i = 0; i < s.length; i++) { const k = s.key(i); if (cloudOk(k)) ks.push(k); }
+    for (const k of ks.sort()) {
+      let v = get(k); if (v == null) continue;
+      if (SIGNED.includes(k) && !(g[k] && g[k] === sign(k, v))) { const okv = get(OK + k); if (okv != null && g[k] === sign(k, okv)) v = okv; else continue; }
+      d[k] = v;
+    }
+    return encode('DOTCLOUD', { v: 1, ver: ver || '', at: Date.now(), d });
+  }
+  async function readCloud(code) {
+    const p = await decode('DOTCLOUD', code);
+    if (!p || p.v !== 1 || !p.d || typeof p.d !== 'object') throw new Error('알 수 없는 저장 형식이에요.');
+    for (const k of Object.keys(p.d)) if (!cloudOk(k) || typeof p.d[k] !== 'string') throw new Error('알 수 없는 저장 형식이에요.');
+    return p;
+  }
+  // 이 기기의 게임 기록을 지우고 클라우드 것으로 (로그인 상태는 남겨요). 다 쓴 뒤 화면은 다시 켜요(location.reload)
+  function applyCloud(p) {
+    const s = ls(); if (!s) throw new Error('이 화면에서는 저장소를 쓸 수 없어요.');
+    const ks = []; for (let i = 0; i < s.length; i++) { const k = s.key(i); if (k && (k.startsWith(PRE) || k.startsWith('dotrogue-')) && k !== LOG && k !== AUTH && k !== OWNER) ks.push(k); }
+    ks.forEach(k => s.removeItem(k));
+    for (const k of Object.keys(p.d)) put(k, p.d[k]);
+  }
   function undo() { const u = undoInfo(); if (!u) return false; applyBackup({ d: u.d }); try { ls().removeItem(UNDO); } catch (e) {} return true; }
 
   // 판 행동 기록 코드 (버그 재현·나중에 멀티 검증). 지금 하고 있는 판(S.live, 화면이 알려 줌)이 있으면 그것, 없으면 저장된 판
@@ -176,7 +204,27 @@ const DotSafe = (() => {
   }
   // ---------- 창 하나만 ----------
   // 켤 때 이 창 번호를 적고, 다른 창이 번호를 바꾸면(나중에 열림) 이 창은 저장을 멈추고 안내를 띄워요
-  const L = { id: Math.random().toString(36).slice(2) + Date.now().toString(36), lost: false, onLost: null };
+  const L = { id: Math.random().toString(36).slice(2) + Date.now().toString(36), lost: false, onLost: null, frozen: false };
+  // 얼리기: 기록을 지우거나 계정 기록으로 바꾼 뒤 화면을 다시 켜기 직전에. 이 창은 더 저장하지 않아요(늦게 온 서버 응답·타이머가 메모리의 옛 기록을 덮어쓰지 않게)
+  function freeze() { L.frozen = true; L.lost = true; }
+  // 저장을 바꾼 뒤 화면 다시 켜기: 얼린 뒤 조금 기다렸다가. 바로 다시 켜면 브라우저가 방금 쓴 값을 새 화면에 아직 안 넘겨서
+  // 옛 기록(로그인 전·지우기 전)이 보일 때가 있었어요(브라우저 저장소 반영 시간)
+  // 그래서 다시 켜기 직전에 지금 기록을 탭 저장소(sessionStorage: 다시 켜도 이 탭에 남아요)에도 한 벌 넘겨 두고, 켤 때 localStorage 가 다르면 그걸로 맞춰요
+  const HAND = 'dotrogue-handoff';
+  const gameKey = k => !!k && (k.startsWith(PRE) || k.startsWith('dotrogue-')) && k !== LOG && k !== OWNER && k !== SIG && !k.startsWith(OK);
+  function reloadSoon(ms = 600) {
+    try { const s = ls(), d = {}; for (let i = 0; i < s.length; i++) { const k = s.key(i); if (gameKey(k)) d[k] = s.getItem(k); } sessionStorage.setItem(HAND, JSON.stringify({ at: Date.now(), d })); } catch (e) {}   // 너무 크면 못 넘겨요(그냥 다시 켜요)
+    freeze(); setTimeout(() => { try { location.reload(); } catch (e) {} }, ms);
+  }
+  function takeHandoff() {
+    let o = null; try { o = JSON.parse(sessionStorage.getItem(HAND) || 'null'); sessionStorage.removeItem(HAND); } catch (e) { return; }
+    const s = ls(); if (!o || !o.d || typeof o.d !== 'object' || !s || !(Date.now() - o.at < 120e3)) return;
+    const cur = []; for (let i = 0; i < s.length; i++) { const k = s.key(i); if (gameKey(k)) cur.push(k); }
+    const want = Object.keys(o.d).filter(gameKey);
+    if (cur.length === want.length && want.every(k => s.getItem(k) === o.d[k])) return;   // 잘 넘어왔어요
+    try { cur.forEach(k => s.removeItem(k)); for (const k of want) if (typeof o.d[k] === 'string') put(k, o.d[k]); } catch (e) {}
+    record('다시 켤 때 저장이 덜 넘어와서 직전 기록으로 맞췄어요', '', 'bug');
+  }
   function claim() { try { ls().setItem(OWNER, L.id); } catch (e) {} L.lost = false; }
   function lostBox() {
     if (typeof document === 'undefined' || !document.body || document.getElementById('lockBox')) return;
@@ -196,13 +244,16 @@ const DotSafe = (() => {
   // 층을 하나 끝까지 하면 '연달아 멈춤' 세기를 지워요
   const floorOk = () => { try { if (get(CRASH)) ls().removeItem(CRASH); } catch (e) {} };
 
+  takeHandoff();   // 서명 검사보다 먼저 (넘겨받은 값은 put 으로 서명까지 다시)
   S.tamper = verify();
   for (const t of S.tamper) record(`${t.key}: 게임 밖에서 바뀐 값 (${{ restored: '마지막 저장으로 되돌림', removed: '판을 빼 둠', kept: '그대로 두고 값 검사' }[t.fix]})`, '', 'tamper');
   if (typeof window !== 'undefined' && window.addEventListener) {
     window.addEventListener('error', ev => { if (ev.error || ev.message) onError(ev.message || ev.error, ev.error && ev.error.stack, ev.filename); });
     window.addEventListener('unhandledrejection', ev => { const r = ev.reason; if (r && /AbortError|NotAllowedError/.test(r.name || '')) return; onError(r && r.message ? r.message : r, r && r.stack); });
   }
-  return { encode, decode, replayCode, readReplay, exportCode, readCode, applyBackup, undoInfo, undo, copyText, logText, log, hash, S, put, drop, wipe, verify, note, sign, testMode, SIGNED, floorOk,
+  // 관리자 모드(임시, 로그인 화면 맨 아래): 모두 해금된 시험용. 경쟁전 서버·클라우드 저장은 안 써요
+  const isAdmin = () => { try { const o = JSON.parse(get(AUTH) || 'null'); return !!o && o.kind === 'admin'; } catch (e) { return false; } };
+  return { encode, decode, replayCode, readReplay, exportCode, readCode, applyBackup, undoInfo, undo, exportCloud, readCloud, applyCloud, AUTH_KEY: AUTH, isAdmin, freeze, reloadSoon, copyText, logText, log, hash, S, put, drop, wipe, verify, note, sign, testMode, SIGNED, floorOk,
     get lost() { return L.lost; }, set onLost(f) { L.onLost = f; },
     set ready(v) { S.ready = !!v; }, get ready() { return S.ready; }, setVer: v => { S.ver = v; }, setLive: f => { S.live = f; }, markContinue: () => { S.contAt = Date.now(); }, keys: { PREV, ASIDE, UNDO, LOG, TAIL, RUN, META } };
 })();

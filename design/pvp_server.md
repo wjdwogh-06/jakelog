@@ -35,10 +35,21 @@ npm start                    # ws://localhost:8787
    (예: Render 무료 웹 서비스는 15분 동안 들어오는 요청·메시지가 없으면 잠들고, 그때 파일 변경이 사라져요). 출시할 때는 **영구 디스크가 붙는 플랜**에 `DATA_DIR` 을 그 디스크로 두거나,
    사람이 많아지면 DB(Postgres 등)로 옮겨요. 테스트용으로는 무료로 충분해요 (게임은 대기 중에도 25초마다 신호를 보내서 대전 중엔 잠들지 않아요).
 
+## 계정 (구글 로그인 · 클라우드 저장)
+
+- `POST /auth/google {idToken}` → 구글 id 토큰을 확인해요(구글 공개 열쇠로 RS256 서명 · `iss` 구글 · `aud` = `GOOGLE_CLIENT_ID` · 만료). 맞으면 세션 토큰(60일)과 계정 정보(이름·가린 이메일)·저장 정보를 돌려줘요.
+  계정 번호는 `sha256(구글:sub)` 앞부분이라 구글 계정 번호(sub) 자체는 안 남겨요. `AUTH_TEST=1` 이면 `test-…` 가짜 토큰도 받아요(개발·테스트용, 출시 땐 끄기).
+- `GET /save` · `PUT /save {code, base, force}` (헤더 `Authorization: Bearer 세션`) → 계정마다 `DATA_DIR/saves/계정.json` 하나. 게임이 만든 `DOTCLOUD…` 코드만, 3MB까지.
+  `base`(기기가 마지막으로 본 서버 저장 시각)가 지금 저장과 다르면 409 — 오래된 기기가 새 기록을 덮어쓰지 않게. 사람이 고른 뒤에만 `force`.
+- `POST /logout` → 그 세션만 끝. 너무 자주 부르면 429(로그인 1분 20번 · 저장 1분 60번, 주소마다).
+- 게임 쪽: `src/auth.js` 의 `AUTH_CFG.googleClientId`·`mode: 'server'`. 구글 로그인은 외부 스크립트 없이 구글 로그인 창으로 갔다가(`response_type=id_token`, nonce 확인) 돌아와요 — 구글 콘솔의 승인된 리디렉션 URI에 게임 주소.
+
 ## 설정 (환경 변수)
 
 | 이름 | 기본 | 뜻 |
 |---|---|---|
+| `GOOGLE_CLIENT_ID` | (없음) | 구글 로그인 OAuth 클라이언트 ID(게임의 `AUTH_CFG.googleClientId`와 같게). 없으면 구글 로그인 거절 |
+| `AUTH_TEST` | (꺼짐) | `1`이면 `test-…` 가짜 로그인 토큰을 받아요(개발·테스트용) |
 | `PORT` | 8787 | 서버 포트 |
 | `DATA_DIR` | `server/data` | 점수 저장 폴더 |
 | `TURN_SEC` | 40 | 한 턴 시간(초) |

@@ -245,8 +245,28 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .shL img{width:48px;height:48px;image-rendering:pixelated}.shL small{font-size:9px;line-height:1.1;text-align:center}
 .shL i{position:absolute;top:1px;right:2px;font-style:normal;font-size:9px;color:var(--teal2)}
 </style>
+<!-- ===== 로그인 (src/auth.js) ===== -->
+<style>
+#sLogin{justify-content:center;gap:14px}
+.lgBox{text-align:center;padding:30px 12px 24px}.lgT{margin:0;font:44px/1.1 var(--F);letter-spacing:3px;color:#ffd24a;text-shadow:0 4px 0 #1b1726,0 0 12px rgba(255,210,74,.35)}.lgBox p{margin:10px 0 0;color:#cfc6e8}
+.lgBtns{display:flex;flex-direction:column;gap:8px}.lgBtns .pb{min-height:56px;font-size:18px;display:flex;align-items:center;justify-content:center;gap:10px}
+.lgBtns small{font-size:12px;opacity:.75}.gMark{display:inline-grid;place-items:center;width:28px;height:28px;background:#fff;color:#4285f4;border:2px solid var(--ink);font:bold 17px/1 sans-serif}
+#lgNote{text-align:center;color:#cfc6e8;font-size:12px;margin:4px 0 0}
+.lgAdmin{margin:18px auto 0;background:none;border:1px dashed #6b6390;color:#8f87b4;font:12px var(--f);padding:6px 12px}
+.adminTag{position:absolute;top:6px;left:6px;z-index:3;background:#c0392b;color:#fff;font:11px var(--f);padding:2px 6px;border:2px solid var(--ink);pointer-events:none}
+.acRow.adm{background:#ffe8e4}
+.shySeg{display:inline-flex;border:2px solid var(--ink);margin-left:4px}.shySeg button{font:11px var(--f);padding:3px 6px;background:var(--wh);border:0;border-left:2px solid var(--ink);color:var(--ink)}.shySeg button:first-child{border-left:0}.shySeg button.on{background:#ffd24a;font-weight:700}
+.acRow{display:flex;align-items:center;gap:8px;background:#fff8e6;border:2px solid var(--ink);padding:8px 10px;margin:4px 0 10px;color:#1b1726}.acRow>div{flex:1;min-width:0}.acRow b{display:block;font:15px var(--F)}.acRow small{display:block;font-size:11px;opacity:.8}.acRow em{font-style:normal;color:var(--red)}.acRow .pb{min-height:40px;font-size:14px;padding-inline:10px;white-space:nowrap}
+.acConf{background:#fff0d8;border:2px solid var(--ink);padding:8px;margin:-4px 0 10px;color:#1b1726;font-size:12px}.acConf .row2{margin-top:6px}
+</style>
+<section class="screen" id="sLogin">
+  <div class="lgBox pd nt"><h1 class="lgT">도트로그</h1><p>픽셀 몬스터 로그라이크</p></div>
+  <div class="lgBtns"><button class="pb go nt" id="lgGoogle">구글로 계속하기</button><button class="pb nt" id="lgGuest">게스트로 시작</button></div>
+  <p id="lgNote"></p>
+  <button class="lgAdmin nt" id="lgAdmin">관리자 모드 (임시)</button>
+</section>
 <section class="screen on" id="sTitle">
-  <div class="tStage pd nt" id="tStage"><canvas id="titleCv"></canvas><div class="tTop" id="tTop"></div></div>
+  <div class="tStage pd nt" id="tStage"><canvas id="titleCv"></canvas><div class="adminTag" id="adminTag" hidden>관리자 모드</div><div class="tTop" id="tTop"></div></div>
   <div class="tTip nt" id="tTip"></div>
   <div class="meta pf nt" id="metaLine"></div>
   <button class="pb go cont nt" id="bCont" hidden></button>
@@ -754,6 +774,7 @@ const CHAR_ART = /*CHARART*/;
 /*FX*/
 /*RANK*/
 /*SHOP*/
+/*AUTH*/
 /*APP*/
 DotSafe.ready = true;   // 여기까지 왔으면 게임이 다 켜짐 (오류 창 문구가 바뀜)
 }

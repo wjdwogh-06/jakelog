@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.37';
+const GAME_VER = 'v0.38';
 DotSafe.setVer(GAME_VER);
 // 출시 정보: 스토어에 올리기 전에 채워요 (mail 이 비어 있으면 '메일 보내기' 버튼이 안 보여요)
 const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.html' };
@@ -274,16 +274,16 @@ function stoneRow(line) {
   const n = meta.stones[line] || 0, o = shinyOpenLv(line), on = shinyOn(line), aw = awakeOn(line);
   const t3 = LINES[line].kind === 'L' && aw && !awake3On(line), goal = !aw ? AWAKE_COST : t3 ? AWAKE3_COST : SHINY_COST, bar = !aw || t3 || o < 2 ? `<span class="stBar" title="${!aw ? '두 번째 패시브' : t3 ? '세 번째 패시브' : '색 이로치'} 해방까지"><i style="width:${Math.min(100, n / goal * 100)}%"></i></span>` : '';
   return `<div class="stRow"><img class="pix" alt="" src="${stoneIcon(line)}"><b>강화석 ${n}</b>
-    <button class="pb nt" id="bStone">해방</button>${awake3On(line) ? '<small class="awk">★★★ 패시브 3개</small>' : aw ? '<small class="awk">★★ 패시브 2개</small>' : ''}${o ? `<button class="pb nt ${on ? 'on' : ''}" id="bShy">${on === 2 ? '★ 색 이로치' : on === 1 ? '✦ 반짝이' : '이로치 끔'}</button>` : ''}${bar}</div>`;
+    <button class="pb nt" id="bStone">해방</button>${awake3On(line) ? '<small class="awk">★★★ 패시브 3개</small>' : aw ? '<small class="awk">★★ 패시브 2개</small>' : ''}${o ? `<span class="shySeg" title="게임 시작할 때 모습">${[0, ...Array.from({ length: o }, (_, k) => k + 1)].map(v => `<button class="nt ${on === v ? 'on' : ''}" data-shy="${v}">${v === 2 ? '★ 색' : v === 1 ? '✦ 반짝이' : '일반'}</button>`).join('')}</span>` : ''}${bar}</div>`;
 }
 function bindStoneRow(line) {
   $('bStone').onclick = e => { e.stopPropagation(); SFX.play('select'); openStoneSheet(line); };
-  if ($('bShy')) $('bShy').onclick = e => {   // 끔 → 반짝이 → 색(가졌으면) → 끔
+  document.querySelectorAll('#startInfo [data-shy]').forEach(b => b.onclick = e => {   // 시작할 때 모습: 일반 · 반짝이 · 색 (가진 것만)
     e.stopPropagation();
-    const o = shinyOpenLv(line), on = shinyOn(line), nx = on >= o ? 0 : on + 1;
+    const o = shinyOpenLv(line), nx = Math.min(o, +b.dataset.shy || 0);
     if (nx) { addUniq(meta.shinyOn, line); meta.shinyLv[line] = nx; } else meta.shinyOn = meta.shinyOn.filter(x => x !== line);
     saveMeta(); SFX.play(nx ? 'sparkle' : 'back'); renderStart();
-  };
+  });
 }
 function stoneHowHtml() {
   const S = E.BAL.stones;
@@ -2138,7 +2138,7 @@ function openSettings(inBattle) {
     ['진동', seg('vib', [[1, '켬'], [0, '끔']], cfg.vib ? 1 : 0)],
     ['새 기술 배울 때', seg('learn', [['good', '좋을 때만'], ['ask', '늘 묻기'], ['auto', '알아서']], cfg.learn || 'good')],
   ];
-  openSheet(`<h3>설정</h3><div class="setT">${rows.map(([l, h]) => `<div class="setR"><span>${l}</span>${h}</div>`).join('')}</div>
+  openSheet(`<h3>설정</h3>${inBattle ? '' : ACCT.row()}<div class="setT">${rows.map(([l, h]) => `<div class="setR"><span>${l}</span>${h}</div>`).join('')}</div>
     ${inBattle ? `<button class="pb nt" id="sOut" style="width:100%;margin-top:10px">${run && run.mode !== 'ranked' && !run.pvp ? '저장하고 나가기' : '타이틀로 나가기'}</button><p class="sNote">판은 자동 저장돼요.</p>`
       : `<div class="bkRow" style="margin-top:10px"><button class="pb nt" id="sBackup">세이브 백업</button><button class="pb nt" id="sAbout">정보·문의</button></div>
          <button class="pb dk nt" id="sReset" style="width:100%;margin-top:8px">기록 모두 지우기</button><p class="sNote">스타터·최고 기록·뽑기권·진행 중인 판이 모두 지워져요. 지우기 전에 세이브 백업을 해 두세요.</p>`}
@@ -2157,11 +2157,11 @@ function openSettings(inBattle) {
   $('pClose').onclick = () => { SFX.play('back'); closeSheet(); };
   if (inBattle && run && run.pvp) { $('sOut').textContent = '항복하기'; $('sOut').nextElementSibling.textContent = '항복하면 이번 대전은 진 것으로 해요.'; $('sOut').onclick = () => { closeSheet(); PVP.forfeit(); }; }
   else if (inBattle) $('sOut').onclick = () => { SFX.play('select'); openExitSlot(); };   // 일반·무한 판은 저장할 칸을 고르고 나가요
-  else { $('sBackup').onclick = () => { SFX.play('select'); openBackup(); }; $('sAbout').onclick = () => { SFX.play('select'); openAbout(); }; }
+  else { $('sBackup').onclick = () => { SFX.play('select'); openBackup(); }; $('sAbout').onclick = () => { SFX.play('select'); openAbout(); }; ACCT.bindRow(); }
   if (!inBattle) $('sReset').onclick = function () {
     if (!this.dataset.armed) { this.dataset.armed = 1; this.textContent = '한 번 더 누르면 지워져요'; this.classList.remove('dk'); this.style.background = 'var(--red)'; this.style.color = '#fff'; SFX.play('error'); return; }
     DotSafe.wipe();
-    location.reload();
+    DotSafe.reloadSoon();
   };
 }
 // ---------- 세이브 백업: 코드(글자)나 파일로 꺼내고, 다른 기기·브라우저에서 불러오기 ----------
@@ -2210,13 +2210,13 @@ function openBackup() {
     $('bkApply').onclick = function () {
       if (!this.dataset.armed) { this.dataset.armed = 1; this.textContent = '한 번 더 누르면 덮어써요'; this.classList.add('warn'); SFX.play('error'); return; }
       try { DotSafe.applyBackup(p); } catch (e) { return toast(e.message, true); }
-      location.reload();
+      DotSafe.reloadSoon();
     };
   };
   if (u) $('bkUndo').onclick = function () {
     if (!this.dataset.armed) { this.dataset.armed = 1; this.textContent = '한 번 더 누르면 되돌려요'; SFX.play('error'); return; }
     try { DotSafe.undo(); } catch (e) { return toast(e.message, true); }
-    location.reload();
+    DotSafe.reloadSoon();
   };
 }
 // ---------- 정보·문의: 버전, 버그 신고(오류 기록 + 기기 정보), 개인정보 처리방침, 글꼴 라이선스 ----------
@@ -2262,4 +2262,4 @@ $('bHow').onclick = () => {
 };
 renderTitle();
 fitAll();
-if (DotSafe.testMode) window.__dot = { get run() { return run; }, get meta() { return meta; }, saveMeta, metaEdit: f => { f(meta); ledgerOk(); saveMeta(); }, get ledgerBad() { return ledgerBad; }, get verify() { return verifyStat; }, spriteURL, LINE_LIST, motion: { rigFor, rigMotion, rigIdle, playMotion, drawScene, IDLE_LEN, MOT, get stage() { return stageDim; }, now }, motionSeen: {}, gacha: { get anim() { return gAnim; }, finish: () => finishPull(), GT }, E, SFX, scene, openInfo, FORMS, LINES, fx: { fxCast, fxHit, fxStatus, fxBuff, fxHeal, fxFaint, dmgNum, anim, hitStop, shake, fxAdd, now, fxCastStatus, fxDebuff, fxVol, fxGuard, fxField, fxTime } };
+if (DotSafe.testMode) window.__dot = { get run() { return run; }, get meta() { return meta; }, get acct() { return ACCT; }, saveMeta, metaEdit: f => { f(meta); ledgerOk(); saveMeta(); }, get ledgerBad() { return ledgerBad; }, get verify() { return verifyStat; }, spriteURL, LINE_LIST, motion: { rigFor, rigMotion, rigIdle, playMotion, drawScene, IDLE_LEN, MOT, get stage() { return stageDim; }, now }, motionSeen: {}, gacha: { get anim() { return gAnim; }, finish: () => finishPull(), GT }, E, SFX, scene, openInfo, FORMS, LINES, fx: { fxCast, fxHit, fxStatus, fxBuff, fxHeal, fxFaint, dmgNum, anim, hitStop, shake, fxAdd, now, fxCastStatus, fxDebuff, fxVol, fxGuard, fxField, fxTime } };

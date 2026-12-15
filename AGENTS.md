@@ -114,6 +114,13 @@ node tests/strict.js         # 엔진 순서 확인(가짜 행동 무효) · 층
 - 지금은 `SHOP.mode = 'test'`(테스트 결제). 진짜 결제는 `PAY.provider` + 서버 `verifyReceipt`를 붙인 뒤 `'server'`로. 상점을 건드렸다면 `python3 tests/shop.py`와 `node tests/pvp_server.js`.
 - 기획에서 정한 숫자(이로치 확률·행운력·선물 상자·파티·경쟁전 층)는 `node tests/rules.js`가 지켜요. 기획이 바뀌면 이 테스트도 같이 바꿔요.
 
+**로그인·클라우드 저장** (`src/auth.js`, 서버 `/auth/google`·`/save`)
+- 계정 상태는 `dotrogue-auth`(이 기기 전용, 백업·클라우드에 안 들어감). 클라우드 코드는 `DotSafe.exportCloud`(진행 중인 판까지, 서명이 맞는 값만) → `readCloud`·`applyCloud`.
+- 저장을 통째로 바꾸거나 지운 뒤 화면을 다시 켤 때는 `location.reload()` 대신 **`DotSafe.reloadSoon()`** (얼려서 이 창이 더 안 쓰고, 탭 저장소로 한 벌 넘기고, 잠깐 뒤 다시 켜요). `DotSafe.wipe()`는 지운 뒤 자동으로 얼려요.
+- 로그아웃·계정 기록으로 바꾸는 중(`leaving`)에는 절대 올리지 않아요(지운 기록을 올리면 계정이 비어요). 빈 기록은 올리지 않아요.
+- 로그인을 건드렸다면 `python3 tests/login.py`(여러 번 — 타이밍 문제를 잡아요)와 `node tests/auth_server.js`. `?test` 자동 테스트는 로그인 화면 없이 게스트(로그인 화면을 보려면 `&login`).
+- 관리자 모드(임시, `kind: 'admin'`)는 모두 해금 · 경쟁전 서버·클라우드 안 씀(`DotSafe.isAdmin`). 출시 전에 로그인 화면 버튼을 빼요.
+
 **경쟁전·서버**
 - 전투·층·보상 규칙을 바꾸면 엔진의 `ENGINE_VER`를 올려요. 서버는 같은 버전 게임만 받아요(판 기록을 같은 규칙으로 다시 돌려야 해서). 서버(`server/`)는 저장소의 `src/engine.js`·`src/data.js`를 그대로 써요.
 - 티어·점수 숫자는 `src/data.js`의 `RANK_TIERS`·`RANK_RULE`, 이로치·행운력·경쟁전 층 수는 `BAL.shinyRate`·`gachaShiny`·`shinyColor`·`luck`·`ranked`·`gifts`.

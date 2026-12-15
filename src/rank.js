@@ -2,7 +2,7 @@
 // 판 규칙은 엔진(E.pvp…), 점수·매칭·판정은 서버(server/index.js)가 해요. 여기는 화면과 연결만.
 // 서버 주소: RANK_SERVER (서버를 올리면 wss://주소 를 넣어요). 비어 있거나 연결이 안 되면 연습(점수 없음)만 돼요.
 const RANK_SERVER = '';
-const rankUrl = () => (DotSafe.testMode && new URLSearchParams(location.search).get('server')) || RANK_SERVER;
+const rankUrl = () => DotSafe.isAdmin() ? '' : ((DotSafe.testMode && new URLSearchParams(location.search).get('server')) || RANK_SERVER);   // 관리자 모드(모두 해금)는 서버에 안 붙어요 (연습만)
 const RANK_RUN_KEY = 'dotrogue-rankrun';   // 50층을 깬 경쟁전 판 기록 (서버에 보내 검사받기 전까지). 백업에는 안 넣어요
 const rankNow = () => meta.rank || { pts: 0, w: 0, l: 0, d: 0 };
 const myTier = () => rankTier(rankNow().pts);
