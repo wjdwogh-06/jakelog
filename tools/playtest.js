@@ -1,5 +1,5 @@
 // 사람처럼 하는 봇으로 일반 모드(200층)를 여러 판 돌려 난이도를 봐요
-// 사용법: node tools/playtest.js [판 수=40] [시나리오...]
+// 사용법: node tools/playtest.js [판 수=40] [시나리오...]   (MODE=endless 면 무한 모드, MAXW=층에서 멈춤(기본 600), OFF=씨앗 밀기)
 //   시나리오: base(기본 스타터) · awake(기본 + 패시브 전부 각성) · legend(전설 + 싼 동료) · legendAwake · nocatch(잡기 없이)
 // 봇이 하는 일: 첫 턴 공짜 교체로 상성 맞추기, 위험하면 교체, 좋은 캐릭터를 약하게 때려 잡기(파티가 찰 때까지, 차면 약한 동료와 바꾸기),
 //   보상은 상황 점수로 고르기(회복·부활·능력 도구·경험치·기술 노트…), 돈으로 회복약·부활·볼 사기, 보스 층 앞에선 회복해 두기
@@ -182,11 +182,11 @@ function shop(run, st) {
   while (run.bag.cube < 5 && run.money > E.shopPrice(run, 'cube1') * 6) if (!buy('cube1')) break;
 }
 
-function playRun(seed, st) {
-  const run = E.newRun(st.starters, seed);
+function playRun(seed, st, mode) {
+  const run = E.newRun(st.starters, seed, mode || 'classic'), maxW = +process.env.MAXW || 600;
   if (st.awake) run.party.forEach(m => m.awake = true);
   const log = { caught: 0, legend: 0, capped: 0, turns: 0, battles: 0 };
-  while (!run.over) {
+  while (!run.over && run.wave < maxW) {
     E.startWave(run);
     if (run.kind === 'chest') E.openChest(run);
     const special = run.kind === 'shop' || run.kind === 'chest';
@@ -219,13 +219,15 @@ if (require.main === module) {
   for (const name of names) {
     const st = SCEN[name], res = [];
     const t0 = Date.now();
-    for (let s = 1; s <= N; s++) res.push(playRun(s * 7919 + 13, st));
+    const mode = process.env.MODE === 'endless' ? 'endless' : 'classic';
+    for (let s = 1; s <= N; s++) res.push(playRun((s + (+process.env.OFF || 0)) * 7919 + 13, st, mode));
     const waves = res.map(r => r.wave).sort((a, b) => a - b), q = p => waves[Math.floor(p * (waves.length - 1))];
     const wins = res.filter(r => r.won).length;
-    const deaths = {}; res.filter(r => !r.won).forEach(r => { const k = r.kind + (r.wave >= 100 ? (r.wave >= 150 ? '@150+' : '@100+') : r.wave >= 50 ? '@50+' : '@<50'); deaths[k] = (deaths[k] || 0) + 1; });
+    const deaths = {}; res.filter(r => !r.won).forEach(r => { const k = r.kind + (r.wave >= 200 ? '@200+' : r.wave >= 100 ? (r.wave >= 150 ? '@150+' : '@100+') : r.wave >= 50 ? '@50+' : '@<50'); deaths[k] = (deaths[k] || 0) + 1; });
     const lvGap = res.filter(r => !r.won).map(r => Math.max(...r.lv) - r.elv);
     console.log(`\n[${name}] ${st.label} — ${N}판, ${((Date.now() - t0) / 1000).toFixed(0)}초`);
-    console.log(`  200층 클리어 ${(wins / N * 100).toFixed(0)}% · 도달 층 25%:${q(0.25)} 중앙:${q(0.5)} 75%:${q(0.75)} · 100층 넘김 ${res.filter(r => r.wave > 100).length}판`);
+    if (mode === 'endless') console.log(`  무한 모드 도달 층 10%:${q(0.1)} 25%:${q(0.25)} 중앙:${q(0.5)} 75%:${q(0.75)} 90%:${q(0.9)} · 200층 넘김 ${res.filter(r => r.wave > 200).length}판 · 300층 넘김 ${res.filter(r => r.wave > 300).length}판`);
+    else console.log(`  200층 클리어 ${(wins / N * 100).toFixed(0)}% · 도달 층 10%:${q(0.1)} 25%:${q(0.25)} 중앙:${q(0.5)} 75%:${q(0.75)} · 100층 넘김 ${res.filter(r => r.wave > 100).length}판 · 150층 넘김 ${res.filter(r => r.wave > 150).length}판`);
     console.log(`  진 곳: ${Object.entries(deaths).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + v).join(', ')}`);
     console.log(`  전투당 턴 ${(res.reduce((a, r) => a + r.turns, 0) / res.reduce((a, r) => a + r.battles, 0)).toFixed(1)} · 턴 한도에 걸린 전투 ${res.reduce((a, r) => a + r.capped, 0)}`);
     console.log(`  평균 잡은 수 ${(res.reduce((a, r) => a + r.caught, 0) / N).toFixed(1)} · 파티 ${(res.reduce((a, r) => a + r.size, 0) / N).toFixed(1)}마리 · 질 때 (내 최고 레벨 − 적 레벨) 중앙 ${lvGap.sort((a, b) => a - b)[Math.floor(lvGap.length / 2)] ?? '-'}`);

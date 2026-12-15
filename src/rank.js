@@ -111,10 +111,61 @@ const NET = {
 
 // ---------- 경쟁전 로비 ----------
 function renderTitleRank() {
+  loadTop();
   const b = $('bRank'); if (!b) return;
   const r = rankNow(), t = myTier();
   b.style.setProperty('--tc', RANK_TIERS[t].color);
   b.innerHTML = `<img class="pix em" alt="" src="${emblemURL(t, 2)}"><span><b>경쟁전</b><small>${RANK_TIERS[t].name} · ${r.pts}점${hasRankTeam() ? ' · <em>대전 준비됨!</em>' : ''}</small></span><i>▶</i>`;
+}
+// 로비 랭킹 1위: 서버의 /top (이름·점수만 공개, 30초 캐시). 서버가 없으면 '준비 중', 못 불러오면 마지막으로 본 것
+const TOP = { st: 'idle', at: 0, list: null, me: null, total: 0 };
+const topUrl = () => {
+  const u = rankUrl(); if (!u) return '';
+  try { const x = new URL(u); x.protocol = x.protocol === 'wss:' ? 'https:' : 'http:'; x.pathname = '/top'; x.search = ''; x.hash = ''; if (meta.pid && /^[A-Za-z0-9_-]{16,40}$/.test(meta.pid)) x.searchParams.set('me', meta.pid); return x.href; } catch (e) { return ''; }
+};
+function loadTop(force) {
+  const url = topUrl();
+  if (!url) { TOP.st = 'none'; return renderTitleTop(); }
+  if (TOP.st === 'loading' || (!force && TOP.list && Date.now() - TOP.at < 60e3)) return renderTitleTop();
+  TOP.st = 'loading'; renderTitleTop();
+  const ac = window.AbortController ? new AbortController() : null, to = setTimeout(() => ac && ac.abort(), 6000);
+  fetch(url, { cache: 'no-store', signal: ac ? ac.signal : undefined }).then(r => r.ok ? r.json() : Promise.reject(new Error(r.status)))
+    .then(o => {
+      TOP.list = (Array.isArray(o && o.top) ? o.top : []).filter(x => x && typeof x.name === 'string' && Number.isFinite(x.pts)).slice(0, 200);
+      TOP.me = o && o.me && Number.isInteger(o.me.rank) ? { rank: o.me.rank, pts: Number(o.me.pts) || 0 } : null;
+      TOP.total = Number.isInteger(o && o.total) ? o.total : TOP.list.length; TOP.at = Date.now(); TOP.st = 'ok';
+    })
+    .catch(() => { TOP.st = 'fail'; TOP.at = Date.now() - 50e3; })   // 실패하면 10초 뒤에 다시
+    .finally(() => { clearTimeout(to); renderTitleTop(); renderRankList(); });
+}
+function renderTitleTop() {
+  const el = $('tTop'); if (!el) return;
+  const one = TOP.list && TOP.list[0];
+  if (one) {
+    const t = Math.max(0, Math.min(RANK_TIERS.length - 1, rankTier(one.pts)));
+    el.innerHTML = `<span class="tLab">랭킹 1위</span><div class="tWho"><img class="pix" alt="" src="${emblemURL(t, 2)}"><div><b class="tName">${esc(one.name)}</b><span class="tPts"><span style="color:${RANK_TIERS[t].color}">${RANK_TIERS[t].name}</span> · <b>${one.pts.toLocaleString()}점</b></span></div></div>${TOP.st === 'fail' ? '<small>연결이 끊겨 마지막으로 본 순위예요</small>' : ''}`;
+  } else {
+    const msg = TOP.st === 'none' ? ['랭킹 서버 준비 중', '서버가 열리면 여기에 1위가 떠요']
+      : TOP.st === 'ok' ? ['아직 1위가 없어요', '경쟁전에서 첫 1위에 도전!']
+      : TOP.st === 'fail' ? ['랭킹을 못 불러왔어요', '인터넷 연결을 확인해 주세요'] : ['불러오는 중…', ''];
+    el.innerHTML = `<span class="tLab">랭킹 1위</span><div class="tNone">${msg[0]}</div>${msg[1] ? `<small>${msg[1]}</small>` : ''}`;
+  }
+  el.insertAdjacentHTML('beforeend', '<i class="tMore">눌러서 1~200위 ▶</i>');
+}
+// 랭킹 화면: 1~200위 (서버 /top). 내 순위는 맨 위에, 목록에 있으면 칸을 칠해요
+function openRankList() { openSheet(`<h3>랭킹 1~200위</h3><div id="rlBody"></div><button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`); $('pClose').onclick = () => { SFX.play('back'); closeSheet(); }; renderRankList(); loadTop(true); }
+function renderRankList() {
+  const el = $('rlBody'); if (!el) return;
+  const L = TOP.list || [], me = TOP.me;
+  const head = TOP.st === 'none' ? '<p class="dim">랭킹 서버 준비 중이에요. 서버가 열리면 1~200위가 여기에 떠요.</p>'
+    : !TOP.list && TOP.st === 'loading' ? '<p class="dim">불러오는 중…</p>'
+    : !TOP.list && TOP.st === 'fail' ? '<p class="dim">랭킹을 못 불러왔어요. 인터넷 연결을 확인해 주세요.</p>'
+    : `<div class="rlMe">${me ? `내 순위 <b>${me.rank.toLocaleString()}위</b> · ${me.pts.toLocaleString()}점` : '내 순위 없음 <small>(경쟁전 대전을 한 판 이상 하면 올라가요)</small>'}<small>참가 ${TOP.total.toLocaleString()}명${TOP.st === 'fail' ? ' · 연결이 끊겨 마지막으로 본 순위' : ''}</small></div>`;
+  const rows = L.map(x => {
+    const t = Math.max(0, Math.min(RANK_TIERS.length - 1, rankTier(x.pts))), T = RANK_TIERS[t];
+    return `<div class="rlRow ${me && me.rank === x.rank ? 'me' : ''}"><b class="rlNo n${x.rank <= 3 ? x.rank : 0}">${x.rank}</b><img class="pix" alt="" src="${emblemURL(t, 2)}"><span class="rlNm">${esc(x.name)}<small style="color:${T.color}">${T.name}${Number.isFinite(x.w) ? ` · ${x.w}승 ${x.l || 0}패` : ''}</small></span><b class="rlPt">${x.pts.toLocaleString()}<small>점</small></b></div>`;
+  }).join('');
+  el.innerHTML = head + (L.length ? `<div class="rlList">${rows}</div>` : TOP.st === 'ok' ? '<p class="dim">아직 순위에 오른 사람이 없어요. 경쟁전에서 첫 1위에 도전!</p>' : '');
 }
 const savedRankRun = () => { try { const o = JSON.parse(localStorage.getItem(RANK_RUN_KEY) || 'null'); return o && o.start && Array.isArray(o.rec) ? o : null; } catch (e) { return null; } };
 const hasRankTeam = () => !!(NET.me && NET.me.hasTeam) || !!savedRankRun();
@@ -485,11 +536,13 @@ function openGifts(res) {
 // ---------- 버튼 ----------
 if ($('bRank')) $('bRank').onclick = () => { SFX.play('select'); openRank(); };
 $('rkBack').onclick = () => { SFX.play('back'); renderTitle(); show('sTitle'); };
-$('rkPlay').onclick = () => { meta.mode = 'ranked'; saveMeta(); goStart(); };
+$('rkPlay').onclick = () => goStart('ranked');   // 경쟁전은 여기서만 (새 모험 화면에는 경쟁전 모드가 없어요)
 $('rkFind').onclick = () => startQueue();
 $('rkFriend').onclick = () => { SFX.play('select'); openFriend(); };
 $('rkPrac').onclick = () => { SFX.play('select'); startPractice(); };
 $('rkTiers').onclick = () => { SFX.play('select'); openTierTable(); };
+$('rkTop').onclick = () => { SFX.play('select'); openRankList(); };
+$('tTop').onclick = () => { SFX.play('select'); openRankList(); };   // 로비 1위 카드를 누르면 랭킹
 $('rkName').onclick = () => { SFX.play('select'); openRename(); };
 renderTitleRank();
 if (rankUrl()) setTimeout(() => NET.open(), 1500);   // 켤 때 조용히 연결 (점수·티어 받아 오기)

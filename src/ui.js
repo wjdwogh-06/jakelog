@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.33';
+const GAME_VER = 'v0.34';
 DotSafe.setVer(GAME_VER);
 // 출시 정보: 스토어에 올리기 전에 채워요 (mail 이 비어 있으면 '메일 보내기' 버튼이 안 보여요)
 const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.html' };
@@ -142,7 +142,7 @@ function fitCanvas(cv, box, target, hi) {
 let stageDim = { W: 190, H: 240, s: 2, K: 4 }, titleDim = { W: 150, H: 100, s: 3 };
 function fitAll() {
   const a = fitCanvas($('cv'), $('stage'), 190, true); if (a) stageDim = a;
-  const b = fitCanvas($('titleCv'), $('tStage'), 180); if (b) { titleDim = b; placeTitleCast(); }
+  const b = fitCanvas($('titleCv'), $('tStage'), 180); if (b) titleDim = b;
 }
 { const ro = new ResizeObserver(fitAll); ro.observe($('stage')); ro.observe($('tStage')); }
 
@@ -196,55 +196,27 @@ function renderTitle() {
 }
 $('bCont').onclick = () => continueRun();
 const tcx = $('titleCv').getContext('2d', { alpha: false });
-// 타이틀에서 진화 3단을 보여 주는 캐릭터 (아기 불씨 → 불꽃공주 → 불꽃여왕)
-const TITLE_LINE = 12;
+// 타이틀 배경: 들판 풍경만 (캐릭터는 빼고, 가운데 아래에 경쟁전 랭킹 1위 카드 — rank.js renderTitleTop)
 function drawTitle(t) {
   const { W, H } = titleDim, c = tcx; c.imageSmoothingEnabled = false;
-  const py = Math.round(H * 0.84);
-  const bg = getScene(0, W, H, [{ x: Math.round(W / 2), y: py, rx: Math.round(W * 0.42), ry: 8 }]);
+  const bg = getScene(0, W, H, []);   // 빈 목록 = 발판 없이 (null 이면 전투 발판 둘을 그려요)
   c.drawImage(bg.c, 0, 0); sceneAnim(c, 0, W, H, t, bg.anim);
-}
-// 타이틀 캐릭터: 배경 캔버스는 작은 도트 캔버스라 캐릭터를 거기 그리면 1/2·1/4로 줄어 뭉개져요.
-// 그래서 캐릭터는 그 위에 실제 화면 픽셀 정수배 그림으로 올리고, 움직임 리그가 있으면 대기 36장을 띠 그림으로 넘겨요(CSS steps, 매 프레임 그리기 없음)
-const titleForms = () => LINES[TITLE_LINE].forms.slice().sort((a, b) => a.stage - b.stage).map(x => x.id);
-function titleStrip(id, n) {      // 대기 36장을 모두 합친 테두리로 잘라 n칸 정사각형 칸에 나란히 (n: 화면 픽셀에 딱 맞게 여백을 늘린 크기)
-  const R = rigFor(id, false); if (!R || R.idle.some(f => !f)) return null;
-  R.strips = R.strips || {};
-  if (!R.box) {
-    const N = R.P.N; let x0 = N, y0 = N, x1 = 0, y1 = 0;
-    for (const f of R.idle) { const b = f.bb; if (b[0] < x0) x0 = b[0]; if (b[1] < y0) y0 = b[1]; if (b[2] > x1) x1 = b[2]; if (b[3] > y1) y1 = b[3]; }   // 프레임을 만들 때 기억한 범위 (캔버스를 다시 읽지 않음)
-    R.box = [x0, y0, x1, y1];
-  }
-  const [x0, y0, x1, y1] = R.box, m = n || Math.max(x1 - x0, y1 - y0) + 3;
-  if (R.strips[m]) return R.strips[m];
-  const sx = Math.round((x0 + x1) / 2 - m / 2), sy = y1 + 2 - m, o = document.createElement('canvas'); o.width = m * IDLE_LEN; o.height = m;
-  const c = o.getContext('2d'); R.idle.forEach((f, i) => c.drawImage(f, sx, sy, m, m, i * m, 0, m, m));
-  return (R.strips[m] = { url: o.toDataURL(), n: m, count: IDLE_LEN, ms: IDLE_MS });
-}
-function placeTitleCast() {
-  const box = $('tStage'); if (!box) return;
-  let wrap = $('tCast');
-  if (!wrap) { wrap = document.createElement('div'); wrap.id = 'tCast'; wrap.className = 'tCast'; box.appendChild(wrap); }
-  const { W, H, s } = titleDim, dpr = window.devicePixelRatio || 1, py = Math.round(H * 0.84);
-  wrap.innerHTML = titleForms().map((id, i) => {
-    const sp = sprite(id), ap = Math.max(1, Math.round(s * dpr * Math.min(0.62, W * 0.3 / 96) * 96 / sp.size));   // 그림 한 칸 = 실제 픽셀 ap개 (정수라 도트가 안 뭉개짐)
-    // 여백을 조금 늘려서 CSS 크기(1/64px 단위)가 화면 픽셀과 딱 맞게 — 안 그러면 도트 한 줄이 1px 좁아짐
-    const exact = m => { const v = m * ap / dpr * 64; return Math.abs(v - Math.round(v)) < 1e-6; };
-    let st = titleStrip(id), n = st ? st.n : sp.size > SP ? cropSize(sp) : sp.size, url = null;
-    let m = n; while (m < n + 24 && !exact(m)) m++;
-    if (exact(m) && m !== n) { if (st) st = titleStrip(id, m); else url = sp.size > SP ? spritePadURL(id, m) : null; if (st || url) n = m; }
-    const w = n * ap / dpr, cx = clamp((W / 2 + (i - 1) * W * 0.33) * s, w / 2, W * s - w / 2);
-    const pos = `left:${Math.round(cx - w / 2)}px;top:${Math.round(py * s - w)}px;width:${w}px;height:${w}px`;
-    if (st) return `<span class="tc an" style="${pos}"><i class="pix" style="background-image:url(${st.url});background-size:${st.count * w}px ${w}px;--nf:${st.count};--end:${-(st.count - 1) * w}px;--dur:${st.count * st.ms}ms;animation-delay:${-i * 1.3}s"></i></span>`;
-    return `<span class="tc" style="${pos};animation-delay:${-i * 0.37}s"><img class="pix" alt="" src="${url || spriteURL(id)}"></span>`;
-  }).join('');
 }
 
 // ---------- 스타터 선택 ----------
 let picks = [], infoLine = START_UNLOCKED[0], filter = 'all';
 const lineUnlocked = id => meta.unlocked.includes(id);
-function renderModes() { document.querySelectorAll('#modes .md').forEach(b => b.classList.toggle('on', b.dataset.m === (meta.mode || 'classic'))); }
-$('modes').addEventListener('click', e => { const b = e.target.closest('.md'); if (!b) return; meta.mode = b.dataset.m; saveMeta(); renderModes(); SFX.play('select'); });
+// 모드: '새 모험'은 일반·엔드리스만, 경쟁전 화면의 '경쟁전 시작'으로 왔을 때만 경쟁전(50층) 하나만 보여요
+// meta.mode 는 새 모험에서 마지막으로 고른 모드(일반·엔드리스). 경쟁전은 startKind 로만 정해요
+let startKind = 'adv';
+const advMode = () => meta.mode === 'endless' ? 'endless' : 'classic';
+const startMode = () => startKind === 'ranked' ? 'ranked' : advMode();
+function renderModes() {
+  const cur = startMode(); let n = 0;
+  document.querySelectorAll('#modes .md').forEach(b => { const show = (b.dataset.m === 'ranked') === (startKind === 'ranked'); b.hidden = !show; if (show) n++; b.classList.toggle('on', b.dataset.m === cur); });
+  $('modes').style.gridTemplateColumns = `repeat(${Math.max(1, n)},1fr)`;
+}
+$('modes').addEventListener('click', e => { const b = e.target.closest('.md'); if (!b || b.hidden || startKind === 'ranked' || b.dataset.m === 'ranked') return; meta.mode = b.dataset.m; saveMeta(); renderModes(); SFX.play('select'); });
 function renderFilters() {
   $('filters').innerHTML = ['all', ...ATK_TYPES, 'normal'].map(t => `<button class="ft nt ${filter === t ? 'on' : ''}" data-f="${t}">${t === 'all' ? '전체' : `<img alt="" src="${typeIconURL(t)}" style="background:${TYPES[t].color}">${TYPES[t].name}`}</button>`).join('');
 }
@@ -551,6 +523,28 @@ async function openSlotPick() {
     closeSheet(); goStart();
   };
 }
+// 판에서 나갈 때: 어느 칸에 저장할지. 지금 칸이면 그대로, 다른 칸이면 그 칸으로 옮겨요(원래 칸은 비어요 — 복사는 안 해요).
+// 지금 판은 늘 RUN_KEY 에 있으니 칸 번호만 바꾸면 돼요. 고른 칸에 다른 판이 있으면 덮어써도 되는지 물어요. 경쟁전 판은 칸이 없어서 바로 나가요
+function leaveRun() { closeSheet(); SFX.bgm('title'); renderTitle(); show('sTitle'); }
+async function openExitSlot() {
+  const live = savedRun(false);
+  if (!live || live.mode === 'ranked' || (run && run.mode === 'ranked')) return leaveRun();
+  const cs = curSlot();
+  openSheet(`<h3>어느 칸에 저장하고 나갈까요?</h3><p class="dim">지금 판은 칸 ${cs}에 저장돼 있어요. 다른 칸을 고르면 그 칸으로 옮겨요 (칸 ${cs}은 비어요).</p>
+    <div class="slts">${Array.from({ length: SLOTS }, (_, i) => { const n = i + 1, r = n === cs ? live : slotRun(n, live); return `<button class="slt pick nt ${r ? '' : 'emp'}" data-out="${n}"><div class="sltH"><b>칸 ${n}</b>${n === cs ? '<small class="sltNow">지금 판</small>' : ''}</div>${r ? `<div class="sltP">${slotPics(r)}</div><div class="sltT">${slotTxt(r)}${n === cs ? '' : ' · <b>덮어써요</b>'}</div>` : '<div class="sltT dim">빈 칸</div>'}</button>`; }).join('')}</div>
+    <button class="pb dk nt" id="soCancel" style="width:100%">계속 하기</button>`);
+  $('soCancel').onclick = () => { SFX.play('back'); closeSheet(); };
+  for (const b of document.querySelectorAll('#sheet [data-out]')) b.onclick = async () => {
+    const n = +b.dataset.out, lv = savedRun(false);
+    if (!lv || lv.mode === 'ranked') return leaveRun();
+    if (n === curSlot()) { SFX.play('select'); toast(`칸 ${n}에 저장했어요`); return leaveRun(); }
+    const r = slotRun(n, lv);
+    if (r && !(await askYesNo(`칸 ${n}에 덮어쓸까요?`, `칸 ${n}의 판(${r.wave + 1}층부터)이 사라져요.`, '덮어쓰기', '취소'))) return openExitSlot();
+    try { for (const k of Object.values(parkKeys(n))) DotSafe.drop(k); setSlot(n); }
+    catch (e) { saveFail(); return; }
+    SFX.play('select'); toast(`칸 ${n}에 저장했어요`); leaveRun();
+  };
+}
 // 판을 바꾸는 엔진 함수가 끝날 때마다(화면이 결과를 보여 주기 전에) 바로:
 //  ① 그 행동으로 생긴 영구 기록(잡은 캐릭터 강화석·뽑기권)을 기록에 넣고 ② 이번 층 행동 목록을 저장하고 ③ 기록도 저장
 // 셋 다 한 번에(중간에 화면을 그리지 않고) 해서, 결과를 본 뒤 앱을 꺼도 되돌릴 수 없고 두 번 받을 수도 없어요
@@ -802,7 +796,7 @@ function loop(t) {
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-// 쉬는 틈에 조금씩(한 번에 12ms 이하) 미리 만들기: 캐릭터 목록 그림·아이콘, 타이틀 캐릭터 움직임
+// 쉬는 틈에 조금씩(한 번에 12ms 이하) 미리 만들기: 캐릭터 목록 그림·아이콘
 const idleRun = window.requestIdleCallback ? f => requestIdleCallback(f) : f => setTimeout(f, 120);
 function warm(jobs) {
   const step = () => { const t0 = performance.now(); while (jobs.length && performance.now() - t0 < 12) jobs.shift()(); if (jobs.length) idleRun(step); };
@@ -810,8 +804,6 @@ function warm(jobs) {
 }
 function warmStart() {
   const jobs = [];
-  for (const id of titleForms()) { const R = rigFor(id, false); if (!R) continue; for (let i = 0; i < IDLE_LEN; i++) jobs.push(() => rigIdle(R, i)); }
-  jobs.push(() => placeTitleCast());
   for (const L of LINES) for (const f of (L && L.forms) || []) { jobs.push(() => spriteURL(f.id)); jobs.push(() => spriteURL(f.id, true)); }
   for (const t of Object.keys(TYPES)) jobs.push(() => typeIconURL(t));
   for (const k of Object.keys(ITEMS)) jobs.push(() => iconURL(k));
@@ -861,7 +853,7 @@ function renderCard(side) {
     else if (run.group) tag = `<span class="grp">무리 ${run.ei + 1}/${run.enemy.length}</span>`;
     else if (f.line >= 0 && meta.caught.includes(f.id)) tag = `<img class="ico" style="width:14px;height:14px" alt="잡은 적 있음" src="${iconURL('cube')}">`;
   }
-  $(side ? 'eCard' : 'pCard').innerHTML = `<div class="nm"><span>${shyMark(m.shiny)}${esc(f.name)}${m.awake ? '<b class="awk2" title="두 번째 패시브까지 깨어 있음">★★</b>' : ''}${statusChip(m)}</span><span>Lv${m.level}</span></div>
+  $(side ? 'eCard' : 'pCard').innerHTML = `<div class="nm"><span>${shyMark(m.shiny)}${esc(f.name)}${m.awake && m.awake3 ? '<b class="awk2" title="세 번째 패시브까지 깨어 있음">★★★</b>' : m.awake ? '<b class="awk2" title="두 번째 패시브까지 깨어 있음">★★</b>' : ''}${statusChip(m)}</span><span>Lv${m.level}</span></div>
     <div class="tp"><span>${E.typesOf(m).map(chip).join('')}</span>${side ? tag : `<span class="hpn">${Math.max(0, m.hp)}/${mx}</span>`}</div>
     ${side && m.boss ? bossBar(m, r) : `<div class="hp"><b>HP</b><div class="bar"><s style="width:${r * 100}%"></s><i class="${hpCls(r)}" style="width:${r * 100}%"></i></div></div>`}
     ${fxChips(side)}
@@ -980,14 +972,14 @@ function openInfo() {
   const fld = (run.field ? `<div class="efr"><span class="ec" style="background:${FIELDS[run.field.id].color};color:#fff">${esc(FIELDS[run.field.id].name)} ${run.field.map ? '지역 효과' : run.field.turns + '턴'}</span><span>${esc(FIELDS[run.field.id].desc)}</span></div>` : '') +
     (run.warp ? `<div class="efr"><span class="ec" style="background:${WARP.color};color:#fff">${esc(WARP.name)} ${run.warp}턴</span><span>${esc(WARP.desc)}</span></div>` : '') +
     (G ? `<div class="efr"><span class="ec" style="background:#f2c230;color:#1b1726">${esc(G.name)}</span><span>지역 기믹 · ${esc(G.desc)}</span></div>` : '');
-  // 패시브: 첫 번째는 늘, 두 번째는 해방한 캐릭터만 (적은 일반 180층·무한 201층부터 둘 다)
+  // 패시브: 첫 번째는 늘, 두 번째는 해방한 캐릭터만 (적은 BAL.foePas: 높은 층에서 두 번째, 더 높은 층 전설은 세 번째까지)
   const pasRow = (m, two) => { const T = PASSIVES[E.lineOf(m)]; if (!T || (two === 3 && !T.p3)) return ''; const on = two === 3 ? !!(m.awake && m.awake3) : two ? m.awake : true, P = two === 3 ? T.p3 : two ? T.p2 : T.p1;
     const dev = two === 3 && E.lineOf(m) === 81 && m.grow && m.grow.dev ? ` <small>(지금까지 ${['hp', 'atk', 'def', 'spd'].map(k => `${{ hp: '체', atk: '공', def: '방', spd: '속' }[k]}+${((m.grow.dev[k] || 0) / 10).toFixed(1)}`).join(' ')})</small>` : '';
     const lock = !on ? ` <small class="dim">(도감에서 강화석 ${two === 3 ? AWAKE3_COST + '개로 한 번 더' : AWAKE_COST + '개로'} 해방)</small>` : '';
     return `<div class="efr"><span class="ec" style="background:${on ? '#ffd24a' : '#d8d0c0'};color:#1b1726">${two === 3 ? '3' : two ? '2' : '1'} ${esc(P[0])}</span><span>${esc(P[1])}${dev}${two && lock ? lock : ''}</span></div>`; };
   openSheet(`<h3>기술 · 효과</h3>
     <div class="ist">내 기술 <small>${esc(E.formOf(p).name)} Lv${p.level}</small></div>${E.movesOf(p).map(id => moveCard(id, p, 0)).join('')}
-    <div class="ist">패시브 <small>${esc(E.formOf(p).name)}${p.awake && p.awake3 ? ' ★★★ 각성' : p.awake ? ' ★★ 각성' : ''} · 상대 ${esc(E.formOf(e).name)}</small></div>${pasRow(p, false)}${pasRow(p, true)}${pasRow(p, 3)}${pasRow(e, false)}${e.awake ? pasRow(e, true) : ''}
+    <div class="ist">패시브 <small>${esc(E.formOf(p).name)}${p.awake && p.awake3 ? ' ★★★ 각성' : p.awake ? ' ★★ 각성' : ''} · 상대 ${esc(E.formOf(e).name)}${e.awake && e.awake3 ? ' ★★★' : e.awake ? ' ★★' : ''}</small></div>${pasRow(p, false)}${pasRow(p, true)}${pasRow(p, 3)}${pasRow(e, false)}${e.awake ? pasRow(e, true) : ''}${e.awake && e.awake3 ? pasRow(e, 3) : ''}
     ${fld ? `<div class="ist">장판 · 지역</div>${fld}` : ''}
     <div class="ist">${esc(E.formOf(p).name)}</div>${effList(0) || '<p class="dim">걸린 효과 없음</p>'}
     <div class="ist">상대 ${esc(E.formOf(e).name)} <small>Lv${e.level}</small></div>${effList(1) || '<p class="dim">걸린 효과 없음</p>'}
@@ -1451,7 +1443,7 @@ let starting = false;
 async function beginRun() {
   if (starting) return; starting = true;
   try {
-    const mode = meta.mode || 'classic';
+    const mode = startMode();
     let seed = seedMix('run', meta.gs, meta.rs, mode), practice = false;
     if (mode === 'ranked') {
       const s = await rankedSeed();
@@ -1626,7 +1618,7 @@ function partyHtml(noteMove) {
   return run.party.map((m, i) => {
     const f = E.formOf(m), mx = E.maxHp(m), r = Math.max(0, m.hp) / mx, why = noteMove ? E.noteWhy(m, noteMove) : null;
     return `<button class="pb pm nt ${m.hp <= 0 && !noteMove ? 'dead' : ''} ${why ? 'dim' : ''} ${i === run.active ? 'act' : ''}" data-i="${i}"><div class="sp${spk(m.shiny)}"><img class="pix" alt="" src="${spriteURL(f.id, false, m.shiny)}"></div><div>
-      <div class="nm"><span>${shyMark(m.shiny)}${esc(f.name)}${m.gamble ? ` <small class="gbt ${m.gamble > 1 ? 'up' : 'dn'}">종족값 ×${m.gamble}</small>` : ''}${m.awake ? ' <small class="gbt aw" title="두 번째 패시브 각성">★★</small>' : ''}${noteMove ? (why ? ` <small class="nok">${esc(why)}</small>` : ' <small class="ok">배울 수 있어요</small>') : m.hp <= 0 ? ' <small style="color:var(--red2)">기절</small>' : statusChip(m)}</span><span>Lv${m.level}</span></div>
+      <div class="nm"><span>${shyMark(m.shiny)}${esc(f.name)}${m.gamble ? ` <small class="gbt ${m.gamble > 1 ? 'up' : 'dn'}">종족값 ×${m.gamble}</small>` : ''}${m.awake && m.awake3 ? ' <small class="gbt aw" title="세 번째 패시브 각성">★★★</small>' : m.awake ? ' <small class="gbt aw" title="두 번째 패시브 각성">★★</small>' : ''}${noteMove ? (why ? ` <small class="nok">${esc(why)}</small>` : ' <small class="ok">배울 수 있어요</small>') : m.hp <= 0 ? ' <small style="color:var(--red2)">기절</small>' : statusChip(m)}</span><span>Lv${m.level}</span></div>
       <div class="hp"><b>HP</b><div class="bar"><i class="${hpCls(r)}" style="width:${r * 100}%"></i></div><span style="font-size:11px">${Math.max(0, m.hp)}/${mx}</span></div>
       <div class="ml">${f.types.map(chip).join('')} ${m.moves.map(id => `<b style="color:${MOVE_GRADES[MOVES[id].grade].color}">${esc(MOVES[id].name)}</b>`).join(' · ')}</div>
       ${Object.keys(m.held).length ? `<div class="hd">${heldIcons(m)}</div>` : ''}
@@ -1822,7 +1814,7 @@ function gameOver(won) {
     <p style="margin:0">${run.tickets ? `이번 판에서 뽑기 ${run.tickets}회분을 얻었어요. 타이틀의 뽑기에서 새 스타터를 뽑아보세요!` : '이번 판엔 뽑기권을 못 얻었어요. 보상에서 뽑기권을 골라 모아보세요.'}</p>`;
   show('sEnd');
 }
-$('bAgain').onclick = () => { picks = picks.filter(lineUnlocked); infoLine = picks[0] != null ? picks[0] : START_UNLOCKED[0]; renderModes(); renderFilters(); renderStart(); show('sStart'); SFX.bgm('title'); };
+$('bAgain').onclick = () => { startKind = run && run.mode === 'ranked' ? 'ranked' : 'adv'; picks = picks.filter(lineUnlocked); infoLine = picks[0] != null ? picks[0] : START_UNLOCKED[0]; renderModes(); renderFilters(); renderStart(); show('sStart'); SFX.bgm('title'); };
 $('bHome').onclick = () => { renderTitle(); show('sTitle'); SFX.bgm('title'); };
 $('bRankGo').onclick = () => { SFX.play('select'); openRank(); };
 
@@ -2120,10 +2112,10 @@ $('bBack2').onclick = () => { if (gAnim) finishPull(); $('gRes').classList.remov
 { const ro2 = new ResizeObserver(fitGacha); ro2.observe($('gStage')); }
 
 // ---------- 타이틀 버튼 ----------
-function goStart() { picks = picks.filter(id => LINES[id] && lineUnlocked(id)); if (!picks.length) picks = START_UNLOCKED.slice(); SFX.play('select'); renderModes(); renderFilters(); renderStart(); show('sStart'); }
+function goStart(kind) { startKind = kind === 'ranked' ? 'ranked' : 'adv'; if (meta.mode === 'ranked') { meta.mode = 'classic'; saveMeta(); } picks = picks.filter(id => LINES[id] && lineUnlocked(id)); if (!picks.length) picks = START_UNLOCKED.slice(); SFX.play('select'); renderModes(); renderFilters(); renderStart(); show('sStart'); }
 $('bNew').onclick = () => { SFX.play('select'); openSlotPick(); };
 $('bLoad').onclick = () => { SFX.play('select'); openLoad(); };
-$('bBack1').onclick = () => { renderTitle(); show('sTitle'); };
+$('bBack1').onclick = () => { if (startKind === 'ranked') return openRank(); renderTitle(); show('sTitle'); };
 $('bGo').onclick = () => beginRun();
 // ---------- 설정 ----------
 const seg = (k, opts, cur) => `<div class="opt3" data-k="${k}">${opts.map(([v, l]) => `<button class="nt ${String(v) === String(cur) ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</div>`;
@@ -2138,7 +2130,7 @@ function openSettings(inBattle) {
     ['새 기술 배울 때', seg('learn', [['good', '좋을 때만'], ['ask', '늘 묻기'], ['auto', '알아서']], cfg.learn || 'good')],
   ];
   openSheet(`<h3>설정</h3><div class="setT">${rows.map(([l, h]) => `<div class="setR"><span>${l}</span>${h}</div>`).join('')}</div>
-    ${inBattle ? `<button class="pb nt" id="sOut" style="width:100%;margin-top:10px">타이틀로 나가기</button><p class="sNote">판은 행동할 때마다 자동 저장돼요. 나갔다가 이어하면 마지막으로 한 행동 바로 뒤부터 계속해요.</p>`
+    ${inBattle ? `<button class="pb nt" id="sOut" style="width:100%;margin-top:10px">${run && run.mode !== 'ranked' && !run.pvp ? '저장하고 나가기' : '타이틀로 나가기'}</button><p class="sNote">판은 행동할 때마다 자동 저장돼요. 나갔다가 이어하면 마지막으로 한 행동 바로 뒤부터 계속해요.${run && run.mode !== 'ranked' && !run.pvp ? ' 나갈 때 저장할 칸(6개)을 고를 수 있어요.' : ''}</p>`
       : `<div class="bkRow" style="margin-top:10px"><button class="pb nt" id="sBackup">세이브 백업</button><button class="pb nt" id="sAbout">정보·문의</button></div>
          <button class="pb dk nt" id="sReset" style="width:100%;margin-top:8px">기록 모두 지우기</button><p class="sNote">스타터·최고 기록·뽑기권·진행 중인 판이 모두 지워져요. 지우기 전에 세이브 백업을 해 두세요.</p>`}
     <p class="sNote">도트로그 ${GAME_VER}</p>
@@ -2155,7 +2147,7 @@ function openSettings(inBattle) {
   });
   $('pClose').onclick = () => { SFX.play('back'); closeSheet(); };
   if (inBattle && run && run.pvp) { $('sOut').textContent = '항복하기'; $('sOut').nextElementSibling.textContent = '항복하면 이번 대전은 진 것으로 해요.'; $('sOut').onclick = () => { closeSheet(); PVP.forfeit(); }; }
-  else if (inBattle) $('sOut').onclick = () => { closeSheet(); SFX.bgm('title'); renderTitle(); show('sTitle'); };
+  else if (inBattle) $('sOut').onclick = () => { SFX.play('select'); openExitSlot(); };   // 일반·무한 판은 저장할 칸을 고르고 나가요
   else { $('sBackup').onclick = () => { SFX.play('select'); openBackup(); }; $('sAbout').onclick = () => { SFX.play('select'); openAbout(); }; }
   if (!inBattle) $('sReset').onclick = function () {
     if (!this.dataset.armed) { this.dataset.armed = 1; this.textContent = '한 번 더 누르면 지워져요'; this.classList.remove('dk'); this.style.background = 'var(--red)'; this.style.color = '#fff'; SFX.play('error'); return; }
@@ -2265,10 +2257,10 @@ $('bHow').onclick = () => {
     <p>⑥-4 보상에 '기술 노트'가 나와요. 어떤 기술인지는 무작위지만 보상 칸에 바로 보여요. 일반·고급 기술은 일반 보상, 희귀·영웅은 에픽, 전설은 레전더리 보상이에요. 캐릭터마다 배울 수 있는 속성이 1~3개 정해져 있고(도감에서 확인), 노말 기술은 누구나 배워요. 파티가 지금 배울 수 있는 기술만 나와요. 기술이 4개면 잊을 기술을 골라요.</p>
     <p>⑥-5 야생에서 잡을 때마다 그 캐릭터의 강화석이 쌓여요(판이 끝나도 남아요). 타이틀의 '도감'에서 확인하고, 99개면 두 번째 패시브를 영구 해방하고(그 뒤로 모든 판에서 패시브 2개), 999개면 색 이로치(색이 다른 모습)를 해방해 시작할 때 켜고 끌 수 있어요. 해방하지 않은 캐릭터는 패시브 1개만 써요.</p>
     <p>⑥-6 타이틀의 '도감'에서 캐릭터를 누르면 진화 모습별 능력치, 패시브 2개, 배우는 기술, 모은 강화석, 나오는 지역을 볼 수 있어요. 동료 고르기 화면의 '도감' 버튼도 같아요.</p>
-    <p>⑥-7 일반 모드 180층·무한 모드 201층부터는 적도 두 번째 패시브까지 써요(이름 옆 ★★). 그때 잡은 캐릭터는 그 판 동안만 패시브 2개를 쓰고, 새 판에서는 강화석으로 해방하지 않았으면 1개예요.</p>
+    <p>⑥-7 층이 오를수록 적도 패시브가 깨어나요. 일반 모드는 120층부터 보스·전설이 두 번째 패시브까지 쓰고(이름 옆 ★★), 다른 적도 점점 늘어 180층부터는 모두예요. 150층부터 전설 적은 세 번째 패시브까지(★★★). 무한 모드는 150층·201층·250층. 그때 잡은 캐릭터는 그 판 동안만 깨어난 패시브를 쓰고, 새 판에서는 강화석으로 해방하지 않았으면 1개예요.</p>
     <p>⑦ 전투 첫 턴의 교체는 공짜. 상성을 보고 선두를 바꾸세요.</p>
     <p>⑧ 대사창을 누르면 글이 바로 넘어가요. 속도 버튼으로 1~3배속. 설정에서 글자 속도·주사위 연출·진동도 바꿀 수 있어요.</p>
-    <p>⑨ 판은 층을 시작할 때마다 자동 저장돼요. 앱을 닫아도 타이틀의 '이어하기'로 계속할 수 있어요. 일반·무한 판은 저장 칸 6개에 따로 둘 수 있어요 — 타이틀의 '불러오기'.</p></div>
+    <p>⑨ 판은 층을 시작할 때마다 자동 저장돼요. 앱을 닫아도 타이틀의 '이어하기'로 계속할 수 있어요. 일반·무한 판은 저장 칸 6개에 따로 둘 수 있어요 — 타이틀의 '불러오기'. 판 중에 ⚙ → '저장하고 나가기'에서 저장할 칸을 고를 수 있어요. 경쟁전(50층)은 타이틀의 경쟁전 버튼에서만 시작해요.</p></div>
     <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
   $('pClose').onclick = closeSheet;
 };

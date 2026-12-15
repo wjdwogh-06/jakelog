@@ -14,7 +14,7 @@
    - 보상 등급 확률: `src/data.js`의 `TIER_ODDS`, 뽑기 확률: `GACHA_ODDS`
    - 종족값(능력치 합계): `src/data.js`의 `BST_RULE` (아래 "종족값 규칙")
    - 캐릭터 패시브 글: `src/passives.js` (기획 시트와 같게, 캐릭터 번호가 키). 동작은 `src/engine.js`의 `P1(캐릭터, 번호)`·`P2(…)` — 글을 바꾸면 동작도 같게. 캐릭터를 추가하면 패시브 2개도 같이 넣어요(`node tests/features.js`가 확인)
-     전설(코스트 8)만 세 번째 패시브 `p3`(동작 `P3(…)`, 해방은 두 번째 뒤 강화석 99개 더 · `meta.awake3Open`). 사기적이어도 되지만 무적은 안 돼요. 적은 안 써요
+     전설(코스트 8)만 세 번째 패시브 `p3`(동작 `P3(…)`, 해방은 두 번째 뒤 강화석 99개 더 · `meta.awake3Open`). 사기적이어도 되지만 무적은 안 돼요. 아주 높은 층의 전설 적도 써요(`BAL.foePas`) — 그래서 적·우리 어느 쪽이 가져도 맞게 동작해야 해요(`node tools/pas_audit.js`)
    - 기술(이름·등급·위력·명중·효과)과 효과 사전·장판: `src/moves.js`. 기술 동작은 `src/engine.js`
    - 캐릭터별 기술표(레벨로 배우는 기술 10~12개): `src/data.js`의 `LINE_MOVES`. 계열마다 고유 기술(`sig_번호`, 등급 '고유') 하나 — 그 계열만 배우고 기술 노트로는 안 나와요. 속성 최강기는 공격형만
      기술을 고치면 `node tests/moves.js`를 돌리고, `node tools/skills_export.js`로 `design/skills.*` 정리표도 다시 뽑아요.

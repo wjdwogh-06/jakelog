@@ -10,7 +10,8 @@ function team(r, n) {
   return Array.from({ length: n }, (_, i) => {
     const L = LINES[Math.floor(r() * LINES.length)], f = L.forms[Math.floor(r() * L.forms.length)], lv = 20 + Math.floor(r() * 60);
     const held = {}; if (r() < 0.7) held[HELD[Math.floor(r() * HELD.length)]] = 1 + Math.floor(r() * 3);
-    return { formId: f.id, level: lv, moves: E.pickMoves(f, lv, Math.floor(r() * 1e9)), held, awake: r() < 0.5, shiny: Math.floor(r() * 3), grow: r() < 0.3 ? { atk: 2 } : {} };
+    const awake = r() < 0.5, awake3 = awake && L.kind === 'L' && r() < 0.7;   // 전설은 세 번째 패시브도
+    return { formId: f.id, level: lv, moves: E.pickMoves(f, lv, Math.floor(r() * 1e9)), held, awake, awake3, shiny: Math.floor(r() * 3), grow: r() < 0.3 ? { atk: 2 } : {} };
   });
 }
 const WEIRD = [null, undefined, { kind: 'switch', i: '1' }, { kind: 'switch', i: NaN }, { kind: 'switch', i: -1 }, { kind: 'switch', i: 99 }, { kind: 'move', i: 7 }, { kind: 'move', i: 'x' }, { kind: 'ball', ball: 'mcube' }, { kind: 'run' }, 'x', { kind: 'switch', i: 'constructor' }];

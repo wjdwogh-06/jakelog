@@ -92,6 +92,10 @@ async def main():
             await A.evaluate("document.getElementById('resOk') && document.getElementById('resOk').click()"); await A.wait_for_timeout(2500)
             if await A.evaluate("document.querySelectorAll('.resBox').length > 1"): fail('결과 창이 두 번 뜸')
             for e in A_err: fail('항복 뒤 오류: ' + e)
+            # 로비 랭킹 1위: 방금 이긴 사람이 30점으로
+            await B.goto(GAME); await B.wait_for_timeout(1500)
+            top = await B.evaluate("document.getElementById('tTop').textContent")
+            if '30점' not in top: fail('로비 1위 카드 ' + top)
             await b.close()
     finally:
         srv.terminate(); out = srv.communicate(timeout=5)[0].decode()

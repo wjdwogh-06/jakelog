@@ -56,6 +56,7 @@ const EFFECTS = {
   etch: { name: '얼음 새김', kind: 'bad', color: '#7fd6ea', desc: '3턴 동안 받은 피해를 새겼다가, 끝날 때 그 절반(보스 1/4)을 한 번 더 받아요.' },
   siphon: { name: '생기 빼돌림', kind: 'bad', color: '#4fae4a', desc: '체력을 회복하면 그 양을 건 쪽이 대신 회복해요(3턴).' },
   ctrl: { name: '조종됨', kind: 'bad', color: '#e3b627', desc: '다음 턴 쓸 기술을 상대가 골라요.' },
+  puppet: { name: '꼭두각시', kind: 'bad', color: '#c9a0ff', desc: '조종 실에 매달려 가장 약한 기술만 써요. 건 쪽이 나가면 풀려요(보스는 2턴).' },
   stop: { name: '멈춤', kind: 'bad', color: '#bfe8f5', desc: '시간이 멈춰 움직이지 못해요.' },
   doom: { name: '파멸 예고', kind: 'bad', color: '#46307e', desc: '3턴 뒤 최대 체력 1/3 피해(보스 1/6). 교체해도 남아요.' },
   tied: { name: '리본 묶임', kind: 'bad', color: '#e05a9a', desc: '패시브가 둘 다 꺼져 있어요(남은 턴). 교체하면 풀려요.' },

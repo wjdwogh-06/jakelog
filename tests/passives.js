@@ -328,13 +328,14 @@ for (const L of D.LINE_LIST) {
   const la = ha - a.me.hp, lb = hb - b.me.hp;
   if (!(la > 0 && lb > 0 && la < lb * 0.7)) fail(`무쇠 어깨: 첫 피해 ${la}, 보통 ${lb}`);
 }
-{ // 두 번째 패시브: 각성의 열쇠는 없고 강화석 해방(awake 옵션)만. 적은 일반 180층·무한 201층부터 둘 다, 잡으면 그 판 동안 그대로
+{ // 두 번째 패시브: 각성의 열쇠는 없고 강화석 해방(awake 옵션)만. 적은 BAL.foePas(일반 120~180층·무한 150~201층에 걸쳐) 둘 다, 잡으면 그 판 동안 그대로
   if (D.ITEMS.key) fail('각성의 열쇠가 아직 있음');
   const r = E.newRun([1, 2, 3], 9, 'classic', { awake: [2] });
   if (r.party[0].awake || !r.party[1].awake) fail('강화석 해방한 캐릭터만 깨어 있어야 함');
   const back = E.unpackRun(E.packRun(r)); if (back.party[0].awake || !back.party[1].awake) fail('해방 상태가 저장되지 않음');
   const at = (mode, w) => { const q = E.newRun([1, 2, 3], 11, mode); q.wave = w - 1; q.party.forEach(m => { m.level = 200; m.hp = E.maxHp(m); }); E.startWave(q); return q; };
-  for (const [mode, w, want] of [['classic', 179, false], ['classic', 181, true], ['endless', 199, false], ['endless', 201, true]]) {
+  const FPc = E.BAL.foePas.classic, FPe = E.BAL.foePas.endless;
+  for (const [mode, w, want] of [['classic', FPc.p2 - 1, false], ['classic', FPc.all + 1, true], ['endless', FPe.p2 - 1, false], ['endless', FPe.all, true]]) {
     const q = at(mode, w); if (!q.enemy.length) continue;
     if (q.enemy.every(m => !!m.awake) !== want) fail(`${mode} ${w}층 적 두 번째 패시브 ${!want ? '켜짐' : '꺼짐'}`);
   }
@@ -374,6 +375,62 @@ for (const L of D.LINE_LIST) {
   const list = ['potion', 'cube5', 'candy'], sw = E.rewardDone(r, list, 'potion');
   if (!sw || sw === 'potion' || !list.includes(sw)) fail('보물 삼키기: 삼킨 칸 이상');
   r.wave = 4; r.kind = 'wild'; if (!E.genRewards(r).includes(sw)) fail('보물 삼키기: 다음 보상에 안 나옴');
+}
+
+{ // v0.34: 적 패시브 단계 (BAL.foePas) — 층이 오를수록 1개 → 2개 → 전설은 3개
+  const FP = E.BAL.foePas.classic;
+  const wave = (w, kind, seed) => { const r = E.newRun([1, 2, 3], seed || 11); r.wave = w - 1; r.kind = kind; E.startWave(r); return r; };
+  // startWave 가 층 종류를 정해서, 원하는 종류가 나올 때까지 씨앗을 바꿔요
+  const find = (w, ok) => { for (let sd = 1; sd < 400; sd++) { const r = E.newRun([1, 2, 3], sd); r.wave = w - 1; E.startWave(r); if (r.enemy && r.enemy.length && ok(r)) return r; } return null; };
+  const low = find(FP.p2 - 1, r => r.kind === 'wild' || r.kind === 'boss');
+  if (!low || low.enemy.some(m => m.awake)) fail('적 패시브: 시작 층 전에는 두 번째 패시브가 없어야 함');
+  const boss = find(Math.ceil((FP.p2 + 1) / 10) * 10, r => r.kind === 'boss' && r.enemy[0].formId !== 'boss');   // 보스는 10의 배수 층
+  if (!boss || !boss.enemy.every(m => m.awake)) fail('적 패시브: 시작 층부터 보스는 두 번째 패시브');
+  let n = 0, a = 0; for (let sd = 1; sd < 300; sd++) { const r = E.newRun([1, 2, 3], sd); r.wave = FP.p2 + Math.floor((FP.all - FP.p2) / 2) + 2; E.startWave(r); if (r.kind !== 'wild' || !r.enemy) continue; for (const m of r.enemy) { if (D.LINES[D.FORMS[m.formId].line].kind === 'L') continue; n++; if (m.awake) a++; } }
+  if (!(n > 20 && a > 0 && a < n)) fail(`적 패시브: 중간 층 야생은 일부만 깨어나야 함 (${a}/${n})`);
+  const all = find(FP.all + 1, r => r.kind === 'wild');
+  if (!all || !all.enemy.every(m => m.awake)) fail('적 패시브: all 층부터는 모든 적이 두 번째 패시브');
+  if (!all || all.enemy.some(m => m.awake3)) fail('적 패시브: 전설이 아니면 세 번째는 없음');
+  // 전설 적: p3 층부터 세 번째
+  const leg = id => D.LINES[id].kind === 'L';
+  const LB = D.BIOMES.findIndex(b => (b.legend || []).some(id => D.LINES[id] && leg(id)));   // 전설이 사는 지역
+  const legAt = w => { for (let sd = 1; sd < 4000; sd++) { const r = E.newRun([1, 2, 3], sd); r.wave = w - 1; r.biome = r.nextBiome = LB; E.startWave(r); if (r.enemy && r.enemy.some(m => leg(D.FORMS[m.formId].line))) return r; } return null; };
+  const l1 = legAt(FP.p3 - 9), l2 = legAt(FP.p3 + 10);
+  if (l1 && l1.enemy.some(m => leg(D.FORMS[m.formId].line) && (!m.awake || m.awake3))) fail('적 패시브: p3 층 전 전설은 두 번째까지만');
+  if (!l2 || !l2.enemy.some(m => leg(D.FORMS[m.formId].line) && m.awake && m.awake3)) fail('적 패시브: p3 층부터 전설 적은 세 번째까지');
+  // 경쟁전(50층)은 없음
+  { const r = E.newRun([1, 2, 3], 5, 'ranked'); r.wave = 49; E.startWave(r); if ((r.enemy || []).some(m => m.awake)) fail('적 패시브: 경쟁전에는 없어야 함'); }
+  // 잡으면 그 판 동안 그대로 (세 번째까지)
+  if (l2) { const m = l2.enemy.find(x => leg(D.FORMS[x.formId].line)); l2.caughtQ = [m]; l2.pendingCatch = null; E.addCaught(l2, 0); if (!(m.awake && m.awake3)) fail('적 패시브: 잡은 전설이 세 번째 패시브를 잃음'); }
+}
+{ // 조종 실(82 세 번째)을 적이 가졌을 때: 우리 쪽도 가장 약한 기술만
+  const { r, me, foe } = duel(1, 82, { lv: 50, foeLv: 50 });
+  foe.awake = true; foe.awake3 = true; me.hp = Math.floor(E.maxHp(me) / 4);
+  const ev = []; E.hurt(r, 0, me, 1, ev, 'self');
+  if (!me.bt.puppet) fail('조종 실(적): 1/3 아래로 내려가도 꼭두각시가 안 됨');
+  else {
+    if (!E.effectsOf(r, 0).some(e => e.key === 'puppet')) fail('조종 실(적): 정보 창에 꼭두각시가 안 보임');
+    const strongest = E.movesOf(me).map((id, i) => i).sort((x, y) => (D.MOVES[E.movesOf(me)[y]].pow || 0) - (D.MOVES[E.movesOf(me)[x]].pow || 0))[0];
+    const got = E.playerMoveId ? E.playerMoveId(r, strongest) : null;
+    if (got != null && got !== E.weakestMove(r, 0)) fail(`조종 실(적): 우리 기술이 가장 약한 기술로 안 바뀜 (${got})`);
+  }
+}
+{ // 새벽을 부르는 종(91 두 번째): 혼자 남은 싸우는 동료가 쓰러졌다 일어나면 교체 없이 그대로 (예전엔 교체를 기다려 멈춤)
+  const { r, me, foe } = duel(91, 50, { awake: true, lv: 30, foeLv: 70 });
+  me.hp = 1; let ev = [];
+  for (let t = 0; t < 10 && !r.dawnUsed && !r.over; t++) ev = E.act(r, { kind: 'move', i: 0 });
+  if (!r.dawnUsed) fail('새벽을 부르는 종: 쓰러지지 않아서 확인 못 함');
+  else {
+    if (!(me.hp > 0) || r.needSwitch) fail(`새벽을 부르는 종: 일어난 뒤 hp ${me.hp} · 교체 기다림 ${r.needSwitch}`);
+    if (!ev.some(e => e.t === 'send' && e.side === 0)) fail('새벽을 부르는 종: 다시 나오는 연출(send)이 없음');
+  }
+  for (let t = 0; t < 60 && !r.battleOver && !r.over; t++) { E.act(r, E.botAction(r)); if (r.needSwitch && !r.party.some((m, i) => i !== r.active && m.hp > 0)) { fail('새벽을 부르는 종: 바꿀 동료가 없는데 교체를 기다림'); break; } }
+}
+{ // 출혈 피해로 '나쁜 상태 모두 풀림'이 켜져도 출혈 숫자가 NaN이 되면 안 돼요 (낚아 올린 아침 83 두 번째)
+  const { r, me } = duel(83, 1, { awake: true, lv: 50, foeLv: 50 });
+  me.hp = Math.floor(E.maxHp(me) * 0.52); me.bt.bleed = 3;
+  const ev = []; E.endOfTurn ? E.endOfTurn(r, ev) : null;
+  for (const [k, v] of Object.entries(me.bt)) if (typeof v === 'number' && !Number.isFinite(v)) fail(`출혈 → 낚아 올린 아침: bt.${k} = ${v}`);
 }
 
 if (errs.length) { console.log([...new Set(errs)].slice(0, 40).join('\n')); console.log(`(${errs.length}개)`); process.exit(1); }

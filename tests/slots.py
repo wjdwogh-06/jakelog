@@ -1,4 +1,4 @@
-# 저장 칸 6개: 새 모험 칸 고르기 → 지금 판은 자기 칸으로 빼 두기 → 불러오기로 바꿔 하기 → 지우기 · 빼 둔 판 고치기 막기
+# 저장 칸 6개: 새 모험 칸 고르기 → 지금 판은 자기 칸으로 빼 두기 → 불러오기로 바꿔 하기 → 지우기 · 빼 둔 판 고치기 막기 · 나갈 때 저장 칸 고르기(옮기기·덮어쓰기)
 # 사용법: python3 tests/slots.py   → 문제가 없으면 "no errors"
 import asyncio, json, pathlib
 from playwright.async_api import async_playwright
@@ -58,6 +58,42 @@ async def main():
         await pg.click('#sheet [data-del="1"]'); await pg.wait_for_timeout(300); await pg.click('#ynYes'); await pg.wait_for_timeout(400)
         check(await pg.evaluate("!localStorage.getItem('dotrogue_run')"), '지우기로 지금 판이 안 지워짐')
         check(await pg.evaluate("document.querySelectorAll('#sheet [data-load]').length") == 1, '지운 뒤 남은 판이 1개(2번 칸)가 아님')
+        # 나갈 때 저장 칸 고르기: 판 중 ⚙ → 저장하고 나가기 → 다른 칸(빈 칸)을 고르면 그 칸으로 옮겨요
+        await pg.click('#sheet [data-load="2"]'); await pg.wait_for_timeout(2500)   # 지우기 뒤 불러오기 창이 열린 채라 바로
+        check(await pg.evaluate("localStorage.getItem('dotrogue-slot')") == '2', '2번 칸을 불러왔는데 지금 칸이 2가 아님')
+        async def open_exit():
+            for i in range(60):
+                await pg.evaluate("document.getElementById('bSnd').click()"); await pg.wait_for_timeout(150)
+                if await pg.evaluate("!!document.getElementById('sOut')"): break
+            check(await pg.evaluate("(document.getElementById('sOut')||{}).textContent") == '저장하고 나가기', '판 중 설정에 저장하고 나가기가 없음')
+            await pg.click('#sOut'); await pg.wait_for_timeout(300)
+            check(await pg.evaluate("document.querySelectorAll('#sheet [data-out]').length") == 6, '나갈 때 칸 고르기 6칸이 아님')
+        await open_exit()
+        await pg.screenshot(path=OUT + 'ss_slot_exit.png')
+        await pg.click('#sheet [data-out="4"]'); await pg.wait_for_timeout(500)
+        check(await pg.evaluate("document.getElementById('sTitle').classList.contains('on')"), '칸을 고르고 나서 타이틀로 안 나감')
+        check(await pg.evaluate("localStorage.getItem('dotrogue-slot')") == '4', '나갈 때 고른 칸(4)으로 안 옮겨짐')
+        check(await pg.evaluate(seedOf, 'dotrogue_run') == s2, '옮긴 판이 지금 판으로 남아 있지 않음')
+        check(await pg.evaluate("localStorage.getItem('dotrogue-slot-2')") is None, '원래 칸(2)에 판이 두 벌 남음')
+        check('칸 4' in await pg.evaluate("document.getElementById('bCont').textContent"), '이어하기에 옮긴 칸 번호(4)가 없음')
+        # 다른 판이 있는 칸을 고르면 덮어써도 되는지 물어요 (취소 → 다시 칸 고르기, 덮어쓰기 → 그 칸의 예전 판은 사라짐)
+        await pg.click('#bNew'); await pg.wait_for_timeout(300)
+        await pg.click('#sheet [data-pick="3"]'); await pg.wait_for_timeout(400)
+        await pg.click('#bGo'); await pg.wait_for_timeout(2500)
+        check(await pg.evaluate("!!localStorage.getItem('dotrogue-slot-4')"), '새 모험 때 4번 판이 칸에 빼 둬지지 않음')
+        await open_exit()
+        await pg.click('#sheet [data-out="4"]'); await pg.wait_for_timeout(300)
+        check(await pg.evaluate("!!document.getElementById('ynNo')"), '판이 있는 칸인데 덮어쓰기를 안 물음')
+        await pg.click('#ynNo'); await pg.wait_for_timeout(300)
+        check(await pg.evaluate("document.querySelectorAll('#sheet [data-out]').length") == 6, '덮어쓰기 취소 뒤 칸 고르기로 안 돌아감')
+        await pg.click('#sheet [data-out="4"]'); await pg.wait_for_timeout(300); await pg.click('#ynYes'); await pg.wait_for_timeout(500)
+        check(await pg.evaluate("localStorage.getItem('dotrogue-slot')") == '4', '덮어쓴 칸(4)이 지금 칸이 아님')
+        check(await pg.evaluate("localStorage.getItem('dotrogue-slot-4') === null && localStorage.getItem('dotrogue-slot-3') === null && !!localStorage.getItem('dotrogue_run')"), '덮어쓴 뒤 판이 하나만 남지 않음')
+        # 지금 칸을 고르면 그대로 나가요
+        await pg.click('#bCont'); await pg.wait_for_timeout(2500)
+        await open_exit()
+        await pg.click('#sheet [data-out="4"]'); await pg.wait_for_timeout(500)
+        check(await pg.evaluate("localStorage.getItem('dotrogue-slot') === '4' && !!localStorage.getItem('dotrogue_run') && document.getElementById('sTitle').classList.contains('on')"), '지금 칸을 고르고 나가기가 안 됨')
         if bad: errs.append('화면 오류: ' + bad[0][:200])
         await b.close()
 

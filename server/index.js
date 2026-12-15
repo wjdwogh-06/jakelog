@@ -94,8 +94,29 @@ const inMatch = new Map();   // pid → 매치 id
 function send(pid, msg) { const ws = socks.get(pid); if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); }
 const err = (ws, code, msg) => ws.readyState === 1 && ws.send(JSON.stringify({ t: 'error', code, msg }));
 
+// 랭킹: 로비의 1위 카드와 랭킹 화면(1~200위). 한 판이라도 대전한, 잠기지 않은 플레이어만 · 점수 → 승 → 먼저 그 점수에 온 사람 순. 30초마다 다시 계산
+// /top?me=플레이어번호 → 내 순위도 (200위 밖이어도). 이름·점수·티어·전적만 공개, 플레이어 번호는 안 보내요
+const TOP_N = 200;
+let topCache = { at: 0, ids: [], list: [] };
+function topNow() {
+  if (Date.now() - topCache.at < 30e3) return topCache;
+  const all = Object.entries(db.players).filter(([, p]) => p && (p.w || 0) + (p.l || 0) + (p.d || 0) > 0 && !locked(p) && cleanName(p.name))
+    .sort(([, a], [, b]) => (b.pts || 0) - (a.pts || 0) || (b.w || 0) - (a.w || 0) || (a.ptsAt || 0) - (b.ptsAt || 0));
+  topCache = { at: Date.now(), ids: all.map(([id]) => id), list: all.slice(0, TOP_N).map(([, p], i) => ({ rank: i + 1, name: cleanName(p.name), pts: p.pts || 0, tier: D.rankTier(p.pts || 0), w: p.w || 0, l: p.l || 0 })) };
+  return topCache;
+}
+function topBody(me) {
+  const T = topNow(), out = { top: T.list, total: T.ids.length, at: T.at };
+  if (okId(me)) { const i = T.ids.indexOf(me), p = db.players[me]; out.me = i >= 0 ? { rank: i + 1, pts: p.pts || 0 } : null; }
+  return JSON.stringify(out);
+}
 const server = http.createServer((req, res) => {
   if (req.url === '/health') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok'); }
+  if (req.method === 'GET' && (req.url === '/top' || req.url.startsWith('/top?'))) {   // 누구나 읽는 공개 정보 (이름·점수·전적만)
+    let me = null; try { me = new URL(req.url, 'http://x').searchParams.get('me'); } catch (e) {}
+    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'cache-control': me ? 'no-store' : 'max-age=30' });
+    return res.end(topBody(me));
+  }
   // 관리: /admin?key=…           → 의심 플레이어 목록 (가짜 기록·잠금·짜고 지기·잠수)
   //       /admin?key=…&lock=번호&hours=N  → 잠금 (0이면 풀기)
   const u = new URL(req.url, 'http://x');
@@ -356,7 +377,7 @@ function finish(M, winner, why) {
     if (!M.friendly) {
       delta = D.rankDelta(p.pts, M.pts[1 - s], win, !!M.ghost);
       if (M.pairN > PAIR_DAY_FREE) { if (delta > 0) { p.pairZero = (p.pairZero || 0) + 1; audit('pair', pid, { n: M.pairN, foe: (M.p[1 - s] || '').slice(0, 10) }); } delta = 0; }   // 같은 상대와 하루 3번째 판부터 점수 없음
-      p.pts += delta;
+      p.pts += delta; if (delta) p.ptsAt = Date.now();   // 같은 점수면 먼저 온 사람이 위 (랭킹)
       if (win === true) p.w++; else if (win === false) p.l++; else p.d = (p.d || 0) + 1;
       dirty = true;
     }

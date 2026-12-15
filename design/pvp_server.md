@@ -26,7 +26,7 @@ npm start                    # ws://localhost:8787
 
 1. Node 18 이상이 돌고 **WebSocket**을 받는 곳이면 어디든 돼요 (예: Render·Railway·Fly.io·가상 서버).
    저장소를 통째로 올리고 시작 명령을 `cd server && npm install && npm start` 로 해요. 서버는 저장소의 `src/engine.js`·`src/data.js`를 그대로 써요.
-2. 포트는 호스팅이 주는 `PORT` 환경 변수를 따라가요. 상태 확인 주소는 `/health`.
+2. 포트는 호스팅이 주는 `PORT` 환경 변수를 따라가요. 상태 확인 주소는 `/health`. 로비의 랭킹 1위·랭킹 화면(1~200위)은 `/top`(누구나 읽기, 한 판이라도 대전한·잠기지 않은 플레이어 위 200명 이름·점수·티어·전적 + 참가 수, 30초 캐시)에서 가져가요. `/top?me=플레이어번호`면 내 순위도(200위 밖이어도). 플레이어 번호·비밀값은 안 내보내요.
 3. 주소가 생기면(예: `https://dotrogue.example.com`) `src/rank.js` 맨 위 `RANK_SERVER` 에 **`wss://`** 로 넣고 빌드해요.
    ```js
    const RANK_SERVER = 'wss://dotrogue.example.com';

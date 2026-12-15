@@ -72,7 +72,9 @@ async def main():
         # ⚙ → 타이틀로
         await pg.click('#bSnd'); await pg.wait_for_timeout(300)
         await pg.screenshot(path=OUT + 'ss_battle_menu.png')
-        await pg.click('#sOut'); await pg.wait_for_timeout(500)
+        await pg.click('#sOut'); await pg.wait_for_timeout(400)   # 저장하고 나가기 → 칸 고르기 (지금 칸 그대로)
+        cs = await pg.evaluate("localStorage.getItem('dotrogue-slot') || '1'")
+        await pg.click(f'#sheet [data-out="{cs}"]'); await pg.wait_for_timeout(500)
         check(not await pg.evaluate("document.getElementById('bCont').hidden"), '타이틀에 이어하기가 보여야 함')
         await pg.screenshot(path=OUT + 'ss_title_cont.png')
         # 새로고침해도 남아 있고, 이어하면 같은 층부터
