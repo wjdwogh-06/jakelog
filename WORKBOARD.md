@@ -19,6 +19,7 @@
 
 ## 진행 중
 
+- Claude(로비·저장): 나갈 때 저장 칸 고르기, 새 모험에서 경쟁전 모드 빼기(경쟁전은 경쟁전 화면에서만), 로비 캐릭터 빼고 랭킹 1위 표시(서버 /top) (`src/ui.js`·`src/rank.js`·`src/template.html`·`server/index.js`)
 
 ## 다음 할 일
 
