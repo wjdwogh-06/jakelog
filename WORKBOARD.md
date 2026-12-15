@@ -17,6 +17,7 @@
 
 ## 진행 중
 
+- Claude(전설 세 번째 패시브·저장 슬롯): 전설 8종 세 번째 패시브(강화석 99개 한 번 더) + 일반 판 저장 슬롯 6개·불러오기 화면 (`src/passives.js`·`src/engine.js`·`src/ui.js`·`src/guard.js`·`src/template.html`·`server/index.js`·`src/rank.js`)
 
 ## 다음 할 일
 
