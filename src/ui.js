@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.39';
+const GAME_VER = 'v0.40';
 DotSafe.setVer(GAME_VER);
 // 출시 정보: 스토어에 올리기 전에 채워요 (mail 이 비어 있으면 '메일 보내기' 버튼이 안 보여요)
 const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.html' };
@@ -1614,44 +1614,7 @@ async function doAction(a) {
   prompt_();
   setEnabled(true);
 }
-// ---------- 공격 타이밍 막대 (언더테일처럼): 커서가 왼쪽→오른쪽으로 한 번 지나가요. 가운데에 맞춰 누르면 100%, 멀수록 덜 (엔진 BAL.timing)
-// 공격 기술만 · 경쟁전(50층·1대1)은 없음 · 설정에서 끌 수 있음 · 자동 테스트(?test)는 &timing 일 때만
-const AIM_MS = 1000;
-const timingOn = () => cfg.timing !== false && !(DotSafe.testMode && !/[?&]timing\b/.test(location.search));
-function needAim(i) {
-  if (!timingOn() || !run || run.pvp || run.mode === 'ranked' || (typeof PVP !== 'undefined' && PVP.on)) return false;
-  const id = E.forcedMove(run, 0) || E.movesOf(E.playerMon(run))[i], m = MOVES[id];
-  return !!m && m.cat === 'atk';
-}
-let aiming = false;
-function aimBar() {
-  return new Promise(done => {
-    aiming = true;
-    const ov = document.createElement('div'); ov.className = 'aimOv nt'; ov.id = 'aimOv';
-    ov.innerHTML = '<div class="aimBox"><div class="aimTxt">가운데에서 누르세요!</div><div class="aimBar"><b class="aimCur"></b></div></div>';
-    document.body.appendChild(ov);
-    const cur = ov.querySelector('.aimCur'), txt = ov.querySelector('.aimTxt'), t0 = performance.now();
-    let pos = 0, end = false, raf = 0;
-    const finish = d => {
-      if (end) return; end = true; cancelAnimationFrame(raf);
-      const T = E.BAL.timing, [lab, cls] = d <= T.perfect ? ['완벽!', 'p'] : d <= 0.35 ? ['좋아!', 'g'] : d <= 0.65 ? ['아쉽다', 'm'] : ['빗나감…', 'x'];
-      txt.textContent = lab; ov.classList.add('done', cls); SFX.play(cls === 'p' ? 'sparkle' : cls === 'x' ? 'back' : 'select'); if (cls === 'p') buzz(25);
-      setTimeout(() => { ov.remove(); aiming = false; done(Math.round(d * 100) / 100); }, 320);
-    };
-    const step = now => { pos = Math.min(1, (now - t0) / AIM_MS); cur.style.left = (pos * 100) + '%'; if (pos >= 1) return finish(1); raf = requestAnimationFrame(step); };
-    raf = requestAnimationFrame(step);
-    ov.addEventListener('pointerdown', ev => { ev.preventDefault(); finish(Math.min(1, Math.abs(pos - 0.5) * 2)); });
-    const key = ev => { if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); document.removeEventListener('keydown', key); finish(Math.min(1, Math.abs(pos - 0.5) * 2)); } };
-    document.addEventListener('keydown', key);
-  });
-}
-$('moves').addEventListener('click', async e => {
-  const b = e.target.closest('.mv'); if (!b || b.dataset.i == null || busy || aiming) return;
-  SFX.play('select');
-  const a = { kind: 'move', i: +b.dataset.i };
-  if (needAim(a.i)) a.aim = await aimBar();
-  doAction(a);
-});
+$('moves').addEventListener('click', e => { const b = e.target.closest('.mv'); if (b && b.dataset.i != null) { SFX.play('select'); doAction({ kind: 'move', i: +b.dataset.i }); } });
 $('bRun').onclick = () => { if (!busy && !E.canSwitch(run, 0)) return toast('묶여 있어서 도망칠 수 없어요', true); doAction({ kind: 'run' }); };
 $('bInfo').onclick = () => { if (!busy) { SFX.play('select'); openInfo(); } };
 $('pCard').onclick = $('eCard').onclick = $('fChip').onclick = () => { if (!busy && !$('ov').classList.contains('on')) { SFX.play('select'); openInfo(); } };
@@ -2173,7 +2136,6 @@ function openSettings(inBattle) {
     ['주사위 연출', seg('dice', [['full', '전부 보기'], ['short', '짧게']], cfg.dice)],
     ['화면 흔들림·번쩍임', seg('fx', [[1, '켬'], [0, '끔']], cfg.fx ? 1 : 0)],
     ['진동', seg('vib', [[1, '켬'], [0, '끔']], cfg.vib ? 1 : 0)],
-    ['공격 타이밍', seg('timing', [[1, '켬'], [0, '끔']], cfg.timing === false ? 0 : 1)],
     ['새 기술 배울 때', seg('learn', [['good', '좋을 때만'], ['ask', '늘 묻기'], ['auto', '알아서']], cfg.learn || 'good')],
   ];
   openSheet(`<h3>설정</h3>${inBattle ? '' : ACCT.row()}<div class="setT">${rows.map(([l, h]) => `<div class="setR"><span>${l}</span>${h}</div>`).join('')}</div>
@@ -2186,7 +2148,7 @@ function openSettings(inBattle) {
     const k = b.parentNode.dataset.k, v = b.dataset.v;
     if (k === 'snd') SFX.setMode(+v);
     else if (k === 'speed') { speed = +v; cfg.speed = speed; renderSpeed(); }
-    else if (k === 'fx' || k === 'vib' || k === 'timing') cfg[k] = v === '1';
+    else if (k === 'fx' || k === 'vib') cfg[k] = v === '1';
     else if (k === 'learn') { cfg.learn = v; if (run && !run.over && !run.pvp) E.setLearnMode(run, v); }
     else cfg[k] = v;
     saveCfg(); SFX.play('select'); if (k === 'vib' && cfg.vib) buzz(30);
@@ -2294,11 +2256,10 @@ $('bHow').onclick = () => {
     <p>⑤ 층마다 주사위를 굴려요. 좋은 일도, 나쁜 일도 생겨요.</p>
     <p>⑥ 잡을 때마다 강화석이 쌓여요. 도감에서 패시브와 이로치를 해방해요.</p>
     <p>⑦ 첫 턴 교체는 공짜예요. 상성을 보고 바꾸세요. '정보' 버튼으로 기술과 걸린 효과를 볼 수 있어요.</p>
-    <p>⑧ 공격 기술은 움직이는 막대를 가운데에서 멈출수록 세게 맞아요(설정에서 끌 수 있어요, 경쟁전은 없음).</p>
-    <p>⑨ 판은 자동 저장돼요. 저장 칸 6개 · 타이틀의 '불러오기'.</p></div>
+    <p>⑧ 판은 자동 저장돼요. 저장 칸 6개 · 타이틀의 '불러오기'.</p></div>
     <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
   $('pClose').onclick = closeSheet;
 };
 renderTitle();
 fitAll();
-if (DotSafe.testMode) window.__dot = { get run() { return run; }, get meta() { return meta; }, get acct() { return ACCT; }, MOVES, saveMeta, metaEdit: f => { f(meta); ledgerOk(); saveMeta(); }, get ledgerBad() { return ledgerBad; }, get verify() { return verifyStat; }, spriteURL, LINE_LIST, motion: { rigFor, rigMotion, rigIdle, playMotion, drawScene, IDLE_LEN, MOT, get stage() { return stageDim; }, now }, motionSeen: {}, gacha: { get anim() { return gAnim; }, finish: () => finishPull(), GT }, E, SFX, scene, openInfo, FORMS, LINES, fx: { fxCast, fxHit, fxStatus, fxBuff, fxHeal, fxFaint, dmgNum, anim, hitStop, shake, fxAdd, now, fxCastStatus, fxDebuff, fxVol, fxGuard, fxField, fxTime } };
+if (DotSafe.testMode) window.__dot = { get run() { return run; }, get meta() { return meta; }, get acct() { return ACCT; }, saveMeta, metaEdit: f => { f(meta); ledgerOk(); saveMeta(); }, get ledgerBad() { return ledgerBad; }, get verify() { return verifyStat; }, spriteURL, LINE_LIST, motion: { rigFor, rigMotion, rigIdle, playMotion, drawScene, IDLE_LEN, MOT, get stage() { return stageDim; }, now }, motionSeen: {}, gacha: { get anim() { return gAnim; }, finish: () => finishPull(), GT }, E, SFX, scene, openInfo, FORMS, LINES, fx: { fxCast, fxHit, fxStatus, fxBuff, fxHeal, fxFaint, dmgNum, anim, hitStop, shake, fxAdd, now, fxCastStatus, fxDebuff, fxVol, fxGuard, fxField, fxTime } };
