@@ -1,0 +1,20 @@
+# Render 무료 서버 설정 (Blueprint). Render → New → Blueprint → 이 저장소를 고르면 아래대로 서버가 만들어져요.
+# 서버 주소(https://이름.onrender.com)로 들어가면 게임 화면이 나오고, 같은 주소의 경쟁전 서버에 바로 붙어요.
+# 무료 서버는 15분 동안 아무도 없으면 잠들고, 처음 들어갈 때 30초~1분쯤 깨는 시간이 걸려요.
+# 잠들거나 다시 켜지면 서버 파일이 지워지지만, 점수·파티는 게임이 맡아 둔 서명 표(RANK_SECRET)로 되살려요.
+services:
+  - type: web
+    name: dotrogue-jakelog
+    runtime: node
+    plan: free
+    buildCommand: cd server && npm ci
+    startCommand: node server/index.js
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: RANK_SECRET
+        generateValue: true
+      - key: AUTH_TEST
+        value: "1"

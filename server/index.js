@@ -10,6 +10,11 @@
 // 설정(환경 변수): PORT · DATA_DIR(저장 폴더, 기본 ./data) · TURN_SEC(한 턴 시간, 기본 40) · GHOST_WAIT(기록 상대를 고를 수 있기까지 초, 기본 40)
 //                  ADMIN_KEY(관리 주소 /admin 열쇠, 없으면 관리 주소 끔) · PAIR_WAIT(같은 상대를 다시 붙이기 전 기다리는 초, 기본 60)
 //                  RANKED_WAVES(테스트용: 경쟁전 층 수를 줄임. 게임 쪽도 같은 값이어야 해요)
+//                  RANK_SECRET(서명 열쇠: 씨앗·플레이어 기록 표. 없으면 켤 때마다 새로 만들어서, 다시 켜면 예전 표는 못 써요)
+// 잠들어도 안전하게 (무료 서버는 잠들거나 다시 켜질 때 파일이 지워져요)
+//  - 경쟁전 씨앗은 서버 서명(sig)과 같이 줘요. 서버가 다시 켜져서 '받은 씨앗' 기록이 없어도 서명이 맞으면 그 판을 받아요(24시간 안, 한 씨앗 한 번)
+//  - 플레이어 기록(이름·점수·전적·파티)은 서명한 표(tok)로 게임에도 맡겨요. 서버에 그 플레이어가 없으면(다시 켜짐) 표로 되살려요
+// 게임 화면: 이 서버 주소로 들어오면 index.html 을 보여 줘요(같은 주소라 게임이 이 서버에 바로 붙어요)
 // 핵·어뷰징 막기
 //  - 가짜 판 기록: 다시 돌려 보면 걸러져요. 24시간에 3번 걸리면 24시간 동안 경쟁전 잠금
 //  - 씨앗 낚시(판을 계속 새로 받아 좋은 판만 하기): 씨앗은 1시간에 SEED_PER_HOUR번까지
@@ -73,14 +78,45 @@ process.on('SIGTERM', () => { dirty = true; saveDb(); process.exit(0); });
 
 const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
 const okId = s => typeof s === 'string' && /^[A-Za-z0-9_-]{16,40}$/.test(s);
+// ---------- 서명 (서버가 잠들었다 깨도 씨앗·플레이어 기록을 되살리려고) ----------
+const SECRET = process.env.RANK_SECRET || crypto.randomBytes(32).toString('hex');
+if (!process.env.RANK_SECRET) log('RANK_SECRET 이 없어서 임시 열쇠를 써요 (다시 켜면 예전 표는 못 써요)');
+const hmac = s => crypto.createHmac('sha256', SECRET).update(String(s)).digest('base64url');
+const sameSig = (a, b) => typeof a === 'string' && typeof b === 'string' && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const seedSig = (pid, seed, at) => at + '.' + hmac(`seed:${pid}:${seed}:${at}`);
+function seedSigOk(pid, seed, sig) {
+  if (typeof sig !== 'string' || sig.length > 120) return false;
+  const i = sig.indexOf('.'), at = +sig.slice(0, i);
+  return i > 0 && Number.isFinite(at) && Date.now() - at < DAY && at <= Date.now() + 60e3 && sameSig(sig, seedSig(pid, seed, at));
+}
+// 플레이어 기록 표: 이름·점수·전적·최고층·파티(랭크 한 판 · 친구 대전용). 비밀값 해시(kh)가 같아야 되살려요
+const TOK_KEYS = ['name', 'pts', 'w', 'l', 'd', 'best', 'team', 'lastTeam', 'ptsAt'];
+function playerTok(pid, p) {
+  const o = { pid, kh: p.key, at: Date.now() }; for (const k of TOK_KEYS) if (p[k] != null) o[k] = p[k];
+  const b = Buffer.from(JSON.stringify(o)).toString('base64url'); return b + '.' + hmac('tok:' + b);
+}
+function readTok(tok, pid, key) {
+  if (typeof tok !== 'string' || tok.length > 200000) return null;
+  const i = tok.lastIndexOf('.'); if (i < 1) return null;
+  const b = tok.slice(0, i); if (!sameSig(tok.slice(i + 1), hmac('tok:' + b))) return null;
+  let o; try { o = JSON.parse(Buffer.from(b, 'base64url').toString('utf8')); } catch (e) { return null; }
+  if (!o || o.pid !== pid || o.kh !== sha(key)) return null;
+  const okTeam = t => t == null || (Array.isArray(t) && !E.pvpCheckTeam(t));
+  const p = { key: o.kh, name: cleanName(o.name) || '도트' + crypto.randomInt(1000, 9999), pts: Math.max(0, Math.floor(+o.pts || 0)), w: Math.max(0, Math.floor(+o.w || 0)), l: Math.max(0, Math.floor(+o.l || 0)), d: Math.max(0, Math.floor(+o.d || 0)), best: Math.max(0, Math.floor(+o.best || 0)), made: Date.now(), restored: o.at };
+  if (o.ptsAt) p.ptsAt = +o.ptsAt || 0;
+  if (o.team && o.team.team && okTeam(o.team.team)) p.team = { team: o.team.team, at: +o.team.at || 0 };
+  if (okTeam(o.lastTeam) && o.lastTeam) p.lastTeam = o.lastTeam;
+  return p;
+}
+const usedSeeds = new Map();   // 씨앗 → 받은 시각 (한 씨앗 한 번. 다시 켜지면 비지만 서명 24시간 제한이 있어요)
 // 이름: 글자·숫자·빈칸·몇몇 기호만 (꺾쇠·제어 문자·글자 방향을 뒤집는 문자·안 보이는 문자는 빼서 다른 사람 이름 흉내 막기), 2~10자
 function cleanName(s) {
   const n = String(s || '').normalize('NFC').replace(/[^\p{L}\p{N} ._\-~!?★☆♥♡♪]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 10);
   return [...n].length >= 2 ? n : '';
 }
-function profile(p) {
+function profile(p, pid) {
   const t = D.rankTier(p.pts);
-  return { t: 'me', name: p.name, pts: p.pts, tier: t, w: p.w, l: p.l, d: p.d || 0, best: p.best || 0, hasTeam: !!p.team, hasLast: !!p.lastTeam, team: summary((p.team || {}).team || p.lastTeam) };
+  return { t: 'me', name: p.name, pts: p.pts, tier: t, w: p.w, l: p.l, d: p.d || 0, best: p.best || 0, hasTeam: !!p.team, hasLast: !!p.lastTeam, team: summary((p.team || {}).team || p.lastTeam), tok: pid ? playerTok(pid, p) : undefined };
 }
 const summary = team => (team || []).map(m => ({ f: m.formId, lv: m.level, s: m.shiny || 0 }));
 
@@ -198,6 +234,30 @@ async function accountRoute(req, res, u) {
   return json(res, 404, { error: '없는 주소' });
 }
 
+// ---------- 게임 화면 (정해 둔 파일만. 저장소 맨 위 index.html 과 앱 곁 파일) ----------
+// index.html 에는 '이 서버에서 왔다'는 표시(meta dot-server)를 넣어요 → 게임이 같은 주소의 서버에 바로 붙어요
+const ROOT = path.join(__dirname, '..'), zlib = require('zlib');
+const STATIC_FILES = { '/index.html': ['index.html', 'text/html; charset=utf-8', 'no-cache'], '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json', 'no-cache'],
+  '/sw.js': ['sw.js', 'text/javascript; charset=utf-8', 'no-cache'], '/privacy.html': ['privacy.html', 'text/html; charset=utf-8', 'no-cache'],
+  '/icons/icon-180.png': ['icons/icon-180.png', 'image/png', 'max-age=86400'], '/icons/icon-192.png': ['icons/icon-192.png', 'image/png', 'max-age=86400'],
+  '/icons/icon-512.png': ['icons/icon-512.png', 'image/png', 'max-age=86400'], '/icons/icon-maskable-512.png': ['icons/icon-maskable-512.png', 'image/png', 'max-age=86400'] };
+STATIC_FILES['/'] = STATIC_FILES['/index.html'];
+const staticCache = new Map();
+function staticFile(rel) {
+  if (staticCache.has(rel)) return staticCache.get(rel);
+  let body; try { body = fs.readFileSync(path.join(ROOT, rel)); } catch (e) { return null; }
+  if (rel === 'index.html') body = Buffer.from(body.toString('utf8').replace('<meta charset="utf-8">', '<meta charset="utf-8"><meta name="dot-server" content="1">'));
+  const o = { body, gz: /\.(html|js|webmanifest)$/.test(rel) ? zlib.gzipSync(body) : null, etag: '"' + sha(body).slice(0, 16) + '"' };
+  staticCache.set(rel, o); return o;
+}
+function serveStatic(req, res, [rel, type, cache]) {
+  const f = staticFile(rel); if (!f) { res.writeHead(404); return res.end(); }
+  if (req.headers['if-none-match'] === f.etag) { res.writeHead(304, { etag: f.etag, 'cache-control': cache }); return res.end(); }
+  const gz = f.gz && /\bgzip\b/.test(req.headers['accept-encoding'] || ''), body = gz ? f.gz : f.body;
+  res.writeHead(200, { 'content-type': type, 'cache-control': cache, etag: f.etag, 'content-length': body.length, ...(gz ? { 'content-encoding': 'gzip', vary: 'accept-encoding' } : {}), 'x-content-type-options': 'nosniff' });
+  return res.end(req.method === 'HEAD' ? undefined : body);
+}
+
 const server = http.createServer((req, res) => {
   if (req.url === '/health') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok'); }
   if (req.method === 'GET' && (req.url === '/top' || req.url.startsWith('/top?'))) {   // 누구나 읽는 공개 정보 (이름·점수·전적만)
@@ -220,6 +280,7 @@ const server = http.createServer((req, res) => {
     const sus = Object.entries(db.players).filter(([, p]) => (p.bad || []).length || p.lockUntil || p.afk || p.pairZero).map(([id, p]) => ({ id: id.slice(0, 10), name: p.name, pts: p.pts, w: p.w, l: p.l, bad: (p.bad || []).length, lock: locked(p), afk: p.afk || 0, pairZero: p.pairZero || 0 }));
     res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }); return res.end(JSON.stringify({ players: Object.keys(db.players).length, matches: matches.size, queue: queue.size, suspects: sus }, null, 1));
   }
+  if ((req.method === 'GET' || req.method === 'HEAD') && STATIC_FILES[u.pathname]) return serveStatic(req, res, STATIC_FILES[u.pathname]);
   res.writeHead(404); res.end();
 });
 const wss = new WebSocketServer({ server, maxPayload: MAX_MSG });
@@ -261,7 +322,7 @@ function handle(ws, m) {
       return send(pid, { t: 'grant', oid: o.oid, id: it.id, give: it.give, line });
     }
     case 'orders': return send(pid, { t: 'orders', list: (p.orders || []).map(o => ({ oid: o.oid, id: o.id, line: o.line })) });   // 산 것 되찾기
-    case 'name': { const n = cleanName(m.name); if (!n) return err(ws, 'name', '이름은 2~10자'); p.name = n; dirty = true; return send(pid, profile(p)); }
+    case 'name': { const n = cleanName(m.name); if (!n) return err(ws, 'name', '이름은 2~10자'); p.name = n; dirty = true; return send(pid, profile(p, pid)); }
     case 'seed': {   // 경쟁전 50층 판 시작: 씨앗을 서버가 정해요
       const lk = locked(p); if (lk) return err(ws, 'lock', `의심 기록이 많아 경쟁전을 ${lk}시간 쉬어요`);
       p.seeds = recent(p.seeds, HOUR);
@@ -269,7 +330,7 @@ function handle(ws, m) {
       p.seeds.push(Date.now());
       if (p.pending) audit('seed-drop', pid, { after: Math.round((Date.now() - p.pending.at) / 1000) });   // 앞 판을 버리고 새로 시작
       p.pending = { seed: (crypto.randomBytes(4).readUInt32LE(0) >>> 0) || 1, at: Date.now() }; dirty = true;
-      return send(pid, { t: 'seed', seed: p.pending.seed, waves: E.BAL.ranked.maxWave });
+      return send(pid, { t: 'seed', seed: p.pending.seed, waves: E.BAL.ranked.maxWave, sig: seedSig(pid, p.pending.seed, p.pending.at) });
     }
     case 'submit': return submit(pid, p, m);
     case 'queue': {
@@ -308,6 +369,10 @@ function hello(ws, m) {
   if (m.ever !== E.ENGINE_VER) return err(ws, 'ver', '게임을 최신 버전으로 업데이트해 주세요');
   if (!okId(m.pid) || !okId(m.key)) return err(ws, 'auth', '이상한 플레이어 번호');
   let p = db.players[m.pid];
+  if (!p && m.tok) {   // 서버가 다시 켜져서 기록이 없으면: 게임이 맡아 둔 서명 표로 되살려요
+    const r = readTok(m.tok, m.pid, m.key);
+    if (r) { p = db.players[m.pid] = r; dirty = true; log('기록 되살림', m.pid.slice(0, 6), r.pts + '점'); audit('restore', m.pid, { pts: r.pts, team: !!r.team, last: !!r.lastTeam }); }
+  }
   if (!p) {
     const made = recent(newAcc.get(ws.ip), HOUR);
     if (made.length >= NEW_PER_HOUR) { audit('acc-limit', m.pid, { ip: ws.ip }); return err(ws, 'acc', '이 연결에서 새 기록을 너무 많이 만들었어요. 잠시 뒤에 다시 해요'); }
@@ -317,7 +382,7 @@ function hello(ws, m) {
   else if (p.key !== sha(m.key)) return err(ws, 'auth', '이 기록의 주인이 아니에요');
   const old = socks.get(m.pid); if (old && old !== ws) { try { old.close(4000, '다른 곳에서 접속'); } catch (e) {} }
   ws.pid = m.pid; socks.set(m.pid, ws);
-  send(m.pid, profile(p));
+  send(m.pid, profile(p, m.pid));
   const id = inMatch.get(m.pid), M = id && matches.get(id);
   if (M) { const s = M.p.indexOf(m.pid); M.gone[s] = 0; sendStart(M, s, true); }   // 대전 중에 끊겼다가 다시 들어옴
 }
@@ -336,8 +401,10 @@ function submit(pid, p, m) {
   };
   if (!st || typeof st !== 'object' || !Array.isArray(rec) || rec.length > MAX_REC) return no('기록 모양이 이상해요');
   if (locked(p)) return no('경쟁전 잠금 중이에요', false);
-  if (!p.pending) return no('서버에서 시작한 경쟁전 판이 아니에요', false);
-  if (st.seed !== p.pending.seed) return no('서버가 준 씨앗으로 한 판이 아니에요');
+  const signed = seedSigOk(pid, st.seed, m.sig);   // 서버가 다시 켜져서 받은 씨앗 기록이 없어도 서명이 맞으면
+  if (!p.pending && !signed) return no('서버에서 시작한 경쟁전 판이 아니에요', false);
+  if (!(p.pending && st.seed === p.pending.seed) && !signed) return no('서버가 준 씨앗으로 한 판이 아니에요');
+  if (usedSeeds.has(pid + ':' + st.seed)) return no('이미 확인한 판이에요', false);
   if (st.mode !== 'ranked' || !st.opts || !st.opts.strict) return no('경쟁전 판이 아니에요');
   if (!Array.isArray(st.lineIds) || !st.lineIds.length || st.lineIds.length > E.BAL.party || st.lineIds.some(id => !D.LINES[id])) return no('스타터가 이상해요');
   if (st.lineIds.reduce((a, id) => a + D.LINES[id].cost, 0) > E.BAL.budget) return no('코스트를 넘었어요');
@@ -355,11 +422,12 @@ function submit(pid, p, m) {
   const team = E.pvpTeam(run), bad = E.pvpCheckTeam(team);
   if (bad) return no(bad);
   p.pending = null; p.team = { team, at: Date.now() }; p.lastTeam = team; p.best = Math.max(p.best || 0, run.wave); dirty = true;
+  usedSeeds.set(pid + ':' + st.seed, Date.now()); for (const [k, t] of usedSeeds) if (Date.now() - t > DAY) usedSeeds.delete(k);
   db.ghosts.push({ pid, name: p.name, pts: p.pts, team, at: Date.now() });
   if (db.ghosts.length > 500) db.ghosts.splice(0, db.ghosts.length - 500);
   log('팀 확인', pid.slice(0, 6), team.length + '마리', (Date.now() - t0) + 'ms');
   send(pid, { t: 'team', ok: true, team: summary(team) });
-  return send(pid, profile(p));
+  return send(pid, profile(p, pid));
 }
 // 시작 이로치·해방 목록은 스타터 중에서만 의미가 있어요 (그 밖의 값은 버려요)
 const arr = a => (Array.isArray(a) ? a.filter(x => Number.isInteger(x) && D.LINES[x]).slice(0, 7) : []);
@@ -471,8 +539,8 @@ function finish(M, winner, why) {
       dirty = true;
     }
     res[s] = { pid, win, delta };
-    send(pid, { ...profile(p), t: 'end', win, delta, why, kind: M.friendly ? 'friend' : M.ghost ? 'ghost' : 'ranked', same: M.pairN > PAIR_DAY_FREE });
-    send(pid, profile(p));
+    send(pid, { ...profile(p, pid), t: 'end', win, delta, why, kind: M.friendly ? 'friend' : M.ghost ? 'ghost' : 'ranked', same: M.pairN > PAIR_DAY_FREE });
+    send(pid, profile(p, pid));
   }
   log('대전 끝', M.id, why, winner, res.map(r => r && `${r.pid.slice(0, 6)} ${r.delta >= 0 ? '+' : ''}${r.delta}`).join(' / '));
 }

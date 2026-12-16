@@ -124,6 +124,7 @@ node tests/strict.js         # 엔진 순서 확인(가짜 행동 무효) · 층
 **경쟁전·서버**
 - 전투·층·보상 규칙을 바꾸면 엔진의 `ENGINE_VER`를 올려요. 서버는 같은 버전 게임만 받아요(판 기록을 같은 규칙으로 다시 돌려야 해서). 서버(`server/`)는 저장소의 `src/engine.js`·`src/data.js`를 그대로 써요.
 - 티어·점수 숫자는 `src/data.js`의 `RANK_TIERS`·`RANK_RULE`, 이로치·행운력·경쟁전 층 수는 `BAL.shinyRate`·`gachaShiny`·`shinyColor`·`luck`·`ranked`·`gifts`.
+- 서버는 게임 화면(`/`)도 보여 줘요(meta dot-server → 게임이 같은 주소 서버에 붙음). 무료 서버가 잠들어 파일이 지워져도 되게 씨앗 서명(`sig`)·플레이어 기록 표(`tok`, `RANK_SECRET`)를 게임이 맡아 둬요. 플레이어 기록에 칸을 새로 넣으면 `server/index.js` 의 `TOK_KEYS`·`readTok` 에도 넣어요. 서버를 건드렸다면 `node tests/server_restart.js`.
 - 경쟁전을 건드렸다면 `node tests/pvp_server.js`와 `python3 tests/pvp_ui.py`도 돌려요(처음 한 번 `cd server && npm install`).
 
 아이템이나 보상을 건드렸다면 `tests/items.py`, 뽑기를 건드렸다면 `tests/gacha.py`, 타이틀·설정·이어하기를 건드렸다면 `tests/save_settings.py`, 도감이나 패시브 글(`src/passives.js`)을 건드렸다면 `tests/dex.py`도 돌려요.

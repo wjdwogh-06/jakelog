@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.42';
+const GAME_VER = 'v0.43';
 DotSafe.setVer(GAME_VER);
 // 출시 정보: 스토어에 올리기 전에 채워요 (mail 이 비어 있으면 '메일 보내기' 버튼이 안 보여요)
 const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.html' };
@@ -1497,8 +1497,8 @@ async function beginRun() {
 async function rankedSeed() {
   if (!rankUrl()) return null;
   openSheet('<div class="qBox"><h3>경쟁전 준비 중…</h3><p class="dim">서버에서 이번 판 씨앗을 받고 있어요</p></div>', true);
-  try { await NET.ready(5000); } catch (e) { closeSheet(); return null; }
-  try { const m = await NET.ask({ t: 'seed' }, 'seed', 6000); closeSheet(); return m.seed >>> 0; }
+  try { await NET.ready(20000); } catch (e) { closeSheet(); return null; }   // 잠든 무료 서버가 깨는 시간까지
+  try { const m = await NET.ask({ t: 'seed' }, 'seed', 10000); closeSheet(); if (m.sig) try { DotSafe.put(RANK_SEED_KEY, JSON.stringify({ seed: m.seed >>> 0, sig: m.sig })); } catch (e) {} return m.seed >>> 0; }
   catch (e) { closeSheet(); return NET.st === 'on' ? { err: e.message } : null; }
 }
 function askYesNo(title, body, yes, no) {

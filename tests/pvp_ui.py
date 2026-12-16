@@ -1,10 +1,11 @@
-# 경쟁전 화면 끝까지 (브라우저 두 개 + 로컬 서버): 경쟁전 판(테스트는 2층, 마지막 층 보상까지) → 1대1 대전 시작(파티 검사 → 바로 상대 찾기) → VS → 실시간 1대1 → 결과·점수
+# 경쟁전 화면 끝까지 (브라우저 두 개 + 로컬 서버): 경쟁전 판(테스트는 2층, 마지막 층 보상까지) → 1대1 대전 시작(파티 검사 → 바로 상대 찾기) → VS → 실시간 1대1 → 결과·점수 → 친구 대전(방 코드)
 # 그리고 연습 대전(서버 없이) 한 판. 사용법: (cd server && npm install) 한 번, 그다음 python3 tests/pvp_ui.py → "no errors"
 import asyncio, pathlib, subprocess, os, random, tempfile, time
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PORT = 19000 + random.randint(0, 900)
-GAME = (ROOT / 'index.html').as_uri() + f'?test&server=ws://127.0.0.1:{PORT}'
+# 기본: 서버가 보여 주는 게임 화면(실제 배포와 같은 주소 하나). FILE=1 이면 파일로 연 게임 + ?server= 주소
+GAME = (ROOT / 'index.html').as_uri() + f'?test&server=ws://127.0.0.1:{PORT}' if os.environ.get('FILE') else f'http://127.0.0.1:{PORT}/?test'
 OUT = ROOT / 'tests' / 'out'; OUT.mkdir(exist_ok=True)
 errs = []
 def fail(m): errs.append(m); print('FAIL', m)
@@ -76,6 +77,22 @@ async def main():
             if sorted(pts) != [0, 30]: fail('점수 ' + str(pts))
             for pg in pages: await pg.click('#resOk'); await pg.wait_for_timeout(500)
             if not await A.evaluate("document.getElementById('rkFind').disabled"): fail('랭크 대전을 또 할 수 있음')
+            # 친구 대전: A 방 만들기 → 코드 → B 코드 넣고 들어가기 → 대전 → 점수 그대로
+            await A.wait_for_function("()=>!document.getElementById('rkFriend').disabled", timeout=10000)
+            await B.wait_for_function("()=>!document.getElementById('rkFriend').disabled", timeout=10000)
+            await A.click('#rkFriend'); await A.click('#frMake')
+            await A.wait_for_selector('.roomCode', timeout=8000)
+            code = (await A.inner_text('.roomCode')).strip()
+            if not (len(code) == 6 and code.isdigit()): fail('방 코드 ' + code)
+            await B.click('#rkFriend'); await B.fill('#frCode', code); await B.click('#frGo')
+            await A.wait_for_selector('.vsBox', timeout=15000)
+            r = await asyncio.gather(battle(A), battle(B))
+            if not all(r): fail('친구 대전이 안 끝남')
+            fr = await A.evaluate("document.querySelector('.resBox').innerText")
+            if '친구 대전' not in fr: fail('친구 대전 결과 ' + fr[:80])
+            pts2 = [await pg.evaluate("__dot.meta.rank && __dot.meta.rank.pts") for pg in pages]
+            if sorted(pts2) != sorted(pts): fail('친구 대전 뒤 점수가 바뀜 ' + str(pts2))
+            for pg in pages: await pg.click('#resOk'); await pg.wait_for_timeout(500)
             # 연습 대전 (서버 상관없이)
             await A.click('#rkPrac')
             if not await battle(A): fail('연습 대전이 안 끝남')
