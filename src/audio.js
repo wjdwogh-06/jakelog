@@ -84,6 +84,8 @@ const SFX = (() => {
     shake: () => { tone(220, 0.04, { vol: 0.08 }); noise(0.04, { freq: 900, vol: 0.08 }); },
     catch: () => { arp([67, 72, 76, 79], 0.08, { vol: 0.08 }); arp([84], 0.3, { vol: 0.08, delay: 0.34 }); arp([76], 0.3, { type: 'triangle', vol: 0.15, delay: 0.34 }); },
     send: () => tone(500, 0.12, { type: 'triangle', vol: 0.15, to: 1100 }),
+    pop: () => { noise(0.1, { freq: 6000, hp: true, vol: 0.07 }); tone(660, 0.07, { type: 'triangle', vol: 0.12, to: 1320 }); },   // 등장: 큐브가 터짐
+    thud: () => { noise(0.22, { freq: 220, vol: 0.26 }); tone(90, 0.24, { type: 'triangle', vol: 0.22, to: 40 }); },   // 등장: 보스가 떨어져 쿵
     appear: () => { noise(0.18, { freq: 5000, hp: true, vol: 0.08 }); tone(220, 0.15, { type: 'triangle', vol: 0.15, to: 440 }); },
     boss: () => { for (let i = 0; i < 3; i++) { tone(110, 0.16, { vol: 0.12, delay: i * 0.22 }); tone(116, 0.16, { vol: 0.08, delay: i * 0.22 }); } },
     win: () => { arp([72, 72, 72, 76, null, 79], 0.09, { vol: 0.08 }); arp([48, null, null, 52, null, 55], 0.09, { type: 'triangle', vol: 0.18 }); },

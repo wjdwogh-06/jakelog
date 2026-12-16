@@ -1,0 +1,89 @@
+# 브라우저 테스트: 전체화면 · 아래 고르는 칸 · 캐릭터 등장 연출
+#  1) 타이틀 전체화면 버튼: 누르면 전체화면, 다시 누르면 끔 · 설정의 '전체화면' 줄도 같게 · 켠 것은 설정(cfg.full)에 남음
+#  2) 전투 화면: 아래 고르는 칸(#ctrl) 안에 대사창·기술·버튼, 기술 칸에 속성 색(--tc)
+#  3) 등장: 판 첫 층은 상대(빛 속에서)·내 쪽(큐브를 던져서) 둘 다 나오고, 나오기 전에는 안 보임 · 다음 층은 상대만 · 보스는 위에서 떨어짐(drop)
+# 먼저 python3 build.py. 사용법: python3 tests/battle_ui.py → "no errors"
+import os, pathlib, asyncio
+from playwright.async_api import async_playwright
+_ROOT = pathlib.Path(__file__).resolve().parent.parent
+GAME = (_ROOT / 'index.html').as_uri() + '?test'
+CHROME = dict(executable_path=os.environ['CHROME']) if os.environ.get('CHROME') else ({'executable_path': '/usr/bin/google-chrome'} if os.path.exists('/usr/bin/google-chrome') else {})
+errs = []
+def check(ok, msg):
+    if not ok: errs.append(msg); print('FAIL', msg)
+ANIMS = "() => __dot.scene.anims.map(a => a.side + ':' + a.type)"
+# 자동으로 다음 층까지 (tests/autoplay.py 와 같은 방식)
+DRIVE = """() => {
+  if (__dot.run && __dot.run.wave > W0) return 'next';
+  if (document.getElementById('evo').classList.contains('on')) { const b=document.getElementById('evoOk'); return b.style.display!=='none'?'evodone':'evo'; }
+  if (document.getElementById('ov').classList.contains('on')) {
+    const sh=document.getElementById('sheet');
+    if (sh.querySelector('[data-r]')) return 'reward';
+    if (sh.querySelector('[data-b]')) { document.getElementById('pClose').click(); return 'close'; }
+    const pm = [...sh.querySelectorAll('.pm[data-i]')].filter(x=>!x.classList.contains('dead')); if (pm.length) { pm[0].click(); return 'pick'; }
+    const rel=document.getElementById('pRelease'); if(rel){rel.click(); return 'rel';}
+    const wl=document.getElementById('wLeave')||document.getElementById('cOpen'); if(wl){wl.click(); return 'special';}
+    const gm=document.getElementById('gmbOk'); if(gm){ if(!gm.disabled) gm.click(); return 'gamble'; }
+    const cl=document.getElementById('pBack')||document.getElementById('pClose'); if(cl){cl.click(); return 'close';}
+    return 'sheet?';
+  }
+  const mv=[...document.querySelectorAll('#moves .mv[data-i]')].filter(b=>!b.disabled);
+  if(!mv.length) return 'wait';
+  let best=mv[0],bv=-1; for(const b of mv){const t=b.textContent; let v=+((t.match(/위력 (\\d+)/)||[0,0])[1]); if(v>bv){bv=v;best=b}} best.click(); return 'move';
+}"""
+async def main():
+    async with async_playwright() as p:
+        b = await p.chromium.launch(**CHROME, args=['--no-sandbox'])
+        pg = await b.new_page(viewport={'width': 390, 'height': 844})
+        pe = []; pg.on('pageerror', lambda e: pe.append(str(e)))
+        await pg.goto(GAME); await pg.wait_for_timeout(1000)
+        # 1) 전체화면
+        check(await pg.is_visible('#bFull'), '타이틀에 전체화면 버튼')
+        await pg.click('#bFull'); await pg.wait_for_timeout(400)
+        check(await pg.evaluate('!!document.fullscreenElement'), '버튼 → 전체화면')
+        check(await pg.evaluate("JSON.parse(localStorage.getItem('dotrogue_cfg') || '{}').full === true"), '켠 것이 설정에 남음')
+        check('끄기' in (await pg.get_attribute('#bFull', 'aria-label') or ''), '전체화면일 때 버튼은 끄기')
+        await pg.click('#bFull'); await pg.wait_for_timeout(400)
+        check(not await pg.evaluate('!!document.fullscreenElement'), '다시 누르면 끔')
+        await pg.click('#bSet'); await pg.wait_for_timeout(400)
+        await pg.click('#sheet .opt3[data-k=full] button[data-v="1"]'); await pg.wait_for_timeout(400)
+        check(await pg.evaluate('!!document.fullscreenElement'), "설정 '전체화면 켬'")
+        await pg.click('#sheet .opt3[data-k=full] button[data-v="0"]'); await pg.wait_for_timeout(400)
+        check(not await pg.evaluate('!!document.fullscreenElement'), "설정 '전체화면 끔'")
+        check(await pg.evaluate("document.querySelector('#sheet .opt3[data-k=full] .on').dataset.v") == '0', '설정 표시가 실제와 같음')
+        await pg.click('#pClose'); await pg.wait_for_timeout(300)
+        # 2) + 3) 첫 층
+        await pg.click('#bNew'); await pg.wait_for_timeout(400)
+        await pg.click('#bGo'); await pg.wait_for_timeout(120)
+        a = await pg.evaluate(ANIMS)
+        check('1:enter' in a or '1:drop' in a, f'첫 층 상대 등장 연출 {a}')
+        check('0:enter' in a, f'첫 층 내 캐릭터 등장 연출 {a}')
+        check(await pg.evaluate('!!__dot.scene.toss'), '내 캐릭터는 큐브를 던져서 나옴')
+        hid = await pg.evaluate("(() => { const a = __dot.scene.anims.find(x => x.side === 0 && x.type === 'enter'); return a && a.t0 > performance.now() - 5; })()")
+        check(hid, '큐브가 날아오는 동안 내 캐릭터는 아직 안 보임(등장 시각이 뒤)')
+        await pg.wait_for_selector('#moves button.mv:not(:disabled)', timeout=15000)
+        check(await pg.evaluate("!!document.querySelector('#ctrl #dlg') && !!document.querySelector('#ctrl #moves') && !!document.querySelector('#ctrl .acts')"), '아래 고르는 칸에 대사창·기술·버튼')
+        check(await pg.evaluate("[...document.querySelectorAll('#moves button.mv')].every(b => b.style.getPropertyValue('--tc'))"), '기술 칸에 속성 색')
+        check(await pg.evaluate("getComputedStyle(document.getElementById('ctrl')).backgroundColor") != await pg.evaluate("getComputedStyle(document.getElementById('stage')).backgroundColor"), '전투 화면과 아래 칸 바탕이 다름')
+        check(await pg.evaluate("document.getElementById('pCard').classList.contains('in') && document.getElementById('eCard').classList.contains('in')"), '정보 칸도 들어오는 연출')
+        # 다음 층: 상대만 새로 나옴 (같은 내 캐릭터는 그대로)
+        w0 = await pg.evaluate('__dot.run.wave')
+        for step in range(600):
+            st = await pg.evaluate(DRIVE.replace('W0', str(w0)))
+            if st == 'next': break
+            if st == 'reward': await pg.evaluate("(()=>{ const r=[...document.querySelectorAll('#sheet [data-r]')]; r[0].click(); })()")
+            elif st == 'evodone': await pg.click('#evoOk')
+            await pg.wait_for_timeout(60)
+        seen = await pg.evaluate("(async () => { const out = new Set(); for (let i = 0; i < 40; i++) { __dot.scene.anims.forEach(a => out.add(a.side + ':' + a.type)); if (__dot.scene.toss) out.add('toss'); await new Promise(r => setTimeout(r, 25)); } return [...out]; })()")
+        if await pg.evaluate('__dot.run.wave') > w0:
+            check('1:enter' in seen or '1:drop' in seen, f'다음 층 상대 등장 {seen}')
+            check('toss' not in seen, f'다음 층에 같은 내 캐릭터는 다시 안 던짐 {seen}')
+        else: check(False, '2층까지 못 감')
+        # 보스: 위에서 떨어짐
+        await pg.evaluate("enterMon(1, { drop: true })")
+        check('1:drop' in await pg.evaluate(ANIMS), '보스 등장은 떨어지기')
+        await pg.wait_for_timeout(900)
+        check(not pe, f'페이지 오류 {pe[:3]}')
+        await b.close()
+asyncio.run(main())
+print('no errors' if not errs else f'{len(errs)} errors')

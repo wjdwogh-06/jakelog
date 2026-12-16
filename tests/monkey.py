@@ -57,6 +57,7 @@ async def main():
                     await pg.wait_for_timeout(120)
                     if 'index.html' not in pg.url: await pg.goto(GAME); await pg.wait_for_timeout(500)   # 첫 화면에서 뒤로 = 앱 닫기 → 다시 켜요
                 elif r < 0.07:
+                    await pg.evaluate("document.fullscreenElement ? document.exitFullscreen() : 0"); await pg.wait_for_timeout(80)   # 전체화면 버튼을 눌렀으면 (테스트 브라우저는 전체화면 창 크기를 못 바꿔요)
                     await pg.set_viewport_size({'width': 844, 'height': 390}); await pg.wait_for_timeout(150); await pg.set_viewport_size({'width': 390, 'height': 844}); kinds['rotate'] = kinds.get('rotate', 0) + 1
                 else:
                     if rnd.random() < 0.15: await pg.evaluate("(()=>{ const s=document.getElementById('sheet'); if (s) s.scrollTop += 300 + Math.random()*600; })()")   # 긴 시트는 사람처럼 내려 봐요

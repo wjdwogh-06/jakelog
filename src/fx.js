@@ -41,6 +41,32 @@ function fxCast(type, from, tier) {
   else fxAdd({ kind: 'dash', side: from, x: A.x, y: A.y, dur: 260 });
 }
 
+// ---------- 등장 ----------
+// 캐릭터가 나올 때: 발밑에 빛 고리 → 속성 색 빛줄기·별가루가 터지고 → 하얀 빛에서 색이 돌아오며 커지고 → 발밑 흙먼지.
+// toss: 내 쪽은 큐브가 날아와 터지며 나와요. drop: 보스는 위에서 떨어져 쿵.
+// 그림·캐릭터 동작(anim.js·rigs.js)은 건드리지 않고, 그림 전체에 거는 등장 효과만이에요. 끝나는 시각(ms, 속도 1 기준)을 돌려줘요.
+function fxEnter(side, o = {}) {
+  const p = L_()[side], P = FXPAL[o.type] || FXPAL.normal, fx = cfg.fx;
+  const toss = o.toss ? 300 : 0, at = (o.delay || 0) + toss, dur = o.dur || (o.drop ? 560 : 460);
+  const foot = { x: p.x, y: p.y - 2 }, mid = { x: p.x, y: p.y - 20 * p.s };
+  scene.anims = scene.anims.filter(a => a.side !== side);
+  if (scene.motion) scene.motion[side] = null;
+  scene.anims.push({ side, type: o.drop ? 'drop' : 'enter', t0: now() + at / speed, dur: dur / speed });
+  if (o.toss) scene.toss = { side, t0: now() + (o.delay || 0) / speed, dur: toss / speed, img: o.img, from: { x: p.x - 46 * p.s, y: p.y + 14 }, to: { x: mid.x, y: mid.y + 6 } };
+  const pop = o.drop ? at + dur * 0.55 : at;          // 빛이 터지는 때 (떨어지는 보스는 땅에 닿을 때)
+  fxAdd({ kind: 'ring', under: 1, x: foot.x, y: foot.y, r0: 3, r1: 18 + p.s * 6, sq: 0.3, col: P[1], delay: o.drop ? pop : at - 60, dur: 520 });
+  if (!o.drop) {
+    fxAdd({ kind: 'burst', x: mid.x, y: mid.y, rays: 10, len: 14 + p.s * 6, col: P[2], core: '#ffffff', edge: P[4], delay: at, dur: 340 });
+    for (let i = 0; i < (fx ? 12 : 6); i++) { const a = i / 12 * Math.PI * 2 + rnd(-0.2, 0.2), v = rnd(45, 85); fxAdd({ kind: 'part', shape: 'star', x: mid.x, y: mid.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.8 - 25, g: 70, sz: i % 3 ? 1 : 2, col: i % 2 ? P[1] : '#ffffff', delay: at + 30, dur: rnd(420, 640) }); }
+  }
+  for (let i = 0; i < (o.drop ? 14 : 8); i++) {         // 흙먼지
+    const d = i % 2 ? 1 : -1, big = o.drop ? 1.6 : 1;
+    fxAdd({ kind: 'part', shape: 'dust', x: foot.x + d * rnd(4, 14) * big, y: foot.y - rnd(0, 3), vx: d * rnd(20, 50) * big, vy: rnd(-22, -6) * big, g: 40, sz: o.drop ? 3 : 2, col: i % 3 ? '#e9dcc0' : '#b9a882', delay: o.drop ? pop : at + dur * 0.45, dur: rnd(360, 520) });
+  }
+  setTimeout(() => { if (o.drop) { shake(5, 320); SFX.play('thud'); } else SFX.play(o.toss ? 'pop' : 'appear'); }, pop / speed);
+  return at + dur;
+}
+
 // ---------- 맞았을 때 ----------
 function fxHit(type, side, tier, big, crit) {
   const B = monPt(side, 0.5), F = monPt(side, 1), P = FXPAL[type] || FXPAL.normal;

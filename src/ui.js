@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.40';
+const GAME_VER = 'v0.41';
 DotSafe.setVer(GAME_VER);
 // 출시 정보: 스토어에 올리기 전에 채워요 (mail 이 비어 있으면 '메일 보내기' 버튼이 안 보여요)
 const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.html' };
@@ -626,6 +626,16 @@ function hitStop(ms) {
   if (r >= fz.to) { fz.acc += fz.to - fz.from; fz.from = r; fz.to = r + ms; } else fz.to = Math.max(fz.to, r + ms);
 }
 function anim(side, type, dur) { scene.anims.push({ side, type, t0: now(), dur: dur / speed }); }
+// 등장 연출: 캐릭터(fx.js fxEnter)와 정보 칸이 같이 들어와요. 내 쪽은 큐브를 던져서. 끝나는 시각(ms) 돌려줌
+const monFxType = m => ((m && E.typesOf(m)) || []).find(t => t !== 'normal') || 'normal';
+function cardIn(side, delay) { const el = $(side ? 'eCard' : 'pCard'); el.classList.remove('in'); void el.offsetWidth; el.style.animationDelay = Math.round((delay || 0) / speed) + 'ms'; el.classList.add('in'); }
+function enterMon(side, o = {}) {
+  const m = side ? E.enemyMon(run) : E.playerMon(run);
+  const end = fxEnter(side, { ...o, type: monFxType(m), img: o.toss ? cubeImg('cube') : null });
+  cardIn(side, (o.delay || 0) + (o.toss ? 300 : 0) + 140);
+  if (!side) { scene.shownUid = m && m.uid; scene.shownRun = run; }
+  return end;
+}
 // 황금 너클: 맞은 쪽에서 동전이 튀고 내 쪽에 +돈
 function lootPop(side, n) {
   const P = target(side);
@@ -663,19 +673,22 @@ function drawMon(c, formId, side, t, L) {
   const p = L[side], s = sprite(formId, monShiny(side, formId)), R = rigFor(formId, monShiny(side, formId));
   let mo = R && scene.motion && scene.motion[side];
   if (mo && (mo.form !== formId || (t - mo.t0) / (mo.ms / speed) >= mo.n)) { if (mo.name === 'faint' && mo.form === formId) return; scene.motion[side] = null; mo = null; }
-  if (mo && scene.anims.some(a => a.side === side && (a.type === 'appear' || a.type === 'shrink'))) mo = null;
-  let ox = 0, oy = R ? 0 : Math.round(Math.sin(t / 320 + side * 2) * 1), alpha = 1, white = false, scl = 1;   // 리그가 있으면 숨쉬기가 따로 있어서 통째로 들썩이지 않음
+  const ENTER = { appear: 1, shrink: 1, enter: 1, drop: 1 };
+  if (mo && scene.anims.some(a => a.side === side && ENTER[a.type])) mo = null;
+  let ox = 0, oy = R ? 0 : Math.round(Math.sin(t / 320 + side * 2) * 1), alpha = 1, white = false, scl = 1, wa = 0;   // 리그가 있으면 숨쉬기가 따로 있어서 통째로 들썩이지 않음 · wa: 하얀 빛 덮기(0~1)
   for (const a of scene.anims) {
     if (a.side !== side) continue;
-    if (mo && a.type !== 'appear' && a.type !== 'shrink') continue;      // 동작 중에는 통째 이동 대신 동작 프레임
+    if (mo && !ENTER[a.type]) continue;      // 동작 중에는 통째 이동 대신 동작 프레임
     const k = Math.min(1, (t - a.t0) / a.dur);
-    if (k < 0) continue;
+    if (k < 0) { if (a.type === 'enter' || a.type === 'drop') return; continue; }   // 등장 전에는 안 보여요 (큐브가 날아오는 중)
+    if (a.type === 'enter') { const b = k - 1; scl = 0.2 + 0.8 * (1 + 2.4 * b * b * b + 1.4 * b * b); wa = Math.max(wa, k < 0.3 ? 1 : 1 - (k - 0.3) / 0.45); }   // 살짝 넘치게 커졌다 자리 잡기
+    if (a.type === 'drop') { const e = Math.min(1, k / 0.55); oy -= Math.round((1 - e * e) * 110); if (k > 0.55) oy += Math.round(Math.sin((k - 0.55) / 0.45 * Math.PI) * 3); wa = Math.max(wa, k < 0.55 ? 0.35 : 0.35 * (1 - (k - 0.55) / 0.3)); }
     if (a.type === 'lunge') { const d = side === 0 ? 1 : -1; ox += Math.round(d * (k < 0.25 ? -4 * (k / 0.25) : k < 0.5 ? -4 + 20 * ((k - 0.25) / 0.25) : 16 * (1 - (k - 0.5) / 0.5) ** 2)); }
     if (a.type === 'knock') ox += Math.round((side === 1 ? 1 : -1) * 8 * (1 - k) ** 2);
     if (a.type === 'flash') white = true;
     if (a.type === 'shake') { ox += Math.round(Math.sin(k * 30) * 3 * (1 - k)); white = k < 0.5 && Math.floor(k * 8) % 2 === 0; }
     if (a.type === 'faint') { oy += Math.round(k * 26); alpha = 1 - k; }
-    if (a.type === 'appear') { scl = 0.3 + 0.7 * k; white = k < 0.6; }
+    if (a.type === 'appear') { scl = 0.3 + 0.7 * k; wa = Math.max(wa, 1 - k / 0.75); }
     if (a.type === 'shrink') { scl = 1 - k; white = true; }
   }
   if (alpha <= 0 || scl <= 0) return;
@@ -696,6 +709,7 @@ function drawMon(c, formId, side, t, L) {
   if (side === 0) { c.translate(X + wd, Y); c.scale(-1, 1); } else c.translate(X, Y);
   if (mf && !white) c.drawImage(mf, (mf.ox - MOT.OX) * ap, (mf.oy - MOT.OY) * ap, mf.width * ap, mf.height * ap);    // 동작 무대는 원본 그림보다 넓음 (돌진·점프·쓰러짐 자리). 프레임은 그림 있는 부분만 잘라 둠
   else c.drawImage(white ? s.white : frame, 0, 0, wd, wd);
+  if (wa > 0 && !white) { c.globalAlpha = alpha * Math.min(1, wa); c.drawImage(s.white, 0, 0, wd, wd); }   // 하얀 빛에서 색이 서서히 돌아와요
   c.restore();
   scene.monBox = scene.monBox || {}; scene.monBox[side] = { x: x + w / 2, y: y + w * 0.45, w };
 }
@@ -755,6 +769,14 @@ function drawScene(t) {
   c.drawImage(bg.fg, 0, 0);
   drawFieldAmbient(c, t);
   drawFx(c, t, 'over');
+  if (scene.toss) {   // 등장: 내 쪽으로 큐브가 날아와 터져요
+    const q = scene.toss, k = (t - q.t0) / q.dur;
+    if (k >= 1) scene.toss = null;
+    else if (k >= 0 && q.img && q.img.complete) {
+      const x = q.from.x + (q.to.x - q.from.x) * k, y = q.from.y + (q.to.y - q.from.y) * k - Math.sin(k * Math.PI) * 46, sz = k > 0.8 ? 16 : 14;
+      c.drawImage(q.img, Math.round(x - sz / 2), Math.round(y - sz / 2), sz, sz);
+    }
+  }
   if (scene.cube) {
     const cb = scene.cube, k = Math.min(1, (t - cb.t0) / cb.dur), tg = target(1);
     let x = L[0].x + 10 + (tg.x - L[0].x - 10) * k, y = L[0].y - 50 + (tg.y + 8 - L[0].y + 50) * k - Math.sin(k * Math.PI) * 40;
@@ -793,7 +815,7 @@ function due(key, t, full) {
   lastDraw[key] = t; return true;
 }
 function battleBusy() {
-  return scene.anims.length || scene.fx.length || scene.floats.length || scene.shake || scene.flash || scene.wipe || scene.warn || scene.cube || scene.shinyFx ||
+  return scene.anims.length || scene.fx.length || scene.floats.length || scene.shake || scene.flash || scene.wipe || scene.warn || scene.cube || scene.toss || scene.shinyFx ||
     (scene.motion && (scene.motion[0] || scene.motion[1])) || (run && (run.field || run.warp)) || FAST_BG[BIOMES[scene.biome].art];
 }
 function loop(t) {
@@ -917,17 +939,17 @@ function moveBtn(id, i, p, e) {
   const mv = MOVES[id], why = E.moveBlock(run, 0, p, id), G = MOVE_GRADES[mv.grade];
   let ef = '';
   if (mv.cat === 'atk' && !why && e) { const m = E.effMult(run, mv.type, E.typesOf(e)); ef = m > 1 ? '<span class="ef" style="background:#2c8a4e">유리</span>' : m < 1 ? '<span class="ef" style="background:#8a7f9a">불리</span>' : ''; }
-  return `<button class="pb mv nt" data-i="${i}" ${why ? 'disabled' : ''}><i class="gd" style="background:${G.color}"></i><span class="ti" style="background:${TYPES[mv.type].color}"><img alt="" src="${typeIconURL(mv.type)}"></span><span class="t">${esc(mv.name)}<small>${why ? `<b class="why">${esc(why)}</b>` : moveSub(mv)}</small></span>${ef}</button>`;
+  return `<button class="pb mv nt" data-i="${i}" style="--tc:${TYPES[mv.type].color}" ${why ? 'disabled' : ''}><i class="gd" style="background:${G.color}"></i><span class="ti" style="background:${TYPES[mv.type].color}"><img alt="" src="${typeIconURL(mv.type)}"></span><span class="t">${esc(mv.name)}<small>${why ? `<b class="why">${esc(why)}</b>` : moveSub(mv)}</small></span>${ef}</button>`;
 }
 function renderMoves() {
   const p = E.playerMon(run), e = E.enemyMon(run), forced = E.forcedMove(run, 0);
   if (forced) {
     const mv = MOVES[forced], label = forced === '_rest' ? '숨 고르기' : forced === '_cower' ? '떨기' : forced === 'struggle' ? '몸부림' : mv.name + ' (계속)';
     const note = forced === '_rest' ? '큰 기술을 쓴 뒤라 쉬어야 해요' : forced === 'struggle' || forced === '_cower' ? '쓸 수 있는 기술이 없어요' : '이번 턴은 이 기술을 이어서 써요';
-    $('moves').innerHTML = `<button class="pb mv nt wide" data-i="0"><span class="ti" style="background:${TYPES[mv.type].color}"><img alt="" src="${typeIconURL(mv.type)}"></span><span class="t">${esc(label)}<small>${note}</small></span></button>`;
+    $('moves').innerHTML = `<button class="pb mv nt wide" data-i="0" style="--tc:${TYPES[mv.type].color}"><span class="ti" style="background:${TYPES[mv.type].color}"><img alt="" src="${typeIconURL(mv.type)}"></span><span class="t">${esc(label)}<small>${note}</small></span></button>`;
   } else {
     const ms = E.movesOf(p), slots = ms.length > 4 ? ms : [0, 1, 2, 3].map(i => ms[i]);
-    $('moves').innerHTML = slots.map((id, i) => id ? moveBtn(id, i, p, e) : `<div class="mv nt" style="border:var(--p) dashed var(--nav3);display:grid;place-items:center;color:var(--nav3);font-size:11px">빈 기술칸</div>`).join('');
+    $('moves').innerHTML = slots.map((id, i) => id ? moveBtn(id, i, p, e) : `<div class="mv nt mvE">빈 기술칸</div>`).join('');
   }
   const wild = run.kind === 'wild';
   $('bBag').disabled = !!E.ballBlock(run) || run.fx === 'noball'; $('bRun').disabled = !wild;
@@ -1133,8 +1155,7 @@ async function playEvents(evs) {
         await say(ev.text); SFX.play('send');
         if (ev.side === 1) { scene.enemy = E.enemyMon(run).formId; scene.ev = true; noteSeen(scene.enemy); renderCard(1); warmMotion(scene.enemy, E.enemyMon(run).shiny); }
         else { scene.player = E.playerMon(run).formId; scene.pv = true; renderCard(0); renderMoves(); warmMotion(scene.player, E.playerMon(run).shiny); }
-        if (scene.motion) scene.motion[ev.side] = null;
-        scene.anims = scene.anims.filter(a => a.side !== ev.side); anim(ev.side, 'appear', 380); await wait(520);
+        await wait(enterMon(ev.side, { toss: ev.side === 0 }) + 80);                     // 내 쪽은 큐브를 던져서, 상대는 빛 속에서
         if ((ev.side ? E.enemyMon(run) : E.playerMon(run)).shiny) { shinyFx(ev.side); await wait(500); }
         break;
       case 'needSwitch': end = end || 'switch'; break;
@@ -1534,8 +1555,10 @@ async function nextWave() {
   renderHud(); renderCard(0); renderCard(1); renderMoves(); setEnabled(false);
   scene.wipe = { t0: now(), dur: 520 };
   SFX.bgm(bgmFor());
-  anim(1, 'appear', 500);
-  if (run.kind === 'boss' || run.kind === 'final') { scene.warn = { t0: now(), dur: 1500 }; SFX.play('boss'); }
+  const bossy = run.kind === 'boss' || run.kind === 'final';
+  enterMon(1, { delay: 300, drop: bossy });                                          // 막이 걷히면서 상대가 나와요 (보스는 위에서 쿵)
+  if (scene.shownRun !== run || scene.shownUid !== E.playerMon(run).uid) enterMon(0, { delay: 520, toss: true });   // 판 처음·이어하기: 내 캐릭터도 큐브로
+  if (bossy) { scene.warn = { t0: now(), dur: 1500 }; SFX.play('boss'); }
   else if (run.group) { SFX.play('horde'); shake(2, 500); flash('#3a2030', 180); }
   else SFX.play('appear');
   if (E.enemyMon(run).shiny) { await wait(450); shinyFx(1); await say(`반짝! ${E.enemyMon(run).shiny >= 2 ? '색까지 다른 ' : ''}이로치 ${josa(E.formOf(E.enemyMon(run)).name, '이', '가')} 나타났다!`); await wait(500); }
@@ -1580,6 +1603,8 @@ async function resumeRun() {
   renderMoves(); setEnabled(false);
   scene.wipe = { t0: now(), dur: 520 };
   SFX.bgm(bgmFor());
+  if (scene.enemy) enterMon(1, { delay: 300 });
+  if (scene.pv) enterMon(0, { delay: 460, toss: true });
   await say('저장한 곳부터 이어서 해요.'); await wait(300);
   for (const q of (run.learnQ || []).slice()) { const m = run.party.find(x => x.uid === q[0]); if (m) await askLearn({ uid: q[0], move: q[1], name: E.formOf(m).name }); }
   if (!run.battleOver) {
@@ -2128,6 +2153,46 @@ $('bBack1').onclick = () => { if (startKind === 'ranked') return openRank(); ren
 $('bGo').onclick = () => beginRun();
 // ---------- 설정 ----------
 const seg = (k, opts, cur) => `<div class="opt3" data-k="${k}">${opts.map(([v, l]) => `<button class="nt ${String(v) === String(cur) ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</div>`;
+// ---------- 전체화면 ----------
+// 브라우저는 누를 때만 전체화면을 허락해요. 켜 둔 사람은 다음에 켰을 때 첫 터치에서 다시 전체화면으로.
+// 아이폰 사파리는 페이지 전체화면이 없어서 '홈 화면에 추가'로 안내해요. 아이폰 홈 화면 앱은 이미 꽉 차서 버튼을 숨겨요.
+const FS = {
+  el: () => document.fullscreenElement || document.webkitFullscreenElement || null,
+  can: () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled),
+  ios: /iPhone|iPod/.test(navigator.userAgent),
+  app: () => { try { return matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true; } catch (e) { return false; } },   // 아이폰 홈 화면 앱·이미 꽉 찬 앱 (안드로이드 앱은 위 상태 막대를 숨길 수 있어서 버튼을 둬요)
+  on: () => !!FS.el(),
+  show: () => !FS.app() || FS.on(),
+  async enter() {
+    const d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen;
+    if (!f || !FS.can()) return false;
+    try { const r = f.call(d, { navigationUI: 'hide' }); if (r && r.then) await r; } catch (e) { return false; }
+    if (!FS.on()) await new Promise(r => setTimeout(r, 250));
+    try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('portrait').catch(() => {}); } catch (e) {}
+    return FS.on();
+  },
+  async exit() { const f = document.exitFullscreen || document.webkitExitFullscreen; if (f && FS.el()) { try { const r = f.call(document); if (r && r.then) await r; } catch (e) {} } },
+};
+async function setFull(want) {
+  if (want) {
+    if (!(await FS.enter())) { toast(FS.ios ? '아이폰은 공유 → 홈 화면에 추가로 열면 꽉 찬 화면이에요' : '여기서는 전체화면을 쓸 수 없어요 · 브라우저로 열어 주세요', true); renderFull(); return false; }
+  } else await FS.exit();
+  cfg.full = !!want; saveCfg(); renderFull(); return true;
+}
+const FS_ICON = on => `<svg viewBox="0 0 10 10" width="20" height="20" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true">${on
+  ? '<rect x="2" y="0" width="1" height="3"/><rect x="0" y="2" width="3" height="1"/><rect x="7" y="0" width="1" height="3"/><rect x="7" y="2" width="3" height="1"/><rect x="2" y="7" width="1" height="3"/><rect x="0" y="7" width="3" height="1"/><rect x="7" y="7" width="1" height="3"/><rect x="7" y="7" width="3" height="1"/>'
+  : '<rect x="0" y="0" width="3" height="1"/><rect x="0" y="0" width="1" height="3"/><rect x="7" y="0" width="3" height="1"/><rect x="9" y="0" width="1" height="3"/><rect x="0" y="9" width="3" height="1"/><rect x="0" y="7" width="1" height="3"/><rect x="7" y="9" width="3" height="1"/><rect x="9" y="7" width="1" height="3"/>'}</svg>`;
+function renderFull() {
+  const b = $('bFull'); if (!b) return;
+  b.hidden = !FS.show(); b.innerHTML = FS_ICON(FS.on()); b.setAttribute('aria-label', FS.on() ? '전체화면 끄기' : '전체화면');
+  const o = document.querySelector('#sheet .opt3[data-k="full"]');
+  if (o) o.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.v === (FS.on() ? '1' : '0')));
+}
+$('bFull').onclick = () => { SFX.play('select'); setFull(!FS.on()); };
+document.addEventListener('fullscreenchange', renderFull); document.addEventListener('webkitfullscreenchange', renderFull);
+if (cfg.full && FS.can() && !FS.app()) document.addEventListener('click', function again() { document.removeEventListener('click', again, true); if (!FS.on()) FS.enter().then(renderFull); }, true);
+renderFull();
+
 function openSettings(inBattle) {
   const rows = [
     ['소리', seg('snd', [[2, '켬'], [1, '효과음만'], [0, '끔']], SFX.mode)],
@@ -2136,6 +2201,7 @@ function openSettings(inBattle) {
     ['주사위 연출', seg('dice', [['full', '전부 보기'], ['short', '짧게']], cfg.dice)],
     ['화면 흔들림·번쩍임', seg('fx', [[1, '켬'], [0, '끔']], cfg.fx ? 1 : 0)],
     ['진동', seg('vib', [[1, '켬'], [0, '끔']], cfg.vib ? 1 : 0)],
+    ...(FS.show() ? [['전체화면', seg('full', [[1, '켬'], [0, '끔']], FS.on() ? 1 : 0)]] : []),
     ['새 기술 배울 때', seg('learn', [['good', '좋을 때만'], ['ask', '늘 묻기'], ['auto', '알아서']], cfg.learn || 'good')],
   ];
   openSheet(`<h3>설정</h3>${inBattle ? '' : ACCT.row()}<div class="setT">${rows.map(([l, h]) => `<div class="setR"><span>${l}</span>${h}</div>`).join('')}</div>
@@ -2146,6 +2212,7 @@ function openSettings(inBattle) {
     <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
   $('sheet').querySelectorAll('.opt3 button').forEach(b => b.onclick = () => {
     const k = b.parentNode.dataset.k, v = b.dataset.v;
+    if (k === 'full') { SFX.play('select'); setFull(v === '1'); return; }
     if (k === 'snd') SFX.setMode(+v);
     else if (k === 'speed') { speed = +v; cfg.speed = speed; renderSpeed(); }
     else if (k === 'fx' || k === 'vib') cfg[k] = v === '1';
