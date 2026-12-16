@@ -17,6 +17,7 @@ const BAL = {
   // bossSeg: 보스 체력은 3구간. 2/3·1/3 선을 넘을 때마다(살아 있으면) 분노(공격 +1) 또는 방어막(최대 체력 1/8) — 첫 구간은 반반, 다음은 다른 쪽
   bossSeg: { n: 3, shield: 1 / 8, rage: { atk: 1 } },
   bossStat: 1,   // 보스 능력치 배율 (공격·방어·속도). 구간 분노가 생겨서 1.1 → 1
+  final: { legend: 0.15, lv: 6 },   // 마지막 층(일반 200층·엔드리스 50층마다·경쟁전 50층): 낮은 확률로 전설, 아니면 강해진 지역 주인(최종 모습, 레벨 +lv)
   bossHp: w => 0.75 * Math.min(2.6, 1.2 + w / 60), finalHp: 2.6, endlessBossHp: w => 2.6 + (w - 200) / 100,   // 10층 보스는 구간 방어막·분노가 생겨서 ×0.75
   xpNeed: L => 6 * L + 6,
   stageExp: [40, 65, 90], singleExp: 75, legendExp: 110,
@@ -506,10 +507,12 @@ function pickFoeLine(run, biome, w, tiers = 'cur', filter) {
 }
 // 이 판에서 전설이 나올 수 있는 곳: 경쟁전은 어느 지역에서든, 나머지는 자기 지역에서만
 const legendsFor = (run, biome) => run.mode === 'ranked' ? D.LINE_LIST.filter(L => L.kind === 'L') : legendsHere(biome);
-const FINAL_MOVES = ['elec_max', 'shadow_doom', 'shadow3', 'normal_momentum'];
 function startWave(run) {
   if (run.strict && (run.over || run.pvp || (run.wave > 0 && !run.battleOver))) return [];   // 싸우는 중·끝난 판은 다음 층으로 못 가요
-  if (run.mode === 'ranked' && run.wave >= BAL.ranked.maxWave) return [];   // 경쟁전은 마지막 층 다음이 없어요
+  if (run.mode === 'ranked' && run.wave >= BAL.ranked.maxWave) {   // 경쟁전: 마지막 층 보상까지 받고 다음으로 가면 끝 → 그 파티로 1대1
+    if (run.over || !run.battleOver || run.fled) return [];
+    run.over = true; run.won = true; return [{ t: 'victory', ranked: true }];
+  }
   run.wave++;
   run.rerolls = 0;
   const w = run.wave, rng = run.rng;
@@ -624,9 +627,19 @@ function startWave(run) {
     ev.push({ t: 'msg', text: `${biome.name}의 주인 ${josa(f.name, '이', '가')} 길을 막는다!` });
     }
   } else {
-    const fl = L + 6;
-    run.enemy = [newMon('boss', fl, { hpMul: run.mode === 'classic' ? BAL.finalHp : BAL.endlessBossHp(w), boss: true, moves: FINAL_MOVES.filter(id => fl >= gradeLv(id)).concat(['elec3', 'shadow3', 'slam']).filter((x, i, a) => a.indexOf(x) === i).slice(0, 4) })];
-    ev.push({ t: 'msg', text: run.mode === 'classic' ? `최종보스 ${D.FORMS.boss.name}가 화면을 뒤덮는다!` : `${w}층의 대형 보스 ${D.FORMS.boss.name}가 나타났다!` });
+    // 마지막 층: 낮은 확률로 전설(그 지역 전설이 없으면 아무 전설), 아니면 강해진 지역 주인 (최종 모습 · 레벨 +BAL.final.lv · 체력 배율 큼). 못 잡아요
+    const F = BAL.final, lv = L + F.lv, hpMul = run.mode === 'classic' ? BAL.finalHp : BAL.endlessBossHp(w);
+    const legs = D.LINE_LIST.filter(x => x.kind === 'L'), home = legendsFor(run, biome);
+    if (legs.length && rng() < F.legend) {
+      const LL = pick(rng, home.length ? home : legs), f = LL.forms[LL.forms.length - 1];
+      run.enemy = [newMon(f.id, lv, { hpMul, boss: true, shiny: shinyOf(rng(), shinyRate(run)), seed: rng() })];
+      run.legendBoss = true;
+      ev.push({ t: 'legend', line: LL.id, boss: true, final: true, text: `${w}층의 마지막 관문… 전설의 ${josa(f.name, '이', '가')} 기다리고 있었다!` });
+    } else {
+      const line = chooseLine(rng, biome, w, 'cur', x => x.kind === '3' || x.kind === '1'), f = line.forms[line.forms.length - 1];
+      run.enemy = [newMon(f.id, lv, { hpMul, boss: true, shiny: shinyOf(rng(), shinyRate(run)), seed: rng() })];
+      ev.push({ t: 'msg', text: `${w}층의 마지막 관문! 한층 강해진 ${biome.name}의 주인 ${josa(f.name, '이', '가')} 길을 막는다!` });
+    }
   }
   for (const m of run.enemy) { m.scale = BAL.enemyScale(w); m.bt = {}; m.bp = {}; }
   wakeFoes(run, ev);
@@ -2319,7 +2332,7 @@ function act(run, action) {
       (run.caughtQ = run.caughtQ || []).push(e);   // 전투가 끝나면 하나씩 파티에 넣어요
       if (more) sendNextFoe(run, ev);
       else if (run.group || wasBoss) winBattle(run, ev);   // 무리의 마지막·보스를 잡으면 이긴 것으로 (보스 층 보상 그대로)
-      else { run.battleOver = true; battleEndPerks(run, ev); checkEvolutions(run, ev); if (run.mode === 'ranked' && run.wave >= BAL.ranked.maxWave) { run.over = true; run.won = true; ev.push({ t: 'victory', ranked: true }); } }
+      else { run.battleOver = true; battleEndPerks(run, ev); checkEvolutions(run, ev); }
     } else {
       msg(ev, '앗! 볼에서 빠져나왔다!');
       enemyOnly();
@@ -2438,7 +2451,7 @@ function winBattle(run, ev) {
   checkEvolutions(run, ev);
   run.battleOver = true;
   if (run.kind === 'final' && run.mode === 'classic') { run.over = true; run.won = true; ev.push({ t: 'victory' }); }
-  if (run.mode === 'ranked' && run.wave >= BAL.ranked.maxWave) { run.over = true; run.won = true; ev.push({ t: 'victory', ranked: true }); }
+  // 경쟁전 50층은 여기서 끝내지 않아요: 마지막 보상을 받고 다음으로 가면(startWave) 끝
 }
 // 이긴 뒤의 패시브 (우리 파티)
 function pasWin(run, ev) {
@@ -3078,7 +3091,7 @@ function pvpEvents(ev, s) {
 // 층을 시작하기 직전에 저장해요. 불러오면 같은 난수 상태에서 그 층을 다시 시작해요.
 const SAVE_VER = 2;
 // 엔진 규칙 버전: 판 기록을 서버가 다시 돌려 볼 때 같은 규칙인지 확인해요. 전투·보상·층 규칙을 바꾸면 올려요
-const ENGINE_VER = 'e20';
+const ENGINE_VER = 'e21';
 function packRun(run) {
   const o = JSON.parse(JSON.stringify(run));   // askLearn(새 기술 묻기: true·'good'·false)도 같이 저장해요 — 설정에서 바꾸면(setLearnMode) 판 값이라서
   for (const m of [...o.party, ...(o.enemy || [])]) { delete m.bt; delete m.bp; }   // 전투 중에만 쓰는 상태는 저장 안 해요

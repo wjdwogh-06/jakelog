@@ -1,4 +1,4 @@
-# 경쟁전 화면 끝까지 (브라우저 두 개 + 로컬 서버): 경쟁전 판(테스트는 2층) → 파티 검사 → 대전 찾기 → VS → 실시간 1대1 → 결과·점수
+# 경쟁전 화면 끝까지 (브라우저 두 개 + 로컬 서버): 경쟁전 판(테스트는 2층, 마지막 층 보상까지) → 1대1 대전 시작(파티 검사 → 바로 상대 찾기) → VS → 실시간 1대1 → 결과·점수
 # 그리고 연습 대전(서버 없이) 한 판. 사용법: (cd server && npm install) 한 번, 그다음 python3 tests/pvp_ui.py → "no errors"
 import asyncio, pathlib, subprocess, os, random, tempfile, time
 from playwright.async_api import async_playwright
@@ -58,11 +58,12 @@ async def main():
             ok = await asyncio.gather(ranked_run(A, '하나'), ranked_run(B, '둘이'))
             if not all(ok): raise Exception('판 실패')
             await A.screenshot(path=str(OUT / 'pvp_end.png'))
+            # 마지막 보상까지 받고 끝 화면 → '1대1 대전 시작' 한 번이면 파티 확인 뒤 바로 상대 찾기
             for pg in pages:
                 await pg.click('#bRankGo')
-                await pg.wait_for_function("()=>!document.getElementById('rkFind').disabled", timeout=20000)
+            for pg in pages:
+                await pg.wait_for_function("()=>/상대를 찾는 중/.test(document.getElementById('sheet').textContent) || !!document.querySelector('.vsBox')", timeout=20000)
             await A.screenshot(path=str(OUT / 'pvp_lobby.png'))
-            await A.click('#rkFind'); await B.click('#rkFind')
             await A.wait_for_selector('.vsBox', timeout=15000)
             await A.screenshot(path=str(OUT / 'pvp_vs.png'))
             r = await asyncio.gather(battle(A, 'pvp_a'), battle(B))

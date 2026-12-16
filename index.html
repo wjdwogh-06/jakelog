@@ -2245,6 +2245,7 @@ const BAL = {
   // bossSeg: 보스 체력은 3구간. 2/3·1/3 선을 넘을 때마다(살아 있으면) 분노(공격 +1) 또는 방어막(최대 체력 1/8) — 첫 구간은 반반, 다음은 다른 쪽
   bossSeg: { n: 3, shield: 1 / 8, rage: { atk: 1 } },
   bossStat: 1,   // 보스 능력치 배율 (공격·방어·속도). 구간 분노가 생겨서 1.1 → 1
+  final: { legend: 0.15, lv: 6 },   // 마지막 층(일반 200층·엔드리스 50층마다·경쟁전 50층): 낮은 확률로 전설, 아니면 강해진 지역 주인(최종 모습, 레벨 +lv)
   bossHp: w => 0.75 * Math.min(2.6, 1.2 + w / 60), finalHp: 2.6, endlessBossHp: w => 2.6 + (w - 200) / 100,   // 10층 보스는 구간 방어막·분노가 생겨서 ×0.75
   xpNeed: L => 6 * L + 6,
   stageExp: [40, 65, 90], singleExp: 75, legendExp: 110,
@@ -2734,10 +2735,12 @@ function pickFoeLine(run, biome, w, tiers = 'cur', filter) {
 }
 // 이 판에서 전설이 나올 수 있는 곳: 경쟁전은 어느 지역에서든, 나머지는 자기 지역에서만
 const legendsFor = (run, biome) => run.mode === 'ranked' ? D.LINE_LIST.filter(L => L.kind === 'L') : legendsHere(biome);
-const FINAL_MOVES = ['elec_max', 'shadow_doom', 'shadow3', 'normal_momentum'];
 function startWave(run) {
   if (run.strict && (run.over || run.pvp || (run.wave > 0 && !run.battleOver))) return [];   // 싸우는 중·끝난 판은 다음 층으로 못 가요
-  if (run.mode === 'ranked' && run.wave >= BAL.ranked.maxWave) return [];   // 경쟁전은 마지막 층 다음이 없어요
+  if (run.mode === 'ranked' && run.wave >= BAL.ranked.maxWave) {   // 경쟁전: 마지막 층 보상까지 받고 다음으로 가면 끝 → 그 파티로 1대1
+    if (run.over || !run.battleOver || run.fled) return [];
+    run.over = true; run.won = true; return [{ t: 'victory', ranked: true }];
+  }
   run.wave++;
   run.rerolls = 0;
   const w = run.wave, rng = run.rng;
@@ -2852,9 +2855,19 @@ function startWave(run) {
     ev.push({ t: 'msg', text: `${biome.name}의 주인 ${josa(f.name, '이', '가')} 길을 막는다!` });
     }
   } else {
-    const fl = L + 6;
-    run.enemy = [newMon('boss', fl, { hpMul: run.mode === 'classic' ? BAL.finalHp : BAL.endlessBossHp(w), boss: true, moves: FINAL_MOVES.filter(id => fl >= gradeLv(id)).concat(['elec3', 'shadow3', 'slam']).filter((x, i, a) => a.indexOf(x) === i).slice(0, 4) })];
-    ev.push({ t: 'msg', text: run.mode === 'classic' ? `최종보스 ${D.FORMS.boss.name}가 화면을 뒤덮는다!` : `${w}층의 대형 보스 ${D.FORMS.boss.name}가 나타났다!` });
+    // 마지막 층: 낮은 확률로 전설(그 지역 전설이 없으면 아무 전설), 아니면 강해진 지역 주인 (최종 모습 · 레벨 +BAL.final.lv · 체력 배율 큼). 못 잡아요
+    const F = BAL.final, lv = L + F.lv, hpMul = run.mode === 'classic' ? BAL.finalHp : BAL.endlessBossHp(w);
+    const legs = D.LINE_LIST.filter(x => x.kind === 'L'), home = legendsFor(run, biome);
+    if (legs.length && rng() < F.legend) {
+      const LL = pick(rng, home.length ? home : legs), f = LL.forms[LL.forms.length - 1];
+      run.enemy = [newMon(f.id, lv, { hpMul, boss: true, shiny: shinyOf(rng(), shinyRate(run)), seed: rng() })];
+      run.legendBoss = true;
+      ev.push({ t: 'legend', line: LL.id, boss: true, final: true, text: `${w}층의 마지막 관문… 전설의 ${josa(f.name, '이', '가')} 기다리고 있었다!` });
+    } else {
+      const line = chooseLine(rng, biome, w, 'cur', x => x.kind === '3' || x.kind === '1'), f = line.forms[line.forms.length - 1];
+      run.enemy = [newMon(f.id, lv, { hpMul, boss: true, shiny: shinyOf(rng(), shinyRate(run)), seed: rng() })];
+      ev.push({ t: 'msg', text: `${w}층의 마지막 관문! 한층 강해진 ${biome.name}의 주인 ${josa(f.name, '이', '가')} 길을 막는다!` });
+    }
   }
   for (const m of run.enemy) { m.scale = BAL.enemyScale(w); m.bt = {}; m.bp = {}; }
   wakeFoes(run, ev);
@@ -4547,7 +4560,7 @@ function act(run, action) {
       (run.caughtQ = run.caughtQ || []).push(e);   // 전투가 끝나면 하나씩 파티에 넣어요
       if (more) sendNextFoe(run, ev);
       else if (run.group || wasBoss) winBattle(run, ev);   // 무리의 마지막·보스를 잡으면 이긴 것으로 (보스 층 보상 그대로)
-      else { run.battleOver = true; battleEndPerks(run, ev); checkEvolutions(run, ev); if (run.mode === 'ranked' && run.wave >= BAL.ranked.maxWave) { run.over = true; run.won = true; ev.push({ t: 'victory', ranked: true }); } }
+      else { run.battleOver = true; battleEndPerks(run, ev); checkEvolutions(run, ev); }
     } else {
       msg(ev, '앗! 볼에서 빠져나왔다!');
       enemyOnly();
@@ -4666,7 +4679,7 @@ function winBattle(run, ev) {
   checkEvolutions(run, ev);
   run.battleOver = true;
   if (run.kind === 'final' && run.mode === 'classic') { run.over = true; run.won = true; ev.push({ t: 'victory' }); }
-  if (run.mode === 'ranked' && run.wave >= BAL.ranked.maxWave) { run.over = true; run.won = true; ev.push({ t: 'victory', ranked: true }); }
+  // 경쟁전 50층은 여기서 끝내지 않아요: 마지막 보상을 받고 다음으로 가면(startWave) 끝
 }
 // 이긴 뒤의 패시브 (우리 파티)
 function pasWin(run, ev) {
@@ -5306,7 +5319,7 @@ function pvpEvents(ev, s) {
 // 층을 시작하기 직전에 저장해요. 불러오면 같은 난수 상태에서 그 층을 다시 시작해요.
 const SAVE_VER = 2;
 // 엔진 규칙 버전: 판 기록을 서버가 다시 돌려 볼 때 같은 규칙인지 확인해요. 전투·보상·층 규칙을 바꾸면 올려요
-const ENGINE_VER = 'e20';
+const ENGINE_VER = 'e21';
 function packRun(run) {
   const o = JSON.parse(JSON.stringify(run));   // askLearn(새 기술 묻기: true·'good'·false)도 같이 저장해요 — 설정에서 바꾸면(setLearnMode) 판 값이라서
   for (const m of [...o.party, ...(o.enemy || [])]) { delete m.bt; delete m.bp; }   // 전투 중에만 쓰는 상태는 저장 안 해요
@@ -8953,7 +8966,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.41';
+const GAME_VER = 'v0.42';
 DotSafe.setVer(GAME_VER);
 // 출시 정보: 스토어에 올리기 전에 채워요 (mail 이 비어 있으면 '메일 보내기' 버튼이 안 보여요)
 const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.html' };
@@ -10198,7 +10211,7 @@ async function biomeBanner(ev, newBiome) {
 }
 // 전설 등장: 화면이 번쩍이고 배너
 async function legendBanner(ev) {
-  const b = $('banner'); b.innerHTML = `전설 출현!<small>${ev.boss ? '전설이 이 지역의 주인으로 나타났어요 · 이기면 보상이 모두 레전더리' : '아주 드문 만남!'}</small>`;
+  const b = $('banner'); b.innerHTML = `전설 출현!<small>${ev.final ? '마지막 관문의 주인 · 못 잡아요' : ev.boss ? '전설이 이 지역의 주인으로 나타났어요 · 이기면 보상이 모두 레전더리' : '아주 드문 만남!'}</small>`;
   b.classList.add('lg'); b.style.display = 'block'; flash('#fff2c0', 260); shake(4, 600); SFX.play('gLegend'); buzz(150);
   await wait(1700); b.style.display = 'none'; b.classList.remove('lg');
   await say(ev.text); await wait(500);
@@ -10487,9 +10500,11 @@ async function nextWave() {
   verifyFloor();   // 지난 층: 행동 기록과 같은지 (값 검사보다 먼저)
   guardRun();
   saveRunNow();
-  if (E.isTransition(run.wave + 1)) await chooseNextBiome();
+  const rankDone = run.mode === 'ranked' && run.wave >= E.BAL.ranked.maxWave;   // 경쟁전 마지막 층 보상까지 받음 → 끝내고 1대1로
+  if (E.isTransition(run.wave + 1) && !rankDone) await chooseNextBiome();
   if (E.playerMon(run).hp <= 0) E.setLead(run, run.party.findIndex(m => m.hp > 0));
   const evs = E.startWave(run);
+  if (run.over) return gameOver(run.won);
   if (run.wave >= 10) bumpRunSeq();
   DotSafe.floorOk();
   const newBiome = !meta.biomes.includes(run.biome);
@@ -10597,11 +10612,11 @@ $('bSpeed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; cfg
 renderSpeed();
 
 // ---------- 파티 · 볼 ----------
-function partyHtml(noteMove) {
+function partyHtml(noteMove, item) {
   return run.party.map((m, i) => {
-    const f = E.formOf(m), mx = E.maxHp(m), r = Math.max(0, m.hp) / mx, why = noteMove ? E.noteWhy(m, noteMove) : null;
+    const f = E.formOf(m), mx = E.maxHp(m), r = Math.max(0, m.hp) / mx, why = noteMove ? E.noteWhy(m, noteMove) : item === 'gamble' && m.gamble ? '이미 썼어요' : null;
     return `<button class="pb pm nt ${m.hp <= 0 && !noteMove ? 'dead' : ''} ${why ? 'dim' : ''} ${i === run.active ? 'act' : ''}" data-i="${i}"><div class="sp${spk(m.shiny)}"><img class="pix" alt="" src="${spriteURL(f.id, false, m.shiny)}"></div><div>
-      <div class="nm"><span>${shyMark(m.shiny)}${esc(f.name)}${m.gamble ? ` <small class="gbt ${m.gamble > 1 ? 'up' : 'dn'}">종족값 ×${m.gamble}</small>` : ''}${m.awake && m.awake3 ? ' <small class="gbt aw" title="세 번째 패시브 각성">★★★</small>' : m.awake ? ' <small class="gbt aw" title="두 번째 패시브 각성">★★</small>' : ''}${noteMove ? (why ? ` <small class="nok">${esc(why)}</small>` : ' <small class="ok">배울 수 있어요</small>') : m.hp <= 0 ? ' <small style="color:var(--red2)">기절</small>' : statusChip(m)}</span><span>Lv${m.level}</span></div>
+      <div class="nm"><span>${shyMark(m.shiny)}${esc(f.name)}${m.gamble ? ` <small class="gbt ${m.gamble > 1 ? 'up' : 'dn'}">종족값 ×${m.gamble}</small>` : ''}${m.awake && m.awake3 ? ' <small class="gbt aw" title="세 번째 패시브 각성">★★★</small>' : m.awake ? ' <small class="gbt aw" title="두 번째 패시브 각성">★★</small>' : ''}${noteMove || why ? (why ? ` <small class="nok">${esc(why)}</small>` : ' <small class="ok">배울 수 있어요</small>') : m.hp <= 0 ? ' <small style="color:var(--red2)">기절</small>' : statusChip(m)}</span><span>Lv${m.level}</span></div>
       <div class="hp"><b>HP</b><div class="bar"><i class="${hpCls(r)}" style="width:${r * 100}%"></i></div><span style="font-size:11px">${Math.max(0, m.hp)}/${mx}</span></div>
       <div class="ml">${f.types.map(chip).join('')} ${m.moves.map(id => `<b style="color:${MOVE_GRADES[MOVES[id].grade].color}">${esc(MOVES[id].name)}</b>`).join(' · ')}</div>
       ${Object.keys(m.held).length ? `<div class="hd">${heldIcons(m)}</div>` : ''}
@@ -10761,7 +10776,7 @@ async function takeReward(id) {
 }
 function pickTarget(id, isReward, price) {
   const it = ITEMS[id];
-  openSheet(`<h3><img class="ico" alt="" src="${iconURL(id)}">${esc(it.name)} · 누구에게?</h3><p>${esc(it.desc)}</p>${partyHtml()}<button class="pb dk nt" id="pBack" style="width:100%">돌아가기</button>`, true);
+  openSheet(`<h3><img class="ico" alt="" src="${iconURL(id)}">${esc(it.name)} · 누구에게?</h3><p>${esc(it.desc)}</p>${partyHtml(null, id)}<button class="pb dk nt" id="pBack" style="width:100%">돌아가기</button>`, true);
   $('pBack').onclick = () => { SFX.play('back'); showRewards(false); };
   $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = async () => {
     const i = +b.dataset.i;
@@ -10792,14 +10807,21 @@ function gameOver(won) {
   const rk = run.mode === 'ranked';
   $('endTitle').textContent = won ? (rk ? `${run.wave}층 돌파!` : '엔딩!') : run.mode === 'endless' ? `${run.wave}층에서 끝` : '게임 오버';
   $('endTitle').style.color = won ? 'var(--gold)' : 'var(--red)';
-  $('endBody').innerHTML = `<div class="big">${won ? (rk ? (run.recStart.practice ? '경쟁전(연습)을 모두 깼어요! 이 파티로 연습 대전을 할 수 있어요.<br>' : '경쟁전을 모두 깼어요! 이 파티로 다른 플레이어와 1대1 대전을 해요.<br>') : '200층을 모두 돌파했어요! 수고했어요.<br>') : ''}${run.mode === 'classic' ? '일반 모드' : rk ? '경쟁전' : '엔드리스'} · 도달 <b>${run.wave}</b>층 · ${esc(E.curBiome(run).name)}${run.mode === 'endless' ? ` · 최고 ${meta.bestEndless}층` : ''}</div>
+  $('endBody').innerHTML = `<div class="big">${won ? (rk ? (run.recStart.practice || !rankUrl() ? '경쟁전을 모두 깼어요! 이 파티로 1대1 대전을 해요. (서버를 열기 전까지는 연습 상대와 싸워요)<br>' : '경쟁전을 모두 깼어요! 이 파티로 다른 플레이어와 1대1 대전을 해요.<br>') : '200층을 모두 돌파했어요! 수고했어요.<br>') : ''}${run.mode === 'classic' ? '일반 모드' : rk ? '경쟁전' : '엔드리스'} · 도달 <b>${run.wave}</b>층 · ${esc(E.curBiome(run).name)}${run.mode === 'endless' ? ` · 최고 ${meta.bestEndless}층` : ''}</div>
     <div class="party6">${run.party.map(m => `<div><img class="pix" alt="" src="${spriteURL(m.formId, false, m.shiny)}">${m.shiny >= 2 ? '★' : m.shiny ? '✦' : ''}${esc(E.formOf(m).name)}<br>Lv${m.level}</div>`).join('')}</div>
     <p style="margin:0">${run.tickets ? `이번 판에서 뽑기 ${run.tickets}회분을 얻었어요. 타이틀의 뽑기에서 새 스타터를 뽑아보세요!` : '이번 판엔 뽑기권을 못 얻었어요. 보상에서 뽑기권을 골라 모아보세요.'}</p>`;
   show('sEnd');
 }
 $('bAgain').onclick = () => { startKind = run && run.mode === 'ranked' ? 'ranked' : 'adv'; picks = picks.filter(lineUnlocked); infoLine = picks[0] != null ? picks[0] : START_UNLOCKED[0]; renderModes(); renderFilters(); renderStart(); show('sStart'); SFX.bgm('title'); };
 $('bHome').onclick = () => { renderTitle(); show('sTitle'); SFX.bgm('title'); };
-$('bRankGo').onclick = () => { SFX.play('select'); openRank(); };
+// 1대1 대전 시작: 서버가 있으면 이 파티를 확인받는 대로 바로 상대 찾기, 없으면 이 파티로 연습 상대와 바로
+$('bRankGo').onclick = async () => {
+  SFX.play('select'); const practice = !rankUrl() || (savedRankRun() && savedRankRun().practice);
+  openRank();
+  if (practice) return startPractice();
+  for (let i = 0; i < 60 && !(NET.me && NET.me.hasTeam); i++) { await new Promise(r => setTimeout(r, 250)); if (!$('sRank').classList.contains('on')) return; }
+  if (NET.me && NET.me.hasTeam && $('sRank').classList.contains('on')) startQueue();
+};
 
 
 // ---------- 뽑기: 자판기 ----------

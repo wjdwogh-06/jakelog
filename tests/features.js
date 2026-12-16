@@ -223,6 +223,37 @@ if (rushSeen !== 60) fail('100층 관문이 안 나옴');
 const re2 = E.newRun([1, 2, 3], 99, 'endless');
 for (let w = 1; w <= 150; w++) { E.startWave(re2); if (w % 50 === 0 && (re2.kind !== 'final' || re2.rush)) fail(`엔드리스 ${w}층 ${re2.kind}`); }
 
+// 11-2) 마지막 층(일반 200·엔드리스 50마다·경쟁전 50): 임시 보스(블루스크린) 없음. 낮은 확률(BAL.final.legend)로 전설, 아니면 지역 주인의 최종 모습. 못 잡아요
+{
+  let leg = 0, n = 0;
+  for (let sd = 1; sd <= 400; sd++) {
+    const mode = ['classic', 'endless', 'ranked'][sd % 3], r = E.newRun([1, 2, 3], 5000 + sd, mode);
+    r.wave = mode === 'classic' ? 199 : 49; r.battleOver = true; E.startWave(r);
+    if (r.kind !== 'final') { fail(`${mode} 마지막 층이 ${r.kind}`); continue; }
+    const e = r.enemy[0], f = D.FORMS[e.formId], L = D.LINES[f.line]; n++;
+    if (e.formId === 'boss' || !L) { fail(`${mode} 마지막 층에 임시 보스 ${e.formId}`); continue; }
+    if (L.kind === 'L') leg++; else if (f !== L.forms[L.forms.length - 1]) fail(`마지막 층 지역 주인이 최종 모습이 아님 ${e.formId}`);
+    if (!e.boss || r.enemy.length !== 1) fail('마지막 층 보스 구성 이상');
+    if (E.ballBlock(r) == null) { e.hp = 1; if (E.ballBlock(r) == null) fail('마지막 층 보스를 잡을 수 있음'); }
+  }
+  const k = leg / n;
+  if (Math.abs(k - E.BAL.final.legend) > 0.06) fail(`마지막 층 전설 비율 ${(k * 100).toFixed(0)}% (기대 ${E.BAL.final.legend * 100}%)`);
+}
+// 11-3) 경쟁전 50층: 이겨도 바로 안 끝나고 마지막 보상을 받은 뒤 다음으로 가면 끝(이김) → 그 파티로 1대1
+{
+  const r = E.newRun([1, 2, 3], 4242, 'ranked', { strict: true });
+  r.wave = 49; r.battleOver = true; E.startWave(r);
+  r.party.forEach(m => { m.level = 200; m.hp = E.maxHp(m); });
+  for (let t = 0; t < 200 && !r.battleOver && !r.over; t++) E.act(r, E.botAction(r));
+  if (r.over || !r.battleOver) fail(`경쟁전 50층을 이긴 뒤 상태 이상 (over ${r.over}, battleOver ${r.battleOver})`);
+  const rw = E.genRewards(r);
+  if (!rw.length) fail('경쟁전 50층 마지막 보상이 없음');
+  const id = rw.find(x => !D.ITEMS[x].target && !x.startsWith('tm_') && x !== 'recall'); if (id) E.applyItem(r, id); E.rewardDone(r, rw, id || null);
+  const ev = E.startWave(r);
+  if (!(r.over && r.won && ev.some(x => x.t === 'victory'))) fail('경쟁전 50층 보상 뒤 끝나지 않음');
+  if (E.startWave(r).length || r.wave !== 50) fail('경쟁전이 50층 뒤로 넘어감');
+}
+
 // 12) 도박 주사위: 레전더리 보상 전용(돼지마차 X), 한 캐릭터에 한 번, 종족값 ×1.5 또는 ×0.5, 반반 확률, 체력 비율 유지
 {
   const it = D.ITEMS.gamble;

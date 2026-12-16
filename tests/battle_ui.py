@@ -2,6 +2,7 @@
 #  1) 타이틀 전체화면 버튼: 누르면 전체화면, 다시 누르면 끔 · 설정의 '전체화면' 줄도 같게 · 켠 것은 설정(cfg.full)에 남음
 #  2) 전투 화면: 아래 고르는 칸(#ctrl) 안에 대사창·기술·버튼, 기술 칸에 속성 색(--tc)
 #  3) 등장: 판 첫 층은 상대(빛 속에서)·내 쪽(큐브를 던져서) 둘 다 나오고, 나오기 전에는 안 보임 · 다음 층은 상대만 · 보스는 위에서 떨어짐(drop)
+#  4) 경쟁전 끝(서버 없음): 마지막 층도 보상을 고르고 → '1대1 대전 시작' → 이 파티로 연습 상대와 바로
 # 먼저 python3 build.py. 사용법: python3 tests/battle_ui.py → "no errors"
 import os, pathlib, asyncio
 from playwright.async_api import async_playwright
@@ -83,6 +84,33 @@ async def main():
         await pg.evaluate("enterMon(1, { drop: true })")
         check('1:drop' in await pg.evaluate(ANIMS), '보스 등장은 떨어지기')
         await pg.wait_for_timeout(900)
+        # 4) 경쟁전(서버 없음, 테스트는 2층): 마지막 층도 보상을 고르고 → 끝 화면 '1대1 대전 시작' → 이 파티로 연습 상대와 바로
+        await pg.evaluate("()=>{ const c=JSON.parse(localStorage.getItem('dotrogue_cfg')||'{}'); c.speed=3; c.text='instant'; c.dice='short'; localStorage.setItem('dotrogue_cfg', JSON.stringify(c)); }")
+        await pg.goto(GAME); await pg.wait_for_timeout(800)
+        await pg.evaluate("__dot.E.BAL.ranked.maxWave = 2")
+        won = False; lastReward = False
+        for attempt in range(6):
+            await pg.click('#bRank'); await pg.wait_for_timeout(300)
+            await pg.click('#rkPlay'); await pg.wait_for_timeout(300)
+            await pg.click('#bGo'); await pg.wait_for_timeout(400)
+            if await pg.evaluate("!!document.getElementById('ynYes')"): await pg.click('#ynYes'); await pg.wait_for_timeout(1500)   # 서버 없이 → 연습으로
+            for step in range(900):
+                if await pg.evaluate("document.getElementById('sEnd').classList.contains('on')"): break
+                if await pg.evaluate("__dot.run && __dot.run.wave === 2 && __dot.run.battleOver && !!document.querySelector('#sheet [data-r]')"): lastReward = True
+                st = await pg.evaluate(DRIVE.replace('W0', '99'))
+                if st == 'reward': await pg.evaluate("(()=>{ const r=[...document.querySelectorAll('#sheet [data-r]')]; r[0].click(); })()")
+                elif st == 'evodone': await pg.click('#evoOk')
+                await pg.wait_for_timeout(80)
+            if not await pg.evaluate("document.getElementById('bRankGo').hidden"): won = True; break
+            await pg.click('#bHome'); await pg.wait_for_timeout(300)
+        check(won, '경쟁전 2층을 못 깸')
+        if won:
+            check(lastReward, '경쟁전 마지막 층에서 보상을 고르지 않고 끝남')
+            await pg.click('#bRankGo')
+            await pg.wait_for_selector('.vsBox', timeout=8000)
+            check('연습' in await pg.evaluate("document.querySelector('.vsBox').textContent"), '서버가 없으면 연습 대전으로 바로')
+            await pg.wait_for_timeout(2600)
+            check(await pg.evaluate("document.getElementById('sBattle').classList.contains('on') && document.getElementById('sBattle').classList.contains('pvp')"), '1대1 대전 화면')
         check(not pe, f'페이지 오류 {pe[:3]}')
         await b.close()
 asyncio.run(main())

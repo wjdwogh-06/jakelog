@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.41';
+const GAME_VER = 'v0.42';
 DotSafe.setVer(GAME_VER);
 // 출시 정보: 스토어에 올리기 전에 채워요 (mail 이 비어 있으면 '메일 보내기' 버튼이 안 보여요)
 const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.html' };
@@ -1249,7 +1249,7 @@ async function biomeBanner(ev, newBiome) {
 }
 // 전설 등장: 화면이 번쩍이고 배너
 async function legendBanner(ev) {
-  const b = $('banner'); b.innerHTML = `전설 출현!<small>${ev.boss ? '전설이 이 지역의 주인으로 나타났어요 · 이기면 보상이 모두 레전더리' : '아주 드문 만남!'}</small>`;
+  const b = $('banner'); b.innerHTML = `전설 출현!<small>${ev.final ? '마지막 관문의 주인 · 못 잡아요' : ev.boss ? '전설이 이 지역의 주인으로 나타났어요 · 이기면 보상이 모두 레전더리' : '아주 드문 만남!'}</small>`;
   b.classList.add('lg'); b.style.display = 'block'; flash('#fff2c0', 260); shake(4, 600); SFX.play('gLegend'); buzz(150);
   await wait(1700); b.style.display = 'none'; b.classList.remove('lg');
   await say(ev.text); await wait(500);
@@ -1538,9 +1538,11 @@ async function nextWave() {
   verifyFloor();   // 지난 층: 행동 기록과 같은지 (값 검사보다 먼저)
   guardRun();
   saveRunNow();
-  if (E.isTransition(run.wave + 1)) await chooseNextBiome();
+  const rankDone = run.mode === 'ranked' && run.wave >= E.BAL.ranked.maxWave;   // 경쟁전 마지막 층 보상까지 받음 → 끝내고 1대1로
+  if (E.isTransition(run.wave + 1) && !rankDone) await chooseNextBiome();
   if (E.playerMon(run).hp <= 0) E.setLead(run, run.party.findIndex(m => m.hp > 0));
   const evs = E.startWave(run);
+  if (run.over) return gameOver(run.won);
   if (run.wave >= 10) bumpRunSeq();
   DotSafe.floorOk();
   const newBiome = !meta.biomes.includes(run.biome);
@@ -1648,11 +1650,11 @@ $('bSpeed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; cfg
 renderSpeed();
 
 // ---------- 파티 · 볼 ----------
-function partyHtml(noteMove) {
+function partyHtml(noteMove, item) {
   return run.party.map((m, i) => {
-    const f = E.formOf(m), mx = E.maxHp(m), r = Math.max(0, m.hp) / mx, why = noteMove ? E.noteWhy(m, noteMove) : null;
+    const f = E.formOf(m), mx = E.maxHp(m), r = Math.max(0, m.hp) / mx, why = noteMove ? E.noteWhy(m, noteMove) : item === 'gamble' && m.gamble ? '이미 썼어요' : null;
     return `<button class="pb pm nt ${m.hp <= 0 && !noteMove ? 'dead' : ''} ${why ? 'dim' : ''} ${i === run.active ? 'act' : ''}" data-i="${i}"><div class="sp${spk(m.shiny)}"><img class="pix" alt="" src="${spriteURL(f.id, false, m.shiny)}"></div><div>
-      <div class="nm"><span>${shyMark(m.shiny)}${esc(f.name)}${m.gamble ? ` <small class="gbt ${m.gamble > 1 ? 'up' : 'dn'}">종족값 ×${m.gamble}</small>` : ''}${m.awake && m.awake3 ? ' <small class="gbt aw" title="세 번째 패시브 각성">★★★</small>' : m.awake ? ' <small class="gbt aw" title="두 번째 패시브 각성">★★</small>' : ''}${noteMove ? (why ? ` <small class="nok">${esc(why)}</small>` : ' <small class="ok">배울 수 있어요</small>') : m.hp <= 0 ? ' <small style="color:var(--red2)">기절</small>' : statusChip(m)}</span><span>Lv${m.level}</span></div>
+      <div class="nm"><span>${shyMark(m.shiny)}${esc(f.name)}${m.gamble ? ` <small class="gbt ${m.gamble > 1 ? 'up' : 'dn'}">종족값 ×${m.gamble}</small>` : ''}${m.awake && m.awake3 ? ' <small class="gbt aw" title="세 번째 패시브 각성">★★★</small>' : m.awake ? ' <small class="gbt aw" title="두 번째 패시브 각성">★★</small>' : ''}${noteMove || why ? (why ? ` <small class="nok">${esc(why)}</small>` : ' <small class="ok">배울 수 있어요</small>') : m.hp <= 0 ? ' <small style="color:var(--red2)">기절</small>' : statusChip(m)}</span><span>Lv${m.level}</span></div>
       <div class="hp"><b>HP</b><div class="bar"><i class="${hpCls(r)}" style="width:${r * 100}%"></i></div><span style="font-size:11px">${Math.max(0, m.hp)}/${mx}</span></div>
       <div class="ml">${f.types.map(chip).join('')} ${m.moves.map(id => `<b style="color:${MOVE_GRADES[MOVES[id].grade].color}">${esc(MOVES[id].name)}</b>`).join(' · ')}</div>
       ${Object.keys(m.held).length ? `<div class="hd">${heldIcons(m)}</div>` : ''}
@@ -1812,7 +1814,7 @@ async function takeReward(id) {
 }
 function pickTarget(id, isReward, price) {
   const it = ITEMS[id];
-  openSheet(`<h3><img class="ico" alt="" src="${iconURL(id)}">${esc(it.name)} · 누구에게?</h3><p>${esc(it.desc)}</p>${partyHtml()}<button class="pb dk nt" id="pBack" style="width:100%">돌아가기</button>`, true);
+  openSheet(`<h3><img class="ico" alt="" src="${iconURL(id)}">${esc(it.name)} · 누구에게?</h3><p>${esc(it.desc)}</p>${partyHtml(null, id)}<button class="pb dk nt" id="pBack" style="width:100%">돌아가기</button>`, true);
   $('pBack').onclick = () => { SFX.play('back'); showRewards(false); };
   $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = async () => {
     const i = +b.dataset.i;
@@ -1843,14 +1845,21 @@ function gameOver(won) {
   const rk = run.mode === 'ranked';
   $('endTitle').textContent = won ? (rk ? `${run.wave}층 돌파!` : '엔딩!') : run.mode === 'endless' ? `${run.wave}층에서 끝` : '게임 오버';
   $('endTitle').style.color = won ? 'var(--gold)' : 'var(--red)';
-  $('endBody').innerHTML = `<div class="big">${won ? (rk ? (run.recStart.practice ? '경쟁전(연습)을 모두 깼어요! 이 파티로 연습 대전을 할 수 있어요.<br>' : '경쟁전을 모두 깼어요! 이 파티로 다른 플레이어와 1대1 대전을 해요.<br>') : '200층을 모두 돌파했어요! 수고했어요.<br>') : ''}${run.mode === 'classic' ? '일반 모드' : rk ? '경쟁전' : '엔드리스'} · 도달 <b>${run.wave}</b>층 · ${esc(E.curBiome(run).name)}${run.mode === 'endless' ? ` · 최고 ${meta.bestEndless}층` : ''}</div>
+  $('endBody').innerHTML = `<div class="big">${won ? (rk ? (run.recStart.practice || !rankUrl() ? '경쟁전을 모두 깼어요! 이 파티로 1대1 대전을 해요. (서버를 열기 전까지는 연습 상대와 싸워요)<br>' : '경쟁전을 모두 깼어요! 이 파티로 다른 플레이어와 1대1 대전을 해요.<br>') : '200층을 모두 돌파했어요! 수고했어요.<br>') : ''}${run.mode === 'classic' ? '일반 모드' : rk ? '경쟁전' : '엔드리스'} · 도달 <b>${run.wave}</b>층 · ${esc(E.curBiome(run).name)}${run.mode === 'endless' ? ` · 최고 ${meta.bestEndless}층` : ''}</div>
     <div class="party6">${run.party.map(m => `<div><img class="pix" alt="" src="${spriteURL(m.formId, false, m.shiny)}">${m.shiny >= 2 ? '★' : m.shiny ? '✦' : ''}${esc(E.formOf(m).name)}<br>Lv${m.level}</div>`).join('')}</div>
     <p style="margin:0">${run.tickets ? `이번 판에서 뽑기 ${run.tickets}회분을 얻었어요. 타이틀의 뽑기에서 새 스타터를 뽑아보세요!` : '이번 판엔 뽑기권을 못 얻었어요. 보상에서 뽑기권을 골라 모아보세요.'}</p>`;
   show('sEnd');
 }
 $('bAgain').onclick = () => { startKind = run && run.mode === 'ranked' ? 'ranked' : 'adv'; picks = picks.filter(lineUnlocked); infoLine = picks[0] != null ? picks[0] : START_UNLOCKED[0]; renderModes(); renderFilters(); renderStart(); show('sStart'); SFX.bgm('title'); };
 $('bHome').onclick = () => { renderTitle(); show('sTitle'); SFX.bgm('title'); };
-$('bRankGo').onclick = () => { SFX.play('select'); openRank(); };
+// 1대1 대전 시작: 서버가 있으면 이 파티를 확인받는 대로 바로 상대 찾기, 없으면 이 파티로 연습 상대와 바로
+$('bRankGo').onclick = async () => {
+  SFX.play('select'); const practice = !rankUrl() || (savedRankRun() && savedRankRun().practice);
+  openRank();
+  if (practice) return startPractice();
+  for (let i = 0; i < 60 && !(NET.me && NET.me.hasTeam); i++) { await new Promise(r => setTimeout(r, 250)); if (!$('sRank').classList.contains('on')) return; }
+  if (NET.me && NET.me.hasTeam && $('sRank').classList.contains('on')) startQueue();
+};
 
 
 // ---------- 뽑기: 자판기 ----------
