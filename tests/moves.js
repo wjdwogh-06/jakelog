@@ -129,5 +129,25 @@ for (const id of ids) {
     const ev2 = []; const b = E.learnMove(r, p, 'sig_1', ev2); if (b !== 'ask') errs.push('좋을 때만: 고유 기술을 안 물어봄');
     E.setLearnMode(r, 'auto'); if (r.askLearn !== false) errs.push('알아서 모드 이상'); }
 }
+{ // 공격 타이밍 막대 (BAL.timing): 가운데(aim 0) 100% · 끝(aim 1) 35% · 경쟁전은 늘 100% · 다시 돌려도 똑같이
+  const hit = (aim, mode) => {
+    const r = E.newRun([12, 1, 2], 4242, mode); E.startWave(r);
+    const e = E.enemyMon(r); e.hp = E.maxHp(e) * 50; e.level = 5; const h0 = e.hp;   // 한 번에 안 쓰러지게
+    const ms = E.movesOf(E.playerMon(r)), i = ms.findIndex(id => D.MOVES[id] && D.MOVES[id].cat === 'atk');
+    E.act(r, aim === undefined ? { kind: 'move', i } : { kind: 'move', i, aim });
+    return { dmg: h0 - E.enemyMon(r).hp, r };
+  };
+  const full = hit(0).dmg, none = hit(undefined).dmg, half = hit(0.6).dmg, miss = hit(1).dmg;
+  if (full !== none) errs.push(`타이밍: 가운데(${full})와 막대 없음(${none})이 달라요`);
+  if (!(miss < full * 0.42 && miss > full * 0.28)) errs.push(`타이밍: 끝(${miss})이 가운데(${full})의 35% 근처가 아님`);
+  if (!(half < full && half > miss)) errs.push(`타이밍: 중간(${half})이 가운데·끝 사이가 아님`);
+  if (hit(1, 'ranked').dmg !== hit(0, 'ranked').dmg) errs.push('타이밍: 경쟁전에서 막대가 피해를 바꿈');
+  for (const bad of ['0.9', NaN, -5, 7, null, {}]) { const d = hit(bad).dmg; if (bad === 7 ? d !== miss : bad === -5 ? d !== full : d !== none) errs.push(`타이밍: 이상한 값 ${String(bad)} → ${d}`); }
+  // 다시 돌리기: 엔진 밖에서 아무것도 안 고친 보통 판으로 (막대 값이 기록에 남아야 같은 결과)
+  const R = E.newRun([12, 1, 2], 777); let k = 0;
+  for (let t = 0; t < 40 && !R.over; t++) { if (R.battleOver || !R.enemy.length) { E.startWave(R); continue; } const a = E.botAction(R); if (a.kind === 'move') a.aim = ((k++ * 37) % 100) / 100; E.act(R, a); if (R.pendingCatch) break; }
+  const again = E.replayRun(R.recStart, R.rec), dd = E.runDiff(R, again);
+  if (dd) errs.push('타이밍: 다시 돌리기가 달라요 ' + dd);
+}
 console.log(`기술 ${ids.length}개 · 전투 ${n}번`);
 console.log(errs.length ? [...new Set(errs)].slice(0, 40).join('\n') + `\n(${errs.length}건)` : 'no errors');

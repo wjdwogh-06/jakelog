@@ -122,6 +122,7 @@ node tests/strict.js         # 엔진 순서 확인(가짜 행동 무효) · 층
 - 관리자 모드(임시, `kind: 'admin'`)는 모두 해금 · 경쟁전 서버·클라우드 안 씀(`DotSafe.isAdmin`). 출시 전에 로그인 화면 버튼을 빼요.
 
 **경쟁전·서버**
+- 공격 타이밍: UI는 `act(run,{kind:'move',i,aim})`로 누른 자리(0 가운데~1 끝)만 넘겨요. 배율 계산은 엔진 `aimMult`(경쟁전·1대1·이상한 값은 1) 한곳. `aim`이 없으면 100%(봇·자동 테스트). `?test`에서는 막대가 안 뜨고 `&timing`을 붙이면 떠요.
 - 전투·층·보상 규칙을 바꾸면 엔진의 `ENGINE_VER`를 올려요. 서버는 같은 버전 게임만 받아요(판 기록을 같은 규칙으로 다시 돌려야 해서). 서버(`server/`)는 저장소의 `src/engine.js`·`src/data.js`를 그대로 써요.
 - 티어·점수 숫자는 `src/data.js`의 `RANK_TIERS`·`RANK_RULE`, 이로치·행운력·경쟁전 층 수는 `BAL.shinyRate`·`gachaShiny`·`shinyColor`·`luck`·`ranked`·`gifts`.
 - 경쟁전을 건드렸다면 `node tests/pvp_server.js`와 `python3 tests/pvp_ui.py`도 돌려요(처음 한 번 `cd server && npm install`).

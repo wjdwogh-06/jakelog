@@ -31,6 +31,9 @@ const BAL = {
   // 경쟁전: 50층까지 (10층마다 보스, 50층은 대형 보스). 다 깨면 그 파티로 다른 플레이어와 1대1
   // ranked: 경쟁전(50층). 다양하게 — 야생·패거리의 mix 비율은 모든 지역 캐릭터에서 뽑고, 최근 recent층에 나온 종류는 ×recentW로 덜 나와요.
   //   전설은 어느 지역에서든: 야생 legend.wild(wildFrom층부터, 무리 아닐 때) · 지역 보스 legend.boss(bossFrom층부터)
+  // 공격 타이밍 막대: 화면이 가운데에서 떨어진 정도 d(0 가운데 ~ 1 끝, 안 누르면 1)를 기술과 같이 보내요.
+  // perfect 안이면 100%(완벽), 밖은 곡선으로 줄어 끝에서 min. 100%를 넘지 않아서 값을 조작해도 이득이 없어요. 경쟁전(50층·1대1)은 늘 100%
+  timing: { perfect: 0.1, min: 0.35, curve: 1.6 },
   ranked: { maxWave: 50, mix: 0.35, recent: 6, recentW: 0.25, legend: { wild: 0.01, boss: 0.15, wildFrom: 11, bossFrom: 20 } },
   // 티어 선물 상자: 일반·엔드리스를 시작할 때 티어만큼(최대 max개) 보상을 무작위로 받아요
   // 등급은 티어로만 (이로치 행운력과 상관없음). boost: 티어별(브론즈~마스터) 기본 확률에서 에픽·레전더리 ×(1+boost) · sure: 티어별로 꼭 나오는 등급(상자 하나에 하나씩, 1 에픽 · 2 레전더리)
@@ -1556,6 +1559,7 @@ function pasOnHit(run, s, me, foe, mv, r, ev) {
 // 피해 주기: 보호막·분신·반사·버티기를 거쳐 체력을 깎아요
 function dealHit(run, s, me, foe, mv, dmg, ev, o) {
   const ds = 1 - s, fb = bt(foe), fn = nameOf(run, ds, foe);
+  if (s === 0 && run.aimNow > 0 && run.aimNow < 1 && dmg > 0) dmg = Math.max(1, Math.floor(dmg * run.aimNow));   // 타이밍 막대 (내가 고른 기술만)
   let reflect = 0, soul = 0, sub = false;
   if (me.boss && H(foe, 'bshield') && dmg > 0) dmg = Math.max(1, Math.floor(dmg * (1 - BAL.held.boss * H(foe, 'bshield'))));   // 용사의 방패
   const fp = bp(foe);
@@ -2214,11 +2218,13 @@ function drainQueue(run, ev) {
     const [s, id, uid] = run.queue.shift();
     if (run.battleOver || run.over || playerMon(run).hp <= 0 || enemyMon(run).hp <= 0) break;
     if (sideMon(run, s).uid !== uid) continue;
+    run.aimNow = s === 0 ? (run.aimMul || 1) : 1;   // 타이밍 막대는 내가 고른 기술(연속 공격 포함)에만
     useMove(run, s, id, ev);
     if (s === 0 && fx(run, 'combo') && MV(id).cat === 'atk' && enemyMon(run).hp > 0 && playerMon(run).hp > 0 && run.rng() < 0.3) {
       msg(ev, '주사위 효과 [연속 공격]! 한 번 더!');
       useMove(run, 0, id, ev, { sub: true });
     }
+    run.aimNow = 1;
     const fainted = checkFaints(run, ev);
     if (run.pivot) {
       if (run.battleOver || run.over || playerMon(run).hp <= 0) run.pivot = null;
@@ -2261,9 +2267,17 @@ function actBad(run, a) {
   if (a.kind === 'run') return run.kind === 'wild' && !(run.mode === 'ranked' && run.wave >= BAL.ranked.maxWave) ? null : '도망칠 수 없어요';
   return '모르는 행동이에요';
 }
+// 타이밍 막대 배율: d = 가운데에서 떨어진 정도(0~1). 값이 없거나 이상하면 100% (봇·자동·예전 기록)
+function aimMult(run, d) {
+  if (run.pvp || run.mode === 'ranked' || typeof d !== 'number' || !Number.isFinite(d)) return 1;
+  const T = BAL.timing, x = Math.min(1, Math.max(0, Math.round(d * 100) / 100));
+  if (x <= T.perfect) return 1;
+  return 1 - (1 - T.min) * Math.pow((x - T.perfect) / (1 - T.perfect), T.curve);
+}
 function act(run, action) {
   const ev = [];
   if (run.strict) { const bad = actBad(run, action); if (bad) { msg(ev, bad); return ev; } }
+  run.aimMul = action && action.kind === 'move' ? aimMult(run, action.aim) : 1;
   if (action && action.kind === 'ball' && !(run.bag[action.ball] > 0)) { msg(ev, '볼이 없어요'); return ev; }
   const p = playerMon(run), e = enemyMon(run);
   run.stagesUsed = true;
@@ -3078,7 +3092,7 @@ function pvpEvents(ev, s) {
 // 층을 시작하기 직전에 저장해요. 불러오면 같은 난수 상태에서 그 층을 다시 시작해요.
 const SAVE_VER = 2;
 // 엔진 규칙 버전: 판 기록을 서버가 다시 돌려 볼 때 같은 규칙인지 확인해요. 전투·보상·층 규칙을 바꾸면 올려요
-const ENGINE_VER = 'e18';
+const ENGINE_VER = 'e19';
 function packRun(run) {
   const o = JSON.parse(JSON.stringify(run));   // askLearn(새 기술 묻기: true·'good'·false)도 같이 저장해요 — 설정에서 바꾸면(setLearnMode) 판 값이라서
   for (const m of [...o.party, ...(o.enemy || [])]) { delete m.bt; delete m.bp; }   // 전투 중에만 쓰는 상태는 저장 안 해요
@@ -3155,7 +3169,7 @@ const ENGINE = { BAL, packRun, unpackRun, mulberry32, newMon, maxHp, stat, formO
   nextCatch, noteWhy, noteCompat, noteCands, pickNote, learnTypes, rewardDone, scoutPick, P1, P2, lineOf, onEnter, calcDamage, addStages, addVol, inflict, mapGim, slowFirst, legendsHere, allLegendReward, shinyRate, ballBlock, tideHigh, heal, hurt, moveValue, estPow, tired, setLearnMode, whenOk, wagonPrice, wagonLeft, wagonCap, wagonBuy, wagonStock, itemAvailable, openChest, stoneYield, CHEST_NAMES,
   chooseBiome, reroll, buy, setLead, replayRun, runDiff, REC_FNS, startGifts, shinyOf, shinyLv, luckOf, actBad, replayOn,
   pvpTeam, pvpCheckTeam, pvpNew, pvpNeeds, pvpValid, pvpAuto, pvpTurn, pvpView, pvpEvents, ENGINE_VER,
-  playerMoveId, weakestMove, endOfTurn, P3 };   // 테스트용 (판을 바꾸는 행동은 REC_FNS 로만)
+  playerMoveId, weakestMove, endOfTurn, P3, aimMult };   // 테스트용 (판을 바꾸는 행동은 REC_FNS 로만)
 const REC_RAW = {};
 for (const n of REC_FNS) { REC_RAW[n] = ENGINE[n]; ENGINE[n] = recorded(n, ENGINE[n]); }
 if (typeof module !== 'undefined') module.exports = ENGINE;
