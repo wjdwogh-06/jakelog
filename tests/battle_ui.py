@@ -69,10 +69,11 @@ async def main():
         check(await pg.evaluate("getComputedStyle(document.getElementById('ctrl')).backgroundColor") != await pg.evaluate("getComputedStyle(document.getElementById('stage')).backgroundColor"), '전투 화면과 아래 칸 바탕이 다름')
         check(await pg.evaluate("document.getElementById('pCard').classList.contains('in') && document.getElementById('eCard').classList.contains('in')"), '정보 칸도 들어오는 연출')
         # 다음 층: 상대만 새로 나옴 (같은 내 캐릭터는 그대로)
-        w0 = await pg.evaluate('__dot.run.wave')
-        for step in range(600):
-            st = await pg.evaluate(DRIVE.replace('W0', str(w0)))
+        w0 = await pg.evaluate('__dot.run.wave'); hist = []
+        for step in range(2500):
+            st = await pg.evaluate(DRIVE.replace('W0', str(w0))); hist.append(st)
             if st == 'next': break
+            if await pg.evaluate('__dot.run.over'): break
             if st == 'reward': await pg.evaluate("(()=>{ const r=[...document.querySelectorAll('#sheet [data-r]')]; r[0].click(); })()")
             elif st == 'evodone': await pg.click('#evoOk')
             await pg.wait_for_timeout(60)
@@ -80,7 +81,7 @@ async def main():
         if await pg.evaluate('__dot.run.wave') > w0:
             check('1:enter' in seen or '1:drop' in seen, f'다음 층 상대 등장 {seen}')
             check('toss' not in seen, f'다음 층에 같은 내 캐릭터는 다시 안 던짐 {seen}')
-        else: check(False, '2층까지 못 감')
+        else: check(False, f"2층까지 못 감 (진 판 {await pg.evaluate('__dot.run.over')}, 마지막 상태 {hist[-8:]})")
         # 보스: 위에서 떨어짐
         await pg.evaluate("enterMon(1, { drop: true })")
         check('1:drop' in await pg.evaluate(ANIMS), '보스 등장은 떨어지기')

@@ -96,7 +96,7 @@ function client(pid, key) {
         ok = c.box.some(m => m.t === 'team' && m.ok);
       }
       if (!ok) fail('난장판용 팀을 못 만듦');
-      P.push({ id, c });
+      P.push({ id, c, all: [c] });   // all: 끊고 다시 붙은 접속까지 다 (대전이 시작됐는지 볼 때 예전 접속이 받은 것도 봐요)
     }
     for (const p of P) p.c.ws.send(JSON.stringify({ t: 'queue' }));
     await sleep(1500);
@@ -109,18 +109,18 @@ function client(pid, key) {
       else if (r < 0.55) c.ws.send(JSON.stringify({ t: 'act', n: n + pick([-1, 1, 100]), a: { kind: 'switch', i: Math.floor(R() * 7) } }));
       else if (r < 0.62) c.ws.send(JSON.stringify({ t: 'act', n, a: pick([{ kind: 'switch', i: 'constructor' }, { kind: 'move', i: NaN }, null, { kind: 'ball' }]) }));
       else if (r < 0.72) c.ws.send(JSON.stringify({ t: pick(['queue', 'ghost', 'room', 'seed', 'cancel', 'join']), code: '000000' }));
-      else if (r < 0.78) { c.ws.terminate(); await sleep(50); p.c = await conn(...p.id); }   // 끊고 다시
+      else if (r < 0.78) { c.ws.terminate(); await sleep(50); p.c = await conn(...p.id); p.all.push(p.c); }   // 끊고 다시
       else if (r < 0.81) { const dup = await conn(...p.id); await sleep(50); dup.ws.close(); }   // 같은 번호로 또 접속
       else if (r < 0.82) c.ws.send(JSON.stringify({ t: 'forfeit' }));
       await sleep(30 + R() * 60);
-      ended = P.filter(q => q.c.box.some(m => m.t === 'end')).length;
+      ended = P.filter(q => q.all.some(x => x.box.some(m => m.t === 'end'))).length;
     }
     await sleep(3000);
     for (const p of P) { const e = p.c.box.filter(m => m.t === 'end').slice(-1)[0]; if (e && (!Number.isInteger(e.pts) || e.pts < 0)) fail('대전 뒤 점수 이상 ' + e.pts); }
-    const got = P.map(p => p.c.box.filter(m => m.t === 'res').length);
-    console.log('난장판 대전: 받은 턴 결과', got.join('/'), '· 끝남', P.filter(q => q.c.box.some(m => m.t === 'end')).length);
-    if (!P.some(p => p.c.box.some(m => m.t === 'match' || m.t === 'res'))) fail('난장판 대전이 시작되지 않음');
-    for (const p of P) p.c.ws.close();
+    const got = P.map(p => p.all.reduce((k, x) => k + x.box.filter(m => m.t === 'res').length, 0));
+    console.log('난장판 대전: 받은 턴 결과', got.join('/'), '· 끝남', P.filter(q => q.all.some(x => x.box.some(m => m.t === 'end'))).length, '· 다시 붙음', P.map(p => p.all.length - 1).join('/'));
+    if (!P.some(p => p.all.some(x => x.box.some(m => m.t === 'match' || m.t === 'res')))) fail('난장판 대전이 시작되지 않음');
+    for (const p of P) for (const x of p.all) try { x.ws.close(); } catch (e) {}
   }
   // 4) 서버 기록 점검: 이름에 꺾쇠·방향 바꾸는 글자 없음, 점수는 0 이상 정수
   await sleep(200); srv.kill('SIGTERM'); await sleep(400);

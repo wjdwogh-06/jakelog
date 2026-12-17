@@ -369,7 +369,16 @@ for (let w = 1; w <= 150; w++) { E.startWave(re2); if (w % 50 === 0 && (re2.kind
   { const r = at('strings'); if (!E.slowFirst(r)) fail('꼭두각시 줄: 느린 쪽이 먼저가 아님'); r.warp = 5; if (E.slowFirst(r)) fail('꼭두각시 줄 + 뒤틀린 시간이 원래대로가 아님'); }
   { let bolts = 0; for (let sd = 1; sd <= 60; sd++) { const r = at('bolt', 32, sd); if (r.kind !== 'wild') continue; for (let k = 0; k < 6 && !r.battleOver; k++) { const ev = E.act(r, { kind: 'move', i: 0 }); bolts += ev.filter(e => e.t === 'bolt').length; if (r.needSwitch) break; } } if (!bolts) fail('낙뢰가 안 떨어짐'); }
   { const r = at('books'); const base = at('heat'); if (E.rewardCount(r) !== E.rewardCount(base) + 1) fail('오래된 책장: 보상 칸 +1이 아님'); for (let k = 0; k < 30; k++) { const rw = E.genRewards(r); if (!rw[rw.length - 1].startsWith('tm_')) fail('오래된 책장: 마지막 칸이 기술 노트가 아님 ' + rw); } }
-  { const r = at('star'); const rw = E.genRewards(r); if (rw.some(id => D.ITEMS[id].tier !== 2)) fail('별똥별 정원 보상이 전부 레전더리가 아님'); if (E.shinyRate(r) !== E.BAL.shinyRate * E.BAL.star.shiny) fail('별똥별 정원 이로치 확률'); }
+  { // 별똥별 정원: 등급이 일반·에픽·레전더리 같은 확률(행운 상관없이) + 1칸 · 이로치 ×10. 보스 층 첫 칸은 원래대로 레전더리 확정
+    const r = at('star'); if (E.shinyRate(r) !== E.BAL.shinyRate * E.BAL.star.shiny) fail('별똥별 정원 이로치 확률');
+    if (E.rewardCount(r) !== E.rewardCount(at('heat')) + E.BAL.star.extra) fail('별똥별 정원: 보상 칸 +1이 아님');
+    const cnt = [0, 0, 0]; let all2 = 0, k = 0;
+    for (let sd = 1; sd <= 400; sd++) { const q = at('star', 32, sd); if (q.kind === 'shop') continue; q.battleOver = true; const rw = E.genRewards(q); if (!rw.length) continue; k++; if (rw.every(id => D.ITEMS[id].tier === 2)) all2++; for (const id of rw) cnt[D.ITEMS[id].tier]++; }
+    const tot = cnt[0] + cnt[1] + cnt[2];
+    for (let t = 0; t < 3; t++) if (Math.abs(cnt[t] / tot - 1 / 3) > 0.06) fail(`별똥별 정원 등급 비율 ${cnt.map(c => (c / tot * 100).toFixed(0) + '%').join('/')} (각 33% 기대)`);
+    if (all2 > k * 0.1) fail(`별똥별 정원에서 보상이 전부 레전더리인 판이 너무 많음 ${all2}/${k}`);
+    const bq = at('star', 40); bq.battleOver = true; for (let j = 0; j < 20; j++) { const rw = E.genRewards(bq); if (D.ITEMS[rw[0]].tier !== 2) fail('별똥별 정원 보스 층 첫 칸이 레전더리가 아님'); }
+  }
   // 원래 지역 10곳 기믹
   const atE = (g, w = 32) => { for (let sd = 7; ; sd++) { const r = at(g, w, sd); if (r.kind === 'wild' && E.enemyMon(r)) return r; } };
   if (B.slice(0, 10).some(b => !b.gim)) fail('원래 지역 10곳 중 기믹이 없는 곳이 있음');

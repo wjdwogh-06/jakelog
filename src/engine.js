@@ -60,7 +60,7 @@ const BAL = {
   held: { stat: 0.05, coin: 0.15, coinMax: 3, boss: 0.05, knuckle: 0.5 },
   // 전설: 자기 지역(BIOMES legend)에서만. 야생 층 wild 확률로 단독 등장(21층부터), 보스 층은 boss 확률로 전설이 지역의 주인(20층부터)
   legend: { wild: 0.001, boss: 0.03, wildFrom: 21, bossFrom: 20 },
-  // ★★ 별똥별 정원: 지역을 옮길 때마다 secret 확률로 길이 열려요(21층부터). 이로치 ×shiny, 전설 wild 확률, 보상 전부 레전더리 + extra칸
+  // ★★ 별똥별 정원: 지역을 옮길 때마다 secret 확률로 길이 열려요(21층부터). 이로치 ×shiny, 전설 wild 확률, 보상 등급이 일반·에픽·레전더리 같은 확률 + extra칸
   secret: 0.02, star: { shiny: 10, legend: 0.005, extra: 1 },
   // 지역 기믹 수치 (설명은 src/data.js GIMMICKS와 같게)
   gim: { fish: [0.3, 0.5], nest: 1.5, bolt: [0.25, 1 / 8, 0.3], books: 1.2, rust: 0.8,
@@ -2560,12 +2560,13 @@ function tierOdds(run) {
   return [100 - ep - leg, ep, leg];
 }
 function rollTier(run) {
+  if (mapGim(run) === 'star' && run.kind !== 'shop') return Math.min(2, Math.floor(run.rng() * 3));   // ★★ 별똥별 정원: 일반·에픽·레전더리가 같은 확률 (행운 상관없이)
   const r = run.rng() * 100, o = tierOdds(run);
   return r < o[2] ? 2 : r < o[2] + o[1] ? 1 : 0;
 }
 function rewardCount(run) { return Math.max(2, 3 + Math.min(3, run.perks.basket || 0) + (fx(run, 'bonus') ? 1 : 0) - (fx(run, 'stingy') ? 1 : 0) + (run.btl && run.btl.sniff ? 1 : 0) + (run.group >= BAL.group.bonusAt ? 1 : 0) + (run.rush ? BAL.rush.extra : 0) + (mapGim(run) === 'books' ? 1 : 0) + (mapGim(run) === 'star' ? BAL.star.extra : 0) + (run.btl && run.btl.sock ? 1 : 0) + (run.kind === 'trainer' && teamHas(run, 0, 29, true) ? 1 : 0)); }
-// 보상이 전부 레전더리인 층: 백 층의 관문 · 전설 보스 · 별똥별 정원
-const allLegendReward = run => !!(run.rush || run.legendBoss || (mapGim(run) === 'star' && run.kind !== 'shop'));
+// 보상이 전부 레전더리인 층: 백 층의 관문 · 전설 보스 (별똥별 정원은 v0.45부터 등급이 고르게 — rollTier)
+const allLegendReward = run => !!(run.rush || run.legendBoss);
 // 지금 쓸 대상이 없는 회복 도구는 보상에 안 나와요 (예: 상태이상이 없는데 만능 연고)
 const NEEDS = {
   salve: m => m.hp > 0 && m.status, firstaid: m => m.hp > 0 && m.status, revive: m => m.hp <= 0,
@@ -2595,7 +2596,7 @@ function genRewards(run) {
   const inn = teamHas(run, 0, 65, true);
   for (let i = 0; i < n; i++) {
     const ct = i === 0 && run.kind === 'chest' && run.chest ? run.chest.grade : 0;   // 은 상자 = 첫 칸 에픽 이상, 황금 상자 = 첫 칸 레전더리
-    const tier = i === sockSlot ? 0 : (i === 0 && run.wave % 10 === 0) || allLegendReward(run) ? 2 : Math.max(ct, rollTier(run));   // 백 층의 관문·전설 보스·별똥별 정원은 전부 레전더리
+    const tier = i === sockSlot ? 0 : (i === 0 && run.wave % 10 === 0) || allLegendReward(run) ? 2 : Math.max(ct, rollTier(run));   // 백 층의 관문·전설 보스는 전부 레전더리
     const taken = id => out.includes(id) || (id === 'tstone' && out.some(o => o.startsWith('ts_')));
     if (mapGim(run) === 'books' && i === n - 1) {   // 오래된 책장: 마지막 칸은 기술 노트 (그 등급에 배울 게 없으면 아래 등급)
       let nid = null;
@@ -3092,7 +3093,7 @@ function pvpEvents(ev, s) {
 // 층을 시작하기 직전에 저장해요. 불러오면 같은 난수 상태에서 그 층을 다시 시작해요.
 const SAVE_VER = 2;
 // 엔진 규칙 버전: 판 기록을 서버가 다시 돌려 볼 때 같은 규칙인지 확인해요. 전투·보상·층 규칙을 바꾸면 올려요
-const ENGINE_VER = 'e21';
+const ENGINE_VER = 'e22';
 function packRun(run) {
   const o = JSON.parse(JSON.stringify(run));   // askLearn(새 기술 묻기: true·'good'·false)도 같이 저장해요 — 설정에서 바꾸면(setLearnMode) 판 값이라서
   for (const m of [...o.party, ...(o.enemy || [])]) { delete m.bt; delete m.bp; }   // 전투 중에만 쓰는 상태는 저장 안 해요
