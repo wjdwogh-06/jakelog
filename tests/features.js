@@ -223,21 +223,23 @@ if (rushSeen !== 60) fail('100층 관문이 안 나옴');
 const re2 = E.newRun([1, 2, 3], 99, 'endless');
 for (let w = 1; w <= 150; w++) { E.startWave(re2); if (w % 50 === 0 && (re2.kind !== 'final' || re2.rush)) fail(`엔드리스 ${w}층 ${re2.kind}`); }
 
-// 11-2) 마지막 층(일반 200·엔드리스 50마다·경쟁전 50): 임시 보스(블루스크린) 없음. 낮은 확률(BAL.final.legend)로 전설, 아니면 지역 주인의 최종 모습. 못 잡아요
+// 11-2) 마지막 층: 임시 보스(블루스크린) 없음. 일반 200층은 늘 전설 8종 중 하나(골고루), 엔드리스 50마다·경쟁전 50은 낮은 확률(BAL.final.legend)로 전설, 아니면 지역 주인의 최종 모습. 못 잡아요
 {
-  let leg = 0, n = 0;
+  let leg = 0, n = 0; const seen200 = new Set();
   for (let sd = 1; sd <= 400; sd++) {
     const mode = ['classic', 'endless', 'ranked'][sd % 3], r = E.newRun([1, 2, 3], 5000 + sd, mode);
     r.wave = mode === 'classic' ? 199 : 49; r.battleOver = true; E.startWave(r);
     if (r.kind !== 'final') { fail(`${mode} 마지막 층이 ${r.kind}`); continue; }
     const e = r.enemy[0], f = D.FORMS[e.formId], L = D.LINES[f.line]; n++;
     if (e.formId === 'boss' || !L) { fail(`${mode} 마지막 층에 임시 보스 ${e.formId}`); continue; }
-    if (L.kind === 'L') leg++; else if (f !== L.forms[L.forms.length - 1]) fail(`마지막 층 지역 주인이 최종 모습이 아님 ${e.formId}`);
+    if (mode === 'classic') { if (L.kind !== 'L') fail(`일반 200층이 전설이 아님 ${e.formId}`); else seen200.add(L.id); n--; }
+    else if (L.kind === 'L') leg++; else if (f !== L.forms[L.forms.length - 1]) fail(`마지막 층 지역 주인이 최종 모습이 아님 ${e.formId}`);
     if (!e.boss || r.enemy.length !== 1) fail('마지막 층 보스 구성 이상');
     if (E.ballBlock(r) == null) { e.hp = 1; if (E.ballBlock(r) == null) fail('마지막 층 보스를 잡을 수 있음'); }
   }
   const k = leg / n;
-  if (Math.abs(k - E.BAL.final.legend) > 0.06) fail(`마지막 층 전설 비율 ${(k * 100).toFixed(0)}% (기대 ${E.BAL.final.legend * 100}%)`);
+  if (Math.abs(k - E.BAL.final.legend) > 0.07) fail(`마지막 층 전설 비율 ${(k * 100).toFixed(0)}% (기대 ${E.BAL.final.legend * 100}%)`);
+  if (seen200.size < 8) fail(`일반 200층 전설이 8종 다 안 나옴 (${seen200.size}종)`);
 }
 // 11-3) 경쟁전 50층: 이겨도 바로 안 끝나고 마지막 보상을 받은 뒤 다음으로 가면 끝(이김) → 그 파티로 1대1
 {

@@ -3,6 +3,7 @@
 #  2) 전투 화면: 아래 고르는 칸(#ctrl) 안에 대사창·기술·버튼, 기술 칸에 속성 색(--tc)
 #  3) 등장: 판 첫 층은 상대(빛 속에서)·내 쪽(큐브를 던져서) 둘 다 나오고, 나오기 전에는 안 보임 · 다음 층은 상대만 · 보스는 위에서 떨어짐(drop)
 #  4) 경쟁전 끝(서버 없음): 마지막 층도 보상을 고르고 → '1대1 대전 시작' → 이 파티로 연습 상대와 바로
+#  5) 엔딩(일반 200층): 화면이 뜨고, 누르면 바로 끝 장면, '계속' → 결과 화면
 # 먼저 python3 build.py. 사용법: python3 tests/battle_ui.py → "no errors"
 import os, pathlib, asyncio
 from playwright.async_api import async_playwright
@@ -111,6 +112,17 @@ async def main():
             check('연습' in await pg.evaluate("document.querySelector('.vsBox').textContent"), '서버가 없으면 연습 대전으로 바로')
             await pg.wait_for_timeout(2600)
             check(await pg.evaluate("document.getElementById('sBattle').classList.contains('on') && document.getElementById('sBattle').classList.contains('pvp')"), '1대1 대전 화면')
+        # 5) 엔딩(일반 200층): 글 → 밤하늘·동료 → '끝' · 누르면 바로 끝 장면 · '계속' → 결과 화면
+        await pg.evaluate("""(()=>{ const r = __dot.run; const L = __dot.LINE_LIST.find(x => x.kind === 'L'); r.enemy = [{ formId: L.forms[L.forms.length - 1].id, shiny: 0 }];
+          window.__ed = 0; playEnding(r).then(() => { window.__ed = 1; show('sEnd'); }); })()""")
+        await pg.wait_for_timeout(700)
+        check(await pg.evaluate("document.getElementById('sEnding').classList.contains('on')"), '엔딩 화면')
+        check('쓰러졌다' in await pg.inner_text('#edText'), '엔딩 첫 글')
+        check(not await pg.evaluate("document.getElementById('edGo').classList.contains('on')"), "엔딩 처음부터 '계속'이 보임")
+        await pg.mouse.click(195, 400); await pg.wait_for_timeout(400)
+        check(await pg.evaluate("document.getElementById('edGo').classList.contains('on') && document.getElementById('edEnd').classList.contains('on')"), '누르면 바로 끝 장면')
+        await pg.click('#edGo'); await pg.wait_for_timeout(400)
+        check(await pg.evaluate("window.__ed === 1 && document.getElementById('sEnd').classList.contains('on')"), "'계속' → 결과 화면")
         check(not pe, f'페이지 오류 {pe[:3]}')
         await b.close()
 asyncio.run(main())

@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.43';
+const GAME_VER = 'v0.44';
 DotSafe.setVer(GAME_VER);
 // 출시 정보: 스토어에 올리기 전에 채워요 (mail 이 비어 있으면 '메일 보내기' 버튼이 안 보여요)
 const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.html' };
@@ -1249,7 +1249,7 @@ async function biomeBanner(ev, newBiome) {
 }
 // 전설 등장: 화면이 번쩍이고 배너
 async function legendBanner(ev) {
-  const b = $('banner'); b.innerHTML = `전설 출현!<small>${ev.final ? '마지막 관문의 주인 · 못 잡아요' : ev.boss ? '전설이 이 지역의 주인으로 나타났어요 · 이기면 보상이 모두 레전더리' : '아주 드문 만남!'}</small>`;
+  const b = $('banner'); b.innerHTML = `전설 출현!<small>${ev.top ? '200층의 마지막 전설 · 못 잡아요' : ev.final ? '마지막 관문의 주인 · 못 잡아요' : ev.boss ? '전설이 이 지역의 주인으로 나타났어요 · 이기면 보상이 모두 레전더리' : '아주 드문 만남!'}</small>`;
   b.classList.add('lg'); b.style.display = 'block'; flash('#fff2c0', 260); shake(4, 600); SFX.play('gLegend'); buzz(150);
   await wait(1700); b.style.display = 'none'; b.classList.remove('lg');
   await say(ev.text); await wait(500);
@@ -1714,7 +1714,7 @@ function showRewards(regen = true) {
   const SHOP = [['potion', '반창고'], ['gpotion', '붕대'], ['revive', '기상 알람'], ['salve', '만능 연고'], ['firstaid', '구급 상자'], ['cube1', '일반볼']];
   const hurt = run.party.some(m => m.hp > 0 && m.hp < E.maxHp(m)), dead = run.party.some(m => m.hp <= 0);
   openSheet(`<div class="rwHead"><b>웨이브 ${w} 클리어!</b><span class="row"><img class="ico" alt="" src="${iconURL('coin')}"><b style="font-size:15px">${run.money}</b></span></div>
-    <p style="margin:-4px 0 8px;color:#6b5d44">보상 ${rewards.length}개 중 1개를 골라요${E.luckOf(run) ? ` · <b style="color:#3d7fc4">✦ 행운 ${E.luckOf(run)}</b>` : ''}${run.rush ? ' · <b style="color:#b07a00">백 층의 관문: 모두 레전더리 + 1칸</b>' : run.wave % 10 === 0 ? ' · <b style="color:#b07a00">보스 보상: 레전더리 1칸 확정</b>' : run.kind === 'chest' && run.chest && run.chest.grade ? ` · <b style="color:#b07a00">${run.chest.grade === 2 ? '황금 상자: 레전더리 1칸 확정' : '은 상자: 첫 칸 에픽 이상'}</b>` : ''}</p>
+    <p style="margin:-4px 0 8px;color:#6b5d44">보상 ${rewards.length}개 중 1개를 골라요${E.luckOf(run) ? ` · <b style="color:#3d7fc4">✦ 행운 ${E.luckOf(run)}</b>` : ''}${run.rush ? ' · <b style="color:#b07a00">백 층의 관문: 모두 레전더리 + 1칸</b>' : run.legendBoss ? ' · <b style="color:#b07a00">전설을 이긴 보상: 모두 레전더리</b>' : E.mapGim(run) === 'star' && run.kind !== 'shop' ? ' · <b style="color:#b07a00">★★ 별똥별 정원: 이 지역은 모두 레전더리 + 1칸</b>' : run.wave % 10 === 0 ? ' · <b style="color:#b07a00">보스 보상: 레전더리 1칸 확정</b>' : run.kind === 'chest' && run.chest && run.chest.grade ? ` · <b style="color:#b07a00">${run.chest.grade === 2 ? '황금 상자: 레전더리 1칸 확정' : '은 상자: 첫 칸 에픽 이상'}</b>` : ''}</p>
     <div class="rw">${rewards.map((id, i) => { const it = ITEMS[id], col = TIER_COLORS[it.tier]; return `<button class="pb rwi nt ${it.tier === 2 ? 'leg' : ''}" data-r="${i}" style="box-shadow:inset 0 var(--p) 0 var(--wh),inset 0 calc(-2*var(--p)) 0 ${col}"><span class="ic" style="background:${mix(col, '#ffffff', 0.55)}"><img class="pix" alt="" src="${iconURL(id)}"></span><span><b>${esc(it.name)}</b><span class="tier" style="background:${col}">${TIER_NAMES[it.tier]}</span>${it.move ? noteTag(it.move) : ''}<small>${esc(it.desc)}${it.party ? ` (지금 ${run.perks[id] || 0}/${it.party})` : ''}${it.move ? noteWho(it.move) : ''}</small></span></button>`; }).join('')}</div>
     <div class="shop">
       <button class="pb nt" id="rReroll" ${run.money < rc ? 'disabled' : ''}>${free ? `<img class="pix" alt="" src="${iconURL('freeroll')}">무료 리롤 ×${free}` : `리롤 ${rc}원`}</button>
@@ -1848,7 +1848,88 @@ function gameOver(won) {
   $('endBody').innerHTML = `<div class="big">${won ? (rk ? (run.recStart.practice || !rankUrl() ? '경쟁전을 모두 깼어요! 이 파티로 1대1 대전을 해요. (서버를 열기 전까지는 연습 상대와 싸워요)<br>' : '경쟁전을 모두 깼어요! 이 파티로 다른 플레이어와 1대1 대전을 해요.<br>') : '200층을 모두 돌파했어요! 수고했어요.<br>') : ''}${run.mode === 'classic' ? '일반 모드' : rk ? '경쟁전' : '엔드리스'} · 도달 <b>${run.wave}</b>층 · ${esc(E.curBiome(run).name)}${run.mode === 'endless' ? ` · 최고 ${meta.bestEndless}층` : ''}</div>
     <div class="party6">${run.party.map(m => `<div><img class="pix" alt="" src="${spriteURL(m.formId, false, m.shiny)}">${m.shiny >= 2 ? '★' : m.shiny ? '✦' : ''}${esc(E.formOf(m).name)}<br>Lv${m.level}</div>`).join('')}</div>
     <p style="margin:0">${run.tickets ? `이번 판에서 뽑기 ${run.tickets}회분을 얻었어요. 타이틀의 뽑기에서 새 스타터를 뽑아보세요!` : '이번 판엔 뽑기권을 못 얻었어요. 보상에서 뽑기권을 골라 모아보세요.'}</p>`;
-  show('sEnd');
+  if (won && run.mode === 'classic') playEnding(run).then(() => show('sEnd'));   // 200층: 엔딩을 먼저
+  else show('sEnd');
+}
+
+// ---------- 엔딩 (일반 200층) ----------
+// 검은 화면에 글 → 밤하늘이 밝아지고 쓰러뜨린 전설이 별자리처럼 → 동료들이 왼쪽에서 걸어 들어와 한 줄로 → 불꽃놀이 → '끝'.
+// 아무 데나 누르면 바로 끝 장면으로, '계속'을 누르면 결과 화면. 그림은 그대로 쓰고(동작 프레임 안 씀) 통째로 걷기·뛰기만 해요.
+const ED_T = { l1: 400, sky: 2200, l2: 2700, star: 3000, walk: 4200, step: 300, wdur: 1500, fire: 7000, end: 8200, btn: 9000 };
+function playEnding(r) {
+  return new Promise(done => {
+    const cv = $('edCv'), cx = cv.getContext('2d'), box = $('sEnding'), txt = $('edText'), go = $('edGo'), fin = $('edEnd');
+    const legM = r.enemy && r.enemy[0] && FORMS[r.enemy[0].formId] ? r.enemy[0] : null;
+    const party = r.party.slice(0, 6), lead = E.formOf(party[0]).name, n = party.length;
+    const lines = [legM ? `마지막 전설 ${E.josa(FORMS[legM.formId].name, '이', '가')} 쓰러졌다.` : '마지막 전설이 쓰러졌다.', '200층의 끝, 긴 여행이 끝났다.', `${E.josa(lead, '와', '과')} 동료들, 수고했어!`];
+    const lineAt = [ED_T.l1, ED_T.l2, ED_T.walk + ED_T.step * (n - 1) + ED_T.wdur];
+    txt.innerHTML = lines.map(t => `<div>${esc(t)}</div>`).join('');
+    $('edNth').textContent = `${meta.wins || 1}번째 엔딩`;
+    fin.classList.remove('on'); go.classList.remove('on');
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    const stars = Array.from({ length: 110 }, () => ({ x: Math.random(), y: Math.random() * 0.72, s: Math.random() < 0.15 ? 2 : 1, ph: rnd(0, 6.3) }));
+    const sprs = party.map(m => sprite(m.formId, m.shiny)), legS = legM ? sprite(legM.formId, legM.shiny) : null;
+    let t0 = performance.now(), skip = 0, raf = 0, sparks = [], nextFire = ED_T.fire, shoot = null, bgm = false, pops = 0;
+    const T = () => performance.now() - t0 + skip;
+    const ease = k => 1 - Math.pow(1 - Math.min(1, Math.max(0, k)), 3);
+    function fire(W, H) {
+      const x = rnd(0.15, 0.85) * W, y = rnd(0.1, 0.36) * H, pal = [['#f2c230', '#fff0a0'], ['#ff7aa8', '#ffd0e0'], ['#5fd3ff', '#d0f4ff'], ['#7dff9a', '#e0ffe6'], ['#c69cff', '#efe0ff']][Math.floor(rnd(0, 5))];
+      for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2 + rnd(-0.05, 0.05), v = rnd(70, 120) * (i % 3 ? 1 : 0.6); sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: T(), life: rnd(1100, 1700), c: pal[i % 2], sz: i % 4 ? 3 : 2 }); }
+      sparks.push({ x, y, vx: 0, vy: 0, t: T(), life: 220, c: '#ffffff', flash: 1 });
+      if (pops++ < 12) SFX.play('pop');
+    }
+    function frame() {
+      if (!box.classList.contains('on')) return;
+      const t = T(), dpr = window.devicePixelRatio || 1, W = box.clientWidth, H = box.clientHeight;
+      if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+      cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.imageSmoothingEnabled = false;
+      cx.fillStyle = '#05040c'; cx.fillRect(0, 0, W, H);
+      // 밤하늘
+      const sa = ease((t - ED_T.sky) / 1500);
+      if (sa > 0) {
+        cx.globalAlpha = sa; const g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0b0820'); g.addColorStop(0.6, '#22184a'); g.addColorStop(1, '#3a2a62'); cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+        for (const s of stars) { cx.globalAlpha = sa * (0.45 + 0.55 * Math.abs(Math.sin(t / 700 + s.ph))); cx.fillStyle = s.s > 1 ? '#fff6d0' : '#cfd6ff'; cx.fillRect(Math.round(s.x * W), Math.round(s.y * H), s.s * 2, s.s * 2); }
+        cx.globalAlpha = sa; const mx = Math.round(W * 0.8), my = Math.round(H * 0.1);   // 도트 초승달
+        for (let yy = -12; yy <= 12; yy += 2) for (let xx = -12; xx <= 12; xx += 2) { const a = xx * xx + yy * yy <= 144, b = (xx - 6) * (xx - 6) + (yy + 3) * (yy + 3) <= 110; if (a && !b) { cx.fillStyle = xx < -6 ? '#fff3c8' : '#f2dc9a'; cx.fillRect(mx + xx, my + yy, 2, 2); } }
+        // 별똥별
+        if (!shoot && Math.random() < 0.006) shoot = { x: rnd(0.2, 0.9) * W, y: rnd(0.04, 0.25) * H, t };
+        if (shoot) { const k = (t - shoot.t) / 700; if (k > 1) shoot = null; else for (let i = 0; i < 8; i++) { cx.globalAlpha = sa * (1 - k) * (1 - i / 8); cx.fillStyle = '#ffffff'; cx.fillRect(Math.round(shoot.x - k * 120 - i * 4), Math.round(shoot.y + k * 50 + i * 1.7), 2, 2); } }
+        // 쓰러뜨린 전설이 별자리처럼
+        const la = ease((t - ED_T.star) / 1500);
+        if (legS && la > 0) { const sz = Math.min(W * 0.55, 200); cx.save(); cx.globalAlpha = la * (0.13 + 0.05 * Math.sin(t / 600)); cx.globalCompositeOperation = 'lighter'; cx.drawImage(legS.white, Math.round(W / 2 - sz / 2), Math.round(H * 0.2), sz, sz); cx.restore(); }
+        // 언덕
+        const gy = Math.round(H * 0.78); cx.globalAlpha = sa; cx.fillStyle = '#120d22'; cx.fillRect(0, gy, W, H - gy); cx.fillStyle = '#2e2550'; cx.fillRect(0, gy, W, 3);
+        for (let x = 0; x < W; x += 6) { const hgt = 2 + ((x * 7) % 5); cx.fillRect(x, gy - hgt, 2, hgt); }
+        // 동료들이 걸어 들어와요
+        const slot = Math.min(110, (W - 16) / Math.max(1, n)), sz = Math.round(Math.min(100, slot * 1.18));
+        sprs.forEach((S, i) => {
+          const st = ED_T.walk + ED_T.step * i, k = (t - st) / ED_T.wdur; if (k <= 0) return;
+          const tx = W / 2 + (i - (n - 1) / 2) * slot, x = -sz + (tx + sz) * ease(k), walking = k < 1;
+          const y = gy - sz * 0.94 - (walking ? Math.abs(Math.sin(k * Math.PI * 7)) * 5 : Math.max(0, Math.sin(t / 380 + i * 1.3)) * 1.5);
+          cx.globalAlpha = sa * 0.35; cx.fillStyle = '#000'; cx.fillRect(Math.round(x - sz * 0.22), gy - 2, Math.round(sz * 0.44), 3);
+          cx.globalAlpha = sa; cx.save(); cx.translate(Math.round(x + sz / 2), Math.round(y)); cx.scale(-1, 1); cx.drawImage(S.frames[0], 0, 0, sz, sz); cx.restore();
+        });
+        // 불꽃놀이
+        if (t > nextFire) { fire(W, H); nextFire = t + rnd(420, 900); }
+        sparks = sparks.filter(p => t - p.t < p.life);
+        for (const p of sparks) {
+          const k = (t - p.t) / 1000, a = 1 - (t - p.t) / p.life; cx.globalAlpha = Math.max(0, a) * sa;
+          if (p.flash) { cx.fillStyle = p.c; const rr = 6 + k * 40; cx.fillRect(Math.round(p.x - rr / 2), Math.round(p.y - rr / 2), Math.round(rr), Math.round(rr)); continue; }
+          const px = p.x + p.vx * k * (1 - k * 0.35), py = p.y + p.vy * k * (1 - k * 0.35) + 26 * k * k;   // 퍼지다 느려지고 살짝 떨어져요 + 꼬리
+          cx.fillStyle = p.c; cx.fillRect(Math.round(px), Math.round(py), p.sz, p.sz);
+          cx.globalAlpha *= 0.4; cx.fillRect(Math.round(px - p.vx * 0.04), Math.round(py - p.vy * 0.04), 2, 2);
+        }
+        cx.globalAlpha = 1;
+      }
+      if (!bgm && t > ED_T.sky) { bgm = true; SFX.bgm('title'); }
+      lineAt.forEach((at, i) => { const el = txt.children[i]; if (el) { el.classList.toggle('on', t > at); el.classList.toggle('dim', i < 2 && t > lineAt[2]); } });
+      fin.classList.toggle('on', t > ED_T.end); go.classList.toggle('on', t > ED_T.btn);
+      raf = requestAnimationFrame(frame);
+    }
+    box.onpointerdown = e => { if (e.target === go) return; const t = T(); if (t < ED_T.btn) skip += ED_T.btn - t; };   // 누르면 바로 끝 장면
+    go.onclick = () => { SFX.play('select'); cancelAnimationFrame(raf); box.onpointerdown = null; go.onclick = null; done(); };
+    show('sEnding'); raf = requestAnimationFrame(frame);
+  });
 }
 $('bAgain').onclick = () => { startKind = run && run.mode === 'ranked' ? 'ranked' : 'adv'; picks = picks.filter(lineUnlocked); infoLine = picks[0] != null ? picks[0] : START_UNLOCKED[0]; renderModes(); renderFilters(); renderStart(); show('sStart'); SFX.bgm('title'); };
 $('bHome').onclick = () => { renderTitle(); show('sTitle'); SFX.bgm('title'); };

@@ -670,6 +670,27 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
   <div class="rkGrid"><button class="pb gold nt" id="rkTop">랭킹 1~200위</button><button class="pb dk nt" id="rkName">이름 바꾸기</button></div>
 </section>
 
+<!-- 엔딩 (일반 200층): 밤하늘 · 동료들이 걸어 들어옴 · 불꽃놀이. 누르면 바로 끝 장면 -->
+<section class="screen" id="sEnding">
+  <canvas id="edCv"></canvas>
+  <div class="edText nt" id="edText"></div>
+  <div class="edEnd nt" id="edEnd"><b>끝</b><small id="edNth"></small></div>
+  <button class="pb gold nt edGo" id="edGo">계속</button>
+</section>
+<style>
+#sEnding{position:fixed;inset:0;z-index:15;background:#05040c;padding:0;gap:0;overflow:hidden}
+#edCv{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.edText{position:absolute;left:0;right:0;top:14%;padding:0 20px;text-align:center;pointer-events:none}
+.edText div{font:17px/1.7 var(--F);color:#f3ecd8;text-shadow:2px 2px 0 #05040c;opacity:0;transform:translateY(6px);transition:opacity .9s,transform .9s}
+.edText div.on{opacity:1;transform:none}
+.edText div.dim{opacity:.45}
+.edEnd{position:absolute;left:0;right:0;top:40%;text-align:center;opacity:0;transition:opacity 1.2s;pointer-events:none}
+.edEnd.on{opacity:1}
+.edEnd b{display:block;font:48px/1 var(--F);color:var(--gold);text-shadow:3px 3px 0 #05040c,0 0 18px rgba(242,194,48,.45)}
+.edEnd small{display:block;margin-top:8px;font:13px/1 var(--F);color:#cfc6e6}
+#sEnding #edGo{position:absolute;top:auto;left:50%;right:auto;bottom:max(28px,env(safe-area-inset-bottom));width:auto;transform:translateX(-50%);min-width:160px;font-size:18px;min-height:52px;opacity:0;pointer-events:none;transition:opacity .6s}
+#sEnding #edGo.on{opacity:1;pointer-events:auto}
+</style>
 <section class="screen" id="sEnd">
   <h2 class="endT" id="endTitle">게임 오버</h2>
   <div class="endB pf nt" id="endBody"></div>

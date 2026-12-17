@@ -17,7 +17,7 @@ const BAL = {
   // bossSeg: 보스 체력은 3구간. 2/3·1/3 선을 넘을 때마다(살아 있으면) 분노(공격 +1) 또는 방어막(최대 체력 1/8) — 첫 구간은 반반, 다음은 다른 쪽
   bossSeg: { n: 3, shield: 1 / 8, rage: { atk: 1 } },
   bossStat: 1,   // 보스 능력치 배율 (공격·방어·속도). 구간 분노가 생겨서 1.1 → 1
-  final: { legend: 0.15, lv: 6 },   // 마지막 층(일반 200층·엔드리스 50층마다·경쟁전 50층): 낮은 확률로 전설, 아니면 강해진 지역 주인(최종 모습, 레벨 +lv)
+  final: { legend: 0.15, lv: 6, topLv: 9, topHp: 3.0 },   // topLv·topHp: 일반 200층 마지막 전설만 (레벨 +topLv, 체력 ×topHp)   // 마지막 층: 일반 200층은 늘 전설 8종 중 하나. 엔드리스 50층마다·경쟁전 50층은 낮은 확률(legend)로 전설, 아니면 강해진 지역 주인(최종 모습, 레벨 +lv)
   bossHp: w => 0.75 * Math.min(2.6, 1.2 + w / 60), finalHp: 2.6, endlessBossHp: w => 2.6 + (w - 200) / 100,   // 10층 보스는 구간 방어막·분노가 생겨서 ×0.75
   xpNeed: L => 6 * L + 6,
   stageExp: [40, 65, 90], singleExp: 75, legendExp: 110,
@@ -627,14 +627,15 @@ function startWave(run) {
     ev.push({ t: 'msg', text: `${biome.name}의 주인 ${josa(f.name, '이', '가')} 길을 막는다!` });
     }
   } else {
-    // 마지막 층: 낮은 확률로 전설(그 지역 전설이 없으면 아무 전설), 아니면 강해진 지역 주인 (최종 모습 · 레벨 +BAL.final.lv · 체력 배율 큼). 못 잡아요
-    const F = BAL.final, lv = L + F.lv, hpMul = run.mode === 'classic' ? BAL.finalHp : BAL.endlessBossHp(w);
+    // 마지막 층: 일반 200층은 늘 전설 8종 중 하나(지역 상관없이). 엔드리스 50층마다·경쟁전 50층은 낮은 확률로 전설(그 지역 전설, 없으면 아무 전설),
+    // 아니면 강해진 지역 주인 (최종 모습 · 레벨 +BAL.final.lv · 체력 배율 큼). 못 잡아요
+    const top = run.mode === 'classic', F = BAL.final, lv = L + (top ? F.topLv : F.lv), hpMul = top ? F.topHp : BAL.endlessBossHp(w);
     const legs = D.LINE_LIST.filter(x => x.kind === 'L'), home = legendsFor(run, biome);
-    if (legs.length && rng() < F.legend) {
-      const LL = pick(rng, home.length ? home : legs), f = LL.forms[LL.forms.length - 1];
+    if (legs.length && (top || rng() < F.legend)) {
+      const LL = pick(rng, top || !home.length ? legs : home), f = LL.forms[LL.forms.length - 1];
       run.enemy = [newMon(f.id, lv, { hpMul, boss: true, shiny: shinyOf(rng(), shinyRate(run)), seed: rng() })];
       run.legendBoss = true;
-      ev.push({ t: 'legend', line: LL.id, boss: true, final: true, text: `${w}층의 마지막 관문… 전설의 ${josa(f.name, '이', '가')} 기다리고 있었다!` });
+      ev.push({ t: 'legend', line: LL.id, boss: true, final: true, top, text: top ? `200층 꼭대기… 마지막 전설 ${josa(f.name, '이', '가')} 기다리고 있었다!` : `${w}층의 마지막 관문… 전설의 ${josa(f.name, '이', '가')} 기다리고 있었다!` });
     } else {
       const line = chooseLine(rng, biome, w, 'cur', x => x.kind === '3' || x.kind === '1'), f = line.forms[line.forms.length - 1];
       run.enemy = [newMon(f.id, lv, { hpMul, boss: true, shiny: shinyOf(rng(), shinyRate(run)), seed: rng() })];
