@@ -2104,7 +2104,7 @@ const GIMMICKS = {
   banner:  { name: '옛 군기',     desc: '능력이 오르거나 떨어질 때 1단계 더 (양쪽 모두).' },
   bell:    { name: '시계탑 종',   desc: '4턴마다 종이 울려 양쪽 능력 변화가 모두 사라져요.' },
   trap:    { name: '미궁의 덫',   desc: '전투 중에 교체해 들어오거나 다음 상대로 나오면 덫을 밟아 체력 1/8 피해 (덫으로는 쓰러지지 않아요).' },
-  star:    { name: '별똥별 소원', desc: '보상 등급이 고르게(일반·에픽·레전더리) + 1칸, 색이 다른 개체가 훨씬 자주, 전설 8종이 드물게 나와요.' },
+  star:    { name: '별똥별 소원', desc: '보상에 ★ 칸이 하나 더 붙어요(일반·에픽·레전더리가 같은 확률). 색이 다른 개체가 훨씬 자주, 전설 8종이 드물게 나와요.' },
 };
 
 // ===== 아이템 =====
@@ -4836,13 +4836,15 @@ function tierOdds(run) {
   const leg = (o[2] + 0.2 * ((run.perks && run.perks.clover) || 0)) * lk * (1 + BAL.luck.leg * luck), ep = o[1] * lk * wish * (1 + BAL.luck.ep * luck);
   return [100 - ep - leg, ep, leg];
 }
-function rollTier(run) {
-  if (mapGim(run) === 'star' && run.kind !== 'shop') return Math.min(2, Math.floor(run.rng() * 3));   // ★★ 별똥별 정원: 일반·에픽·레전더리가 같은 확률 (행운 상관없이)
+function rollTier(run, star) {
+  if (star) return Math.min(2, Math.floor(run.rng() * 3));   // ★★ 별똥별 칸: 일반·에픽·레전더리가 같은 확률 (행운 상관없이)
   const r = run.rng() * 100, o = tierOdds(run);
   return r < o[2] ? 2 : r < o[2] + o[1] ? 1 : 0;
 }
 function rewardCount(run) { return Math.max(2, 3 + Math.min(3, run.perks.basket || 0) + (fx(run, 'bonus') ? 1 : 0) - (fx(run, 'stingy') ? 1 : 0) + (run.btl && run.btl.sniff ? 1 : 0) + (run.group >= BAL.group.bonusAt ? 1 : 0) + (run.rush ? BAL.rush.extra : 0) + (mapGim(run) === 'books' ? 1 : 0) + (mapGim(run) === 'star' ? BAL.star.extra : 0) + (run.btl && run.btl.sock ? 1 : 0) + (run.kind === 'trainer' && teamHas(run, 0, 29, true) ? 1 : 0)); }
-// 보상이 전부 레전더리인 층: 백 층의 관문 · 전설 보스 (별똥별 정원은 v0.45부터 등급이 고르게 — rollTier)
+// 보상이 전부 레전더리인 층: 백 층의 관문 · 전설 보스
+// ★★ 별똥별 정원(v0.49~): 정원 덕에 더 붙은 칸 하나만 '별똥별 칸'(등급 1/3씩), 나머지 칸은 평소 확률. 덤 칸(한 짝 슬쩍)이 마지막이면 그 앞 칸
+const starSlot = (run, n) => mapGim(run) === 'star' && run.kind !== 'shop' && !allLegendReward(run) ? n - 1 - (run.btl && run.btl.sock ? 1 : 0) : -1;
 const allLegendReward = run => !!(run.rush || run.legendBoss);
 // 지금 쓸 대상이 없는 회복 도구는 보상에 안 나와요 (예: 상태이상이 없는데 만능 연고)
 const NEEDS = {
@@ -4870,10 +4872,10 @@ function genRewards(run) {
   const hurt_ = run.party.some(m => m.hp < maxHp(m) / 2), dead = run.party.some(m => m.hp <= 0);
   const TS = D.ATK_TYPES;
   const sockSlot = run.btl && run.btl.sock ? n - 1 - (mapGim(run) === 'books' ? 1 : 0) : -1;   // 한 짝 슬쩍: 덤 칸은 일반 보상
-  const inn = teamHas(run, 0, 65, true);
+  const inn = teamHas(run, 0, 65, true), star = starSlot(run, n);
   for (let i = 0; i < n; i++) {
     const ct = i === 0 && run.kind === 'chest' && run.chest ? run.chest.grade : 0;   // 은 상자 = 첫 칸 에픽 이상, 황금 상자 = 첫 칸 레전더리
-    const tier = i === sockSlot ? 0 : (i === 0 && run.wave % 10 === 0) || allLegendReward(run) ? 2 : Math.max(ct, rollTier(run));   // 백 층의 관문·전설 보스는 전부 레전더리
+    const tier = i === sockSlot ? 0 : (i === 0 && run.wave % 10 === 0) || allLegendReward(run) ? 2 : Math.max(ct, rollTier(run, i === star));   // 백 층의 관문·전설 보스는 전부 레전더리
     const taken = id => out.includes(id) || (id === 'tstone' && out.some(o => o.startsWith('ts_')));
     if (mapGim(run) === 'books' && i === n - 1) {   // 오래된 책장: 마지막 칸은 기술 노트 (그 등급에 배울 게 없으면 아래 등급)
       let nid = null;
@@ -4888,7 +4890,7 @@ function genRewards(run) {
     out.push(id);
   }
   if (run.mimic && D.ITEMS[run.mimic] && !out.includes(run.mimic)) out.push(run.mimic);   // 보물 삼키기: 지난번에 삼켜 둔 칸
-  run.offer = out.slice(); run.offerUsed = false; run.rerollOK = false;
+  run.offer = out.slice(); run.offerUsed = false; run.rerollOK = false; run.starIdx = star;   // 화면이 별똥별 칸에 ★ 표시
   return out;
 }
 // 보상 칸에서 하나 받기 (화면이 부르는 applyItem). strict 판은 지금 보여 준 보상 중 하나, 한 번만
@@ -5371,7 +5373,7 @@ function pvpEvents(ev, s) {
 // 층을 시작하기 직전에 저장해요. 불러오면 같은 난수 상태에서 그 층을 다시 시작해요.
 const SAVE_VER = 2;
 // 엔진 규칙 버전: 판 기록을 서버가 다시 돌려 볼 때 같은 규칙인지 확인해요. 전투·보상·층 규칙을 바꾸면 올려요
-const ENGINE_VER = 'e22';
+const ENGINE_VER = 'e23';
 function packRun(run) {
   const o = JSON.parse(JSON.stringify(run));   // askLearn(새 기술 묻기: true·'good'·false)도 같이 저장해요 — 설정에서 바꾸면(setLearnMode) 판 값이라서
   for (const m of [...o.party, ...(o.enemy || [])]) { delete m.bt; delete m.bp; }   // 전투 중에만 쓰는 상태는 저장 안 해요
@@ -9018,7 +9020,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.48';
+const GAME_VER = 'v0.49';
 DotSafe.setVer(GAME_VER);
 // 출시 정보: 스토어에 올리기 전에 채워요 (mail 이 비어 있으면 '메일 보내기' 버튼이 안 보여요)
 const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.html' };
@@ -10778,8 +10780,8 @@ function showRewards(regen = true) {
   const SHOP = [['potion', '반창고'], ['gpotion', '붕대'], ['revive', '기상 알람'], ['salve', '만능 연고'], ['firstaid', '구급 상자'], ['cube1', '일반볼']];
   const hurt = run.party.some(m => m.hp > 0 && m.hp < E.maxHp(m)), dead = run.party.some(m => m.hp <= 0);
   openSheet(`<div class="rwHead"><b>${w}층 클리어!</b><span class="row"><img class="ico" alt="" src="${iconURL('coin')}"><b style="font-size:15px">${run.money}</b></span></div>
-    <p style="margin:-4px 0 8px;color:#6b5d44">보상 ${rewards.length}개 중 1개를 골라요${E.luckOf(run) ? ` · <b style="color:#3d7fc4">✦ 행운 ${E.luckOf(run)}</b>` : ''}${run.rush ? ' · <b style="color:#b07a00">백 층의 관문: 모두 레전더리 + 1칸</b>' : run.legendBoss ? ' · <b style="color:#b07a00">전설을 이긴 보상: 모두 레전더리</b>' : run.wave % 10 === 0 ? ' · <b style="color:#b07a00">보스 보상: 레전더리 1칸 확정</b>' : run.kind === 'chest' && run.chest && run.chest.grade ? ` · <b style="color:#b07a00">${run.chest.grade === 2 ? '황금 상자: 레전더리 1칸 확정' : '은 상자: 첫 칸 에픽 이상'}</b>` : ''}${E.mapGim(run) === 'star' && !run.rush && !run.legendBoss ? ' · <b style="color:#7a4fc0">★★ 별똥별 정원: 등급이 고르게 + 1칸</b>' : ''}${!run.rush && !run.legendBoss && E.mapGim(run) !== 'star' && run.party.some(x => x.hp > 0 && E.P1(x, 73)) ? ' · <b style="color:#c0569a">🧚 요정의 소원: 에픽 ↑</b>' : ''}</p>
-    <div class="rw">${rewards.map((id, i) => { const it = ITEMS[id], col = TIER_COLORS[it.tier]; return `<button class="pb rwi nt ${it.tier === 2 ? 'leg' : ''}" data-r="${i}" style="box-shadow:inset 0 var(--p) 0 var(--wh),inset 0 calc(-2*var(--p)) 0 ${col}"><span class="ic" style="background:${mix(col, '#ffffff', 0.55)}"><img class="pix" alt="" src="${iconURL(id)}"></span><span><b>${esc(it.name)}</b><span class="tier" style="background:${col}">${TIER_NAMES[it.tier]}</span>${it.move ? noteTag(it.move) : ''}<small>${esc(it.desc)}${it.party ? ` (지금 ${run.perks[id] || 0}/${it.party})` : ''}${it.move ? noteWho(it.move) : ''}</small></span></button>`; }).join('')}</div>
+    <p style="margin:-4px 0 8px;color:#6b5d44">보상 ${rewards.length}개 중 1개를 골라요${E.luckOf(run) ? ` · <b style="color:#3d7fc4">✦ 행운 ${E.luckOf(run)}</b>` : ''}${run.rush ? ' · <b style="color:#b07a00">백 층의 관문: 모두 레전더리 + 1칸</b>' : run.legendBoss ? ' · <b style="color:#b07a00">전설을 이긴 보상: 모두 레전더리</b>' : run.wave % 10 === 0 ? ' · <b style="color:#b07a00">보스 보상: 레전더리 1칸 확정</b>' : run.kind === 'chest' && run.chest && run.chest.grade ? ` · <b style="color:#b07a00">${run.chest.grade === 2 ? '황금 상자: 레전더리 1칸 확정' : '은 상자: 첫 칸 에픽 이상'}</b>` : ''}${E.mapGim(run) === 'star' && !run.rush && !run.legendBoss ? ' · <b style="color:#7a4fc0">★★ 별똥별 정원: ★ 칸 +1</b>' : ''}${!run.rush && !run.legendBoss && E.mapGim(run) !== 'star' && run.party.some(x => x.hp > 0 && E.P1(x, 73)) ? ' · <b style="color:#c0569a">🧚 요정의 소원: 에픽 ↑</b>' : ''}</p>
+    <div class="rw">${rewards.map((id, i) => { const it = ITEMS[id], col = TIER_COLORS[it.tier]; return `<button class="pb rwi nt ${it.tier === 2 ? 'leg' : ''}" data-r="${i}" style="box-shadow:inset 0 var(--p) 0 var(--wh),inset 0 calc(-2*var(--p)) 0 ${col}"><span class="ic" style="background:${mix(col, '#ffffff', 0.55)}"><img class="pix" alt="" src="${iconURL(id)}"></span><span><b>${esc(it.name)}</b><span class="tier" style="background:${col}">${TIER_NAMES[it.tier]}</span>${i === run.starIdx ? '<span class="tier" style="background:#7a4fc0">★ 별똥별</span>' : ''}${it.move ? noteTag(it.move) : ''}<small>${esc(it.desc)}${it.party ? ` (지금 ${run.perks[id] || 0}/${it.party})` : ''}${it.move ? noteWho(it.move) : ''}</small></span></button>`; }).join('')}</div>
     <div class="shop">
       <button class="pb nt" id="rReroll" ${run.money < rc ? 'disabled' : ''}>${free ? `<img class="pix" alt="" src="${iconURL('freeroll')}">무료 리롤 ×${free}` : `리롤 ${rc}원`}</button>
       <button class="pb nt" id="rParty">파티 보기</button>

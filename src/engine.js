@@ -2571,13 +2571,15 @@ function tierOdds(run) {
   const leg = (o[2] + 0.2 * ((run.perks && run.perks.clover) || 0)) * lk * (1 + BAL.luck.leg * luck), ep = o[1] * lk * wish * (1 + BAL.luck.ep * luck);
   return [100 - ep - leg, ep, leg];
 }
-function rollTier(run) {
-  if (mapGim(run) === 'star' && run.kind !== 'shop') return Math.min(2, Math.floor(run.rng() * 3));   // ★★ 별똥별 정원: 일반·에픽·레전더리가 같은 확률 (행운 상관없이)
+function rollTier(run, star) {
+  if (star) return Math.min(2, Math.floor(run.rng() * 3));   // ★★ 별똥별 칸: 일반·에픽·레전더리가 같은 확률 (행운 상관없이)
   const r = run.rng() * 100, o = tierOdds(run);
   return r < o[2] ? 2 : r < o[2] + o[1] ? 1 : 0;
 }
 function rewardCount(run) { return Math.max(2, 3 + Math.min(3, run.perks.basket || 0) + (fx(run, 'bonus') ? 1 : 0) - (fx(run, 'stingy') ? 1 : 0) + (run.btl && run.btl.sniff ? 1 : 0) + (run.group >= BAL.group.bonusAt ? 1 : 0) + (run.rush ? BAL.rush.extra : 0) + (mapGim(run) === 'books' ? 1 : 0) + (mapGim(run) === 'star' ? BAL.star.extra : 0) + (run.btl && run.btl.sock ? 1 : 0) + (run.kind === 'trainer' && teamHas(run, 0, 29, true) ? 1 : 0)); }
-// 보상이 전부 레전더리인 층: 백 층의 관문 · 전설 보스 (별똥별 정원은 v0.45부터 등급이 고르게 — rollTier)
+// 보상이 전부 레전더리인 층: 백 층의 관문 · 전설 보스
+// ★★ 별똥별 정원(v0.49~): 정원 덕에 더 붙은 칸 하나만 '별똥별 칸'(등급 1/3씩), 나머지 칸은 평소 확률. 덤 칸(한 짝 슬쩍)이 마지막이면 그 앞 칸
+const starSlot = (run, n) => mapGim(run) === 'star' && run.kind !== 'shop' && !allLegendReward(run) ? n - 1 - (run.btl && run.btl.sock ? 1 : 0) : -1;
 const allLegendReward = run => !!(run.rush || run.legendBoss);
 // 지금 쓸 대상이 없는 회복 도구는 보상에 안 나와요 (예: 상태이상이 없는데 만능 연고)
 const NEEDS = {
@@ -2605,10 +2607,10 @@ function genRewards(run) {
   const hurt_ = run.party.some(m => m.hp < maxHp(m) / 2), dead = run.party.some(m => m.hp <= 0);
   const TS = D.ATK_TYPES;
   const sockSlot = run.btl && run.btl.sock ? n - 1 - (mapGim(run) === 'books' ? 1 : 0) : -1;   // 한 짝 슬쩍: 덤 칸은 일반 보상
-  const inn = teamHas(run, 0, 65, true);
+  const inn = teamHas(run, 0, 65, true), star = starSlot(run, n);
   for (let i = 0; i < n; i++) {
     const ct = i === 0 && run.kind === 'chest' && run.chest ? run.chest.grade : 0;   // 은 상자 = 첫 칸 에픽 이상, 황금 상자 = 첫 칸 레전더리
-    const tier = i === sockSlot ? 0 : (i === 0 && run.wave % 10 === 0) || allLegendReward(run) ? 2 : Math.max(ct, rollTier(run));   // 백 층의 관문·전설 보스는 전부 레전더리
+    const tier = i === sockSlot ? 0 : (i === 0 && run.wave % 10 === 0) || allLegendReward(run) ? 2 : Math.max(ct, rollTier(run, i === star));   // 백 층의 관문·전설 보스는 전부 레전더리
     const taken = id => out.includes(id) || (id === 'tstone' && out.some(o => o.startsWith('ts_')));
     if (mapGim(run) === 'books' && i === n - 1) {   // 오래된 책장: 마지막 칸은 기술 노트 (그 등급에 배울 게 없으면 아래 등급)
       let nid = null;
@@ -2623,7 +2625,7 @@ function genRewards(run) {
     out.push(id);
   }
   if (run.mimic && D.ITEMS[run.mimic] && !out.includes(run.mimic)) out.push(run.mimic);   // 보물 삼키기: 지난번에 삼켜 둔 칸
-  run.offer = out.slice(); run.offerUsed = false; run.rerollOK = false;
+  run.offer = out.slice(); run.offerUsed = false; run.rerollOK = false; run.starIdx = star;   // 화면이 별똥별 칸에 ★ 표시
   return out;
 }
 // 보상 칸에서 하나 받기 (화면이 부르는 applyItem). strict 판은 지금 보여 준 보상 중 하나, 한 번만
@@ -3106,7 +3108,7 @@ function pvpEvents(ev, s) {
 // 층을 시작하기 직전에 저장해요. 불러오면 같은 난수 상태에서 그 층을 다시 시작해요.
 const SAVE_VER = 2;
 // 엔진 규칙 버전: 판 기록을 서버가 다시 돌려 볼 때 같은 규칙인지 확인해요. 전투·보상·층 규칙을 바꾸면 올려요
-const ENGINE_VER = 'e22';
+const ENGINE_VER = 'e23';
 function packRun(run) {
   const o = JSON.parse(JSON.stringify(run));   // askLearn(새 기술 묻기: true·'good'·false)도 같이 저장해요 — 설정에서 바꾸면(setLearnMode) 판 값이라서
   for (const m of [...o.party, ...(o.enemy || [])]) { delete m.bt; delete m.bp; }   // 전투 중에만 쓰는 상태는 저장 안 해요
