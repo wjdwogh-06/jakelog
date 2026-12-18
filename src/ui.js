@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.47';
+const GAME_VER = 'v0.48';
 DotSafe.setVer(GAME_VER);
 // 출시 정보: 스토어에 올리기 전에 채워요 (mail 이 비어 있으면 '메일 보내기' 버튼이 안 보여요)
 const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.html' };
@@ -27,7 +27,7 @@ const mix = (a, b, t) => { const A = hex(a), B = hex(b); return '#' + A.map((v, 
 const SAVE_KEY = 'dotrogue_v1';
 let meta = { unlocked: START_UNLOCKED.slice(), seen: [], caught: [], best: 0, bestEndless: 0, mode: 'classic', runs: 0, wins: 0, biomes: [0], tickets: { t1: 0, t5: 0, t10: 0 }, shards: 0, gift: false, stones: {}, shinyOpen: [], shinyOn: [] };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.unlocked) meta = Object.assign(meta, s); }
-catch (e) { try { localStorage.setItem('dotrogue-meta-broken', localStorage.getItem(SAVE_KEY)); } catch (e2) {} DotSafe.note('bug', '기록을 읽지 못해 새로 시작 (원본은 dotrogue-meta-broken 에 보관)'); }
+catch (e) { try { localStorage.setItem('dotrogue-meta-broken', localStorage.getItem(SAVE_KEY)); } catch (e2) {} DotSafe.note('bug', '기록을 읽지 못해 새로 시작 (원본은 dotrogue-meta-broken에 보관)'); }
 // 모양 맞추기: 저장이 망가져서 목록·묶음 자리에 다른 값(글자·숫자·{})이 있어도 켜져야 해요 (값이 말이 되는지는 아래 GUARD 가)
 {
   const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -490,10 +490,10 @@ function openLoad() {
   for (const b of document.querySelectorAll('#sheet [data-load]')) b.onclick = () => loadSlot(+b.dataset.load);
   for (const b of document.querySelectorAll('#sheet [data-del]')) b.onclick = async () => {
     const n = +b.dataset.del;
-    if (!(await askYesNo(`칸 ${n}을 지울까요?`, '이 칸의 판이 사라져요. 되돌릴 수 없어요.', '지우기', '취소'))) return openLoad();
+    if (!(await askYesNo(`${n}번 칸을 지울까요?`, '이 칸의 판이 사라져요. 되돌릴 수 없어요.', '지우기', '취소'))) return openLoad();
     const lv = savedRun(false);
     if (lv && lv.mode !== 'ranked' && n === curSlot()) clearRunSave(); else for (const k of Object.values(parkKeys(n))) DotSafe.drop(k);
-    toast(`칸 ${n}을 지웠어요`); openLoad();
+    toast(`${n}번 칸을 지웠어요`); openLoad();
   };
 }
 function loadSlot(n) {
@@ -540,7 +540,7 @@ async function openExitSlot() {
   const cs = curSlot();
   openSheet(`<h3>어느 칸에 저장하고 나갈까요?</h3><p class="dim">다른 칸을 고르면 그 칸으로 옮겨요.</p>
     <div class="slts">${Array.from({ length: SLOTS }, (_, i) => { const n = i + 1, r = n === cs ? live : slotRun(n, live); return `<button class="slt pick nt ${r ? '' : 'emp'}" data-out="${n}"><div class="sltH"><b>칸 ${n}</b>${n === cs ? '<small class="sltNow">지금 판</small>' : ''}</div>${r ? `<div class="sltP">${slotPics(r)}</div><div class="sltT">${slotTxt(r)}${n === cs ? '' : ' · <b>덮어써요</b>'}</div>` : '<div class="sltT dim">빈 칸</div>'}</button>`; }).join('')}</div>
-    <button class="pb dk nt" id="soCancel" style="width:100%">계속 하기</button>`);
+    <button class="pb dk nt" id="soCancel" style="width:100%">계속하기</button>`);
   $('soCancel').onclick = () => { SFX.play('back'); closeSheet(); };
   for (const b of document.querySelectorAll('#sheet [data-out]')) b.onclick = async () => {
     const n = +b.dataset.out, lv = savedRun(false);
@@ -988,7 +988,7 @@ function renderMoves() {
     $('moves').innerHTML = `<button class="pb mv nt wide" data-i="0" style="--tc:${TYPES[mv.type].color}"><span class="ti" style="background:${TYPES[mv.type].color}"><img alt="" src="${typeIconURL(mv.type)}"></span><span class="t">${esc(label)}<small>${note}</small></span></button>`;
   } else {
     const ms = E.movesOf(p), slots = ms.length > 4 ? ms : (ms.length <= 2 ? [0, 1] : [0, 1, 2, 3]).map(i => ms[i]);   // 기술이 둘 이하면 한 줄만 (전투 화면을 넓게)
-    $('moves').innerHTML = slots.map((id, i) => id ? moveBtn(id, i, p, e) : `<div class="mv nt mvE">빈 기술칸</div>`).join('');
+    $('moves').innerHTML = slots.map((id, i) => id ? moveBtn(id, i, p, e) : `<div class="mv nt mvE">빈 기술 칸</div>`).join('');
   }
   const wild = run.kind === 'wild';
   $('bBag').disabled = !!E.ballBlock(run) || run.fx === 'noball'; $('bRun').disabled = !wild;
@@ -1054,7 +1054,9 @@ function openInfo() {
   const pasRow = (m, two) => { const T = PASSIVES[E.lineOf(m)]; if (!T || (two === 3 && !T.p3)) return ''; const on = two === 3 ? !!(m.awake && m.awake3) : two ? m.awake : true, P = two === 3 ? T.p3 : two ? T.p2 : T.p1;
     const dev = two === 3 && E.lineOf(m) === 81 && m.grow && m.grow.dev ? ` <small>(지금까지 ${['hp', 'atk', 'def', 'spd'].map(k => `${{ hp: '체', atk: '공', def: '방', spd: '속' }[k]}+${((m.grow.dev[k] || 0) / 10).toFixed(1)}`).join(' ')})</small>` : '';
     const lock = !on ? ` <small class="dim">(잠김)</small>` : '';
-    return `<div class="efr"><span class="ec" style="background:${on ? '#ffd24a' : '#d8d0c0'};color:#1b1726">${two === 3 ? '3' : two ? '2' : '1'} ${esc(P[0])}</span><span>${esc(P[1])}${dev}${two && lock ? lock : ''}</span></div>`; };
+    const tier = !two && P[2] && P[2] !== '진화해도 같아요' ? (() => { const parts = P[2].split('→').map(x => x.trim()), st = FORMS[m.formId] ? FORMS[m.formId].stage : 0;   // 진화 단계별 수치: 지금 단계 것만 (엔진 bySt 와 같은 칸)
+      return parts.length > 1 ? ` <small>(지금 ${esc(parts[Math.min(parts.length - 1, st)])})</small>` : ` <small>(${esc(P[2])}${st > 0 ? ' · 적용 중' : ''})</small>`; })() : '';
+    return `<div class="efr"><span class="ec" style="background:${on ? '#ffd24a' : '#d8d0c0'};color:#1b1726">${two === 3 ? '3' : two ? '2' : '1'} ${esc(P[0])}</span><span>${esc(P[1])}${tier}${dev}${two && lock ? lock : ''}</span></div>`; };
   openSheet(`<h3>기술 · 효과</h3>
     <div class="ist">내 기술 <small>${esc(E.formOf(p).name)} Lv${p.level}</small></div>${E.movesOf(p).map(id => moveCard(id, p, 0)).join('')}
     <div class="ist">패시브 <small>${esc(E.formOf(p).name)}${p.awake && p.awake3 ? ' ★★★ 각성' : p.awake ? ' ★★ 각성' : ''} · 상대 ${esc(E.formOf(e).name)}${e.awake && e.awake3 ? ' ★★★' : e.awake ? ' ★★' : ''}</small></div>${pasRow(p, false)}${pasRow(p, true)}${pasRow(p, 3)}${pasRow(e, false)}${e.awake ? pasRow(e, true) : ''}${e.awake && e.awake3 ? pasRow(e, 3) : ''}
@@ -1320,7 +1322,7 @@ async function specialFloor(evs, newBiome) {
     else if (ev.t === 'pas') { if (ev.text) { await say(ev.text); await wait(400); } }
     else if (ev.t === 'special') {
       const key = ev.kind === 'shop' ? 'wagon' : 'chest' + ev.grade, firstTime = !meta.events.includes(key);
-      if (firstTime) { meta.events.push(key); saveMeta(); const b = $('banner'); b.innerHTML = `${ev.kind === 'shop' ? '돼지마차 상점' : E.CHEST_NAMES[ev.grade]}<small>처음 발견! · ${ev.kind === 'shop' ? '1000층에 한 번 꼴' : ['드물게', '아주 드물게', '아주아주 드물게'][ev.grade]} 만나요</small>`; b.style.display = 'block'; setTimeout(() => b.style.display = 'none', 1800); }
+      if (firstTime) { meta.events.push(key); saveMeta(); const b = $('banner'); b.innerHTML = `${ev.kind === 'shop' ? '돼지마차 상점' : E.CHEST_NAMES[ev.grade]}<small>처음 발견! · ${ev.kind === 'shop' ? '1000층에 한 번꼴' : ['드물게', '아주 드물게', '아주아주 드물게'][ev.grade]} 만나요</small>`; b.style.display = 'block'; setTimeout(() => b.style.display = 'none', 1800); }
       if (ev.kind === 'shop') { SFX.play('bell'); await say(ev.text); await wait(900); SFX.play('oink'); }
       else { SFX.play('sparkle'); await say(ev.text); }
       await wait(450);
@@ -1486,7 +1488,7 @@ $('bDex').onclick = () => { SFX.play('select'); openDex(); };
 function biomeOptHtml(id) {
   const B = BIOMES[id], known = biomeKnown(id);
   const G = GIMMICKS[B.gim];
-  return `<button class="pb opt nt" data-b="${id}"><span class="sw" style="background:linear-gradient(${B.sky[0]} 50%,${B.ground} 50%)"></span><span><b>${known ? esc(B.name) : '???'}</b><small>${known ? (B.secret ? '잘 안 나오는 캐릭터가 나와요' : B.types.map(t => TYPES[t].name).join('·') + ' 타입이 많이 나와요') : B.secret ? '별빛이 길을 비춘다…' : '처음 가보는 곳'}${known && G ? `<br>기믹 [${esc(G.name)}]` : ''}</small></span>${B.secret ? '<span class="rareTag">비밀</span>' : B.rare ? '<span class="rareTag">희귀</span>' : ''}</button>`;
+  return `<button class="pb opt nt" data-b="${id}"><span class="sw" style="background:linear-gradient(${B.sky[0]} 50%,${B.ground} 50%)"></span><span><b>${known ? esc(B.name) : '???'}</b><small>${known ? (B.secret ? '잘 안 나오는 캐릭터가 나와요' : B.types.map(t => TYPES[t].name).join('·') + ' 속성이 많이 나와요') : B.secret ? '별빛이 길을 비춘다…' : '처음 가 보는 곳'}${known && G ? `<br>기믹 [${esc(G.name)}]` : ''}</small></span>${B.secret ? '<span class="rareTag">비밀</span>' : B.rare ? '<span class="rareTag">희귀</span>' : ''}</button>`;
 }
 function chooseNextBiome() {
   return new Promise(res => {
@@ -1730,7 +1732,7 @@ $('bParty').onclick = () => { if (!busy) openParty(false); };
 $('bBag').onclick = () => {
   if (busy) return;
   const balls = [['cube', '일반볼', '기본'], ['gcube', '에픽볼', '잘 잡혀요'], ['mcube', '레전더리볼', '거의 확실']];
-  openSheet(`<h3><img class="ico" alt="" src="${iconURL('cube')}">볼 던지기</h3><p>체력을 많이 깎을수록 잘 잡혀요. 잡은 몬스터는 이번 판 동안만 동료가 돼요. (스타터 해금은 뽑기로만)</p>
+  openSheet(`<h3><img class="ico" alt="" src="${iconURL('cube')}">볼 던지기</h3><p>체력을 많이 깎을수록 잘 잡혀요. 잡은 캐릭터는 동료가 되고, 다음 판부터 스타터로도 고를 수 있어요.</p>
     ${balls.map(([k, n, d]) => `<button class="pb pm nt" data-b="${k}" ${run.bag[k] ? '' : 'disabled'}><div class="sp" style="display:grid;place-items:center;background:#fff6e0"><img class="pix" alt="" style="width:30px;height:30px" src="${iconURL(k)}"></div><div><div class="nm"><span>${n}</span><span>×${run.bag[k]}</span></div><div class="ml">${d}</div></div></button>`).join('')}
     <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
   $('pClose').onclick = closeSheet;
@@ -1761,7 +1763,7 @@ function showRewards(regen = true) {
   const w = run.wave, free = run.fxFree || 0, rc = free ? 0 : E.shopPrice(run, 'reroll');
   const SHOP = [['potion', '반창고'], ['gpotion', '붕대'], ['revive', '기상 알람'], ['salve', '만능 연고'], ['firstaid', '구급 상자'], ['cube1', '일반볼']];
   const hurt = run.party.some(m => m.hp > 0 && m.hp < E.maxHp(m)), dead = run.party.some(m => m.hp <= 0);
-  openSheet(`<div class="rwHead"><b>웨이브 ${w} 클리어!</b><span class="row"><img class="ico" alt="" src="${iconURL('coin')}"><b style="font-size:15px">${run.money}</b></span></div>
+  openSheet(`<div class="rwHead"><b>${w}층 클리어!</b><span class="row"><img class="ico" alt="" src="${iconURL('coin')}"><b style="font-size:15px">${run.money}</b></span></div>
     <p style="margin:-4px 0 8px;color:#6b5d44">보상 ${rewards.length}개 중 1개를 골라요${E.luckOf(run) ? ` · <b style="color:#3d7fc4">✦ 행운 ${E.luckOf(run)}</b>` : ''}${run.rush ? ' · <b style="color:#b07a00">백 층의 관문: 모두 레전더리 + 1칸</b>' : run.legendBoss ? ' · <b style="color:#b07a00">전설을 이긴 보상: 모두 레전더리</b>' : run.wave % 10 === 0 ? ' · <b style="color:#b07a00">보스 보상: 레전더리 1칸 확정</b>' : run.kind === 'chest' && run.chest && run.chest.grade ? ` · <b style="color:#b07a00">${run.chest.grade === 2 ? '황금 상자: 레전더리 1칸 확정' : '은 상자: 첫 칸 에픽 이상'}</b>` : ''}${E.mapGim(run) === 'star' && !run.rush && !run.legendBoss ? ' · <b style="color:#7a4fc0">★★ 별똥별 정원: 등급이 고르게 + 1칸</b>' : ''}${!run.rush && !run.legendBoss && E.mapGim(run) !== 'star' && run.party.some(x => x.hp > 0 && E.P1(x, 73)) ? ' · <b style="color:#c0569a">🧚 요정의 소원: 에픽 ↑</b>' : ''}</p>
     <div class="rw">${rewards.map((id, i) => { const it = ITEMS[id], col = TIER_COLORS[it.tier]; return `<button class="pb rwi nt ${it.tier === 2 ? 'leg' : ''}" data-r="${i}" style="box-shadow:inset 0 var(--p) 0 var(--wh),inset 0 calc(-2*var(--p)) 0 ${col}"><span class="ic" style="background:${mix(col, '#ffffff', 0.55)}"><img class="pix" alt="" src="${iconURL(id)}"></span><span><b>${esc(it.name)}</b><span class="tier" style="background:${col}">${TIER_NAMES[it.tier]}</span>${it.move ? noteTag(it.move) : ''}<small>${esc(it.desc)}${it.party ? ` (지금 ${run.perks[id] || 0}/${it.party})` : ''}${it.move ? noteWho(it.move) : ''}</small></span></button>`; }).join('')}</div>
     <div class="shop">
@@ -1770,7 +1772,7 @@ function showRewards(regen = true) {
     </div>
     <div class="shopT">상점 <small>회복·부활은 돈으로 살 수 있어요 · 몇 번이든 구매 가능</small></div>
     <div class="shopG">${SHOP.map(([id, nm]) => { const pr = E.shopPrice(run, id), need = id === 'revive' ? dead : ['potion', 'gpotion'].includes(id) ? hurt : true; return `<button class="pb nt sbuy ${need ? '' : 'dim'}" data-buy="${id}" ${run.money < pr ? 'disabled' : ''}><img class="pix" alt="" src="${iconURL(id === 'cube1' ? 'cube' : id)}"><span><b>${nm}</b><small>${pr}원</small></span></button>`; }).join('')}</div>
-    <button class="pb dk nt" id="rSkip" style="width:100%;margin-top:6px">보상 없이 다음 웨이브</button>`, true);
+    <button class="pb dk nt" id="rSkip" style="width:100%;margin-top:6px">보상 없이 다음 층으로</button>`, true);
   $('sheet').querySelectorAll('[data-r]').forEach(b => b.onclick = () => { SFX.play('select'); takeReward(rewards[+b.dataset.r]); });
   $('rReroll').onclick = () => { if (!E.reroll(run)) return toast('돈이 모자라요', true); renderHud(); SFX.play('reroll'); showRewards(true); };
   $('sheet').querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
@@ -1840,7 +1842,7 @@ function chooseRecall() {
   });
 }
 // 보상을 정말로 받은 뒤(또는 넘긴 뒤): 미믹(보물 삼키기)이 고르지 않은 칸 하나를 삼켜요
-function afterReward(id) { const sw = E.rewardDone(run, rewards, id); if (sw) toast(`미믹이 ${ITEMS[sw].name}을(를) 삼켰어요. 다음 보상에 다시 나와요`); }
+function afterReward(id) { const sw = E.rewardDone(run, rewards, id); if (sw) toast(`미믹이 ${josa(ITEMS[sw].name, '을', '를')} 삼켰어요. 다음 보상에 다시 나와요`); }
 async function takeReward(id) {
   if (id.startsWith('tm_') || id === 'recall') {
     const sel = id === 'recall' ? await chooseRecall() : await chooseNote(id);

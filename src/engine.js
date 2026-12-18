@@ -894,7 +894,7 @@ function addStages(run, s, ch, ev, quiet) {
     const cur = st[k] || 0, nv = clamp(cur + d, -BAL.stageCap, BAL.stageCap);
     if (nv === cur) { if (!quiet) msg(ev, `${nm}의 ${josa(STAT_NAME[k], '은', '는')} 더 이상 ${d > 0 ? '오르지' : '떨어지지'} 않는다!`); continue; }
     st[k] = nv; did = true;
-    if (k === 'def' && nv > cur && P2(m, 24) && m.hp < maxHp(m)) heal(run, s, m, maxHp(m) / 10, ev, `이끼 담요가 ${nm}을 감쌌다.`);
+    if (k === 'def' && nv > cur && P2(m, 24) && m.hp < maxHp(m)) heal(run, s, m, maxHp(m) / 10, ev, `이끼 담요가 ${josa(nm, '을', '를')} 감쌌다.`);
     const a = Math.abs(nv - cur), deg = a >= 3 ? (d > 0 ? '엄청나게 ' : '엄청나게 ') : a === 2 ? '크게 ' : '';
     ev.push({ t: 'stage', side: s, up: d > 0, stat: k, text: `${nm}의 ${josa(STAT_NAME[k], '이', '가')} ${deg}${d > 0 ? '올랐다' : '떨어졌다'}!`, quiet });
   }
@@ -957,7 +957,7 @@ function addVol(run, m, s, key, n, ev, by) {
     case 'etch': b.etch = { n: Math.max(1, n - (o && P2(o, 56) ? 1 : 0)), sum: 0 }; push(`${nm}의 상처가 얼음에 새겨지기 시작했다!`); return true;
     case 'siphon': b.siphon = { n, uid: o ? o.uid : 0 }; push(`${nm}의 생기를 빼돌린다!`); return true;
     case 'quash': b.quash = n; push(`${nm}의 발이 얼어붙었다! 늦게 움직인다!`); return true;
-    case 'powder': b.powder = 1; push(`${nm}에게 인화성 꽃가루가 뒤덮였다!`); return true;
+    case 'powder': b.powder = 1; push(`인화성 꽃가루가 ${josa(nm, '을', '를')} 뒤덮었다!`); return true;
     default: {
       if (b[key]) { msg(ev, `${josa(nm, '은', '는')} 이미 ${E.name} 상태다.`); return false; }
       b[key] = key === 'trap' && o && P2(o, 47) ? n * 2 : n;
@@ -1574,7 +1574,7 @@ function pasOnHit(run, s, me, foe, mv, r, ev) {
   if (P1(foe, 86) && mv.cat === 'atk' && me.hp > 0) { pas(ev, fs, 86, false); hurt(run, s, me, maxHp(me) / 12, ev, 'bleed', `둥지의 새들이 ${josa(nameOf(run, s, me), '을', '를')} 쪼았다!`, fs); }   // 둥지 지키기 (맞을 때마다)
   if (me.hp > 0 && foe.hp > 0) {
     if (P1(foe, 58) && mv.cat === 'atk' && !bt(me).disable && bt(me).last && !MV(bt(me).last).hidden && rng() < bySt(foe, [0.25, 0.4])) { pas(ev, fs, 58, false); addVol(run, me, s, 'disable', 3, ev, fs); }   // 신목의 저주
-    if (P1(foe, 22) && rng() < bySt(foe, [0.3, 0.5])) { pas(ev, fs, 22, false, `눈물 연기에 ${josa(nameOf(run, s, me), '이', '가')} 마음이 약해졌다!`); addStages(run, s, { atk: -1 }, ev); }
+    if (P1(foe, 22) && rng() < bySt(foe, [0.3, 0.5])) { pas(ev, fs, 22, false, `눈물 연기에 ${nameOf(run, s, me)}의 마음이 약해졌다!`); addStages(run, s, { atk: -1 }, ev); }
     if (P1(foe, 47) && rng() < bySt(foe, [0.3, 0.5])) { pas(ev, fs, 47, false, `끈끈한 털이 ${josa(nameOf(run, s, me), '을', '를')} 붙잡았다!`); addStages(run, s, { spd: -1 }, ev); }
     if (P2(foe, 75) && !typesOf(me).includes('elec') && !me.status && rng() < 0.2) { pas(ev, fs, 75, true); inflict(run, me, s, 'par', ev); }
   }
@@ -1995,7 +1995,7 @@ function endOfTurn(run, ev) {
     const dot = (f, key, text) => { if (m.hp > 0) hurt(run, s, m, mx * f * fv, ev, key, text); };
     pasTurnEnd(run, s, m, ev); if (m.hp <= 0) continue;
     const tank = P2(m, 55);   // 산소 탱크: 독·화상·동상·부패 피해 없음
-    const bones = P1(m, 62), boneHeal = t => { pas(ev, s, 62, false); heal(run, s, m, mx * t, ev, `${josa(nm, '은', '는')} 뼛속까지 스민 ${t === 1 / 8 ? '독' : '피'}을 오히려 힘으로 삼았다!`); };   // 뼈만 남은 몸
+    const bones = P1(m, 62), boneHeal = t => { pas(ev, s, 62, false); heal(run, s, m, mx * t, ev, `${josa(nm, '은', '는')} 뼛속까지 스민 ${t === 1 / 8 ? '독을' : '피를'} 오히려 힘으로 삼았다!`); };   // 뼈만 남은 몸
     if (m.status === 'psn' && !tank) { if (bones) boneHeal(1 / 8); else dot(1 / 8, 'psn', `${josa(nm, '은', '는')} 독 때문에 아파한다!`); }
     if (m.status === 'brn' && !tank) dot(1 / 16, 'brn', `${josa(nm, '은', '는')} 화상 때문에 아파한다!`);
     if (m.status === 'fbt' && !tank) dot(1 / 16, 'fbt', `${josa(nm, '은', '는')} 동상 때문에 아파한다!`);
@@ -2859,7 +2859,7 @@ function replayRun(start, rec, upto) {
   list.forEach((r, i) => {
     const f = REC_RAW[r[0]];
     if (!f) throw new Error(`기록 ${i}: 모르는 행동 ${r[0]}`);
-    try { withUid(run, () => f(run, ...r.slice(1))); } catch (e) { e.message = `기록 ${i} (${r[0]}) 에서 오류: ${e.message}`; throw e; }
+    try { withUid(run, () => f(run, ...r.slice(1))); } catch (e) { e.message = `기록 ${i} (${r[0]})에서 오류: ${e.message}`; throw e; }
   });
   run.rec = list.slice(); run.recStart = start;
   return run;
