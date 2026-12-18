@@ -324,14 +324,15 @@ const typesOf = m => (m.bt && m.bt.camo) ? [m.bt.camo] : (m.bt && m.bt.xform) ? 
 const lineOf = m => { const f = m && D.FORMS[m.formId]; return f ? f.line : -1; };
 // 리본 매듭(89)에 묶인 동안(m.bt.tied 턴)은 패시브가 둘 다 꺼져요
 const tied = m => !!(m && m.bt && m.bt.tied > 0);
-const P1 = (m, id) => !!m && (lineOf(m) === id || (!!m.bt && m.bt.trace === id)) && !tied(m);   // bt.trace: 월척 낚기로 낚은 상대 첫 패시브
+const pasOff = (k, id) => !!(BAL.pasOff && BAL.pasOff[k + ':' + id]);   // 점검용(tools/pas_live.js): 이 패시브만 끈 판과 비교. 게임에선 늘 비어 있어요
+const P1 = (m, id) => !!m && (lineOf(m) === id || (!!m.bt && m.bt.trace === id)) && !tied(m) && !pasOff('p1', id);   // bt.trace: 월척 낚기로 낚은 상대 첫 패시브
 // 월척 낚기로 못 낚는 패시브: 전투 밖(골드·보상·지도·경험치·상자·주사위)이거나 판 전체 값에 묶인 것
 const TRACE_NO = [2, 14, 19, 23, 25, 29, 39, 57, 69, 70, 73, 80, 83];
 // 숙박부: 예전 전투에서 이 동료가 만나 본 종류(이번 전투에서 처음 적은 건 빼고)
 const innKnows = (a, f) => Array.isArray(a.book) && a.book.includes(lineOf(f)) && !((a.bp && a.bp.fresh) || []).includes(lineOf(f));
-const P2 = (m, id) => !!(m && m.awake) && lineOf(m) === id && !tied(m);
+const P2 = (m, id) => !!(m && m.awake) && lineOf(m) === id && !tied(m) && !pasOff('p2', id);
 // 세 번째(p3)는 전설만: 두 번째를 해방한 뒤 강화석 99개를 한 번 더 쓴 캐릭터(m.awake3). 아주 높은 층(BAL.foePas.p3)의 전설 적도 써요
-const P3 = (m, id) => !!(m && m.awake3 && m.awake) && lineOf(m) === id && !tied(m);
+const P3 = (m, id) => !!(m && m.awake3 && m.awake) && lineOf(m) === id && !tied(m) && !pasOff('p3', id);
 // 밤의 귀족(90 두 번째): 회복 도구로는 체력이 안 차요 (묶여 있어도 대가는 그대로)
 const nightNoble = m => !!(m && m.awake) && lineOf(m) === 90;
 // 적도 두 번째 패시브를 쓰는 층인지 (일반 모드 180층부터 · 무한 모드 201층부터)
@@ -355,6 +356,11 @@ const teamOf = (run, s) => s === 0 ? run.party : run.enemy.slice(run.ei);
 const teamHas = (run, s, id, two) => teamOf(run, s).some(x => x.hp > 0 && (two ? P2(x, id) : P1(x, id)));
 const holder = (run, s, id, two) => teamOf(run, s).find(x => x.hp > 0 && (two ? P2(x, id) : P1(x, id)));
 // 패시브가 터졌다는 표시 (화면이 이름을 띄워요). text가 있으면 대사로도
+// 조용한 패시브(피해·속도 배율 같은)가 이번 전투에서 처음 실제로 먹었을 때 한 번만 이름을 띄워요. keys: '쪽:p1:번호'
+function pasSeen(run, ev, keys) {
+  const b = run.btl || (run.btl = {}), seen = b.pseen || (b.pseen = {});
+  for (const k of keys) { if (seen[k]) continue; seen[k] = 1; const [sd, sl, id] = k.split(':'); pas(ev, +sd, +id, sl === 'p3' ? 3 : sl === 'p2'); }
+}
 function pas(ev, s, id, two, text) { const T = PAS_TEXT[id], k = two === 3 ? 'p3' : two ? 'p2' : 'p1'; ev.push({ t: 'pas', side: s, name: T && T[k] ? T[k][0] : '', text: text || '' }); }   // two: true = 두 번째, 3 = 세 번째
 function stat(m, key, stages) {
   const x = m.bt && m.bt.xform, f = x ? D.FORMS[x.formId] : formOf(m);
@@ -741,62 +747,64 @@ function speedOf(run, s) {
 }
 
 // 패시브 위력 배율: 공격하는 쪽
-function pasAtk(run, att, def, mv, as, ds, eff) {
+function pasAtk(run, att, def, mv, as, ds, eff, tg) {
+  const tm = (v, key) => { if (tg && v !== 1) tg.push(as + ':' + key); return v; };   // tg: 이번 피해에 실제로 보탠 패시브 (화면에 이름을 띄우려고)
   let k = 1; const ab = att.bt || {}, ap = att.bp || {}, db = def.bt || {}, ty = mv.type;
-  if (P1(att, 1) && att.hp <= maxHp(att) / 3) k *= 1.3;
-  if (P2(att, 1) && eff > 1) k *= 1.25;
-  if (P2(att, 2) && (mv.pri || 0) > 0) k *= 1.5;
-  if (P2(att, 11) && typesOf(def).includes('shadow')) k *= 1.3;
-  if (P2(att, 62) && run.turn % 2 === 0) k *= 1.25;   // 셈여림: 짝수 턴(세게)
-  if (P3(att, 83) && ab.nibUse > 0) k *= 1 + 0.5 * ab.nibUse;   // 기다림의 미학: 입질 1개당 +50%
-  if (P1(att, 65) && innKnows(att, def)) k *= 1 + bySt(att, [0.15, 0.25]);   // 숙박부
-  if (P1(att, 12) && ty === 'fire') k *= 1 + Math.min(bySt(att, [0.15, 0.25, 0.4]), 0.05 * (ap.crown || 0));
-  if (P2(att, 15)) k *= 1 + 0.08 * Math.max(0, run.stages[as].spd || 0);
-  if (P1(att, 21) && ab.lab) k *= ab.lab;
-  if (P2(att, 27) && speedOf(run, as) < speedOf(run, ds)) k *= 1.2;
-  if (P2(att, 30) && def.level < att.level) k *= 1.15;
-  if (P1(att, 31) && ab.ram && ab.ram.id === mv.id) k *= 1 + bySt(att, [0.1, 0.15, 0.2]) * ab.ram.n;
-  if (P1(att, 34) && (ty === 'shadow' || ty === 'fire')) k *= 1 + 0.04 * (ap.souls || 0);
-  if (P2(att, 37) && (run.stages[ds].spd || 0) <= -1) k *= 1.25;
-  if (P1(att, 38) && def.hp <= maxHp(def) / 2) k *= 1 + bySt(att, [0.15, 0.25, 0.35]);
-  if (P2(att, 38) && run.group) k *= 1 + 0.1 * (run.enemy.length - run.ei);
-  if (P1(att, 42) && speedOf(run, as) > speedOf(run, ds)) k *= 1 + bySt(att, [0.1, 0.15, 0.2]);
-  if (P2(att, 47) && (db.bind || db.cage || db.trap)) k *= 1.25;
-  if (P2(att, 48) && ab.hammer) k *= 2;
-  if (P1(att, 50) && ab.fall) k *= bySt(att, [1.3, 1.6]);
-  if (P2(att, 52) && ab.lantern && (ty === 'fire' || ty === 'leaf')) k *= 1.5;
-  if (P2(att, 53) && (db.blind || db.confuse || db.fear)) k *= 1.3;
-  if (P2(att, 59) && run.field) k *= 1.1;
-  if (P2(att, 61) && ab.prev && MV(ab.prev) && MV(ab.prev).type !== ty) k *= 1.25;
-  if (P2(att, 63) && def.status === 'slp') k *= 1.5;
-  if (P2(att, 66) && stat(def, 'def', run.stages[ds]) > stat(def, 'atk', run.stages[ds])) k *= 1.25;
-  if (P2(att, 69) && !formOf(att).types.includes(ty)) k *= 1.3;
-  if (P2(att, 87) && ty === 'metal' && db.acted) k *= 1.25;
-  if (P1(att, 88) && ab.sky) k *= 1.3;
-  if (P2(att, 90)) k *= 1.3;   // 밤의 귀족 (대가: 회복 도구로 회복 못 함)
+  if (P1(att, 1) && att.hp <= maxHp(att) / 3) k *= tm(1.3, 'p1:1');
+  if (P2(att, 1) && eff > 1) k *= tm(1.25, 'p2:1');
+  if (P2(att, 2) && (mv.pri || 0) > 0) k *= tm(1.5, 'p2:2');
+  if (P2(att, 11) && typesOf(def).includes('shadow')) k *= tm(1.3, 'p2:11');
+  if (P2(att, 62) && run.turn % 2 === 0) k *= tm(1.25, 'p2:62');   // 셈여림: 짝수 턴(세게)
+  if (P3(att, 83) && ab.nibUse > 0) k *= tm(1 + 0.5 * ab.nibUse, 'p3:83');   // 기다림의 미학: 입질 1개당 +50%
+  if (P1(att, 65) && innKnows(att, def)) k *= tm(1 + bySt(att, [0.15, 0.25]), 'p1:65');   // 숙박부
+  if (P1(att, 12) && ty === 'fire') k *= tm(1 + Math.min(bySt(att, [0.15, 0.25, 0.4]), 0.05 * (ap.crown || 0)), 'p1:12');
+  if (P2(att, 15)) k *= tm(1 + 0.08 * Math.max(0, run.stages[as].spd || 0), 'p2:15');
+  if (P1(att, 21) && ab.lab) k *= tm(ab.lab, 'p1:21');
+  if (P2(att, 27) && speedOf(run, as) < speedOf(run, ds)) k *= tm(1.2, 'p2:27');
+  if (P2(att, 30) && def.level < att.level) k *= tm(1.15, 'p2:30');
+  if (P1(att, 31) && ab.ram && ab.ram.id === mv.id) k *= tm(1 + bySt(att, [0.1, 0.15, 0.2]) * ab.ram.n, 'p1:31');
+  if (P1(att, 34) && (ty === 'shadow' || ty === 'fire')) k *= tm(1 + 0.04 * (ap.souls || 0), 'p1:34');
+  if (P2(att, 37) && (run.stages[ds].spd || 0) <= -1) k *= tm(1.25, 'p2:37');
+  if (P1(att, 38) && def.hp <= maxHp(def) / 2) k *= tm(1 + bySt(att, [0.15, 0.25, 0.35]), 'p1:38');
+  if (P2(att, 38) && run.group) k *= tm(1 + 0.1 * (run.enemy.length - run.ei), 'p2:38');
+  if (P1(att, 42) && speedOf(run, as) > speedOf(run, ds)) k *= tm(1 + bySt(att, [0.1, 0.15, 0.2]), 'p1:42');
+  if (P2(att, 47) && (db.bind || db.cage || db.trap)) k *= tm(1.25, 'p2:47');
+  if (P2(att, 48) && ab.hammer) k *= tm(2, 'p2:48');
+  if (P1(att, 50) && ab.fall) k *= tm(bySt(att, [1.3, 1.6]), 'p1:50');
+  if (P2(att, 52) && ab.lantern && (ty === 'fire' || ty === 'leaf')) k *= tm(1.5, 'p2:52');
+  if (P2(att, 53) && (db.blind || db.confuse || db.fear)) k *= tm(1.3, 'p2:53');
+  if (P2(att, 59) && run.field) k *= tm(1.1, 'p2:59');
+  if (P2(att, 61) && ab.prev && MV(ab.prev) && MV(ab.prev).type !== ty) k *= tm(1.25, 'p2:61');
+  if (P2(att, 63) && def.status === 'slp') k *= tm(1.5, 'p2:63');
+  if (P2(att, 66) && stat(def, 'def', run.stages[ds]) > stat(def, 'atk', run.stages[ds])) k *= tm(1.25, 'p2:66');
+  if (P2(att, 69) && !formOf(att).types.includes(ty)) k *= tm(1.3, 'p2:69');
+  if (P2(att, 87) && ty === 'metal' && db.acted) k *= tm(1.25, 'p2:87');
+  if (P1(att, 88) && ab.sky) k *= tm(1.3, 'p1:88');
+  if (P2(att, 90)) k *= tm(1.3, 'p2:90');   // 밤의 귀족 (대가: 회복 도구로 회복 못 함)
   return k;
 }
 // 패시브 피해 배율: 맞는 쪽
-function pasDef(run, att, def, mv, as, ds, eff) {
+function pasDef(run, att, def, mv, as, ds, eff, tg) {
+  const tm = (v, key) => { if (tg && v !== 1) tg.push(ds + ':' + key); return v; };   // tg: 이번 피해에 실제로 보탠 패시브 (화면에 이름을 띄우려고)
   let k = 1; const db = def.bt || {}, ab = att.bt || {}, mx = maxHp(def);
-  if (P2(def, 11) && typesOf(att).includes('shadow')) k *= 0.85;
-  if (P2(def, 62) && run.turn % 2 === 1) k *= 0.8;   // 셈여림: 홀수 턴(여리게)
-  if (P3(def, 84) && db.fore && db.fore.uid === att.uid && db.fore.id === mv.id) k *= 0.4;   // 복선
-  if (P3(def, 86) && db.ring > 0) k *= 1 - 0.04 * Math.min(10, db.ring);   // 나이테
-  if (P1(def, 65) && innKnows(def, att)) k *= 1 - bySt(def, [0.15, 0.25]);   // 숙박부
-  if (P1(def, 17) && def.status === 'slp') k *= 0.7;
-  if (P2(def, 25) && ds === 0) k *= 1 - Math.min(0.15, 0.03 * Math.floor(run.money / 1000));
-  if (P1(def, 26) && def.hp <= mx / 2) k *= 1 - bySt(def, [0.2, 0.35]);
-  if (P2(def, 31) && db.ram && db.ram.n >= 1) k *= 0.8;
-  if (P1(def, 35) && eff > 1) k *= 1 - bySt(def, [0.15, 0.2, 0.25]);
-  if (P1(def, 36) && att.level > def.level) k *= 1 - bySt(def, [0.15, 0.2, 0.25]);
-  if (P2(def, 60) && def.hp >= mx) k *= 0.6;
-  if (P2(def, 64)) k *= 1 - 0.05 * Math.max(0, run.stages[ds].spd || 0);
+  if (P2(def, 11) && typesOf(att).includes('shadow')) k *= tm(0.85, 'p2:11');
+  if (P2(def, 62) && run.turn % 2 === 1) k *= tm(0.8, 'p2:62');   // 셈여림: 홀수 턴(여리게)
+  if (P3(def, 84) && db.fore && db.fore.uid === att.uid && db.fore.id === mv.id) k *= tm(0.4, 'p3:84');   // 복선
+  if (P3(def, 86) && db.ring > 0) k *= tm(1 - 0.04 * Math.min(10, db.ring), 'p3:86');   // 나이테
+  if (P1(def, 65) && innKnows(def, att)) k *= tm(1 - bySt(def, [0.15, 0.25]), 'p1:65');   // 숙박부
+  if (P1(def, 17) && def.status === 'slp') k *= tm(0.7, 'p1:17');
+  if (P2(def, 25) && ds === 0) k *= tm(1 - Math.min(0.15, 0.03 * Math.floor(run.money / 1000)), 'p2:25');
+  if (P1(def, 26) && def.hp <= mx / 2) k *= tm(1 - bySt(def, [0.2, 0.35]), 'p1:26');
+  if (P2(def, 31) && db.ram && db.ram.n >= 1) k *= tm(0.8, 'p2:31');
+  if (P1(def, 35) && eff > 1) k *= tm(1 - bySt(def, [0.15, 0.2, 0.25]), 'p1:35');
+  if (P1(def, 36) && att.level > def.level) k *= tm(1 - bySt(def, [0.15, 0.2, 0.25]), 'p1:36');
+  if (P2(def, 60) && def.hp >= mx) k *= tm(0.6, 'p2:60');
+  if (P2(def, 64)) k *= tm(1 - 0.05 * Math.max(0, run.stages[ds].spd || 0), 'p2:64');
   if (db.gate) k *= 0.7;
-  if (P2(def, 78) && typesOf(def).some(t => typesOf(att).includes(t))) k *= 0.8;
-  if (P1(def, 81) && def.hp >= mx / 2) k *= 0.85;
-  if (P1(def, 82) && ab.prev === mv.id) k *= 0.75;
-  if (P2(def, 85) && ab.chill > 0) k *= 0.8;
+  if (P2(def, 78) && typesOf(def).some(t => typesOf(att).includes(t))) k *= tm(0.8, 'p2:78');
+  if (P1(def, 81) && def.hp >= mx / 2) k *= tm(0.85, 'p1:81');
+  if (P1(def, 82) && ab.prev === mv.id) k *= tm(0.75, 'p1:82');
+  if (P2(def, 85) && ab.chill > 0) k *= tm(0.8, 'p2:85');
   if (P1(def, 91)) { const miss = Math.min(5, BAL.party - teamAll(run, ds).filter(x => x.hp > 0).length); if (miss > 0) k *= 1 - bySt(def, [0.04, 0.05, 0.06]) * miss; }   // 외로운 종탑
   if (db.hair) k *= 1 - db.hair;
   return k;
@@ -806,6 +814,7 @@ function calcDamage(run, att, def, move, as, ds, o = {}) {
   const rng = run.rng;
   const am = o.foul ? def : att, aside = o.foul ? ds : as;
   const dst = P2(att, 41) && !o.ignore ? Object.assign({}, run.stages[ds], { def: Math.min(0, run.stages[ds].def || 0) }) : run.stages[ds];   // 들배지기: 올린 방어 무시
+  if (o.tags && P2(att, 41) && !o.ignore && (run.stages[ds].def || 0) > 0) o.tags.push(as + ':p2:41');
   const ak = move.sp === 'press' ? 'def' : 'atk';   // 방패 밀치기: 내 방어로
   const A = stat(am, ak, run.stages[aside]) * forgeMul(run, am, ak), Df = stat(def, 'def', o.ignore ? null : dst) * forgeMul(run, def, 'def');
   const pow = o.pow || move.pow || 40;
@@ -813,15 +822,16 @@ function calcDamage(run, att, def, move, as, ds, o = {}) {
   const stab = typesOf(att).includes(move.type) ? 1.5 : 1;
   let eff = effMult(run, move.type, typesOf(def));
   if (o.ignore && eff < 1) eff = 1;
-  if (P2(att, 34) && eff < 1) eff = 1;   // 길 밝히는 등불
+  const tg = o.tags;
+  if (P2(att, 34) && eff < 1) { eff = 1; if (tg) tg.push(as + ':p2:34'); }   // 길 밝히는 등불
   const db = def.bt || {}, ab = att.bt || {};
   let wet = 1;
   if (db.soak) { if (move.type === 'elec' || move.type === 'ice') wet = 1.5; else if (move.type === 'fire') wet = 0.5; }
   let crit;
   if (ab.aim) { crit = true; ab.aim = 0; }
   else if (ab.fate || move.crit >= 2) crit = true;
-  else if (P2(att, 46) && stageSum(run.stages[ds]) > stageSum(run.stages[as])) crit = true;   // 판결
-  else if (P2(att, 88) && move.type === 'elec' && def.status === 'par') crit = true;   // 왕의 낙뢰
+  else if (P2(att, 46) && stageSum(run.stages[ds]) > stageSum(run.stages[as])) { crit = true; if (tg) tg.push(as + ':p2:46'); }   // 판결
+  else if (P2(att, 88) && move.type === 'elec' && def.status === 'par') { crit = true; if (tg) tg.push(as + ':p2:88'); }   // 왕의 낙뢰
   else crit = rng() < (move.crit ? 1 / 8 : 1 / 16) + 0.08 * H(att, 'glasses') * (mapGim(run) === 'forge' ? BAL.gim.forge : 1) + (as === 0 && fx(run, 'crit') ? 0.25 : 0) + (P1(att, 79) ? 0.05 : 0) + (mapGim(run) === 'ore' ? BAL.gim.ore : 0);
   const ts = H(att, 'ts_' + move.type) ? 1.5 : 1;
   let dice = 1;
@@ -836,7 +846,8 @@ function calcDamage(run, att, def, move, as, ds, o = {}) {
   if (move.type === 'elec' && ab.charge && !o.est) { charge = 2; ab.charge = 0; }
   const pact = move.type === 'shadow' && att.bp && att.bp.pact ? 1.5 : 1;
   const half = o.half ? 0.5 : 1;
-  const pk = pasAtk(run, att, def, move, as, ds, eff) * pasDef(run, att, def, move, as, ds, eff);
+  const pk = pasAtk(run, att, def, move, as, ds, eff, tg) * pasDef(run, att, def, move, as, ds, eff, tg);
+  if (tg && crit && P1(att, 79)) tg.push(as + ':p1:79');   // 흑요석 부리: 급소 2배
   const dmg = Math.max(1, Math.floor(base * stab * eff * wet * ts * dice * field * mark * crack * charge * pact * half * pk * (crit ? (P1(att, 79) ? 2 : 1.5) : 1) * (0.85 + rng() * 0.15)));
   return { dmg, eff: eff * wet, crit };
 }
@@ -1014,7 +1025,7 @@ function heal(run, s, m, amt, ev, text, depth = 0) {
   const b = bt(m);
   if (b.siphon && depth === 0) { const o = sideMon(run, 1 - s); if (o && o.hp > 0 && o.uid === b.siphon.uid) { msg(ev, `${nameOf(run, s, m)}의 회복을 ${josa(nameOf(run, 1 - s, o), '이', '가')} 빼돌렸다!`); return heal(run, 1 - s, o, amt, ev, null, 1); } }
   { const o = run.stages && !run.battleOver ? sideMon(run, 1 - s) : null; if (o && o !== m && o.hp > 0 && P3(o, 85)) { msg(ev, `${josa(nameOf(run, s, m), '은', '는')} 극야에 가려 회복하지 못한다!`); return 0; } }   // 극야
-  if (P1(m, 3)) amt = Math.floor(amt * 1.3);   // 유자청 한 잔
+  if (P1(m, 3)) { amt = Math.floor(amt * 1.3); if (ev) pasSeen(run, ev, [s + ':p1:3']); }   // 유자청 한 잔
   if (b.bite > 0) amt = Math.floor(amt / 2);   // 이빨 자국
   if (mapGim(run) === 'frost') amt = Math.floor(amt * BAL.gim.frost);   // 언 숨결
   if (tired(run) && run.turn > BAL.tired.turn) return 0;   // 긴 싸움: 지친 다음 턴부터 회복 안 됨
@@ -1269,7 +1280,7 @@ function onEnter(run, s, ev) {
   const m = sideMon(run, s); if (!m || m.hp <= 0) return;
   const o = sideMon(run, 1 - s), b = bt(m), p = bp(m), nm = nameOf(run, s, m), keep = run.cur;
   run.cur = s;
-  if (lineOf(m) === 83 && !tied(m) && o && o.hp > 0) {   // 월척 낚기: 나올 때마다 상대 첫 패시브를 낚아요
+  if (lineOf(m) === 83 && !tied(m) && !pasOff('p1', 83) && o && o.hp > 0) {   // 월척 낚기: 나올 때마다 상대 첫 패시브를 낚아요
     const L = lineOf(o), T = PAS_TEXT[L];
     b.trace = null;
     if (T && !TRACE_NO.includes(L)) { b.trace = L; pas(ev, s, 83, false, `월척! ${nameOf(run, 1 - s, o)}의 패시브 ${josa(T.p1[0], "을", "를")} 낚아 올렸다!`); }
@@ -1502,9 +1513,10 @@ function hitOnce(run, s, me, foe, mv, ev, o, multi) {
   if (fixed != null) dmg = fixed;
   else {
     const pow = powerOf(run, s, me, foe, mv.id, o);
-    ({ dmg, eff, crit } = calcDamage(run, me, foe, mv, s, 1 - s, { pow, half: o.half, foul: mv.sp === 'foul', ignore: mv.sp === 'rend' }));
+    ({ dmg, eff, crit } = calcDamage(run, me, foe, mv, s, 1 - s, { pow, half: o.half, foul: mv.sp === 'foul', ignore: mv.sp === 'rend', tags: o.tags = [] }));
   }
   const r = dealHit(run, s, me, foe, mv, dmg, ev, { eff, crit, fixed: fixed != null, multi });
+  if (o.tags && r.dmg > 0) pasSeen(run, ev, o.tags);
   const b = bt(me), fb = bt(foe), who = nameOf(run, s, me);
   if (r.dmg > 0 && !r.sub) {
     if (mv.type === 'fire' && (fb.frozen || fb.chill)) { fb.frozen = 0; fb.chill = 0; ev.push({ t: 'vol', side: 1 - s, key: 'chill', end: 1, text: `${nameOf(run, 1 - s, foe)}의 얼음이 녹았다!` }); }
@@ -1550,7 +1562,7 @@ function pasOnHit(run, s, me, foe, mv, r, ev) {
   if (foe.hp > 0) {
     if (P3(me, 87)) { pas(ev, s, 87, 3); addStages(run, fs, { def: -1 }, ev); }   // 도끼날
     if (P2(me, 12) && mv.type === 'fire') addVol(run, foe, fs, 'heat', 1, ev, s);
-    if (P2(me, 16)) fb.bite = 3;
+    if (P2(me, 16)) { fb.bite = 3; pasSeen(run, ev, [s + ':p2:16']); }
     if (P2(me, 33) && rng() < 0.2) addVol(run, foe, fs, 'bind', 4, ev, s);
     if (P2(me, 45) && fb.bleed > 0) addVol(run, foe, fs, 'bleed', 1, ev, s);
     if (P2(me, 49) && mv.type === 'elec' && run.field && run.field.id === 'rain' && !fb.soak) addVol(run, foe, fs, 'soak', 3, ev, s);
@@ -2737,7 +2749,7 @@ function applyItem(run, id, idx, slot, pick) {   // pick: 추억의 일기장으
     if (nightNoble(m)) return '밤의 귀족은 회복 도구로 회복하지 못해요';
     if (m.hp <= 0) return '기절한 동료에겐 못 써요';
     if (m.hp >= maxHp(m)) return '이미 체력이 가득해요';
-    m.hp = Math.min(maxHp(m), m.hp + Math.ceil(maxHp(m) * heal_ * (P1(m, 3) ? 1.3 : 1)));
+    m.hp = Math.min(maxHp(m), m.hp + Math.ceil(maxHp(m) * heal_ * (P1(m, 3) ? 1.3 : 1))); if (P1(m, 3)) pas(ev, 0, 3, false);
     if (P2(m, 21)) {   // 광기의 처방: 무작위 효과 하나가 같이
       const k = ['atk', 'def', 'spd', 'cure'][Math.floor(run.rng() * 4)], nm = formOf(m).name;   // (여기서 pick은 고른 기술 이름이라 직접 골라요)
       if (k === 'cure') { m.status = null; m.sleep = 0; ev.push({ t: 'msg', text: `광기의 처방! ${nm}의 상태이상까지 나았다!` }); }
@@ -2748,6 +2760,7 @@ function applyItem(run, id, idx, slot, pick) {   // pick: 추억의 일기장으
   if (id === 'salve') { if (!m.status) return '상태이상이 없어요'; m.status = null; m.sleep = 0; return ev; }
   if (id === 'revive') { if (m.hp > 0) return '기절한 동료에게만 써요'; m.hp = Math.floor(maxHp(m) / 2); return ev; }
   if (id === 'candy' || id === 'candybag') {
+    if (P2(m, 73)) pas(ev, 0, 73, true, `요정 대부의 선물! 젤리 효과가 두 배!`);
     for (let i = 0; i < (id === 'candy' ? 1 : 3) * (P2(m, 73) ? 2 : 1); i++) gainXp(run, m, BAL.xpNeed(m.level) - m.xp, ev);   // 요정 대부의 선물: 2배
     checkEvolutions(run, ev); return ev;
   }

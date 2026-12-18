@@ -171,6 +171,7 @@ node tests/auth_server.js         # 계정 서버: 구글 id 토큰 확인(가�
 python3 tests/lobby.py           # 로비: 랭킹 1위 카드·1~200위 화면(로컬 서버)·새 모험은 일반/엔드리스만·경쟁전은 경쟁전 화면에서만
 node tools/spawn_audit.js         # 캐릭터 출현 점검: 모드마다 모든 캐릭터·진화 모습이 적으로 나오는지, 한 판에 만날 확률(새 캐릭터·드문 캐릭터)
 node tools/pas_audit.js 20 1      # 패시브·기술 충돌 점검: 모든 캐릭터를 적·우리로(2·3번째 패시브까지) 높은 층에서 — 예외·NaN·멈춤·저장 실패
+node tools/pas_live.js 8 40       # 패시브가 실제로 먹는지: 같은 씨앗으로 켠 판/끈 판(BAL.pasOff)을 비교 → 한 번도 안 달라진 패시브·이름이 안 뜨는 패시브 목록
 python3 tests/awake3.py          # 전설 세 번째 패시브 해방 화면·장부·도감
 python3 tests/dex.py              # 도감 목록·정렬, 자세히(능력치·패시브·기술·강화석), 못 본 모습 가림, 동료 고르기 → 도감
 python3 tests/fx.py               # 전투 이펙트 스크린샷 (8속성 × 3단계, 상태이상·버프·회복)

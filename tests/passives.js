@@ -433,5 +433,31 @@ for (const L of D.LINE_LIST) {
   for (const [k, v] of Object.entries(me.bt)) if (typeof v === 'number' && !Number.isFinite(v)) fail(`출혈 → 낚아 올린 아침: bt.${k} = ${v}`);
 }
 
+{ // 요정 대부(73): 두 번째 패시브는 자기에게 먹인 성장 젤리만 2배 + 이름이 떠요. 다른 동료에겐 그대로
+  for (const aw of [true, false]) {
+    const r = E.newRun([73, 1, 2], 7, 'classic', { awake: aw ? [73] : [] }); E.startWave(r);
+    const a = r.party[0].level, b = r.party[1].level;
+    const ev = E.applyItem(r, 'candy', 0); E.applyItem(r, 'candy', 1);
+    if (r.party[0].level - a !== (aw ? 2 : 1)) fail(`요정 대부의 선물(${aw}): 젤리 레벨 +${r.party[0].level - a}`);
+    if (r.party[1].level - b !== 1) fail(`요정 대부의 선물: 다른 동료 젤리 +${r.party[1].level - b}`);
+    if (aw !== ev.some(e => e.t === 'pas' && e.name === PASSIVES[73].p2[0])) fail(`요정 대부의 선물(${aw}): 이름 안내`);
+  }
+  // 요정의 소원: 파티에 있으면 에픽 확률이 올라가요
+  const r1 = E.newRun([73, 1, 2], 7), r0 = E.newRun([1, 2, 3], 7);
+  if (!(E.tierOdds(r1)[1] > E.tierOdds(r0)[1])) fail(`요정의 소원: 에픽 ${E.tierOdds(r1)[1]} vs ${E.tierOdds(r0)[1]}`);
+}
+{ // 조용한 피해 패시브도 실제로 먹은 전투에서 이름이 한 번만 떠요 (밤의 귀족 90 두 번째: 공격 ×1.3)
+  const { r } = duel(90, 50, { awake: true, lv: 40, foeLv: 60 });
+  let n = 0; const name = PASSIVES[90].p2[0];
+  for (let t = 0; t < 6 && !r.battleOver && !r.over; t++) { const ev = E.act(r, { kind: 'move', i: 0 }); n += ev.filter(e => e.t === 'pas' && e.side === 0 && e.name === name).length; }
+  if (n !== 1) fail(`밤의 귀족: 한 전투에 이름 ${n}번`);
+  // 끈 패시브(점검용 BAL.pasOff)는 이름도 효과도 없음
+  E.BAL.pasOff = { 'p2:90': true };
+  const d = duel(90, 50, { awake: true, lv: 40, foeLv: 60 }); let m = 0;
+  for (let t = 0; t < 6 && !d.r.battleOver && !d.r.over; t++) m += E.act(d.r, { kind: 'move', i: 0 }).filter(e => e.t === 'pas' && e.name === name).length;
+  E.BAL.pasOff = null;
+  if (m) fail('밤의 귀족: 끈 상태에서 이름이 뜸');
+}
+
 if (errs.length) { console.log([...new Set(errs)].slice(0, 40).join('\n')); console.log(`(${errs.length}개)`); process.exit(1); }
 console.log(`패시브 ${D.LINE_LIST.length * 2}개 · 전투 ${battles}번 — no errors`);
