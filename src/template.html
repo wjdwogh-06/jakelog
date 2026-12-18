@@ -527,6 +527,22 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .acts .pb:active{box-shadow:inset 0 var(--p) 0 #2e2846,inset 0 calc(-1*var(--p)) 0 #1a1528}
 #moves .pb:disabled,.acts .pb:disabled{filter:saturate(.35) brightness(.78)}
 /* 등장: 정보 칸이 옆에서 들어와요 */
+/* 차례 표시: 지금 고르거나 움직이는 쪽 정보 칸에 테두리 + 꼬리표 */
+.card[data-turn]{outline:3px solid var(--tcol);outline-offset:1px;clip-path:none}
+.pcard[data-turn]{--tcol:#f2c230;animation:turnMe 1s steps(2) infinite}
+.ecard[data-turn]{--tcol:#ff6a5a}
+@keyframes turnMe{50%{outline-color:#fff0a0}}
+.card[data-turn]::after{content:attr(data-turn);position:absolute;right:8px;top:-13px;padding:2px 6px 1px;font:11px/1.1 var(--F);background:var(--tcol);color:var(--ink);border:2px solid var(--ink);pointer-events:none}
+.ecard[data-turn]::after{top:auto;bottom:-13px}
+.card .tp .hpn{font:12px/1 var(--F);white-space:nowrap}
+.ecard .bnote{font-size:10px}
+/* 작은 화면(세로가 짧은 폰): 아래 고르는 칸을 줄여서 전투 화면을 넓게 */
+@media (max-height:700px){
+  .ctrl{gap:5px;padding:6px 5px 5px}
+  .dlg{min-height:50px;padding:7px 10px 7px;font-size:14px;line-height:1.4}
+  .mv{min-height:44px;padding-top:3px;padding-bottom:calc(3px + 2*var(--p))}
+  .acts .pb{min-height:36px;padding-block:4px}
+}
 .ecard.in{animation:cardInL .3s steps(6) backwards}
 .pcard.in{animation:cardInR .3s steps(6) backwards}
 @keyframes cardInL{from{transform:translateX(-115%)}}

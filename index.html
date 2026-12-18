@@ -527,6 +527,22 @@ img.ico{width:20px;height:20px;vertical-align:middle;flex:none}
 .acts .pb:active{box-shadow:inset 0 var(--p) 0 #2e2846,inset 0 calc(-1*var(--p)) 0 #1a1528}
 #moves .pb:disabled,.acts .pb:disabled{filter:saturate(.35) brightness(.78)}
 /* 등장: 정보 칸이 옆에서 들어와요 */
+/* 차례 표시: 지금 고르거나 움직이는 쪽 정보 칸에 테두리 + 꼬리표 */
+.card[data-turn]{outline:3px solid var(--tcol);outline-offset:1px;clip-path:none}
+.pcard[data-turn]{--tcol:#f2c230;animation:turnMe 1s steps(2) infinite}
+.ecard[data-turn]{--tcol:#ff6a5a}
+@keyframes turnMe{50%{outline-color:#fff0a0}}
+.card[data-turn]::after{content:attr(data-turn);position:absolute;right:8px;top:-13px;padding:2px 6px 1px;font:11px/1.1 var(--F);background:var(--tcol);color:var(--ink);border:2px solid var(--ink);pointer-events:none}
+.ecard[data-turn]::after{top:auto;bottom:-13px}
+.card .tp .hpn{font:12px/1 var(--F);white-space:nowrap}
+.ecard .bnote{font-size:10px}
+/* 작은 화면(세로가 짧은 폰): 아래 고르는 칸을 줄여서 전투 화면을 넓게 */
+@media (max-height:700px){
+  .ctrl{gap:5px;padding:6px 5px 5px}
+  .dlg{min-height:50px;padding:7px 10px 7px;font-size:14px;line-height:1.4}
+  .mv{min-height:44px;padding-top:3px;padding-bottom:calc(3px + 2*var(--p))}
+  .acts .pb{min-height:36px;padding-block:4px}
+}
 .ecard.in{animation:cardInL .3s steps(6) backwards}
 .pcard.in{animation:cardInR .3s steps(6) backwards}
 @keyframes cardInL{from{transform:translateX(-115%)}}
@@ -8989,7 +9005,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.45';
+const GAME_VER = 'v0.46';
 DotSafe.setVer(GAME_VER);
 // 출시 정보: 스토어에 올리기 전에 채워요 (mail 이 비어 있으면 '메일 보내기' 버튼이 안 보여요)
 const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.html' };
@@ -9613,7 +9629,7 @@ function hitStop(ms) {
 function anim(side, type, dur) { scene.anims.push({ side, type, t0: now(), dur: dur / speed }); }
 // 등장 연출: 캐릭터(fx.js fxEnter)와 정보 칸이 같이 들어와요. 내 쪽은 큐브를 던져서. 끝나는 시각(ms) 돌려줌
 const monFxType = m => ((m && E.typesOf(m)) || []).find(t => t !== 'normal') || 'normal';
-function cardIn(side, delay) { const el = $(side ? 'eCard' : 'pCard'); el.classList.remove('in'); void el.offsetWidth; el.style.animationDelay = Math.round((delay || 0) / speed) + 'ms'; el.classList.add('in'); }
+function cardIn(side, delay) { const el = $(side ? 'eCard' : 'pCard'); el.classList.remove('in'); void el.offsetWidth; el.style.animationDelay = Math.round((delay || 0) / speed) + 'ms'; el.classList.add('in'); el.addEventListener('animationend', () => { el.classList.remove('in'); el.style.animationDelay = ''; }, { once: true }); }   // 끝나면 빼요 (차례 표시 깜빡임과 안 겹치게)
 function enterMon(side, o = {}) {
   const m = side ? E.enemyMon(run) : E.playerMon(run);
   const end = fxEnter(side, { ...o, type: monFxType(m), img: o.toss ? cubeImg('cube') : null });
@@ -9634,6 +9650,45 @@ function target(side) { const p = L_()[side]; return { x: p.x, y: p.y - 16 * p.s
 function fxSparkleUp(side) { const p = target(side); for (let i = 0; i < 10; i++) scene.fx.push({ kind: 'part', t0: now() + i * 40 / speed, dur: 600 / speed, x: p.x + (Math.random() - 0.5) * 30, y: p.y + 14, vx: 0, vy: -50, g: 0, sz: 2, col: i % 2 ? '#4fd6c0' : '#ffffff', star: 1 }); }
 // 그림 크기: 직접 그린 96칸 캐릭터는 원본의 약 2/3~4/5 크기로, 실제 픽셀 정수배로만 줄인다
 const ART_SCALE = { 1: 0.68, 0: 0.8 };
+// ---------- 캐릭터가 글자 칸에 가리지 않게 ----------
+// 무대 위 글자 칸(정보 칸·주사위·장판 칩)과 겹치면 발밑을 기준으로 그림을 줄여요(최소 0.6배). 발판 자리는 그대로.
+// 칸 자리는 offset 값(들어오는 연출의 이동은 빼고)으로 재고 0.25초마다 새로. 그림의 실제 그려진 칸(투명 빼고)으로 겹침을 봐요.
+const obsCache = { t: -1, list: [] };
+function stageObstacles() {
+  const tn = performance.now(); if (tn - obsCache.t < 250) return obsCache.list;
+  const stg = $('stage'), k = stageDim.W / Math.max(1, stg.clientWidth), list = [];
+  for (const id of ['eCard', 'pCard', 'bDice', 'fChip']) {
+    const el = $(id); if (!el || !el.offsetWidth || !el.offsetHeight || el.style.visibility === 'hidden' || getComputedStyle(el).display === 'none') continue;
+    list.push({ id, x0: el.offsetLeft * k, y0: el.offsetTop * k, x1: (el.offsetLeft + el.offsetWidth) * k, y1: (el.offsetTop + el.offsetHeight) * k });
+  }
+  obsCache.t = tn; obsCache.list = list; return list;
+}
+function spriteBB(s) {
+  if (s.bb) return s.bb;
+  let bb = { x0: 0.15, y0: 0.1, x1: 0.85, y1: 0.95 };
+  try {
+    const f = s.frames[0], d = f.getContext('2d').getImageData(0, 0, f.width, f.height).data; let x0 = f.width, y0 = f.height, x1 = -1, y1 = -1;
+    for (let y = 0; y < f.height; y++) for (let x = 0; x < f.width; x++) if (d[(y * f.width + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 >= 0) bb = { x0: x0 / f.width, y0: y0 / f.height, x1: (x1 + 1) / f.width, y1: (y1 + 1) / f.height };
+  } catch (e) {}
+  return s.bb = bb;
+}
+function monFit(side, p, s, per) {
+  if (!$('sBattle').classList.contains('on')) return 1;
+  const w = s.size * per, bb = spriteBB(s), ax = p.x, ay = p.y + 2;   // 발밑(그림 아래 가운데)을 기준으로
+  const l = -w / 2 + (side === 0 ? 1 - bb.x1 : bb.x0) * w, r = -w / 2 + (side === 0 ? 1 - bb.x0 : bb.x1) * w, t = -w + bb.y0 * w, b = -w + bb.y1 * w;   // 내 쪽은 좌우가 뒤집혀요
+  let f = 1;
+  for (const o of stageObstacles()) {
+    const ox0 = o.x0 - ax, ox1 = o.x1 - ax, oy0 = o.y0 - ay, oy1 = o.y1 - ay;
+    if (!(l < ox1 && r > ox0 && t < oy1 && b > oy0)) continue;   // 안 겹치면 그대로
+    let best = 0;                                                 // 이 칸에서 벗어나는 가장 덜 줄인 배율
+    if (ox0 > 0 && r > 0) best = Math.max(best, ox0 / r);
+    if (ox1 < 0 && l < 0) best = Math.max(best, ox1 / l);
+    if (oy1 < 0 && t < 0) best = Math.max(best, oy1 / t);
+    f = Math.min(f, best);
+  }
+  return f >= 1 ? 1 : Math.max(0.6, f * 0.97);
+}
 function monShiny(side, formId) { const m = run && (side ? E.enemyMon(run) : E.playerMon(run)); return m && m.formId === formId ? E.shinyLv(m) : 0; }
 // 동작(공격·기술·맞기·쓰러짐·승리)을 그 자리 캐릭터에 걸기. 리그가 없는 그림이면 false (예전처럼 통째로 움직임)
 function playMotion(side, name, mana) {
@@ -9681,7 +9736,7 @@ function drawMon(c, formId, side, t, L) {
   const big = bossNow ? (formId === 'boss' ? 3 : 2.5) : p.s;
   const K = stageDim.K;
   const per = s.size > SP ? ART_SCALE[side] * (96 / s.size) * (bossNow ? 1.2 : 1) : big;     // 그림 한 칸이 화면 몇 칸인지 (96칸 기준, 더 큰 그림은 같은 크기로 맞춤)
-  const ap = Math.max(1, Math.round(K * per * scl));                            // 그림 한 칸 = 실제 픽셀 ap개
+  const ap = Math.max(1, Math.round(K * per * scl * monFit(side, p, s, per)));   // 그림 한 칸 = 실제 픽셀 ap개 (글자 칸에 가리면 줄여요)
   const wd = s.size * ap, w = wd / K;
   const art = FORMS[formId].art || FORMS[formId].img || formId === 'boss';
   const frame = R ? rigIdle(R, Math.floor((t + side * 1700) / IDLE_MS) % IDLE_LEN) : s.frames[art ? Math.floor(t / 400) % 2 : ((t + side * 900) % 3400 < 150 ? 1 : 0)];
@@ -9870,7 +9925,7 @@ function renderCard(side) {
     else if (f.line >= 0 && meta.caught.includes(f.id)) tag = `<img class="ico" style="width:14px;height:14px" alt="잡은 적 있음" src="${iconURL('cube')}">`;
   }
   $(side ? 'eCard' : 'pCard').innerHTML = `<div class="nm"><span>${shyMark(m.shiny)}${esc(f.name)}${m.awake && m.awake3 ? '<b class="awk2" title="세 번째 패시브까지 깨어 있음">★★★</b>' : m.awake ? '<b class="awk2" title="두 번째 패시브까지 깨어 있음">★★</b>' : ''}${statusChip(m)}</span><span>Lv${m.level}</span></div>
-    <div class="tp"><span>${E.typesOf(m).map(chip).join('')}</span>${side ? tag : `<span class="hpn">${Math.max(0, m.hp)}/${mx}</span>`}</div>
+    <div class="tp"><span>${E.typesOf(m).map(chip).join('')}${side ? tag : ''}</span><span class="hpn">${Math.max(0, m.hp)}/${mx}</span></div>
     ${side && m.boss ? bossBar(m, r) : `<div class="hp"><b>HP</b><div class="bar"><s style="width:${r * 100}%"></s><i class="${hpCls(r)}" style="width:${r * 100}%"></i></div></div>`}
     ${fxChips(side)}
     ${side === 0 ? `<div class="xp"><i style="width:${Math.min(100, m.xp / E.BAL.xpNeed(m.level) * 100)}%"></i></div>` : ''}`;
@@ -9879,7 +9934,7 @@ function renderCard(side) {
 // 보스 체력바: 굵은 바 + 50% 눈금 + 남은 %, 눈금 아래로 깎으면 '잡을 수 있어요' (최종보스는 눈금 없음)
 function bossBar(m, r) {
   const can = E.formOf(m).line >= 0 && run.kind !== 'final', at = E.BAL.bossCatchAt;
-  return `<div class="hp bhp"><b>HP</b><div class="bar"><s style="width:${r * 100}%"></s><i class="${hpCls(r)}" style="width:${r * 100}%"></i>${segTicks(m)}${can ? `<u style="left:${at * 100}%"></u>` : ''}</div><span class="hpp">${Math.ceil(r * 100)}%</span></div>
+  return `<div class="hp bhp"><b>HP</b><div class="bar"><s style="width:${r * 100}%"></s><i class="${hpCls(r)}" style="width:${r * 100}%"></i>${segTicks(m)}${can ? `<u style="left:${at * 100}%"></u>` : ''}</div></div>
     ${can ? `<div class="bnote${r > 0 && r <= at ? ' on' : ''}">${bossNote(r > 0 && r <= at)}</div>` : ''}`;
 }
 // 보스 구간 선 (2/3·1/3). 이미 깨진 구간 선은 흐리게
@@ -9933,7 +9988,7 @@ function renderMoves() {
     const note = forced === '_rest' ? '큰 기술을 쓴 뒤라 쉬어야 해요' : forced === 'struggle' || forced === '_cower' ? '쓸 수 있는 기술이 없어요' : '이번 턴은 이 기술을 이어서 써요';
     $('moves').innerHTML = `<button class="pb mv nt wide" data-i="0" style="--tc:${TYPES[mv.type].color}"><span class="ti" style="background:${TYPES[mv.type].color}"><img alt="" src="${typeIconURL(mv.type)}"></span><span class="t">${esc(label)}<small>${note}</small></span></button>`;
   } else {
-    const ms = E.movesOf(p), slots = ms.length > 4 ? ms : [0, 1, 2, 3].map(i => ms[i]);
+    const ms = E.movesOf(p), slots = ms.length > 4 ? ms : (ms.length <= 2 ? [0, 1] : [0, 1, 2, 3]).map(i => ms[i]);   // 기술이 둘 이하면 한 줄만 (전투 화면을 넓게)
     $('moves').innerHTML = slots.map((id, i) => id ? moveBtn(id, i, p, e) : `<div class="mv nt mvE">빈 기술칸</div>`).join('');
   }
   const wild = run.kind === 'wild';
@@ -9943,6 +9998,14 @@ function renderMoves() {
 function setEnabled(on) {
   document.querySelectorAll('#moves .pb, .acts .pb').forEach(b => { if (b.id !== 'bSpeed') b.disabled = !on; });
   if (on) renderMoves();
+  setTurn(on && run && !run.battleOver && !run.over ? 0 : null);
+}
+// 차례 표시: 지금 고르거나 움직이는 쪽 정보 칸에 테두리 + 작은 꼬리표 (내 차례 금색 · 상대 차례 빨강)
+function setTurn(side) {
+  for (const [id, sd] of [['pCard', 0], ['eCard', 1]]) {
+    const el = $(id); if (!el) continue;
+    if (side === sd) el.dataset.turn = sd ? '상대 차례' : '내 차례'; else delete el.dataset.turn;
+  }
 }
 
 // ---------- 대사창 (타자기) ----------
@@ -10061,6 +10124,7 @@ async function playEvents(evs) {
       case 'msg': await say(ev.text); await wait(420); break;
       case 'use': {
         const mv = MOVES[ev.move], tier = Math.max(1, moveTier(ev.move));
+        setTurn(ev.side === 0 ? 0 : 1);
         if (ev.text && !ev.silent) await say(ev.text);
         SFX.play('move');
         if (mv.cat === 'atk') { if (!ev.silent && !playMotion(ev.side, 'attack', mv.type)) anim(ev.side, 'lunge', 320); scene.lastType = mv.type; scene.lastTier = tier; fxCast(mv.type, ev.side, tier); }
@@ -11404,7 +11468,7 @@ $('bHow').onclick = () => {
 };
 renderTitle();
 fitAll();
-if (DotSafe.testMode) window.__dot = { get run() { return run; }, get meta() { return meta; }, get acct() { return ACCT; }, saveMeta, metaEdit: f => { f(meta); ledgerOk(); saveMeta(); }, get ledgerBad() { return ledgerBad; }, get verify() { return verifyStat; }, spriteURL, LINE_LIST, motion: { rigFor, rigMotion, rigIdle, playMotion, drawScene, IDLE_LEN, MOT, get stage() { return stageDim; }, now }, motionSeen: {}, gacha: { get anim() { return gAnim; }, finish: () => finishPull(), GT }, E, SFX, scene, openInfo, FORMS, LINES, fx: { fxCast, fxHit, fxStatus, fxBuff, fxHeal, fxFaint, dmgNum, anim, hitStop, shake, fxAdd, now, fxCastStatus, fxDebuff, fxVol, fxGuard, fxField, fxTime } };
+if (DotSafe.testMode) window.__dot = { get run() { return run; }, get meta() { return meta; }, get acct() { return ACCT; }, saveMeta, metaEdit: f => { f(meta); ledgerOk(); saveMeta(); }, get ledgerBad() { return ledgerBad; }, get verify() { return verifyStat; }, spriteURL, LINE_LIST, motion: { rigFor, rigMotion, rigIdle, playMotion, drawScene, IDLE_LEN, MOT, get stage() { return stageDim; }, now }, motionSeen: {}, gacha: { get anim() { return gAnim; }, finish: () => finishPull(), GT }, E, SFX, scene, openInfo, FORMS, LINES, battle: { playEvents: evs => playEvents(evs), setTurn, setEnabled, monFit }, fx: { fxCast, fxHit, fxStatus, fxBuff, fxHeal, fxFaint, dmgNum, anim, hitStop, shake, fxAdd, now, fxCastStatus, fxDebuff, fxVol, fxGuard, fxField, fxTime } };
 
 // ===== 16면 주사위 =====
 // 실제 d16처럼 둥글고 통통한 모양: 구 위에 고르게 퍼진 16개 방향(8쌍, 서로 반대편)마다 평면을 세워 깎은 다면체.

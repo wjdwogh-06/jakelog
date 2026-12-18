@@ -4,6 +4,7 @@
 #  3) 등장: 판 첫 층은 상대(빛 속에서)·내 쪽(큐브를 던져서) 둘 다 나오고, 나오기 전에는 안 보임 · 다음 층은 상대만 · 보스는 위에서 떨어짐(drop)
 #  4) 경쟁전 끝(서버 없음): 마지막 층도 보상을 고르고 → '1대1 대전 시작' → 이 파티로 연습 상대와 바로
 #  5) 엔딩(일반 200층): 화면이 뜨고, 누르면 바로 끝 장면, '계속' → 결과 화면
+#  6) 상대 체력 숫자 · 차례 표시(내 차례/상대 차례) · 글자 칸과 겹치는 그림은 줄임(monFit)
 # 먼저 python3 build.py. 사용법: python3 tests/battle_ui.py → "no errors"
 import os, pathlib, asyncio
 from playwright.async_api import async_playwright
@@ -22,7 +23,7 @@ DRIVE = """() => {
     const sh=document.getElementById('sheet');
     if (sh.querySelector('[data-r]')) return 'reward';
     if (sh.querySelector('[data-b]')) { document.getElementById('pClose').click(); return 'close'; }
-    const pm = [...sh.querySelectorAll('.pm[data-i]')].filter(x=>!x.classList.contains('dead')); if (pm.length) { pm[0].click(); return 'pick'; }
+    const pm = [...sh.querySelectorAll('.pm[data-i]')].filter(x=>!x.classList.contains('dead') && !x.classList.contains('dim')); if (pm.length) { pm[0].click(); return 'pick'; }   // 못 고르는 동료(흐림: 못 배움·이미 씀)는 빼고
     const rel=document.getElementById('pRelease'); if(rel){rel.click(); return 'rel';}
     const wl=document.getElementById('wLeave')||document.getElementById('cOpen'); if(wl){wl.click(); return 'special';}
     const gm=document.getElementById('gmbOk'); if(gm){ if(!gm.disabled) gm.click(); return 'gamble'; }
@@ -61,18 +62,37 @@ async def main():
         check('1:enter' in a or '1:drop' in a, f'첫 층 상대 등장 연출 {a}')
         check('0:enter' in a, f'첫 층 내 캐릭터 등장 연출 {a}')
         check(await pg.evaluate('!!__dot.scene.toss'), '내 캐릭터는 큐브를 던져서 나옴')
+        check(await pg.evaluate("document.getElementById('pCard').classList.contains('in') && document.getElementById('eCard').classList.contains('in')"), '정보 칸도 들어오는 연출')
         hid = await pg.evaluate("(() => { const a = __dot.scene.anims.find(x => x.side === 0 && x.type === 'enter'); return a && a.t0 > performance.now() - 5; })()")
         check(hid, '큐브가 날아오는 동안 내 캐릭터는 아직 안 보임(등장 시각이 뒤)')
         await pg.wait_for_selector('#moves button.mv:not(:disabled)', timeout=15000)
         check(await pg.evaluate("!!document.querySelector('#ctrl #dlg') && !!document.querySelector('#ctrl #moves') && !!document.querySelector('#ctrl .acts')"), '아래 고르는 칸에 대사창·기술·버튼')
         check(await pg.evaluate("[...document.querySelectorAll('#moves button.mv')].every(b => b.style.getPropertyValue('--tc'))"), '기술 칸에 속성 색')
         check(await pg.evaluate("getComputedStyle(document.getElementById('ctrl')).backgroundColor") != await pg.evaluate("getComputedStyle(document.getElementById('stage')).backgroundColor"), '전투 화면과 아래 칸 바탕이 다름')
-        check(await pg.evaluate("document.getElementById('pCard').classList.contains('in') && document.getElementById('eCard').classList.contains('in')"), '정보 칸도 들어오는 연출')
+        # 상대 체력 숫자 · 차례 표시(고를 때 내 차례) · 들어오는 연출이 끝나면 'in' 은 빠져요(차례 깜빡임과 안 겹치게)
+        check(await pg.evaluate("/^\\d+\\/\\d+$/.test(document.querySelector('#eCard .hpn').textContent.trim())"), '상대 정보 칸에 체력 숫자')
+        check(await pg.evaluate("document.getElementById('pCard').dataset.turn === '내 차례' && !document.getElementById('eCard').dataset.turn"), '고를 때 내 차례 표시')
+        check(not await pg.evaluate("document.getElementById('pCard').classList.contains('in')"), "들어오는 연출이 끝났는데 'in' 이 남음")
+        # 상대 기술이 나갈 때 상대 차례 (연출을 직접 돌려 봐요)
+        await pg.evaluate("__dot.battle.playEvents([{ t: 'use', side: 1, move: __dot.E.movesOf(__dot.E.enemyMon(__dot.run))[0], text: '' , silent: 1 }])")
+        await pg.wait_for_timeout(150)
+        check(await pg.evaluate("document.getElementById('eCard').dataset.turn === '상대 차례' && !document.getElementById('pCard').dataset.turn"), '상대 기술 때 상대 차례 표시')
+        await pg.wait_for_timeout(900); await pg.evaluate("__dot.battle.setEnabled(true)")
+        # 글자 칸에 가리지 않게: 무대 위 칸과 겹치는 그림은 줄여요 (작은 화면 + 보스)
+        await pg.set_viewport_size({'width': 360, 'height': 640}); await pg.wait_for_timeout(400)
+        fit = await pg.evaluate("""(()=>{ const st = __dot.motion.stage, p = { x: Math.round(st.W * 0.72), y: Math.round(st.H * 0.57) };
+          const s = { size: 96, frames: [Object.assign(document.createElement('canvas'), { width: 96, height: 96 })] }; const c = s.frames[0].getContext('2d'); c.fillRect(8, 4, 80, 88);
+          return [__dot.battle.monFit(1, p, s, 0.82), __dot.battle.monFit(1, { x: p.x, y: Math.round(st.H * 0.3) }, s, 0.3)]; })()""")
+        check(fit[0] < 1 and fit[0] >= 0.6, f'큰 그림이 칸과 겹치는데 안 줄임/너무 줄임 {fit}')
+        check(fit[1] == 1, f'안 겹치는 작은 그림을 줄임 {fit}')
+        await pg.set_viewport_size({'width': 390, 'height': 844}); await pg.wait_for_timeout(400)
         # 다음 층: 상대만 새로 나옴 (같은 내 캐릭터는 그대로)
         w0 = await pg.evaluate('__dot.run.wave'); hist = []
         for step in range(2500):
             st = await pg.evaluate(DRIVE.replace('W0', str(w0))); hist.append(st)
             if st == 'next': break
+            if hist[-6:] == ['pick'] * 6:   # 고른 동료로 창이 안 닫히면(정보 창 등) 닫기
+                await pg.evaluate("(()=>{ const b=document.getElementById('pBack')||document.getElementById('pClose'); if (b) b.click(); })()"); hist.append('closed')
             if await pg.evaluate('__dot.run.over'): break
             if st == 'reward': await pg.evaluate("(()=>{ const r=[...document.querySelectorAll('#sheet [data-r]')]; r[0].click(); })()")
             elif st == 'evodone': await pg.click('#evoOk')
@@ -81,7 +101,9 @@ async def main():
         if await pg.evaluate('__dot.run.wave') > w0:
             check('1:enter' in seen or '1:drop' in seen, f'다음 층 상대 등장 {seen}')
             check('toss' not in seen, f'다음 층에 같은 내 캐릭터는 다시 안 던짐 {seen}')
-        else: check(False, f"2층까지 못 감 (진 판 {await pg.evaluate('__dot.run.over')}, 마지막 상태 {hist[-8:]})")
+        else:
+            await pg.screenshot(path='/tmp/ui/bu_fail.png')
+            check(False, f"2층까지 못 감 (진 판 {await pg.evaluate('__dot.run.over')}, 마지막 상태 {hist[-8:]}, 창 {(await pg.evaluate('document.getElementById(\"sheet\").innerText'))[:120]!r})")
         # 보스: 위에서 떨어짐
         await pg.evaluate("enterMon(1, { drop: true })")
         check('1:drop' in await pg.evaluate(ANIMS), '보스 등장은 떨어지기')
@@ -96,13 +118,14 @@ async def main():
             await pg.click('#rkPlay'); await pg.wait_for_timeout(300)
             await pg.click('#bGo'); await pg.wait_for_timeout(400)
             if await pg.evaluate("!!document.getElementById('ynYes')"): await pg.click('#ynYes'); await pg.wait_for_timeout(1500)   # 서버 없이 → 연습으로
-            for step in range(900):
+            for step in range(3000):
                 if await pg.evaluate("document.getElementById('sEnd').classList.contains('on')"): break
                 if await pg.evaluate("__dot.run && __dot.run.wave === 2 && __dot.run.battleOver && !!document.querySelector('#sheet [data-r]')"): lastReward = True
                 st = await pg.evaluate(DRIVE.replace('W0', '99'))
                 if st == 'reward': await pg.evaluate("(()=>{ const r=[...document.querySelectorAll('#sheet [data-r]')]; r[0].click(); })()")
                 elif st == 'evodone': await pg.click('#evoOk')
                 await pg.wait_for_timeout(80)
+            if not await pg.evaluate("document.getElementById('sEnd').classList.contains('on')"): break   # 너무 오래 걸림 → 아래에서 실패로
             if not await pg.evaluate("document.getElementById('bRankGo').hidden"): won = True; break
             await pg.click('#bHome'); await pg.wait_for_timeout(300)
         check(won, '경쟁전 2층을 못 깸')
