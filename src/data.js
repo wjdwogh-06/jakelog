@@ -1,4 +1,5 @@
 // ===== 도트로그 데이터 =====
+if (typeof TL === 'undefined' && typeof require !== 'undefined') require('./i18n.js');   // node(서버·테스트): 한국어 그대로
 const TYPES = {
   fire:   { name: '불꽃',  color: '#e8603c', pal: ['#ffb36b', '#e8603c', '#a3341f'] },
   water:  { name: '물',    color: '#3d8fe0', pal: ['#8fd0ff', '#3d8fe0', '#245a9c'] },
@@ -532,7 +533,7 @@ const ITEMS = {
   knuckle:  { name: '황금 너클',      tier: 2, target: true, held: 5, desc: '지닌 도구: 이 동료가 입힌 피해의 50%만큼 돈을 번다 (최대 5중첩, 중첩당 +50%)' },
 };
 // 속성 강화석 6종 (보상 후보에는 '속성 강화석' 1칸으로 나오고 속성은 무작위)
-for (const t of ATK_TYPES) ITEMS['ts_' + t] = { name: `속성 강화석(${TYPES[t].name})`, tier: 1, target: true, held: 1, noPool: true, type: t, desc: `지닌 도구: ${TYPES[t].name} 기술 피해 1.5배` };
+for (const t of ATK_TYPES) ITEMS['ts_' + t] = { name: TL`속성 강화석(${TYPES[t].name})`, tier: 1, target: true, held: 1, noPool: true, type: t, desc: TL`지닌 도구: ${TYPES[t].name} 기술 피해 1.5배` };
 // 기술 노트: 기술 등급 ↔ 보상 등급 (일반·고급 = 일반, 희귀·영웅 = 에픽, 전설 = 레전더리)
 const NOTE_TIER = { common: 0, uncommon: 0, rare: 1, epic: 1, legend: 2 };
 // 보상 풀에는 등급마다 '기술 노트' 하나씩 들어 있고, 뽑히면 파티가 지금 배울 수 있는 기술 하나로 무작위로 바뀌어요.
@@ -542,7 +543,7 @@ ITEMS.note1 = { name: '기술 노트', tier: 1, target: true, note: 1, w: 2, des
 ITEMS.note2 = { name: '기술 노트', tier: 2, target: true, note: 2, w: 1.5, desc: '전설 기술 하나를 배운다' };
 for (const id of Object.keys(MOVE_DATA.MOVES)) {
   const mv = MOVE_DATA.MOVES[id]; if (mv.hidden || mv.sig) continue;   // 고유 기술은 노트로 안 나와요
-  ITEMS['tm_' + id] = { name: `기술 노트 · ${mv.name}`, tier: NOTE_TIER[mv.grade], target: true, noPool: true, move: id, desc: mv.desc };
+  ITEMS['tm_' + id] = { name: TL`기술 노트 · ${mv.name}`, tier: NOTE_TIER[mv.grade], target: true, noPool: true, move: id, desc: mv.desc };
 }
 const TIER_NAMES = ['일반', '에픽', '레전더리'];
 // 보상 등급 확률 (%)
@@ -628,7 +629,7 @@ const DICE_FX = {
   reverse:{ name: '거꾸로 상성',   kind: 'field', desc: '양쪽 모두 유리·불리 상성이 뒤바뀜' },
 };
 for (const t of ATK_TYPES)
-  DICE_FX['f_' + t] = { name: `${TYPES[t].name} 축제`, kind: 'field', type: t, desc: `양쪽 모두 ${TYPES[t].name} 기술 위력 ×1.5` };
+  DICE_FX['f_' + t] = { name: TL`${TYPES[t].name} 축제`, kind: 'field', type: t, desc: TL`양쪽 모두 ${TYPES[t].name} 기술 위력 ×1.5` };
 const DICE_MIX = { good: 8, bad: 4, field: 4 };   // 판마다 주사위 16면 구성 (32종 중에서 뽑음)
 const DICE_KIND = { good: { name: '좋음', color: '#2c8a4e' }, bad: { name: '나쁨', color: '#c0392b' }, field: { name: '필드', color: '#1f8a99' } };
 

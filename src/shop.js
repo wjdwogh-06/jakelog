@@ -14,7 +14,7 @@ const PAY = {
       const oid = 'test-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 1e9).toString(36);
       return { oid, id: it.id, give: it.give, line: line == null ? null : line, test: true };
     }
-    if (!this.provider) throw new Error('결제 준비 중이에요');
+    if (!this.provider) throw new Error(TS('결제 준비 중이에요'));
     const receipt = await this.provider(it, line);                      // 결제사 결제 → 영수증
     await NET.ready(8000);
     return NET.ask({ t: 'buy', id: it.id, line: line == null ? null : line, receipt }, 'grant', 15000);
@@ -39,25 +39,25 @@ const shopBought = id => (meta.buys || []).some(b => b.id === id);
 const shopWon = n => '₩' + n.toLocaleString('ko-KR');
 const shopGiveText = (it, line) => {
   const g = it.give, o = [];
-  if (g.t10) o.push(`10회 뽑기권 ${g.t10}장`);
-  if (g.t5) o.push(`5회 뽑기권 ${g.t5}장`);
-  if (g.t1) o.push(`1회 뽑기권 ${g.t1}장`);
-  if (g.stones) o.push(`${line != null && LINES[line] ? esc(LINES[line].forms[0].name) + ' ' : '고른 캐릭터 '}강화석 ${g.stones}개`);
+  if (g.t10) o.push(TL`10회 뽑기권 ${g.t10}장`);
+  if (g.t5) o.push(TL`5회 뽑기권 ${g.t5}장`);
+  if (g.t1) o.push(TL`1회 뽑기권 ${g.t1}장`);
+  if (g.stones) o.push(TL`${line != null && LINES[line] ? esc(LINES[line].forms[0].name) + ' ' : TS('고른 캐릭터 ')}강화석 ${g.stones}개`);
   return o.join(' + ');
 };
 
 function openShop() {
   SFX.play('select');
   const test = SHOP.mode === 'test';
-  openSheet(`<h3 class="shH">상점</h3>
-    ${test ? '<p class="shTest">테스트 결제 중이에요 · 실제 돈은 나가지 않아요</p>' : ''}
+  openSheet(TL`<h3 class="shH">상점</h3>
+    ${test ? TS('<p class="shTest">테스트 결제 중이에요 · 실제 돈은 나가지 않아요</p>') : ''}
     <div class="shGrid">${SHOP.items.map(it => {
       const done = it.once && shopBought(it.id);
       return `<button class="shCard nt${done ? ' done' : ''}" data-buy="${it.id}" ${done ? 'disabled' : ''}>
         ${it.tag ? `<span class="shTag">${esc(it.tag)}</span>` : ''}
         <img class="pix shIc" alt="" src="${iconURL(it.icon)}">
         <b>${esc(it.name)}</b><small>${shopGiveText(it)}</small>
-        <span class="shPrice">${done ? '구매함' : shopWon(it.price)}</span></button>`;
+        <span class="shPrice">${done ? TS('구매함') : shopWon(it.price)}</span></button>`;
     }).join('')}</div>
     <p class="dim shNote">뽑기권은 뽑기에서, 강화석은 도감에서 써요.</p>
     <button class="pb dk nt" id="shClose" style="width:100%">닫기</button>`);
@@ -71,7 +71,7 @@ function openShop() {
 // 강화석 상품: 받을 캐릭터 고르기 (해금한 캐릭터만)
 function shopPickLine(it) {
   const list = DEX_LIST.filter(L => meta.unlocked.includes(L.id));
-  openSheet(`<h3 class="shH">${esc(it.name)} · 누구에게?</h3>
+  openSheet(TL`<h3 class="shH">${esc(it.name)} · 누구에게?</h3>
     <div class="shPick">${list.map(L => `<button class="shL nt" data-line="${L.id}"><img class="pix" alt="" src="${spriteURL(L.forms[0].id, false)}"><small>${esc(L.forms[0].name)}</small><i>${meta.stones[L.id] || 0}</i></button>`).join('')}</div>
     <button class="pb dk nt" id="shBack" style="width:100%">돌아가기</button>`);
   $('shBack').onclick = openShop;
@@ -80,21 +80,21 @@ function shopPickLine(it) {
 function shopConfirm(it, line) {
   SFX.play('select');
   const test = SHOP.mode === 'test';
-  openSheet(`<div class="shConf"><img class="pix shIc big" alt="" src="${iconURL(it.icon)}"><h3>${esc(it.name)}</h3>
+  openSheet(TL`<div class="shConf"><img class="pix shIc big" alt="" src="${iconURL(it.icon)}"><h3>${esc(it.name)}</h3>
     <p>${shopGiveText(it, line)}</p><p class="shPrice big">${shopWon(it.price)}</p>
-    ${test ? '<p class="shTest">테스트 결제 · 실제 돈은 나가지 않아요</p>' : ''}
-    <div class="row2"><button class="pb dk nt" id="shNo">취소</button><button class="pb gold nt" id="shYes">${test ? '테스트 결제' : '결제하기'}</button></div></div>`);
+    ${test ? TS('<p class="shTest">테스트 결제 · 실제 돈은 나가지 않아요</p>') : ''}
+    <div class="row2"><button class="pb dk nt" id="shNo">취소</button><button class="pb gold nt" id="shYes">${test ? TS('테스트 결제') : TS('결제하기')}</button></div></div>`);
   $('shNo').onclick = openShop;
   $('shYes').onclick = async () => {
-    if (PAY.busy) return; PAY.busy = true; $('shYes').disabled = true; $('shYes').textContent = '결제 중…';
+    if (PAY.busy) return; PAY.busy = true; $('shYes').disabled = true; $('shYes').textContent = TS('결제 중…');
     try {
       const g = await PAY.pay(it, line);
-      if (!applyGrant(g)) throw new Error('이미 받은 주문이에요');
+      if (!applyGrant(g)) throw new Error(TS('이미 받은 주문이에요'));
       SFX.play('coin'); SFX.play('sparkle'); buzz(60);
-      openSheet(`<div class="shConf"><img class="pix shIc big" alt="" src="${iconURL(it.icon)}"><h3>받았어요!</h3><p>${shopGiveText(it, line)}</p>
+      openSheet(TL`<div class="shConf"><img class="pix shIc big" alt="" src="${iconURL(it.icon)}"><h3>받았어요!</h3><p>${shopGiveText(it, line)}</p>
         <button class="pb go nt" id="shOk" style="width:100%">확인</button></div>`);
       $('shOk').onclick = openShop;
-    } catch (e) { toast(e.message || '결제하지 못했어요', true); openShop(); }
+    } catch (e) { toast(e.message || TS('결제하지 못했어요'), true); openShop(); }
     finally { PAY.busy = false; }
   };
 }

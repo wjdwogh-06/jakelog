@@ -266,7 +266,7 @@ function openDiceSheet() {
     return `<div class="dface ${on ? 'on' : ''}"><span class="dn" style="background:${kc}">${i + 1}</span><span><b>${esc(f.name)}</b><small>${esc(f.desc)}</small></span></div>`;
   }).join('');
   const cnt = k => run.die.filter(id => DICE_FX[id].kind === k).length;
-  openSheet(`<h3><img class="pix" alt="" src="${dieIconURL(run.face || 16)}" style="width:28px;height:28px;vertical-align:middle"> 이번 판 주사위</h3>
+  openSheet(TL`<h3><img class="pix" alt="" src="${dieIconURL(run.face || 16)}" style="width:28px;height:28px;vertical-align:middle"> 이번 판 주사위</h3>
     <p style="margin:-4px 0 8px;color:#6b5d44;font-size:12px">층을 시작할 때마다 굴려요. 면마다 확률 1/16 · 좋음 ${cnt('good')} · 나쁨 ${cnt('bad')} · 필드 ${cnt('field')}</p>
     <div class="dlist">${rows}</div><button class="pb dk nt" id="dClose" style="width:100%;margin-top:8px">닫기</button>`);
   $('dClose').onclick = closeSheet;

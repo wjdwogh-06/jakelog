@@ -1,4 +1,5 @@
 // ===== 세이브 백업 · 오류 대비 =====
+if (typeof TL === 'undefined' && typeof require !== 'undefined') require('./i18n.js');   // node(서버·테스트): 한국어 그대로
 // 게임 코드보다 먼저 따로 실행돼요. 그래서 게임이 켜지다 멈춰도 오류 창이 뜨고, 그 창에서 백업 코드를 꺼낼 수 있어요.
 // - 백업 코드: 이 기기에 저장된 'dotrogue_' 로 시작하는 값(도감·스타터·강화석·뽑기권·설정)을 통째로. 진행 중인 판은 넣지 않아요
 //   (판을 백업했다 되돌리면 진 판·나쁜 보상을 몇 번이고 다시 할 수 있어서). 불러오기·되돌리기도 진행 중인 판은 건드리지 않아요
@@ -27,7 +28,7 @@ const DotSafe = (() => {
   const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const unb64 = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; const t = atob(s), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u; };
   const pipe = async (u, T) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(T)).arrayBuffer());
-  const BAD = '코드가 중간에 잘렸거나 바뀌었어요. 처음(DOTROGUE)부터 끝까지 다시 복사해 주세요.';
+  const BAD = TS('코드가 중간에 잘렸거나 바뀌었어요. 처음(DOTROGUE)부터 끝까지 다시 복사해 주세요.');
 
   // ---------- 서명 ----------
   const SALT = [100, 48, 116, 82, 48, 103, 117, 101, 45, 115, 49, 103].map(c => String.fromCharCode(c)).join('');
@@ -35,8 +36,8 @@ const DotSafe = (() => {
   const sigs = () => { try { const g = JSON.parse(get(SIG)); return g && typeof g === 'object' ? g : {}; } catch (e) { return {}; } };
   // 쓰기 순서: 사본 → 서명 → 값. 중간에 앱이 꺼져도 다음에 켤 때 맞는 쪽으로 돌아가요
   function put(k, v) {
-    const s = ls(); if (!s) throw new Error('저장소를 쓸 수 없어요'); v = String(v);
-    if (L.lost) throw new Error('다른 창에서 게임을 열어서 이 창은 저장하지 않아요');
+    const s = ls(); if (!s) throw new Error(TS('저장소를 쓸 수 없어요')); v = String(v);
+    if (L.lost) throw new Error(TS('다른 창에서 게임을 열어서 이 창은 저장하지 않아요'));
     if (SIGNED.includes(k)) { const g = sigs(); g[k] = sign(k, v); s.setItem(OK + k, v); s.setItem(SIG, JSON.stringify(g)); }
     s.setItem(k, v);
   }
@@ -73,10 +74,10 @@ const DotSafe = (() => {
   }
   async function decode(mark, code) {
     const c = String(code || '').replace(/\s+/g, ''), m = new RegExp('^' + mark + '([01])\\.([A-Za-z0-9_-]+)$').exec(c);
-    if (!m) throw new Error(c ? `${mark}로 시작하는 코드를 통째로 붙여 넣어 주세요.` : '코드를 붙여 넣어 주세요.');
+    if (!m) throw new Error(c ? TL`${mark}로 시작하는 코드를 통째로 붙여 넣어 주세요.` : TS('코드를 붙여 넣어 주세요.'));
     let u; try { u = unb64(m[2]); } catch (e) { throw new Error(BAD); }
     if (m[1] === '1') {
-      if (typeof DecompressionStream !== 'function') throw new Error('이 브라우저는 이 코드를 풀 수 없어요. 최신 크롬이나 사파리에서 불러와 주세요.');
+      if (typeof DecompressionStream !== 'function') throw new Error(TS('이 브라우저는 이 코드를 풀 수 없어요. 최신 크롬이나 사파리에서 불러와 주세요.'));
       try { u = await pipe(u, new DecompressionStream('deflate-raw')); } catch (e) { throw new Error(BAD); }
     }
     let o; try { o = JSON.parse(new TextDecoder().decode(u)); } catch (e) { throw new Error(BAD); }
@@ -91,18 +92,18 @@ const DotSafe = (() => {
   // 백업 코드 → { v, ver, at, d } (틀리면 한국어 설명이 담긴 오류)
   async function readCode(code) {
     const c = String(code || '').replace(/\s+/g, '');
-    if (!/^DOTROGUE[01]\./.test(c)) throw new Error(c ? '도트로그 백업 코드가 아니에요. DOTROGUE로 시작하는 코드를 통째로 붙여 넣어 주세요.' : '백업 코드를 붙여 넣어 주세요.');
+    if (!/^DOTROGUE[01]\./.test(c)) throw new Error(c ? TS('도트로그 백업 코드가 아니에요. DOTROGUE로 시작하는 코드를 통째로 붙여 넣어 주세요.') : TS('백업 코드를 붙여 넣어 주세요.'));
     const p = await decode(MARK, c);
-    if (!p || p.v !== 1 || !p.d || typeof p.d !== 'object') throw new Error('알 수 없는 백업 형식이에요.');
-    for (const k of Object.keys(p.d)) if (!k.startsWith(PRE) || typeof p.d[k] !== 'string') throw new Error('알 수 없는 백업 형식이에요.');
+    if (!p || p.v !== 1 || !p.d || typeof p.d !== 'object') throw new Error(TS('알 수 없는 백업 형식이에요.'));
+    for (const k of Object.keys(p.d)) if (!k.startsWith(PRE) || typeof p.d[k] !== 'string') throw new Error(TS('알 수 없는 백업 형식이에요.'));
     return p;
   }
   // 백업으로 덮어쓰기. 지금 것은 'dotrogue-undo'에 한 번 남겨 둬서 되돌릴 수 있어요
   function applyBackup(p) {
-    const s = ls(), cur = {}; if (!s) throw new Error('이 화면에서는 저장소를 쓸 수 없어요.'); for (const k of keys()) cur[k] = get(k);
+    const s = ls(), cur = {}; if (!s) throw new Error(TS('이 화면에서는 저장소를 쓸 수 없어요.')); for (const k of keys()) cur[k] = get(k);
     try { s.setItem(UNDO, JSON.stringify({ at: Date.now(), d: cur })); } catch (e) {}
     const write = d => { for (const k of keys()) drop(k); for (const k of Object.keys(d)) if (!NO_BACKUP.has(k)) put(k, d[k]); };
-    try { write(p.d); } catch (e) { try { write(cur); } catch (e2) {} throw new Error('저장 공간이 부족해서 불러오지 못했어요. 원래 기록은 그대로예요.'); }
+    try { write(p.d); } catch (e) { try { write(cur); } catch (e2) {} throw new Error(TS('저장 공간이 부족해서 불러오지 못했어요. 원래 기록은 그대로예요.')); }
   }
   const undoInfo = () => { try { const u = JSON.parse(get(UNDO)); return u && u.d ? u : null; } catch (e) { return null; } };
   // ---------- 클라우드 저장 (구글 로그인 계정, src/auth.js) ----------
@@ -111,7 +112,7 @@ const DotSafe = (() => {
   const AUTH = 'dotrogue-auth', CLOUD_EXTRA = [RUN, PREV, TAIL, 'dotrogue-slot', 'dotrogue-rankrun', ...SLOT_KEYS];
   const cloudOk = k => typeof k === 'string' && (k.startsWith(PRE) || CLOUD_EXTRA.includes(k));
   async function exportCloud(ver) {
-    const d = {}, g = sigs(), s = ls(); if (!s) throw new Error('저장소를 쓸 수 없어요');
+    const d = {}, g = sigs(), s = ls(); if (!s) throw new Error(TS('저장소를 쓸 수 없어요'));
     const ks = []; for (let i = 0; i < s.length; i++) { const k = s.key(i); if (cloudOk(k)) ks.push(k); }
     for (const k of ks.sort()) {
       let v = get(k); if (v == null) continue;
@@ -122,13 +123,13 @@ const DotSafe = (() => {
   }
   async function readCloud(code) {
     const p = await decode('DOTCLOUD', code);
-    if (!p || p.v !== 1 || !p.d || typeof p.d !== 'object') throw new Error('알 수 없는 저장 형식이에요.');
-    for (const k of Object.keys(p.d)) if (!cloudOk(k) || typeof p.d[k] !== 'string') throw new Error('알 수 없는 저장 형식이에요.');
+    if (!p || p.v !== 1 || !p.d || typeof p.d !== 'object') throw new Error(TS('알 수 없는 저장 형식이에요.'));
+    for (const k of Object.keys(p.d)) if (!cloudOk(k) || typeof p.d[k] !== 'string') throw new Error(TS('알 수 없는 저장 형식이에요.'));
     return p;
   }
   // 이 기기의 게임 기록을 지우고 클라우드 것으로 (로그인 상태는 남겨요). 다 쓴 뒤 화면은 다시 켜요(location.reload)
   function applyCloud(p) {
-    const s = ls(); if (!s) throw new Error('이 화면에서는 저장소를 쓸 수 없어요.');
+    const s = ls(); if (!s) throw new Error(TS('이 화면에서는 저장소를 쓸 수 없어요.'));
     const ks = []; for (let i = 0; i < s.length; i++) { const k = s.key(i); if (k && (k.startsWith(PRE) || k.startsWith('dotrogue-')) && k !== LOG && k !== AUTH && k !== OWNER) ks.push(k); }
     ks.forEach(k => s.removeItem(k));
     for (const k of Object.keys(p.d)) put(k, p.d[k]);
@@ -154,8 +155,8 @@ const DotSafe = (() => {
     try { ls().setItem(LOG, JSON.stringify(L)); } catch (e2) {}
     return e;
   }
-  const KIND = { error: '오류', bug: '값 고침', tamper: '조작 감지' };
-  const logText = () => log().map(e => `[${e.t} ${e.ver} ${KIND[e.kind] || '오류'} ${e.at}${e.ready ? '' : ' 시작 중'}] ${e.msg}${e.stack ? '\n' + e.stack : ''}`).join('\n\n') || '기록된 오류가 없어요.';
+  const KIND = { error: TS('오류'), bug: TS('값 고침'), tamper: TS('조작 감지') };
+  const logText = () => log().map(e => `[${e.t} ${e.ver} ${KIND[e.kind] || TS('오류')} ${e.at}${e.ready ? '' : TS(' 시작 중')}] ${e.msg}${e.stack ? '\n' + e.stack : ''}`).join('\n\n') || TS('기록된 오류가 없어요.');
   // 창 없이 기록만 (값 고침·조작 감지). 같은 글은 한 번만
   const noted = new Set();
   function note(kind, msg) { const k = kind + msg; if (noted.has(k)) return; noted.add(k); record(msg, '', kind); }
@@ -167,18 +168,18 @@ const DotSafe = (() => {
   function showBox(e) {
     if (typeof document === 'undefined' || !document.body) return;
     S.count++;
-    if (box) { const n = box.querySelector('.ebN'); if (n) n.textContent = `오류 ${S.count}번`; return; }
+    if (box) { const n = box.querySelector('.ebN'); if (n) n.textContent = TL`오류 ${S.count}번`; return; }
     // 한 층 전으로 되돌리기는 이어하기 직후 오류가 연달아 두 번 났을 때만 (마음대로 되돌려 다시 하기 막기)
     let loop = 0; if (S.contAt && Date.now() - S.contAt < 30000) { try { const c = JSON.parse(get(CRASH) || '{}'); loop = (c.n || 0) + 1; ls().setItem(CRASH, JSON.stringify({ n: loop, t: Date.now() })); } catch (e2) {} }
     const soon = loop >= 2 && get(PREV);
     box = document.createElement('div'); box.id = 'errBox'; box.className = 'nt';
-    box.innerHTML = `<div class="eb"><h3>앗, 문제가 생겼어요</h3>
-      <p>${S.ready ? '화면이 멈췄거나 이상하면 다시 시작해 주세요. 진행 중인 판은 마지막으로 한 행동까지 저장돼 있어서, 이어하기로 그 자리부터 계속할 수 있어요.' : '게임이 켜지다 멈췄어요. 다시 시작해도 안 되면 아래에서 백업 코드를 꼭 복사해 두세요.'}</p>
+    box.innerHTML = TL`<div class="eb"><h3>앗, 문제가 생겼어요</h3>
+      <p>${S.ready ? TS('화면이 멈췄거나 이상하면 다시 시작해 주세요. 진행 중인 판은 마지막으로 한 행동까지 저장돼 있어서, 이어하기로 그 자리부터 계속할 수 있어요.') : TS('게임이 켜지다 멈췄어요. 다시 시작해도 안 되면 아래에서 백업 코드를 꼭 복사해 두세요.')}</p>
       <div class="ebB">
-        <button class="pb go" data-a="reload">다시 시작${S.ready ? ' (마지막 행동부터)' : ''}</button>
-        ${soon ? '<button class="pb" data-a="prev">한 층 전 저장으로 되돌리기</button>' : ''}
-        ${!S.ready && get(RUN) ? '<button class="pb" data-a="aside">진행 중인 판을 빼 두고 시작</button>' : ''}
-        ${S.ready ? '<button class="pb dk" data-a="close">그냥 계속하기</button>' : ''}
+        <button class="pb go" data-a="reload">다시 시작${S.ready ? TS(' (마지막 행동부터)') : ''}</button>
+        ${soon ? TS('<button class="pb" data-a="prev">한 층 전 저장으로 되돌리기</button>') : ''}
+        ${!S.ready && get(RUN) ? TS('<button class="pb" data-a="aside">진행 중인 판을 빼 두고 시작</button>') : ''}
+        ${S.ready ? TS('<button class="pb dk" data-a="close">그냥 계속하기</button>') : ''}
       </div>
       <div class="ebB two"><button class="pb dk" data-a="code">백업 코드 복사</button><button class="pb dk" data-a="log">오류 내용 복사</button></div>
       <p class="ebS"><span class="ebN">오류 ${S.count}번</span> · ${String(e.msg).replace(/[&<>"']/g, '').slice(0, 90)}</p></div>`;
@@ -187,10 +188,10 @@ const DotSafe = (() => {
       const a = b.dataset.a, say = t => { const o = b.textContent; b.textContent = t; setTimeout(() => { b.textContent = o; }, 1600); };
       if (a === 'reload') location.reload();
       else if (a === 'close') { box.remove(); box = null; S.count = 0; }
-      else if (a === 'prev') { try { put(RUN, get(PREV)); drop(PREV); drop(TAIL); ls().removeItem(CRASH); } catch (e2) {} note('bug', '오류가 반복돼서 한 층 전 저장으로 되돌림'); location.reload(); }
+      else if (a === 'prev') { try { put(RUN, get(PREV)); drop(PREV); drop(TAIL); ls().removeItem(CRASH); } catch (e2) {} note('bug', TS('오류가 반복돼서 한 층 전 저장으로 되돌림')); location.reload(); }
       else if (a === 'aside') { try { ls().setItem(ASIDE, get(RUN)); drop(RUN); drop(TAIL); } catch (e2) {} location.reload(); }
-      else if (a === 'code') say((await copyText(await exportCode(S.ver))) ? '복사했어요' : '복사 못 했어요');
-      else if (a === 'log') { let rc = null; try { rc = await replayCode(); } catch (e2) {} say((await copyText(logText() + (rc ? '\n\n[판 기록]\n' + rc : ''))) ? '복사했어요' : '복사 못 했어요'); }
+      else if (a === 'code') say((await copyText(await exportCode(S.ver))) ? TS('복사했어요') : TS('복사 못 했어요'));
+      else if (a === 'log') { let rc = null; try { rc = await replayCode(); } catch (e2) {} say((await copyText(logText() + (rc ? TS('\n\n[판 기록]\n') + rc : ''))) ? TS('복사했어요') : TS('복사 못 했어요')); }
     };
     document.body.appendChild(box);
   }
@@ -223,13 +224,13 @@ const DotSafe = (() => {
     const want = Object.keys(o.d).filter(gameKey);
     if (cur.length === want.length && want.every(k => s.getItem(k) === o.d[k])) return;   // 잘 넘어왔어요
     try { cur.forEach(k => s.removeItem(k)); for (const k of want) if (typeof o.d[k] === 'string') put(k, o.d[k]); } catch (e) {}
-    record('다시 켤 때 저장이 덜 넘어와서 직전 기록으로 맞췄어요', '', 'bug');
+    record(TS('다시 켤 때 저장이 덜 넘어와서 직전 기록으로 맞췄어요'), '', 'bug');
   }
   function claim() { try { ls().setItem(OWNER, L.id); } catch (e) {} L.lost = false; }
   function lostBox() {
     if (typeof document === 'undefined' || !document.body || document.getElementById('lockBox')) return;
     const b = document.createElement('div'); b.id = 'errBox'; b.className = 'nt lock'; b.setAttribute('id', 'lockBox');
-    b.innerHTML = `<div class="eb"><h3>다른 창에서 게임을 열었어요</h3><p>같은 기록을 두 곳에서 하면 서로 덮어써서, 먼저 연 이 창은 멈췄어요. 여기서 계속하려면 아래 버튼을 눌러 주세요 (다른 창은 멈춰요).</p>
+    b.innerHTML = TL`<div class="eb"><h3>다른 창에서 게임을 열었어요</h3><p>같은 기록을 두 곳에서 하면 서로 덮어써서, 먼저 연 이 창은 멈췄어요. 여기서 계속하려면 아래 버튼을 눌러 주세요 (다른 창은 멈춰요).</p>
       <div class="ebB"><button class="pb go" data-a="here">여기서 계속하기</button></div></div>`;
     b.onclick = ev => { if (ev.target.closest('[data-a="here"]')) { claim(); location.reload(); } };
     document.body.appendChild(b);
@@ -246,7 +247,7 @@ const DotSafe = (() => {
 
   takeHandoff();   // 서명 검사보다 먼저 (넘겨받은 값은 put 으로 서명까지 다시)
   S.tamper = verify();
-  for (const t of S.tamper) record(`${t.key}: 게임 밖에서 바뀐 값 (${{ restored: '마지막 저장으로 되돌림', removed: '판을 빼 둠', kept: '그대로 두고 값 검사' }[t.fix]})`, '', 'tamper');
+  for (const t of S.tamper) record(TL`${t.key}: 게임 밖에서 바뀐 값 (${{ restored: TS('마지막 저장으로 되돌림'), removed: TS('판을 빼 둠'), kept: TS('그대로 두고 값 검사') }[t.fix]})`, '', 'tamper');
   if (typeof window !== 'undefined' && window.addEventListener) {
     window.addEventListener('error', ev => { if (ev.error || ev.message) onError(ev.message || ev.error, ev.error && ev.error.stack, ev.filename); });
     window.addEventListener('unhandledrejection', ev => { const r = ev.reason; if (r && /AbortError|NotAllowedError/.test(r.name || '')) return; onError(r && r.message ? r.message : r, r && r.stack); });

@@ -46,10 +46,10 @@
   window.addEventListener('popstate', () => {
     if (handleBack()) return guard();
     if (Date.now() - lastBack < 2000) { history.back(); return; }      // 2초 안에 한 번 더: 진짜 닫기(앱이면 앱 종료)
-    lastBack = Date.now(); toast('한 번 더 누르면 게임을 닫아요'); guard();
+    lastBack = Date.now(); toast(TS('한 번 더 누르면 게임을 닫아요')); guard();
   });
 
   const tp = DotSafe.S.tamper || [];
-  if (tp.length) setTimeout(() => toast(tp.some(t => t.fix === 'restored') ? '게임 밖에서 바뀐 기록을 찾아 마지막 저장으로 되돌렸어요'
-    : tp.some(t => t.fix === 'removed') ? '게임 밖에서 바뀐 판 저장을 찾아 쓰지 않았어요' : '게임 밖에서 바뀐 기록을 찾았어요. 이상한 값은 고쳤어요', true), 900);
+  if (tp.length) setTimeout(() => toast(tp.some(t => t.fix === 'restored') ? TS('게임 밖에서 바뀐 기록을 찾아 마지막 저장으로 되돌렸어요')
+    : tp.some(t => t.fix === 'removed') ? TS('게임 밖에서 바뀐 판 저장을 찾아 쓰지 않았어요') : TS('게임 밖에서 바뀐 기록을 찾았어요. 이상한 값은 고쳤어요'), true), 900);
 }

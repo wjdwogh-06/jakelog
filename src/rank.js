@@ -56,7 +56,7 @@ function drawEmblem(cv, tier, px) {
 }
 const emblemURLs = {};
 function emblemURL(tier, px = 3) { const k = tier + ':' + px; return emblemURLs[k] || (emblemURLs[k] = drawEmblem(document.createElement('canvas'), tier, px).toDataURL()); }
-const tierChip = (tier, pts) => `<span class="tierChip" style="--tc:${RANK_TIERS[tier].color};--td:${RANK_TIERS[tier].dark}"><img class="pix" alt="" src="${emblemURL(tier, 1)}">${RANK_TIERS[tier].name}${pts != null ? ` · ${pts}점` : ''}</span>`;
+const tierChip = (tier, pts) => `<span class="tierChip" style="--tc:${RANK_TIERS[tier].color};--td:${RANK_TIERS[tier].dark}"><img class="pix" alt="" src="${emblemURL(tier, 1)}">${RANK_TIERS[tier].name}${pts != null ? TL` · ${pts}점` : ''}</span>`;
 
 // ---------- 서버 연결 ----------
 const NET = {
@@ -66,7 +66,7 @@ const NET = {
     if (!url) { this.st = 'none'; return; }
     if (this.ws && this.ws.readyState <= 1) return;
     this.want = true; this.st = 'connecting'; renderRankStatus();
-    let ws; try { ws = new WebSocket(url); } catch (e) { this.st = 'fail'; this.lastErr = '주소가 이상해요'; renderRankStatus(); return; }
+    let ws; try { ws = new WebSocket(url); } catch (e) { this.st = 'fail'; this.lastErr = TS('주소가 이상해요'); renderRankStatus(); return; }
     this.ws = ws;
     ws.onopen = () => {
       this.retry = 0; const id = rankId(); const tk = lsJson(RANK_TOK_KEY); ws.send(JSON.stringify({ t: 'hello', pid: id.pid, key: id.key, name: meta.rname || '', ever: E.ENGINE_VER, tok: tk && tk.pid === id.pid ? tk.tok : undefined }));
@@ -77,7 +77,7 @@ const NET = {
     ws.onclose = () => {
       if (this.ws !== ws) return;
       this.ws = null; this.st = 'fail'; renderRankStatus();
-      for (const w of this.waits.splice(0)) w.rej(new Error('연결이 끊겼어요'));
+      for (const w of this.waits.splice(0)) w.rej(new Error(TS('연결이 끊겼어요')));
       if (this.want) setTimeout(() => this.want && this.open(), Math.min(15000, 1000 * 2 ** this.retry++));
     };
     ws.onerror = () => {};
@@ -88,14 +88,14 @@ const NET = {
   // 다음에 오는 t 종류 메시지(또는 오류)를 기다려요
   ask(m, t, ms = 8000) {
     return new Promise((res, rej) => {
-      const w = { t, res, rej, to: setTimeout(() => { this.waits = this.waits.filter(x => x !== w); rej(new Error('서버가 답이 없어요')); }, ms) };
+      const w = { t, res, rej, to: setTimeout(() => { this.waits = this.waits.filter(x => x !== w); rej(new Error(TS('서버가 답이 없어요'))); }, ms) };
       this.waits.push(w);
-      if (m && !this.send(m)) { clearTimeout(w.to); this.waits = this.waits.filter(x => x !== w); rej(new Error('서버에 연결되지 않았어요')); }
+      if (m && !this.send(m)) { clearTimeout(w.to); this.waits = this.waits.filter(x => x !== w); rej(new Error(TS('서버에 연결되지 않았어요'))); }
     });
   },
   ready(ms = 5000) {
     if (this.st === 'on') return Promise.resolve();
-    this.open(); if (this.st === 'none') return Promise.reject(new Error('서버 주소가 없어요'));
+    this.open(); if (this.st === 'none') return Promise.reject(new Error(TS('서버 주소가 없어요')));
     return this.ask(null, 'me', ms).then(() => {});
   },
   recv(m) {
@@ -107,21 +107,21 @@ const NET = {
       let tried = false; try { tried = sessionStorage.getItem('dotrogue-verReload') === E.ENGINE_VER; } catch (e) {}
       if (SAME_SERVER && !tried) {
         try { sessionStorage.setItem('dotrogue-verReload', E.ENGINE_VER); } catch (e) {}
-        this.lastErr = '새 버전으로 다시 켜는 중…'; toast('새 버전이 있어요 · 다시 켜는 중');
+        this.lastErr = TS('새 버전으로 다시 켜는 중…'); toast(TS('새 버전이 있어요 · 다시 켜는 중'));
         fetch(location.pathname, { cache: 'reload' }).catch(() => {}).finally(() => DotSafe.reloadSoon());
       }
     }
     if (m.t === 'error' && m.code === 'auth') { this.want = false; this.st = 'fail'; this.lastErr = m.msg; }
     for (const w of this.waits.slice()) {
-      if (w.t === m.t || m.t === 'error') { clearTimeout(w.to); this.waits = this.waits.filter(x => x !== w); (m.t === 'error' ? w.rej(new Error(m.msg || '오류')) : w.res(m)); break; }
+      if (w.t === m.t || m.t === 'error') { clearTimeout(w.to); this.waits = this.waits.filter(x => x !== w); (m.t === 'error' ? w.rej(new Error(m.msg || TS('오류'))) : w.res(m)); break; }
     }
     if (m.t === 'wait') renderQueue(m);
     else if (m.t === 'room') renderRoom(m.code);
     else if (m.t === 'match') PVP.begin(m, 'net');
     else if (m.t === 'res' || m.t === 'end') PVP.push(m);
     else if (m.t === 'foeReady') PVP.foeReady();
-    else if (m.t === 'auto') toast('시간이 다 돼서 자동으로 골랐어요');
-    else if (m.t === 'error' && !['ver', 'auth'].includes(m.code) && !this.waits.length) toast(m.msg || '서버 오류', true);
+    else if (m.t === 'auto') toast(TS('시간이 다 돼서 자동으로 골랐어요'));
+    else if (m.t === 'error' && !['ver', 'auth'].includes(m.code) && !this.waits.length) toast(m.msg || TS('서버 오류'), true);
     renderRankStatus();
   },
 };
@@ -132,7 +132,7 @@ function renderTitleRank() {
   const b = $('bRank'); if (!b) return;
   const r = rankNow(), t = myTier();
   b.style.setProperty('--tc', RANK_TIERS[t].color);
-  b.innerHTML = `<img class="pix em" alt="" src="${emblemURL(t, 2)}"><span><b>경쟁전</b><small>${RANK_TIERS[t].name} · ${r.pts}점${hasRankTeam() ? ' · <em>대전 준비됨!</em>' : ''}</small></span><i>▶</i>`;
+  b.innerHTML = TL`<img class="pix em" alt="" src="${emblemURL(t, 2)}"><span><b>경쟁전</b><small>${RANK_TIERS[t].name} · ${r.pts}점${hasRankTeam() ? TS(' · <em>대전 준비됨!</em>') : ''}</small></span><i>▶</i>`;
 }
 // 로비 랭킹 1위: 서버의 /top (이름·점수만 공개, 30초 캐시). 서버가 없으면 '준비 중', 못 불러오면 마지막으로 본 것
 const TOP = { st: 'idle', at: 0, list: null, me: null, total: 0 };
@@ -160,29 +160,29 @@ function renderTitleTop() {
   const one = TOP.list && TOP.list[0];
   if (one) {
     const t = Math.max(0, Math.min(RANK_TIERS.length - 1, rankTier(one.pts)));
-    el.innerHTML = `<span class="tLab">랭킹 1위</span><div class="tWho"><img class="pix" alt="" src="${emblemURL(t, 2)}"><div><b class="tName">${esc(one.name)}</b><span class="tPts"><span style="color:${RANK_TIERS[t].color}">${RANK_TIERS[t].name}</span> · <b>${one.pts.toLocaleString()}점</b></span></div></div>${TOP.st === 'fail' ? '<small>연결이 끊겨 마지막으로 본 순위예요</small>' : ''}`;
+    el.innerHTML = TL`<span class="tLab">랭킹 1위</span><div class="tWho"><img class="pix" alt="" src="${emblemURL(t, 2)}"><div><b class="tName">${esc(one.name)}</b><span class="tPts"><span style="color:${RANK_TIERS[t].color}">${RANK_TIERS[t].name}</span> · <b>${one.pts.toLocaleString()}점</b></span></div></div>${TOP.st === 'fail' ? TS('<small>연결이 끊겨 마지막으로 본 순위예요</small>') : ''}`;
   } else {
-    const msg = TOP.st === 'none' ? ['랭킹 서버 준비 중', '서버가 열리면 여기에 1위가 떠요']
-      : TOP.st === 'ok' ? ['아직 1위가 없어요', '경쟁전에서 첫 1위에 도전!']
-      : TOP.st === 'fail' ? ['랭킹을 못 불러왔어요', '인터넷 연결을 확인해 주세요'] : ['불러오는 중…', ''];
-    el.innerHTML = `<span class="tLab">랭킹 1위</span><div class="tNone">${msg[0]}</div>${msg[1] ? `<small>${msg[1]}</small>` : ''}`;
+    const msg = TOP.st === 'none' ? [TS('랭킹 서버 준비 중'), TS('서버가 열리면 여기에 1위가 떠요')]
+      : TOP.st === 'ok' ? [TS('아직 1위가 없어요'), TS('경쟁전에서 첫 1위에 도전!')]
+      : TOP.st === 'fail' ? [TS('랭킹을 못 불러왔어요'), TS('인터넷 연결을 확인해 주세요')] : [TS('불러오는 중…'), ''];
+    el.innerHTML = TL`<span class="tLab">랭킹 1위</span><div class="tNone">${msg[0]}</div>${msg[1] ? `<small>${msg[1]}</small>` : ''}`;
   }
-  el.insertAdjacentHTML('beforeend', '<i class="tMore">눌러서 1~200위 ▶</i>');
+  el.insertAdjacentHTML('beforeend', TS('<i class="tMore">눌러서 1~200위 ▶</i>'));
 }
 // 랭킹 화면: 1~200위 (서버 /top). 내 순위는 맨 위에, 목록에 있으면 칸을 칠해요
-function openRankList() { openSheet(`<h3>랭킹 1~200위</h3><div id="rlBody"></div><button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`); $('pClose').onclick = () => { SFX.play('back'); closeSheet(); }; renderRankList(); loadTop(true); }
+function openRankList() { openSheet(TL`<h3>랭킹 1~200위</h3><div id="rlBody"></div><button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`); $('pClose').onclick = () => { SFX.play('back'); closeSheet(); }; renderRankList(); loadTop(true); }
 function renderRankList() {
   const el = $('rlBody'); if (!el) return;
   const L = TOP.list || [], me = TOP.me;
-  const head = TOP.st === 'none' ? '<p class="dim">랭킹 서버 준비 중이에요. 서버가 열리면 1~200위가 여기에 떠요.</p>'
-    : !TOP.list && TOP.st === 'loading' ? '<p class="dim">불러오는 중…</p>'
-    : !TOP.list && TOP.st === 'fail' ? '<p class="dim">랭킹을 못 불러왔어요. 인터넷 연결을 확인해 주세요.</p>'
-    : `<div class="rlMe">${me ? `내 순위 <b>${me.rank.toLocaleString()}위</b> · ${me.pts.toLocaleString()}점` : '내 순위 없음 <small>(경쟁전 대전을 한 판 이상 하면 올라가요)</small>'}<small>참가 ${TOP.total.toLocaleString()}명${TOP.st === 'fail' ? ' · 연결이 끊겨 마지막으로 본 순위' : ''}</small></div>`;
+  const head = TOP.st === 'none' ? TS('<p class="dim">랭킹 서버 준비 중이에요. 서버가 열리면 1~200위가 여기에 떠요.</p>')
+    : !TOP.list && TOP.st === 'loading' ? TS('<p class="dim">불러오는 중…</p>')
+    : !TOP.list && TOP.st === 'fail' ? TS('<p class="dim">랭킹을 못 불러왔어요. 인터넷 연결을 확인해 주세요.</p>')
+    : TL`<div class="rlMe">${me ? TL`내 순위 <b>${me.rank.toLocaleString()}위</b> · ${me.pts.toLocaleString()}점` : TS('내 순위 없음 <small>(경쟁전 대전을 한 판 이상 하면 올라가요)</small>')}<small>참가 ${TOP.total.toLocaleString()}명${TOP.st === 'fail' ? TS(' · 연결이 끊겨 마지막으로 본 순위') : ''}</small></div>`;
   const rows = L.map(x => {
     const t = Math.max(0, Math.min(RANK_TIERS.length - 1, rankTier(x.pts))), T = RANK_TIERS[t];
-    return `<div class="rlRow ${me && me.rank === x.rank ? 'me' : ''}"><b class="rlNo n${x.rank <= 3 ? x.rank : 0}">${x.rank}</b><img class="pix" alt="" src="${emblemURL(t, 2)}"><span class="rlNm">${esc(x.name)}<small style="color:${T.color}">${T.name}${Number.isFinite(x.w) ? ` · ${x.w}승 ${x.l || 0}패` : ''}</small></span><b class="rlPt">${x.pts.toLocaleString()}<small>점</small></b></div>`;
+    return TL`<div class="rlRow ${me && me.rank === x.rank ? 'me' : ''}"><b class="rlNo n${x.rank <= 3 ? x.rank : 0}">${x.rank}</b><img class="pix" alt="" src="${emblemURL(t, 2)}"><span class="rlNm">${esc(x.name)}<small style="color:${T.color}">${T.name}${Number.isFinite(x.w) ? TL` · ${x.w}승 ${x.l || 0}패` : ''}</small></span><b class="rlPt">${x.pts.toLocaleString()}<small>점</small></b></div>`;
   }).join('');
-  el.innerHTML = head + (L.length ? `<div class="rlList">${rows}</div>` : TOP.st === 'ok' ? '<p class="dim">아직 순위에 오른 사람이 없어요. 경쟁전에서 첫 1위에 도전!</p>' : '');
+  el.innerHTML = head + (L.length ? `<div class="rlList">${rows}</div>` : TOP.st === 'ok' ? TS('<p class="dim">아직 순위에 오른 사람이 없어요. 경쟁전에서 첫 1위에 도전!</p>') : '');
 }
 const savedRankRun = () => { try { const o = JSON.parse(localStorage.getItem(RANK_RUN_KEY) || 'null'); return o && o.start && Array.isArray(o.rec) ? o : null; } catch (e) { return null; } };
 const hasRankTeam = () => !!(NET.me && NET.me.hasTeam) || !!savedRankRun();
@@ -190,7 +190,7 @@ function renderRankStatus() {
   const el = $('rkNet'); if (!el) return;
   const st = NET.st, url = rankUrl();
   el.className = 'rkNet ' + st;
-  el.innerHTML = !url ? '서버 준비 중 · 지금은 <b>연습 대전</b>만 할 수 있어요 (점수 없음)' : st === 'on' ? `● 연결됨 · ${esc(NET.me ? NET.me.name : '')}` : st === 'connecting' ? '연결하는 중…' : `연결 안 됨${NET.lastErr ? ' · ' + esc(NET.lastErr) : ''} · 잠시 뒤 다시 연결해요`;
+  el.innerHTML = !url ? TS('서버 준비 중 · 지금은 <b>연습 대전</b>만 할 수 있어요 (점수 없음)') : st === 'on' ? TL`● 연결됨 · ${esc(NET.me ? NET.me.name : '')}` : st === 'connecting' ? TS('연결하는 중…') : TL`연결 안 됨${NET.lastErr ? ' · ' + esc(NET.lastErr) : ''} · 잠시 뒤 다시 연결해요`;
   const on = st === 'on', me = NET.me || {};
   if ($('rkFind')) { $('rkFind').disabled = !on || !me.hasTeam; $('rkFriend').disabled = !on || !me.hasLast; $('rkName').disabled = !on; }
 }
@@ -198,13 +198,13 @@ function renderRank() {
   if (!$('sRank') || !$('sRank').classList.contains('on')) return;
   const r = rankNow(), t = myTier(), T = RANK_TIERS[t], nx = RANK_TIERS[t + 1];
   drawEmblem($('rkEm'), t, 4);
-  $('rkTier').innerHTML = `<b style="color:${T.color}">${T.name}</b><span>${r.pts}점</span>`;
+  $('rkTier').innerHTML = TL`<b style="color:${T.color}">${T.name}</b><span>${r.pts}점</span>`;
   const k = nx ? (r.pts - T.min) / (nx.min - T.min) : 1;
-  $('rkBar').innerHTML = `<i style="width:${Math.max(3, Math.min(100, k * 100))}%;background:${T.color}"></i><em>${nx ? `${nx.name}까지 ${nx.min - r.pts}점` : '최고 티어!'}</em>`;
-  $('rkRec').textContent = `${r.w}승 ${r.l}패${r.d ? ` ${r.d}무` : ''} · 선물 상자 ${T.gifts}개`;
+  $('rkBar').innerHTML = `<i style="width:${Math.max(3, Math.min(100, k * 100))}%;background:${T.color}"></i><em>${nx ? TL`${nx.name}까지 ${nx.min - r.pts}점` : TS('최고 티어!')}</em>`;
+  $('rkRec').textContent = TL`${r.w}승 ${r.l}패${r.d ? TL` ${r.d}무` : ''} · 선물 상자 ${T.gifts}개`;
   const sr = savedRankRun(), team = (NET.me && NET.me.team && NET.me.team.length ? NET.me.team.map(x => ({ formId: x.f, level: x.lv, shiny: x.s })) : sr ? sr.team : meta.lastTeam) || [];
-  $('rkTeam').innerHTML = team.length ? `<small>${NET.me && NET.me.hasTeam ? '대전할 파티' : sr && !sr.practice ? '서버로 보내는 중인 파티' : sr && sr.practice ? '연습 파티 (서버 없이 깬 판)' : '마지막으로 깬 파티'}</small><div>${team.map(m => `<span class="${spk(m.shiny)}"><img class="pix" alt="" src="${spriteURL(m.formId, false, m.shiny)}"><b>Lv${m.level}</b></span>`).join('')}</div>`
-    : '<small>50층을 깨면 그 파티로 대전해요</small>';
+  $('rkTeam').innerHTML = team.length ? `<small>${NET.me && NET.me.hasTeam ? TS('대전할 파티') : sr && !sr.practice ? TS('서버로 보내는 중인 파티') : sr && sr.practice ? TS('연습 파티 (서버 없이 깬 판)') : TS('마지막으로 깬 파티')}</small><div>${team.map(m => `<span class="${spk(m.shiny)}"><img class="pix" alt="" src="${spriteURL(m.formId, false, m.shiny)}"><b>Lv${m.level}</b></span>`).join('')}</div>`
+    : TS('<small>50층을 깨면 그 파티로 대전해요</small>');
   renderRankStatus();
 }
 function openRank() {
@@ -218,54 +218,54 @@ async function sendRankRun() {
     await NET.ready(6000);
     const sg = lsJson(RANK_SEED_KEY);
     const r = await NET.ask({ t: 'submit', start: sr.start, rec: sr.rec, sig: sg && sg.seed === sr.start.seed ? sg.sig : undefined }, 'team', 30000);
-    if (r.ok) { DotSafe.drop(RANK_RUN_KEY); DotSafe.drop(RANK_SEED_KEY); toast('파티 확인 완료!'); }
-    else { toast('파티를 확인하지 못했어요: ' + r.why, true); DotSafe.note('bug', '경쟁전 파티 거절: ' + r.why); DotSafe.drop(RANK_RUN_KEY); }
+    if (r.ok) { DotSafe.drop(RANK_RUN_KEY); DotSafe.drop(RANK_SEED_KEY); toast(TS('파티 확인 완료!')); }
+    else { toast(TS('파티를 확인하지 못했어요: ') + r.why, true); DotSafe.note('bug', TS('경쟁전 파티 거절: ') + r.why); DotSafe.drop(RANK_RUN_KEY); }
   } catch (e) {}
   renderRank(); renderTitleRank();
 }
 function openTierTable() {
   const t = myTier();
-  openSheet(`<h3>티어와 보상</h3>
-    <div class="tierT">${RANK_TIERS.map((T, i) => `<div class="${i === t ? 'me' : ''}" style="--tc:${T.color}"><img class="pix" alt="" src="${emblemURL(i, 2)}"><b>${T.name}</b><span>${T.min}점~</span><em>${T.gifts ? `선물 상자 ${T.gifts}개` : '—'}</em></div>`).join('')}</div>
+  openSheet(TL`<h3>티어와 보상</h3>
+    <div class="tierT">${RANK_TIERS.map((T, i) => TL`<div class="${i === t ? 'me' : ''}" style="--tc:${T.color}"><img class="pix" alt="" src="${emblemURL(i, 2)}"><b>${T.name}</b><span>${T.min}점~</span><em>${T.gifts ? TL`선물 상자 ${T.gifts}개` : '—'}</em></div>`).join('')}</div>
     <p class="dim">티어가 높을수록 일반·엔드리스를 시작할 때 선물 상자를 더 받아요. 한 번 오른 티어 아래로는 안 내려가요.</p>
     <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
   $('pClose').onclick = closeSheet;
 }
 function openRename() {
-  openSheet(`<h3>이름 바꾸기</h3><input class="rkIn" id="rnIn" maxlength="10" value="${esc(meta.rname || '')}" placeholder="2~10자"><div class="row2"><button class="pb dk nt" id="rnNo">취소</button><button class="pb go nt" id="rnOk">바꾸기</button></div>`);
+  openSheet(TL`<h3>이름 바꾸기</h3><input class="rkIn" id="rnIn" maxlength="10" value="${esc(meta.rname || '')}" placeholder="2~10자"><div class="row2"><button class="pb dk nt" id="rnNo">취소</button><button class="pb go nt" id="rnOk">바꾸기</button></div>`);
   $('rnNo').onclick = closeSheet;
-  $('rnOk').onclick = async () => { try { await NET.ask({ t: 'name', name: $('rnIn').value }, 'me'); closeSheet(); toast('이름을 바꿨어요'); } catch (e) { toast(e.message, true); } };
+  $('rnOk').onclick = async () => { try { await NET.ask({ t: 'name', name: $('rnIn').value }, 'me'); closeSheet(); toast(TS('이름을 바꿨어요')); } catch (e) { toast(e.message, true); } };
 }
 // 매칭: 점수가 비슷한 상대를 찾는 동안
 let queueOn = false;
 function startQueue() {
-  if (!NET.send({ t: 'queue' })) return toast('서버에 연결되지 않았어요', true);
+  if (!NET.send({ t: 'queue' })) return toast(TS('서버에 연결되지 않았어요'), true);
   queueOn = true; SFX.play('select');
   renderQueue({ sec: 0, range: 100 });
 }
 function renderQueue(m) {
   if (!queueOn) return;
   const t = myTier(), mm = Math.floor(m.sec / 60), ss = String(m.sec % 60).padStart(2, '0');
-  openSheet(`<div class="qBox"><img class="pix qEm" alt="" src="${emblemURL(t, 3)}"><h3>상대를 찾는 중…</h3><p class="qT">${mm}:${ss}</p><p class="dim">점수 ±${m.range || 100}점 안에서 찾고 있어요 (기다릴수록 넓어져요)</p>
-    ${m.ghost ? '<button class="pb gold nt" id="qGhost" style="width:100%">기록 상대와 싸우기 <small>(다른 플레이어의 파티 · 봇 조종 · 점수 절반)</small></button>' : ''}
+  openSheet(TL`<div class="qBox"><img class="pix qEm" alt="" src="${emblemURL(t, 3)}"><h3>상대를 찾는 중…</h3><p class="qT">${mm}:${ss}</p><p class="dim">점수 ±${m.range || 100}점 안에서 찾고 있어요 (기다릴수록 넓어져요)</p>
+    ${m.ghost ? TS('<button class="pb gold nt" id="qGhost" style="width:100%">기록 상대와 싸우기 <small>(다른 플레이어의 파티 · 봇 조종 · 점수 절반)</small></button>') : ''}
     <button class="pb dk nt" id="qNo" style="width:100%;margin-top:6px">그만 찾기</button></div>`, true);
   $('qNo').onclick = () => { queueOn = false; NET.send({ t: 'cancel' }); closeSheet(); SFX.play('back'); };
   if ($('qGhost')) $('qGhost').onclick = () => { queueOn = false; NET.send({ t: 'ghost' }); };
 }
 // 친구 대전: 방 만들기(코드 보여 주기) / 코드로 들어가기. 점수와 상관없어요
 function openFriend() {
-  openSheet(`<h3>친구 대전</h3><p class="dim">점수와 상관없이, 서로 마지막으로 깬 경쟁전 파티로 싸워요.</p>
+  openSheet(TL`<h3>친구 대전</h3><p class="dim">점수와 상관없이, 서로 마지막으로 깬 경쟁전 파티로 싸워요.</p>
     <button class="pb go nt" id="frMake" style="width:100%">방 만들기</button>
     <div class="frJoin"><input class="rkIn" id="frCode" inputmode="numeric" maxlength="6" placeholder="친구 방 코드 6자리"><button class="pb nt" id="frGo">들어가기</button></div>
     <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
   $('pClose').onclick = closeSheet;
-  $('frMake').onclick = () => { if (!NET.send({ t: 'room' })) toast('서버에 연결되지 않았어요', true); };
-  $('frGo').onclick = () => { const c = $('frCode').value.trim(); if (!/^\d{6}$/.test(c)) return toast('코드 6자리를 넣어 주세요', true); NET.send({ t: 'join', code: c }); };
+  $('frMake').onclick = () => { if (!NET.send({ t: 'room' })) toast(TS('서버에 연결되지 않았어요'), true); };
+  $('frGo').onclick = () => { const c = $('frCode').value.trim(); if (!/^\d{6}$/.test(c)) return toast(TS('코드 6자리를 넣어 주세요'), true); NET.send({ t: 'join', code: c }); };
 }
 function renderRoom(code) {
-  openSheet(`<div class="qBox"><h3>방을 만들었어요</h3><p class="dim">친구에게 이 코드를 알려 주세요 (10분 동안)</p><p class="roomCode">${esc(code)}</p>
+  openSheet(TL`<div class="qBox"><h3>방을 만들었어요</h3><p class="dim">친구에게 이 코드를 알려 주세요 (10분 동안)</p><p class="roomCode">${esc(code)}</p>
     <button class="pb nt" id="rmCopy" style="width:100%">코드 복사</button><button class="pb dk nt" id="rmNo" style="width:100%;margin-top:6px">방 닫기</button></div>`, true);
-  $('rmCopy').onclick = async () => toast((await DotSafe.copyText(code)) ? '복사했어요' : '복사하지 못했어요');
+  $('rmCopy').onclick = async () => toast((await DotSafe.copyText(code)) ? TS('복사했어요') : TS('복사하지 못했어요'));
   $('rmNo').onclick = () => { NET.send({ t: 'cancel' }); closeSheet(); };
 }
 
@@ -286,7 +286,7 @@ function startPractice() {
   const lv = mine.reduce((a, m) => a + m.level, 0) / mine.length, seed = (Math.random() * 4294967295) >>> 0;
   const foe = sampleTeam(seed, null, lv);
   const { run: lr, ev } = E.pvpNew(mine, foe, seed);
-  PVP.begin({ kind: 'practice', foe: { name: '연습 상대', pts: rankNow().pts, tier: myTier(), bot: true }, view: E.pvpView(lr, 0), ev: E.pvpEvents(ev, 0), n: 0, sec: 0 }, 'local', lr);
+  PVP.begin({ kind: 'practice', foe: { name: TS('연습 상대'), pts: rankNow().pts, tier: myTier(), bot: true }, view: E.pvpView(lr, 0), ev: E.pvpEvents(ev, 0), n: 0, sec: 0 }, 'local', lr);
 }
 
 // ---------- 대전 화면 ----------
@@ -321,18 +321,18 @@ const PVP = {
   vs() {
     return new Promise(res => {
       const me = rankNow(), mt = myTier(), f = this.foe || {}, ft = f.tier || 0;
-      const kind = { ranked: '랭크 대전', ghost: '기록 상대 · 점수 절반', friend: '친구 대전 · 점수 없음', practice: '연습 대전 · 점수 없음' }[this.kind] || '';
+      const kind = { ranked: TS('랭크 대전'), ghost: TS('기록 상대 · 점수 절반'), friend: TS('친구 대전 · 점수 없음'), practice: TS('연습 대전 · 점수 없음') }[this.kind] || '';
       openSheet(`<div class="vsBox"><small>${kind}</small><div class="vsRow">
-        <div class="vsP"><img class="pix" alt="" src="${emblemURL(mt, 3)}"><b>${esc(meta.rname || '나')}</b>${tierChip(mt, this.kind === 'practice' ? null : me.pts)}</div>
+        <div class="vsP"><img class="pix" alt="" src="${emblemURL(mt, 3)}"><b>${esc(meta.rname || TS('나'))}</b>${tierChip(mt, this.kind === 'practice' ? null : me.pts)}</div>
         <div class="vsX">VS</div>
-        <div class="vsP"><img class="pix" alt="" src="${emblemURL(ft, 3)}"><b>${esc(f.name || '상대')}</b>${tierChip(ft, f.bot && this.kind === 'practice' ? null : f.pts)}</div></div>
+        <div class="vsP"><img class="pix" alt="" src="${emblemURL(ft, 3)}"><b>${esc(f.name || TS('상대'))}</b>${tierChip(ft, f.bot && this.kind === 'practice' ? null : f.pts)}</div></div>
         <div class="vsTeam">${run.party.map(m => `<img class="pix" alt="" src="${spriteURL(m.formId, false, m.shiny)}">`).join('')}<i>vs</i>${run.enemy.map(m => `<img class="pix" alt="" src="${spriteURL(m.formId, false, m.shiny)}">`).join('')}</div></div>`, true);
       SFX.play('boss'); buzz(80);
       setTimeout(() => { closeSheet(); res(); }, 2300 / Math.sqrt(speed));
     });
   },
   refresh() {
-    $('hWave').textContent = 'VS'; $('hMax').textContent = ''; $('hBiome').textContent = (this.foe && this.foe.name) || '상대';
+    $('hWave').textContent = 'VS'; $('hMax').textContent = ''; $('hBiome').textContent = (this.foe && this.foe.name) || TS('상대');
     $('pips').innerHTML = [run.party, run.enemy].map((t, s) => `<span class="pvpDots ${s ? 'foe' : ''}">${t.map(m => `<i class="${m.hp > 0 ? '' : 'd'}"></i>`).join('')}</span>`).join('');
     $('hMoney').textContent = '-'; $('hCube').textContent = '-'; $('bDice').style.display = 'none';
     const lk = E.luckOf(run), le = $('hLuck'); if (le) le.hidden = true; void lk;
@@ -343,10 +343,10 @@ const PVP = {
     clearInterval(this.tick);
     if (!this.on || this.done || !run || run.over) return;   // 끝난 판(항복 등) 뒤에 기술 버튼이 다시 켜지지 않게
     this.refresh();
-    if (!this.myTurn()) { setEnabled(false); say('상대가 고르는 중…'); return; }
+    if (!this.myTurn()) { setEnabled(false); say(TS('상대가 고르는 중…')); return; }
     this.sent = false;
     if (run.needSwitch) { setEnabled(false); return openParty(true); }
-    say(`${josa(E.formOf(E.playerMon(run)).name, '은', '는')} 무엇을 할까?`).then(() => $('dlg').classList.add('idle'));
+    say(TL`${josa(E.formOf(E.playerMon(run)).name, '은', '는')} 무엇을 할까?`).then(() => $('dlg').classList.add('idle'));
     setEnabled(true);
     if (this.mode === 'net') this.tick = setInterval(() => this.timer(), 500);
   },
@@ -360,10 +360,10 @@ const PVP = {
     if (!this.myTurn() || this.sent || this.busy) return;
     this.sent = true; setEnabled(false); closeSheet(); clearInterval(this.tick); if ($('pvpT')) $('pvpT').hidden = true;
     if (this.mode === 'local') return this.localTurn(a);
-    if (!NET.send({ t: 'act', n: this.n, a })) { this.sent = false; toast('연결이 끊겼어요. 다시 연결하는 중…', true); return this.prompt(); }
-    say('상대를 기다리는 중…');
+    if (!NET.send({ t: 'act', n: this.n, a })) { this.sent = false; toast(TS('연결이 끊겼어요. 다시 연결하는 중…'), true); return this.prompt(); }
+    say(TS('상대를 기다리는 중…'));
   },
-  foeReady() { if (this.sent && !this.busy) say('상대도 골랐어요!'); },
+  foeReady() { if (this.sent && !this.busy) say(TS('상대도 골랐어요!')); },
   localTurn(a) {
     const L = this.local, need = E.pvpNeeds(L);
     const ev = E.pvpTurn(L, need[0] ? a : null, need[1] ? E.pvpAuto(L, 1) : null);
@@ -403,11 +403,11 @@ const PVP = {
     const win = m.win, delta = m.delta || 0, tier = myTier(), T = RANK_TIERS[tier];
     if (win) { SFX.play('victory'); if (E.playerMon(run) && E.playerMon(run).hp > 0) playMotion(0, 'win'); } else SFX.play(win === false ? 'lose' : 'back');
     await wait(600);
-    openSheet(`<div class="resBox ${win ? 'win' : win === false ? 'lose' : ''}"><h3>${win ? '승리!' : win === false ? (m.why === 'forfeit' ? '항복' : '패배') : '무승부'}</h3>
-      ${m.kind === 'practice' ? '<p class="dim">연습 대전이라 점수는 그대로예요</p>' : m.kind === 'friend' ? '<p class="dim">친구 대전이라 점수는 그대로예요</p>' : `
+    openSheet(TL`<div class="resBox ${win ? 'win' : win === false ? 'lose' : ''}"><h3>${win ? TS('승리!') : win === false ? (m.why === 'forfeit' ? TS('항복') : TS('패배')) : TS('무승부')}</h3>
+      ${m.kind === 'practice' ? TS('<p class="dim">연습 대전이라 점수는 그대로예요</p>') : m.kind === 'friend' ? TS('<p class="dim">친구 대전이라 점수는 그대로예요</p>') : TL`
       <img class="pix resEm" alt="" src="${emblemURL(tier, 4)}"><p class="resPts"><b id="resN">${prevPts}</b>점 <em class="${delta >= 0 ? 'up' : 'dn'}">${delta >= 0 ? '+' : ''}${delta}</em></p>
-      ${m.same ? '<p class="dim">오늘 같은 상대와 여러 번 붙어서 점수는 그대로예요</p>' : ''}${m.why === 'afk' ? `<p class="dim">${win ? '상대가 계속 시간을 넘겨서 이겼어요' : '시간을 계속 넘겨서 진 것으로 했어요'}</p>` : m.why === 'left' ? `<p class="dim">${win ? '상대가 나가서 이겼어요' : '연결이 오래 끊겨서 진 것으로 했어요'}</p>` : ''}
-      ${tier !== prevTier ? `<p class="resUp" style="color:${T.color}">${tier > prevTier ? '티어 승급!' : '티어 강등'} · ${T.name}</p>` : `<p class="dim">${T.name}${RANK_TIERS[tier + 1] ? ` · ${RANK_TIERS[tier + 1].name}까지 ${RANK_TIERS[tier + 1].min - rankNow().pts}점` : ''}</p>`}`}
+      ${m.same ? TS('<p class="dim">오늘 같은 상대와 여러 번 붙어서 점수는 그대로예요</p>') : ''}${m.why === 'afk' ? `<p class="dim">${win ? TS('상대가 계속 시간을 넘겨서 이겼어요') : TS('시간을 계속 넘겨서 진 것으로 했어요')}</p>` : m.why === 'left' ? `<p class="dim">${win ? TS('상대가 나가서 이겼어요') : TS('연결이 오래 끊겨서 진 것으로 했어요')}</p>` : ''}
+      ${tier !== prevTier ? `<p class="resUp" style="color:${T.color}">${tier > prevTier ? TS('티어 승급!') : TS('티어 강등')} · ${T.name}</p>` : `<p class="dim">${T.name}${RANK_TIERS[tier + 1] ? TL` · ${RANK_TIERS[tier + 1].name}까지 ${RANK_TIERS[tier + 1].min - rankNow().pts}점` : ''}</p>`}`}
       <button class="pb go nt" id="resOk" style="width:100%">확인</button></div>`, true);
     if (m.kind !== 'practice' && m.kind !== 'friend' && $('resN')) { const t0 = performance.now(), to = rankNow().pts; const st = () => { const k = Math.min(1, (performance.now() - t0) / 900); $('resN').textContent = Math.round(prevPts + (to - prevPts) * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(st); }; st(); if (tier > prevTier) setTimeout(() => SFX.play('unlock'), 700); }
     $('resOk').onclick = () => { closeSheet(); this.leave(); openRank(); };
@@ -424,7 +424,7 @@ const GB = {   // 몸 · 어두운 쪽 · 밝은 쪽 · 리본 · 리본 그림�
   2: ['#f2c230', '#a87a08', '#fff0a0', '#e0544c', '#9b2f28'],
 };
 const GB_SPARK = { 0: ['#ffffff', '#f4e9cf', '#d8a26a'], 1: ['#e8d4ff', '#b88cff', '#ffffff', '#ffd24a'], 2: ['#fff6b0', '#ffd24a', '#ffffff', '#ffc8ee', '#9fe8ff'] };
-const GB_NAME = ['일반', '에픽', '레전더리'];
+const GB_NAME = [TS('일반'), TS('에픽'), TS('레전더리')];
 // 상자 한 개: (x, y) = 몸통 왼쪽 위. lid = 뚜껑 { dx, dy, a(투명도) } 또는 null(닫힘)
 function drawGiftBox(c, x, y, g, lid, open) {
   const C = GB[g], P = (px, py, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(px), Math.round(py), w, h); };
@@ -455,7 +455,7 @@ function openGifts(res) {
     const items = res.map((g, i) => ({ g, i })).sort((a, b) => a.g.tier - b.g.tier || a.i - b.i);
     const ov = document.createElement('div'); ov.id = 'gfOv'; ov.className = 'nt';
     ov.style.setProperty('--tc', T.color); ov.style.setProperty('--td', T.dark);
-    ov.innerHTML = `<div class="gfRays"></div><div class="gfTop"><img class="pix" alt="" src="${emblemURL(tier, 4)}"><b>${T.name} 선물 상자</b><small>경쟁전 티어 보상 · 상자 ${res.length}개 · 눌러서 열어요</small></div>
+    ov.innerHTML = TL`<div class="gfRays"></div><div class="gfTop"><img class="pix" alt="" src="${emblemURL(tier, 4)}"><b>${T.name} 선물 상자</b><small>경쟁전 티어 보상 · 상자 ${res.length}개 · 눌러서 열어요</small></div>
       <canvas id="gfCv" class="pix"></canvas><div class="gfList" id="gfList"></div><button class="pb go nt" id="gfOk">모두 열기</button>`;
     document.body.appendChild(ov);
     const cv = $('gfCv'), LW = 128, LH = 92, low = document.createElement('canvas'); low.width = LW; low.height = LH;
@@ -479,13 +479,13 @@ function openGifts(res) {
     function addCard(b) {
       const it = ITEMS[b.g.id], who = b.g.uid != null && run.party.find(m => m.uid === b.g.uid);
       const el = document.createElement('div'); el.className = 'gfCard g' + b.g.tier;
-      el.innerHTML = `<img class="pix" alt="" src="${iconURL(b.g.id)}"><div><b>${esc(it.name)}</b><small><em>${GB_NAME[b.g.tier]}</em>${who ? ` · ${esc(E.formOf(who).name)}에게` : ''}${it.desc ? ` · ${esc(it.desc)}` : ''}</small></div>`;
+      el.innerHTML = `<img class="pix" alt="" src="${iconURL(b.g.id)}"><div><b>${esc(it.name)}</b><small><em>${GB_NAME[b.g.tier]}</em>${who ? TL` · ${esc(E.formOf(who).name)}에게` : ''}${it.desc ? ` · ${esc(it.desc)}` : ''}</small></div>`;
       $('gfList').appendChild(el); el.scrollIntoView({ block: 'nearest' });
     }
     function openBox(b) {
       if (b.open) return;
       b.open = performance.now(); opened++;
-      setTimeout(() => { pop(b); addCard(b); if (opened === boxes.length) setTimeout(() => { $('gfOk').textContent = '모험 시작!'; $('gfOk').classList.add('ready'); }, 600); }, 380);
+      setTimeout(() => { pop(b); addCard(b); if (opened === boxes.length) setTimeout(() => { $('gfOk').textContent = TS('모험 시작!'); $('gfOk').classList.add('ready'); }, 600); }, 380);
     }
     function frame(now) {
       const t = now - t0;

@@ -1,5 +1,5 @@
 """src/ 의 모듈들을 합쳐서 index.html 한 파일로 만든다.  사용법: python3 build.py"""
-import re, pathlib, json
+import re, pathlib, json, os
 from PIL import Image
 ROOT = pathlib.Path(__file__).resolve().parent
 rd = lambda p: (ROOT / p).read_text(encoding='utf-8')
@@ -24,7 +24,17 @@ def char_art():
         assert len(pal) <= len(keys), f.name
         out[f.stem] = {'w': w, 'h': h, 'pal': pal, 'rows': rows}
     return json.dumps(out, separators=(',', ':'))
-rep = {'/*CHARART*/': char_art(), '/*MOVES*/': strip(rd('src/moves.js')), '/*PASSIVES*/': strip(rd('src/passives.js')), '/*DATA*/': strip(rd('src/data.js')), '/*ENGINE*/': strip(rd('src/engine.js')),
+def i18n_data():
+    # i18n/<언어>.json → <script type="application/json" id="i18n-언어"> (고른 언어만 읽어요). 빈 번역은 빼요
+    out = []
+    for f in sorted((ROOT / 'i18n').glob('*.json')):
+        if f.stem == 'keys' or (f.stem == 'zz' and not os.environ.get('I18N_TEST')): continue   # zz: 시험용 가짜 번역 (I18N_TEST=1 python3 build.py)
+        d = json.loads(f.read_text(encoding='utf-8'))
+        d = {k: v for k, v in d.items() if isinstance(v, str) and v != ''}
+        js = json.dumps(d, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
+        out.append(f'<script type="application/json" id="i18n-{f.stem}">{js}</script>')
+    return '\n'.join(out)
+rep = {'/*I18N_DATA*/': i18n_data(), '/*I18N*/': strip(rd('src/i18n.js')), '/*CHARART*/': char_art(), '/*MOVES*/': strip(rd('src/moves.js')), '/*PASSIVES*/': strip(rd('src/passives.js')), '/*DATA*/': strip(rd('src/data.js')), '/*ENGINE*/': strip(rd('src/engine.js')),
        '/*PCART*/': rd('art/pc_sprites.json'), '/*PIXEL*/': rd('src/pixel.js'), '/*AUDIO*/': rd('src/audio.js'),
        '/*RIGS*/': rd('src/rigs.js'), '/*ANIM*/': rd('src/anim.js'), '/*SPRITES*/': rd('src/sprites.js'), '/*SCENES*/': rd('src/scenes.js'), '/*PROPS*/': rd('src/props.js'), '/*UI*/': rd('src/ui.js'), '/*DICE*/': rd('src/dice.js'), '/*FX*/': rd('src/fx.js'), '/*RANK*/': rd('src/rank.js'), '/*SHOP*/': rd('src/shop.js'), '/*AUTH*/': rd('src/auth.js'),
        '/*SAFETY*/': strip(rd('src/safety.js')), '/*GUARD*/': strip(rd('src/guard.js')), '/*APP*/': rd('src/app.js')}

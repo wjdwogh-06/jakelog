@@ -7,10 +7,10 @@ const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img 
 const GAME_VER = 'v0.49';
 DotSafe.setVer(GAME_VER);
 // 출시 정보: 스토어에 올리기 전에 채워요 (mail 이 비어 있으면 '메일 보내기' 버튼이 안 보여요)
-const STORE_INFO = { dev: '도트로그 개발팀', mail: '', privacy: 'privacy.html' };
+const STORE_INFO = { dev: TS('도트로그 개발팀'), mail: '', privacy: 'privacy.html' };
 // 저장이 안 되면(저장 공간 꽉 참·비공개 모드) 한 번만 알려요
 let saveWarned = false;
-function saveFail() { if (saveWarned) return; saveWarned = true; setTimeout(() => toast('저장하지 못했어요. 저장 공간이 꽉 찼거나 비공개(시크릿) 모드인지 확인해 주세요', true), 0); }
+function saveFail() { if (saveWarned) return; saveWarned = true; setTimeout(() => toast(TS('저장하지 못했어요. 저장 공간이 꽉 찼거나 비공개(시크릿) 모드인지 확인해 주세요'), true), 0); }
 const CFG_KEY = 'dotrogue_cfg';
 // 새 기술 배울 때: 좋을 때만 묻기(기본) · 늘 묻기 · 알아서
 const learnOpt = () => (cfg.learn === 'auto' ? false : cfg.learn === 'ask' ? true : 'good');
@@ -27,7 +27,7 @@ const mix = (a, b, t) => { const A = hex(a), B = hex(b); return '#' + A.map((v, 
 const SAVE_KEY = 'dotrogue_v1';
 let meta = { unlocked: START_UNLOCKED.slice(), seen: [], caught: [], best: 0, bestEndless: 0, mode: 'classic', runs: 0, wins: 0, biomes: [0], tickets: { t1: 0, t5: 0, t10: 0 }, shards: 0, gift: false, stones: {}, shinyOpen: [], shinyOn: [] };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.unlocked) meta = Object.assign(meta, s); }
-catch (e) { try { localStorage.setItem('dotrogue-meta-broken', localStorage.getItem(SAVE_KEY)); } catch (e2) {} DotSafe.note('bug', '기록을 읽지 못해 새로 시작 (원본은 dotrogue-meta-broken에 보관)'); }
+catch (e) { try { localStorage.setItem('dotrogue-meta-broken', localStorage.getItem(SAVE_KEY)); } catch (e2) {} DotSafe.note('bug', TS('기록을 읽지 못해 새로 시작 (원본은 dotrogue-meta-broken에 보관)')); }
 // 모양 맞추기: 저장이 망가져서 목록·묶음 자리에 다른 값(글자·숫자·{})이 있어도 켜져야 해요 (값이 말이 되는지는 아래 GUARD 가)
 {
   const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -37,7 +37,7 @@ catch (e) { try { localStorage.setItem('dotrogue-meta-broken', localStorage.getI
   if (Object.getPrototypeOf(meta) !== Object.prototype) { Object.setPrototypeOf(meta, Object.prototype); bad.push('__proto__'); }   // 저장의 "__proto__" 키
   for (const [k, mk] of Object.entries(ARR)) if (meta[k] !== undefined && !Array.isArray(meta[k])) { meta[k] = mk(); bad.push(k); }
   for (const [k, mk] of Object.entries(OBJ)) if (meta[k] !== undefined && !isObj(meta[k])) { meta[k] = mk(); bad.push(k); }
-  if (bad.length) DotSafe.note('bug', '기록 모양이 이상해서 비움: ' + bad.join(', '));
+  if (bad.length) DotSafe.note('bug', TS('기록 모양이 이상해서 비움: ') + bad.join(', '));
 }
 // 씨앗 섞기 (같은 기록·같은 순번이면 같은 값)
 const seedMix = (...a) => { let h = 2166136261; for (const v of a) { const s = String(v); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= 0x9e37; h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); } return ((h ^ (h >>> 15)) >>> 0) || 1; };
@@ -58,15 +58,15 @@ function ledgerOk() { lastGood = protOf(meta); }
 function ledgerCheck() {
   if (lastGood == null || protOf(meta) === lastGood) return true;
   const good = JSON.parse(lastGood); PROT_KEYS.forEach((k, i) => { meta[k] = good[i]; });
-  DotSafe.note('tamper', '강화석·뽑기권·해금이 정해진 곳이 아닌 데서 바뀌어서 되돌렸어요');
+  DotSafe.note('tamper', TS('강화석·뽑기권·해금이 정해진 곳이 아닌 데서 바뀌어서 되돌렸어요'));
   ledgerBad++;
   return false;
 }
 let ledgerBad = 0;
-if (meta.lg != null && Number.isInteger(meta.gs) && meta.lg !== lgOf(meta)) { DotSafe.note('tamper', '기록 장부가 맞지 않아요 (게임 밖에서 강화석·뽑기권·해금을 고친 흔적)'); meta.tamper = (meta.tamper | 0) + 1; }
+if (meta.lg != null && Number.isInteger(meta.gs) && meta.lg !== lgOf(meta)) { DotSafe.note('tamper', TS('기록 장부가 맞지 않아요 (게임 밖에서 강화석·뽑기권·해금을 고친 흔적)')); meta.tamper = (meta.tamper | 0) + 1; }
 // 경쟁전 점수를 게임 밖에서 고쳤으면 지워요 (서버에 다시 붙으면 진짜 점수가 와요)
-if (meta.l3 != null && Number.isInteger(meta.gs) && meta.l3 !== l3Of(meta)) { DotSafe.note('tamper', '전설 세 번째 패시브 해방이 게임 밖에서 바뀌어서 지웠어요'); meta.tamper = (meta.tamper | 0) + 1; meta.awake3Open = []; }
-if (meta.lr != null && Number.isInteger(meta.gs) && meta.lr !== lrOf(meta)) { DotSafe.note('tamper', '경쟁전 점수가 게임 밖에서 바뀌어서 지웠어요'); meta.tamper = (meta.tamper | 0) + 1; meta.rank = null; }
+if (meta.l3 != null && Number.isInteger(meta.gs) && meta.l3 !== l3Of(meta)) { DotSafe.note('tamper', TS('전설 세 번째 패시브 해방이 게임 밖에서 바뀌어서 지웠어요')); meta.tamper = (meta.tamper | 0) + 1; meta.awake3Open = []; }
+if (meta.lr != null && Number.isInteger(meta.gs) && meta.lr !== lrOf(meta)) { DotSafe.note('tamper', TS('경쟁전 점수가 게임 밖에서 바뀌어서 지웠어요')); meta.tamper = (meta.tamper | 0) + 1; meta.rank = null; }
 // sg: 서명을 쓰는 버전이 저장했다는 표시 (DotSafe 조작 감지) · lg: 장부 확인값
 const saveMeta = () => { try { ledgerCheck(); meta.sg = 1; if (Number.isInteger(meta.gs)) { meta.lg = lgOf(meta); meta.lr = lrOf(meta); meta.l3 = l3Of(meta); } DotSafe.put(SAVE_KEY, JSON.stringify(meta)); } catch (e) { saveFail(); } };
 if (!meta.tickets) meta.tickets = { t1: 0, t5: 0, t10: 0 };
@@ -81,11 +81,11 @@ if (!meta.gift) { meta.tickets.t1 += 3; meta.gift = true; saveMeta(); }
 const pullsLeft = () => meta.tickets.t1 + meta.tickets.t5 * 5 + meta.tickets.t10 * 10;
 const addUniq = (arr, v) => { if (!arr.includes(v)) arr.push(v); };
 // 강화석: 캐릭터(라인)마다 따로 쌓여요. 이름은 첫 모습 이름으로
-const stoneName = line => `${LINES[line].forms[0].name} 강화석`;
+const stoneName = line => TL`${LINES[line].forms[0].name} 강화석`;
 const stoneIcon = line => iconURL('cs_' + LINES[line].types[0]);
 // 기술 노트 보상 칸: 등급 표시 + 배울 수 있는 동료
 const noteTag = mv => { const M = MOVES[mv], G = MOVE_GRADES[M.grade]; return `<span class="tier" style="background:${G.color}">${G.name}·Lv${G.lv}</span><span class="tier" style="background:${TYPES[M.type].color}">${TYPES[M.type].name}</span>`; };
-const noteWho = mv => { const ok = run.party.filter(m => !E.noteWhy(m, mv)).map(m => E.formOf(m).name); return `<br><b style="color:#2c8a4e">배울 수 있는 동료: ${ok.length ? esc(ok.join(', ')) : '없음'}</b>`; };
+const noteWho = mv => { const ok = run.party.filter(m => !E.noteWhy(m, mv)).map(m => E.formOf(m).name); return TL`<br><b style="color:#2c8a4e">배울 수 있는 동료: ${ok.length ? esc(ok.join(', ')) : TS('없음')}</b>`; };
 
 function show(id) { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); requestAnimationFrame(fitAll); }
 function toast(t, bad) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; if (bad) SFX.play('error'); clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', 1700); }
@@ -101,7 +101,7 @@ function openSheet(html, locked, mode) {
   if (page) {
     // 위쪽 막대: ◀ 뒤로 + 첫 제목(h3)을 막대로 옮겨요
     const bar = document.createElement('div'); bar.className = 'pgBar nt';
-    if (!locked) { const b = document.createElement('button'); b.className = 'pgBack nt'; b.id = 'pgBack'; b.textContent = '◀'; b.setAttribute('aria-label', '뒤로'); b.onclick = () => { SFX.play('back'); sheetBack(); }; bar.appendChild(b); }
+    if (!locked) { const b = document.createElement('button'); b.className = 'pgBack nt'; b.id = 'pgBack'; b.textContent = '◀'; b.setAttribute('aria-label', TS('뒤로')); b.onclick = () => { SFX.play('back'); sheetBack(); }; bar.appendChild(b); }
     const h = $('sheet').querySelector('h3'); if (h && $('sheet').firstElementChild === h) bar.appendChild(h); else bar.appendChild(Object.assign(document.createElement('h3'), { innerHTML: '&nbsp;' }));
     $('sheet').prepend(bar);
     if (!wasPage) { $('sheet').classList.remove('pgIn'); void $('sheet').offsetWidth; $('sheet').classList.add('pgIn'); }   // 새 화면으로 넘어가는 느낌 (처음 열 때만)
@@ -182,24 +182,24 @@ if (meta.unlockV !== 2) {
   meta.unlockV = 2; saveMeta();
 }
 // 조각은 없앴어요: 남은 조각은 1회 뽑기권으로 바꿔 드려요 (10개에 1장, 남는 건 올림)
-if (meta.shards > 0) { const n = Math.ceil(meta.shards / 10); meta.tickets.t1 += n; meta.shards = 0; saveMeta(); setTimeout(() => toast(`조각이 없어져서 1회 뽑기권 ${n}장으로 바꿨어요`), 1500); }
+if (meta.shards > 0) { const n = Math.ceil(meta.shards / 10); meta.tickets.t1 += n; meta.shards = 0; saveMeta(); setTimeout(() => toast(TL`조각이 없어져서 1회 뽑기권 ${n}장으로 바꿨어요`), 1500); }
 ledgerOk();   // 켤 때 정리가 끝난 값이 장부의 출발점
 // 타이틀 아래 한 줄 팁 (드문 일들 귀띔)
-const TIPS = ['아주 드물게 돼지마차 상점이 길가에 멈춰 서요', '보물상자 층에서는 돈이 쏟아져요. 황금 상자는 대박!', '높은 층에서는 야생 무리가 몰려올 때가 있어요',
-  '잡을 때마다 그 캐릭터의 강화석이 쌓여요', '이로치를 잡으면 강화석을 더 많이 줘요', '기술 노트로 동료에게 새 기술을 가르칠 수 있어요',
-  '잿빛 마을의 시계탑 아래에는… 지하 미궁으로 가는 길이 있대요', '보스를 이기면 좋은 보상이 나와요', '보스도 체력을 많이 깎으면 잡을 수 있어요', '한 상대와 너무 오래 싸우면 모두 지쳐서 회복이 안 돼요', '정보 버튼을 누르면 상대가 쓴 기술과 걸린 효과를 볼 수 있어요'];
+const TIPS = [TS('아주 드물게 돼지마차 상점이 길가에 멈춰 서요'), TS('보물상자 층에서는 돈이 쏟아져요. 황금 상자는 대박!'), TS('높은 층에서는 야생 무리가 몰려올 때가 있어요'),
+  TS('잡을 때마다 그 캐릭터의 강화석이 쌓여요'), TS('이로치를 잡으면 강화석을 더 많이 줘요'), TS('기술 노트로 동료에게 새 기술을 가르칠 수 있어요'),
+  TS('잿빛 마을의 시계탑 아래에는… 지하 미궁으로 가는 길이 있대요'), TS('보스를 이기면 좋은 보상이 나와요'), TS('보스도 체력을 많이 깎으면 잡을 수 있어요'), TS('한 상대와 너무 오래 싸우면 모두 지쳐서 회복이 안 돼요'), TS('정보 버튼을 누르면 상대가 쓴 기술과 걸린 효과를 볼 수 있어요')];
 let tipI = Math.floor(Math.random() * TIPS.length);
-function showTip() { const el = $('tTip'); if (!el) return; el.textContent = '팁 · ' + TIPS[tipI++ % TIPS.length]; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
+function showTip() { const el = $('tTip'); if (!el) return; el.textContent = TL`팁 · ${TIPS[tipI++ % TIPS.length]}`; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
 setInterval(() => { if ($('sTitle').classList.contains('on')) showTip(); }, 6000);
 function renderTitle() {
   showTip();
-  $('metaLine').innerHTML = `<div><b>${meta.best}<small style="font-size:12px">/200</small></b><span>일반 최고 · 무한 ${meta.bestEndless || 0}</span></div><div><b>${meta.unlocked.length}<small style="font-size:12px">/${LINE_LIST.length}</small></b><span>보유 스타터</span></div><div><b>${pullsLeft()}</b><span>뽑기 가능 횟수</span></div>`;
+  $('metaLine').innerHTML = TL`<div><b>${meta.best}<small style="font-size:12px">/200</small></b><span>일반 최고 · 무한 ${meta.bestEndless || 0}</span></div><div><b>${meta.unlocked.length}<small style="font-size:12px">/${LINE_LIST.length}</small></b><span>보유 스타터</span></div><div><b>${pullsLeft()}</b><span>뽑기 가능 횟수</span></div>`;
   $('tixBadge').textContent = pullsLeft() ? pullsLeft() : '';
   const sv = savedRun();
   $('bCont').hidden = !sv;
-  if (sv) $('bCont').innerHTML = `<span class="cpt">${sv.party.slice(0, 3).map(m => `<img class="pix" alt="" src="${spriteURL(m.formId, false, m.shiny)}">`).join('')}</span><span><b>▶ 이어하기</b><small>${sv.wave + 1}층부터 · ${esc(BIOMES[sv.biome].name)} · ${sv.mode === 'classic' ? '일반 모드' : '엔드리스'}</small></span>`;
-  $('bNew').textContent = sv ? '새 모험' : '새 모험 시작';
-  if (sv && sv.mode !== 'ranked') { const sm = $('bCont').querySelector('small'); if (sm) sm.textContent = `칸 ${curSlot()} · ` + sm.textContent; }
+  if (sv) $('bCont').innerHTML = TL`<span class="cpt">${sv.party.slice(0, 3).map(m => `<img class="pix" alt="" src="${spriteURL(m.formId, false, m.shiny)}">`).join('')}</span><span><b>▶ 이어하기</b><small>${sv.wave + 1}층부터 · ${esc(BIOMES[sv.biome].name)} · ${sv.mode === 'classic' ? TS('일반 모드') : TS('엔드리스')}</small></span>`;
+  $('bNew').textContent = sv ? TS('새 모험') : TS('새 모험 시작');
+  if (sv && sv.mode !== 'ranked') { const sm = $('bCont').querySelector('small'); if (sm) sm.textContent = TL`칸 ${curSlot()}` + ' · ' + sm.textContent; }
   if (DotSafe.ready) renderTitleRank();   // 경쟁전 버튼 (rank.js 는 화면 코드 뒤에 실행돼서, 켜지는 중에는 rank.js 가 직접 그려요)
   $('bNew').classList.toggle('go', !sv);
 }
@@ -227,7 +227,7 @@ function renderModes() {
 }
 $('modes').addEventListener('click', e => { const b = e.target.closest('.md'); if (!b || b.hidden || startKind === 'ranked' || b.dataset.m === 'ranked') return; meta.mode = b.dataset.m; saveMeta(); renderModes(); SFX.play('select'); });
 function renderFilters() {
-  $('filters').innerHTML = ['all', ...ATK_TYPES, 'normal'].map(t => `<button class="ft nt ${filter === t ? 'on' : ''}" data-f="${t}">${t === 'all' ? '전체' : `<img alt="" src="${typeIconURL(t)}" style="background:${TYPES[t].color}">${TYPES[t].name}`}</button>`).join('');
+  $('filters').innerHTML = ['all', ...ATK_TYPES, 'normal'].map(t => `<button class="ft nt ${filter === t ? 'on' : ''}" data-f="${t}">${t === 'all' ? TS('전체') : `<img alt="" src="${typeIconURL(t)}" style="background:${TYPES[t].color}">${TYPES[t].name}`}</button>`).join('');
 }
 $('filters').addEventListener('click', e => { const b = e.target.closest('.ft'); if (!b) return; filter = b.dataset.f; renderFilters(); renderStart(); });
 function renderStart() {
@@ -242,18 +242,18 @@ function renderStart() {
   $('slots').innerHTML = Array.from({ length: E.BAL.party }, (_, i) => picks[i] != null ? `<div class="f${spk(shinyOn(picks[i]))}"><img class="pix" alt="" src="${spriteURL(LINES[picks[i]].forms[0].id, false, shinyOn(picks[i]))}"></div>` : '<div></div>').join('');
   $('bGo').disabled = !picks.length;
 }
-const dexBtn = '<button class="pb nt dxInfo" id="bDexInfo">도감</button>';
+const dexBtn = TS('<button class="pb nt dxInfo" id="bDexInfo">도감</button>');
 const bindDexBtn = line => { $('bDexInfo').onclick = e => { e.stopPropagation(); SFX.play('select'); openDexLine(line); }; };
 function renderInfo() {
   const L = LINES[infoLine], un = lineUnlocked(L.id), f = L.forms[L.forms.length - 1];
-  if (!un) { $('startInfo').innerHTML = `<div class="portrait"><img class="pix" alt="" src="${spriteURL(L.forms[0].id, true)}"></div><div><h3>??? <span class="cbadge">코스트 ${L.cost}</span>${dexBtn}</h3><p style="margin:6px 0 0">${GACHA_GRADES[lineGrade(L)].name} 등급 · 타이틀의 뽑기에서 나와요.</p>${stoneRow(L.id)}</div>`; bindStoneRow(L.id); bindDexBtn(L.id); return; }
+  if (!un) { $('startInfo').innerHTML = TL`<div class="portrait"><img class="pix" alt="" src="${spriteURL(L.forms[0].id, true)}"></div><div><h3>??? <span class="cbadge">코스트 ${L.cost}</span>${dexBtn}</h3><p style="margin:6px 0 0">${GACHA_GRADES[lineGrade(L)].name} 등급 · 타이틀의 뽑기에서 나와요.</p>${stoneRow(L.id)}</div>`; bindStoneRow(L.id); bindDexBtn(L.id); return; }
   const b = L.forms[0].base;
-  const kinds = { '3': '3단 진화', '2': '2단 진화', '1': '단일형', 'L': '전설' };
+  const kinds = { '3': TS('3단 진화'), '2': TS('2단 진화'), '1': TS('단일형'), 'L': TS('전설') };
   const sum = Object.values(f.base).reduce((a, v) => a + v, 0);
-  $('startInfo').innerHTML = `<div class="portrait ${shinyOn(L.id) ? 'shy' : ''}${spk(shinyOn(L.id))}"><img class="pix" alt="" src="${spriteURL(L.forms[0].id, false, shinyOn(L.id))}"></div><div>
+  $('startInfo').innerHTML = TL`<div class="portrait ${shinyOn(L.id) ? 'shy' : ''}${spk(shinyOn(L.id))}"><img class="pix" alt="" src="${spriteURL(L.forms[0].id, false, shinyOn(L.id))}"></div><div>
     <h3>${esc(L.forms[0].name)} <span class="cbadge">코스트 ${L.cost}</span>${dexBtn}</h3>
     <div style="margin:3px 0">${L.types.map(chip).join('')}<span class="mut" style="color:#6b5d44">${kinds[L.kind]}${L.evo.length ? ' · Lv' + L.evo.join('/') : ''}</span></div>
-    ${[['체력', 'hp'], ['공격', 'atk'], ['방어', 'def'], ['속도', 'spd']].map(([n, k]) => `<div class="st"><span>${n}</span><div class="seg"><i style="width:${Math.min(100, b[k] / 180 * 100)}%"></i></div><span>${b[k]}</span></div>`).join('')}
+    ${[[TS('체력'), 'hp'], [TS('공격'), 'atk'], [TS('방어'), 'def'], [TS('속도'), 'spd']].map(([n, k]) => `<div class="st"><span>${n}</span><div class="seg"><i style="width:${Math.min(100, b[k] / 180 * 100)}%"></i></div><span>${b[k]}</span></div>`).join('')}
     <div class="chain">${L.forms.map((x, i) => `${i ? '▸' : ''}<img class="pix" alt="${esc(x.name)}" title="${esc(x.name)}" src="${spriteURL(x.id, !meta.seen.includes(x.id) && x.stage > 0)}">`).join('')}<span class="grow" style="text-align:right;color:#6b5d44">최종 합계 ${sum}</span></div>
     ${stoneRow(L.id)}
   </div>`;
@@ -266,15 +266,15 @@ const shinyOpenLv = line => (meta.shinyOpen.includes(line) ? 2 : meta.sparkOpen.
 const shinyOn = line => { const o = shinyOpenLv(line); return o && meta.shinyOn.includes(line) ? Math.min(o, meta.shinyLv[line] || o) : 0; };
 const awakeOn = line => meta.awakeOpen.includes(line);
 const awake3On = line => awakeOn(line) && (meta.awake3Open || []).includes(line);
-const SHY_NAME = ['', '반짝이 이로치', '색 이로치'];
+const SHY_NAME = ['', TS('반짝이 이로치'), TS('색 이로치')];
 // 이로치 표시: ✦ 반짝이 · ★ 색
 const shyMark = lv => (lv >= 2 || lv === true ? '<b class="shy">★</b>' : lv >= 1 ? '<b class="shy sp1">✦</b>' : '');
 const spk = lv => (lv >= 1 || lv === true ? ` spk${lv >= 2 || lv === true ? ' spk2' : ''}` : '');
 function stoneRow(line) {
   const n = meta.stones[line] || 0, o = shinyOpenLv(line), on = shinyOn(line), aw = awakeOn(line);
-  const t3 = LINES[line].kind === 'L' && aw && !awake3On(line), goal = !aw ? AWAKE_COST : t3 ? AWAKE3_COST : SHINY_COST, bar = !aw || t3 || o < 2 ? `<span class="stBar" title="${!aw ? '두 번째 패시브' : t3 ? '세 번째 패시브' : '색 이로치'} 해방까지"><i style="width:${Math.min(100, n / goal * 100)}%"></i></span>` : '';
-  return `<div class="stRow"><img class="pix" alt="" src="${stoneIcon(line)}"><b>강화석 ${n}</b>
-    <button class="pb nt" id="bStone">해방</button>${awake3On(line) ? '<small class="awk">★★★ 패시브 3개</small>' : aw ? '<small class="awk">★★ 패시브 2개</small>' : ''}${o ? `<span class="shySeg" title="게임 시작할 때 모습">${[0, ...Array.from({ length: o }, (_, k) => k + 1)].map(v => `<button class="nt ${on === v ? 'on' : ''}" data-shy="${v}">${v === 2 ? '★ 색' : v === 1 ? '✦ 반짝이' : '일반'}</button>`).join('')}</span>` : ''}${bar}</div>`;
+  const t3 = LINES[line].kind === 'L' && aw && !awake3On(line), goal = !aw ? AWAKE_COST : t3 ? AWAKE3_COST : SHINY_COST, bar = !aw || t3 || o < 2 ? TL`<span class="stBar" title="${!aw ? TS('두 번째 패시브') : t3 ? TS('세 번째 패시브') : TS('색 이로치')} 해방까지"><i style="width:${Math.min(100, n / goal * 100)}%"></i></span>` : '';
+  return TL`<div class="stRow"><img class="pix" alt="" src="${stoneIcon(line)}"><b>강화석 ${n}</b>
+    <button class="pb nt" id="bStone">해방</button>${awake3On(line) ? TS('<small class="awk">★★★ 패시브 3개</small>') : aw ? TS('<small class="awk">★★ 패시브 2개</small>') : ''}${o ? TL`<span class="shySeg" title="게임 시작할 때 모습">${[0, ...Array.from({ length: o }, (_, k) => k + 1)].map(v => `<button class="nt ${on === v ? 'on' : ''}" data-shy="${v}">${v === 2 ? TS('★ 색') : v === 1 ? TS('✦ 반짝이') : TS('일반')}</button>`).join('')}</span>` : ''}${bar}</div>`;
 }
 function bindStoneRow(line) {
   $('bStone').onclick = e => { e.stopPropagation(); SFX.play('select'); openStoneSheet(line); };
@@ -287,47 +287,47 @@ function bindStoneRow(line) {
 }
 function stoneHowHtml() {
   const S = E.BAL.stones;
-  return `<div class="stHow"><b>얻는 법</b> 그 캐릭터를 잡거나 뽑으면 쌓여요. 이로치면 더 많이!</div>`;
+  return TL`<div class="stHow"><b>얻는 법</b> 그 캐릭터를 잡거나 뽑으면 쌓여요. 이로치면 더 많이!</div>`;
 }
 function openStoneSheet(line, back, backLabel) {
   const L = LINES[line], n = meta.stones[line] || 0, open = meta.shinyOpen.includes(line), f0 = L.forms[0].id, aw = awakeOn(line), T = PASSIVES[line];
   const bar = c => `<span class="stBar big"><i style="width:${Math.min(100, n / c * 100)}%"></i><em>${n} / ${c}</em></span>`;
-  openSheet(`<h3><img class="ico" alt="" src="${stoneIcon(line)}">${esc(stoneName(line))} <span style="font-size:13px;color:#2a7ab0">${n}개</span></h3>
+  openSheet(TL`<h3><img class="ico" alt="" src="${stoneIcon(line)}">${esc(stoneName(line))} <span style="font-size:13px;color:#2a7ab0">${n}개</span></h3>
     <div class="ul">
       <div class="uli done"><div class="ulp"><span>★</span></div><div><b>첫 번째 패시브${T ? ` · ${esc(T.p1[0])}` : ''}</b><small>늘 켜져 있어요</small></div><span class="ulc ok">적용 중</span></div>
       <div class="uli ${aw ? 'done' : ''}"><div class="ulp aw"><span>★★</span></div><div><b>두 번째 패시브 영구 해방${T ? ` · ${esc(T.p2[0])}` : ''}</b><small>모든 판에서 패시브 2개</small>${aw ? '' : bar(AWAKE_COST)}</div>
-        ${aw ? '<span class="ulc ok">해방함</span>' : `<button class="pb gold nt" id="bUnAw" ${n < AWAKE_COST ? 'disabled' : ''}>강화석 ${AWAKE_COST}</button>`}</div>
-      ${T && T.p3 ? `<div class="uli ${awake3On(line) ? 'done' : ''}"><div class="ulp aw"><span>★★★</span></div><div><b>세 번째 패시브 영구 해방 · ${esc(T.p3[0])}</b><small>${esc(T.p3[1])}</small></div>
-        ${awake3On(line) ? '<span class="ulc ok">해방함</span>' : `<button class="pb gold nt" id="bUnAw3" ${n < AWAKE3_COST || !aw ? 'disabled' : ''}>${aw ? `강화석 ${AWAKE3_COST}` : '두 번째 먼저'}</button>`}</div>` : ''}
+        ${aw ? TS('<span class="ulc ok">해방함</span>') : TL`<button class="pb gold nt" id="bUnAw" ${n < AWAKE_COST ? 'disabled' : ''}>강화석 ${AWAKE_COST}</button>`}</div>
+      ${T && T.p3 ? TL`<div class="uli ${awake3On(line) ? 'done' : ''}"><div class="ulp aw"><span>★★★</span></div><div><b>세 번째 패시브 영구 해방 · ${esc(T.p3[0])}</b><small>${esc(T.p3[1])}</small></div>
+        ${awake3On(line) ? TS('<span class="ulc ok">해방함</span>') : `<button class="pb gold nt" id="bUnAw3" ${n < AWAKE3_COST || !aw ? 'disabled' : ''}>${aw ? TL`강화석 ${AWAKE3_COST}` : TS('두 번째 먼저')}</button>`}</div>` : ''}
       <div class="uli ${open ? 'done' : ''}"><div class="ulp sh spk spk2"><img class="pix" alt="" src="${spriteURL(f0, false, 2)}"></div><div><b>★ 색 이로치 해방</b><small>색이 바뀐 모습으로 시작해요</small>${open ? '' : bar(SHINY_COST)}</div>
-        ${open ? '<span class="ulc ok">해방함</span>' : `<button class="pb gold nt" id="bUnShy" ${n < SHINY_COST ? 'disabled' : ''}>강화석 ${SHINY_COST}</button>`}</div>
+        ${open ? TS('<span class="ulc ok">해방함</span>') : TL`<button class="pb gold nt" id="bUnShy" ${n < SHINY_COST ? 'disabled' : ''}>강화석 ${SHINY_COST}</button>`}</div>
     </div>
     ${stoneHowHtml()}
-    <button class="pb dk nt" id="pClose" style="width:100%">${back ? backLabel || '목록으로' : '닫기'}</button>`);
+    <button class="pb dk nt" id="pClose" style="width:100%">${back ? backLabel || TS('목록으로') : TS('닫기')}</button>`);
   $('pClose').onclick = () => { if (back) back(); else closeSheet(); };
   if ($('bUnShy')) $('bUnShy').onclick = () => {
-    if ((meta.stones[line] || 0) < SHINY_COST || meta.shinyOpen.includes(line)) return toast('강화석이 모자라요', true);
+    if ((meta.stones[line] || 0) < SHINY_COST || meta.shinyOpen.includes(line)) return toast(TS('강화석이 모자라요'), true);
     meta.stones[line] -= SHINY_COST; addUniq(meta.shinyOpen, line); addUniq(meta.shinyOn, line); meta.shinyLv[line] = 2; ledgerOk(); saveMeta();
     shinyReveal(line, back);
   };
   if ($('bUnAw3')) $('bUnAw3').onclick = () => {
-    if (LINES[line].kind !== 'L' || !awakeOn(line) || awake3On(line) || (meta.stones[line] || 0) < AWAKE3_COST) return toast('강화석이 모자라요', true);
+    if (LINES[line].kind !== 'L' || !awakeOn(line) || awake3On(line) || (meta.stones[line] || 0) < AWAKE3_COST) return toast(TS('강화석이 모자라요'), true);
     meta.stones[line] -= AWAKE3_COST; addUniq(meta.awake3Open, line); ledgerOk(); saveMeta();
-    SFX.play('unlock'); buzz(90); toast(`★★★ ${L.forms[0].name}의 세 번째 패시브를 해방했어요!`);
+    SFX.play('unlock'); buzz(90); toast(TL`★★★ ${L.forms[0].name}의 세 번째 패시브를 해방했어요!`);
     openStoneSheet(line, back, backLabel); renderStart();
   };
   if ($('bUnAw')) $('bUnAw').onclick = () => {
-    if ((meta.stones[line] || 0) < AWAKE_COST || meta.awakeOpen.includes(line)) return toast('강화석이 모자라요', true);
+    if ((meta.stones[line] || 0) < AWAKE_COST || meta.awakeOpen.includes(line)) return toast(TS('강화석이 모자라요'), true);
     meta.stones[line] -= AWAKE_COST; addUniq(meta.awakeOpen, line); ledgerOk(); saveMeta();
-    SFX.play('unlock'); buzz(60); toast(`★★ ${L.forms[0].name}의 두 번째 패시브를 해방했어요!`);
+    SFX.play('unlock'); buzz(60); toast(TL`★★ ${L.forms[0].name}의 두 번째 패시브를 해방했어요!`);
     openStoneSheet(line, back, backLabel); renderStart();
   };
 }
 // 이로치 해방 연출: 원래 모습 → 번쩍 → 반짝이는 색이 다른 모습
 function shinyReveal(line, back) {
   const L = LINES[line], f0 = L.forms[0].id;
-  openSheet(`<div class="shRev"><div class="shStage"><img class="pix a" alt="" src="${spriteURL(f0)}"><img class="pix b" alt="" src="${spriteURL(f0, false, 2)}">${Array.from({ length: 14 }, (_, i) => `<i style="--a:${i * 360 / 14}deg;--d:${(i % 4) * 0.08}s">★</i>`).join('')}</div>
-    <b>★ 이로치 해방! ★</b><small>${esc(L.forms[0].name)}${L.forms.length > 1 ? '부터 진화한 모습까지' : ''} 색이 다른 모습으로 시작해요</small>
+  openSheet(TL`<div class="shRev"><div class="shStage"><img class="pix a" alt="" src="${spriteURL(f0)}"><img class="pix b" alt="" src="${spriteURL(f0, false, 2)}">${Array.from({ length: 14 }, (_, i) => `<i style="--a:${i * 360 / 14}deg;--d:${(i % 4) * 0.08}s">★</i>`).join('')}</div>
+    <b>★ 이로치 해방! ★</b><small>${esc(L.forms[0].name)}${L.forms.length > 1 ? TS('부터 진화한 모습까지') : ''} 색이 다른 모습으로 시작해요</small>
     <div class="shChain">${L.forms.map(x => `<img class="pix" alt="" src="${spriteURL(x.id, !meta.seen.includes(x.id) && x.stage > 0, 2)}">`).join('')}</div></div>
     <button class="pb gold nt" id="pClose" style="width:100%">좋아요!</button>`, true);
   SFX.play('unlock'); buzz(60);
@@ -335,10 +335,10 @@ function shinyReveal(line, back) {
 }
 // ---------- 도감 (타이틀 → 도감, 동료 고르기 → 자세히) ----------
 // 만난 적 있는 캐릭터만 자세히 보여요(스타터로 가진 것·강화석이 있는 것도). 진화 모습은 본 적 있는 것만 공개
-const ROLE_NAMES = { bal: '균형형', atk: '공격형', tank: '탱커', spd: '스피드형', bulk: '체력형' };
-const KIND_NAMES = { '3': '3단 진화', '2': '2단 진화', '1': '단일형', 'L': '전설' };
-const POOL_NAMES = { c: '자주', u: '가끔', r: '드물게' };
-const STAT_NAMES = [['체력', 'hp'], ['공격', 'atk'], ['방어', 'def'], ['속도', 'spd']];
+const ROLE_NAMES = { bal: TS('균형형'), atk: TS('공격형'), tank: TS('탱커'), spd: TS('스피드형'), bulk: TS('체력형') };
+const KIND_NAMES = { '3': TS('3단 진화'), '2': TS('2단 진화'), '1': TS('단일형'), 'L': TS('전설') };
+const POOL_NAMES = { c: TS('자주'), u: TS('가끔'), r: TS('드물게') };
+const STAT_NAMES = [[TS('체력'), 'hp'], [TS('공격'), 'atk'], [TS('방어'), 'def'], [TS('속도'), 'spd']];
 const formSeen = f => meta.seen.includes(f.id) || meta.caught.includes(f.id) || (f.stage === 0 && lineUnlocked(f.line));
 const lineKnown = L => lineUnlocked(L.id) || (meta.stones[L.id] || 0) > 0 || L.forms.some(formSeen);
 const lineCaught = L => L.forms.some(f => meta.caught.includes(f.id));
@@ -346,12 +346,12 @@ let dexSort = 'no', dexScroll = 0;
 function openDex(keepScroll) {
   const all = DEX_LIST, total = all.reduce((a, L) => a + (meta.stones[L.id] || 0), 0);   // 도감 순서: 전설은 맨 뒤
   const rows = dexSort === 'stone' ? all.slice().sort((a, b) => (meta.stones[b.id] || 0) - (meta.stones[a.id] || 0) || DEX_NO[a.id] - DEX_NO[b.id]) : all;
-  openSheet(`<h3>도감 <span class="dxSum">만남 ${all.filter(lineKnown).length}/${all.length} · 잡음 ${all.filter(lineCaught).length}</span></h3>
+  openSheet(TL`<h3>도감 <span class="dxSum">만남 ${all.filter(lineKnown).length}/${all.length} · 잡음 ${all.filter(lineCaught).length}</span></h3>
     <div class="dxBar"><span><img class="pix" alt="" src="${iconURL('cs_elec')}">강화석 모두 <b>${total}</b> · 이로치 ${meta.shinyOpen.length + meta.sparkOpen.filter(id => !meta.shinyOpen.includes(id)).length} · 패시브 해방 ${meta.awakeOpen.length}</span>
-      <div class="opt3 dxSort">${[['no', '번호순'], ['stone', '강화석순']].map(([k, t]) => `<button class="${dexSort === k ? 'on' : ''}" data-s="${k}">${t}</button>`).join('')}</div></div>
+      <div class="opt3 dxSort">${[['no', TS('번호순')], ['stone', TS('강화석순')]].map(([k, t]) => `<button class="${dexSort === k ? 'on' : ''}" data-s="${k}">${t}</button>`).join('')}</div></div>
     <div class="dxGrid">${rows.map(L => {
       const k = lineKnown(L), n = meta.stones[L.id] || 0;
-      return `<button class="dxC nt ${k ? '' : 'unk'}" data-l="${L.id}"><span class="no">${DEX_NO[L.id]}</span>${shinyOpenLv(L.id) ? `<b class="shyc">${shinyOpenLv(L.id) === 2 ? '★' : '✦'}</b>` : ''}${awakeOn(L.id) ? '<b class="awc">★★</b>' : ''}<img class="pix" alt="" src="${spriteURL(L.forms[0].id, !k, k && shinyOn(L.id))}"><span class="nm">${k ? esc(L.forms[0].name) : '???'}</span><small><img class="pix" alt="강화석" src="${stoneIcon(L.id)}">${n}</small></button>`;
+      return TL`<button class="dxC nt ${k ? '' : 'unk'}" data-l="${L.id}"><span class="no">${DEX_NO[L.id]}</span>${shinyOpenLv(L.id) ? `<b class="shyc">${shinyOpenLv(L.id) === 2 ? '★' : '✦'}</b>` : ''}${awakeOn(L.id) ? '<b class="awc">★★</b>' : ''}<img class="pix" alt="" src="${spriteURL(L.forms[0].id, !k, k && shinyOn(L.id))}"><span class="nm">${k ? esc(L.forms[0].name) : '???'}</span><small><img class="pix" alt="강화석" src="${stoneIcon(L.id)}">${n}</small></button>`;
     }).join('')}</div>
     <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
   if (keepScroll) $('sheet').scrollTop = dexScroll;
@@ -363,17 +363,17 @@ function openDex(keepScroll) {
 function dexEvoHtml(L, e, stage) {
   if (!e) return '';
   const parts = e.split('→').map(s => s.trim());
-  if (parts.length === L.forms.length) return `<div class="dxEvo"><em>진화 단계별</em>${parts.map((p, i) => `<span class="${i === stage ? 'on' : ''}">${esc(p)}</span>`).join('<i>▸</i>')}</div>`;
-  return `<div class="dxEvo"><em>진화하면</em><span class="${stage > 0 ? 'on' : ''}">${esc(e)}</span></div>`;
+  if (parts.length === L.forms.length) return TL`<div class="dxEvo"><em>진화 단계별</em>${parts.map((p, i) => `<span class="${i === stage ? 'on' : ''}">${esc(p)}</span>`).join('<i>▸</i>')}</div>`;
+  return TL`<div class="dxEvo"><em>진화하면</em><span class="${stage > 0 ? 'on' : ''}">${esc(e)}</span></div>`;
 }
 function dexWhereHtml(L) {
   const at = [], hidden = [];
   BIOMES.forEach((B, i) => {
     for (const t of ['c', 'u', 'r']) if ((B.pool[t] || []).includes(L.id)) (biomeKnown(i) ? at : hidden).push(biomeKnown(i) ? `${esc(B.name)} <small>${POOL_NAMES[t]}</small>` : 1);
-    if ((B.legend || []).includes(L.id)) (biomeKnown(i) ? at : hidden).push(biomeKnown(i) ? `${esc(B.name)} <small>아주 드물게</small>` : 1);
+    if ((B.legend || []).includes(L.id)) (biomeKnown(i) ? at : hidden).push(biomeKnown(i) ? TL`${esc(B.name)} <small>아주 드물게</small>` : 1);
   });
   const g = lineGrade(L);
-  return `<div class="dxWhere">${at.length ? at.join(' · ') : hidden.length ? '' : '야생에서는 안 나와요'}${hidden.length ? `${at.length ? ' · ' : ''}아직 못 가 본 지역 ${hidden.length}곳` : ''}</div>
+  return TL`<div class="dxWhere">${at.length ? at.join(' · ') : hidden.length ? '' : TS('야생에서는 안 나와요')}${hidden.length ? TL`${at.length ? ' · ' : ''}아직 못 가 본 지역 ${hidden.length}곳` : ''}</div>
     <div class="dxWhere">뽑기: <b style="color:${GACHA_GRADES[g].color}">${GACHA_GRADES[g].name}</b> 등급</div>`;
 }
 function openDexLine(line, back, stage) {
@@ -382,36 +382,36 @@ function openDexLine(line, back, stage) {
   if (stage == null || !L.forms[stage]) stage = (seenF.length ? seenF[seenF.length - 1] : L.forms[0]).stage;
   const f = L.forms[stage], fk = known && formSeen(f), P = PASSIVES[line];
   const again = st => openDexLine(line, back, st);
-  const head = `<div class="dxHead"><div class="portrait ${fk && shinyOn(line) ? 'shy' : ''}${fk ? spk(shinyOn(line)) : ''}"><img class="pix" alt="" src="${spriteURL(f.id, !fk, fk && shinyOn(line))}"></div><div>
+  const head = TL`<div class="dxHead"><div class="portrait ${fk && shinyOn(line) ? 'shy' : ''}${fk ? spk(shinyOn(line)) : ''}"><img class="pix" alt="" src="${spriteURL(f.id, !fk, fk && shinyOn(line))}"></div><div>
       <h3 class="dxT"><span class="cbadge">No.${DEX_NO[line]}</span>${fk ? esc(f.name) : '???'}${open ? ' <b class="dxShy">★</b>' : ''}</h3>
-      <div class="dxTags"><span class="cbadge">코스트 ${L.cost}</span>${lineUnlocked(line) ? '<span class="dxOwn">스타터 보유</span>' : ''}${lineCaught(L) ? '<span class="dxOwn c">잡은 적 있음</span>' : ''}</div>
-      ${known ? `<div style="margin:4px 0 2px">${L.types.map(chip).join('')}</div><div class="dxSub">${KIND_NAMES[L.kind]}${L.evo.length ? ' · Lv' + L.evo.join('/') + '에 진화' : ''} · ${ROLE_NAMES[L.role] || ''}</div>` : '<div class="dxSub">아직 만나지 못했어요</div>'}
+      <div class="dxTags"><span class="cbadge">코스트 ${L.cost}</span>${lineUnlocked(line) ? TS('<span class="dxOwn">스타터 보유</span>') : ''}${lineCaught(L) ? TS('<span class="dxOwn c">잡은 적 있음</span>') : ''}</div>
+      ${known ? `<div style="margin:4px 0 2px">${L.types.map(chip).join('')}</div><div class="dxSub">${KIND_NAMES[L.kind]}${L.evo.length ? ' · ' + TL`Lv${L.evo.join('/')}에 진화` : ''} · ${ROLE_NAMES[L.role] || ''}</div>` : TS('<div class="dxSub">아직 만나지 못했어요</div>')}
     </div></div>`;
-  const forms = known && L.forms.length > 1 ? `<div class="dxForms">${L.forms.map(x => `<button class="nt ${x.stage === stage ? 'on' : ''}" data-st="${x.stage}"><img class="pix" alt="" src="${spriteURL(x.id, !formSeen(x), formSeen(x) && shinyOn(line))}"><small>${x.stage === L.forms.length - 1 ? '최종' : x.stage + 1 + '단'}</small></button>`).join('')}</div>` : '';
+  const forms = known && L.forms.length > 1 ? `<div class="dxForms">${L.forms.map(x => `<button class="nt ${x.stage === stage ? 'on' : ''}" data-st="${x.stage}"><img class="pix" alt="" src="${spriteURL(x.id, !formSeen(x), formSeen(x) && shinyOn(line))}"><small>${x.stage === L.forms.length - 1 ? TS('최종') : TL`${x.stage + 1}단`}</small></button>`).join('')}</div>` : '';
   let body = '';
   if (known) {
     const b = f.base, sum = Object.values(b).reduce((a, v) => a + v, 0);
-    body += `<div class="ist">능력치 <small>${fk ? esc(f.name) + ' · 합계 ' + sum : '아직 못 본 모습'}</small></div>
+    body += TL`<div class="ist">능력치 <small>${fk ? TL`${esc(f.name)} · 합계 ${sum}` : TS('아직 못 본 모습')}</small></div>
       <div class="dxStats">${STAT_NAMES.map(([nm, k]) => `<div class="st"><span>${nm}</span><div class="seg"><i style="width:${fk ? Math.min(100, b[k] / BST_RULE.stat[1] * 100) : 0}%"></i></div><span>${fk ? b[k] : '?'}</span></div>`).join('')}</div>
       <div class="ist">패시브</div>
       <div class="dxP"><div class="dxPh"><span class="dxN">1</span><b>${esc(P.p1[0])}</b></div><div class="dxPd">${esc(P.p1[1])}</div>${dexEvoHtml(L, P.p1[2], stage)}</div>
-      <div class="dxP lk"><div class="dxPh"><span class="dxN">2</span><b>${esc(P.p2[0])}</b><span class="dxKey">강화석 ${AWAKE_COST}개</span></div><div class="dxPd">${esc(P.p2[1])}</div></div>${P.p3 ? `
+      <div class="dxP lk"><div class="dxPh"><span class="dxN">2</span><b>${esc(P.p2[0])}</b><span class="dxKey">강화석 ${AWAKE_COST}개</span></div><div class="dxPd">${esc(P.p2[1])}</div></div>${P.p3 ? TL`
       <div class="dxP lk"><div class="dxPh"><span class="dxN">3</span><b>${esc(P.p3[0])}</b><span class="dxKey">두 번째 뒤 ${AWAKE3_COST}개</span></div><div class="dxPd">${esc(P.p3[1])}</div></div>` : ''}`;
     const ls = E.learnset(f), have = new Set(ls.map(([, id]) => id));
     const any = line === 69, lt = L.learn || L.types, notes = Object.keys(MOVES).filter(id => { const mv = MOVES[id]; return !mv.hidden && !have.has(id) && (any || lt.includes(mv.type) || mv.type === 'normal') && (mv.grade !== 'legend' || L.kind === 'L'); }).length;
-    body += `<div class="ist">배울 수 있는 속성</div>
-      <div class="dxLearn">${lt.map(t => `${chip(t)}${L.types.includes(t) ? '' : '<small>컨셉</small>'}`).join('')}${lt.includes('normal') ? '' : `<span class="dxNrm">+ ${chip('normal')}</span>`}${any ? '<span class="dxNrm">+ 금서 탐독: 노트로는 모든 속성</span>' : ''}</div>
+    body += TL`<div class="ist">배울 수 있는 속성</div>
+      <div class="dxLearn">${lt.map(t => `${chip(t)}${L.types.includes(t) ? '' : TS('<small>컨셉</small>')}`).join('')}${lt.includes('normal') ? '' : `<span class="dxNrm">+ ${chip('normal')}</span>`}${any ? TS('<span class="dxNrm">+ 금서 탐독: 노트로는 모든 속성</span>') : ''}</div>
       <div class="ist">기술 <small>눌러서 설명</small></div>
       <div class="dxMoves">${ls.map(([lv, id]) => { const mv = MOVES[id], G = MOVE_GRADES[mv.grade]; return `<button class="dxMv nt" data-mv="${id}"><span class="lv">Lv${lv}</span><span class="ti" style="background:${TYPES[mv.type].color}"><img alt="" src="${typeIconURL(mv.type)}"></span><span class="t"><b>${esc(mv.name)}</b><span class="gt" style="background:${G.color}">${G.name}</span><small>${moveSub(mv)}</small></span><span class="mvd">${esc(mv.desc)}</span></button>`; }).join('')}</div>`;
   }
-  body += `<div class="ist">강화석</div>
-    <div class="stRow dxStone"><img class="pix" alt="" src="${stoneIcon(line)}"><b>${n}개</b>${open ? '<span class="ulc ok">★ 이로치 해방함</span>' : `<span class="stBar" title="이로치 해방까지"><i style="width:${Math.min(100, n / SHINY_COST * 100)}%"></i></span><small>${n}/${SHINY_COST}</small>`}<button class="pb nt" id="bDexStone">해방</button></div>
+  body += TL`<div class="ist">강화석</div>
+    <div class="stRow dxStone"><img class="pix" alt="" src="${stoneIcon(line)}"><b>${n}개</b>${open ? TS('<span class="ulc ok">★ 이로치 해방함</span>') : TL`<span class="stBar" title="이로치 해방까지"><i style="width:${Math.min(100, n / SHINY_COST * 100)}%"></i></span><small>${n}/${SHINY_COST}</small>`}<button class="pb nt" id="bDexStone">해방</button></div>
     <div class="ist">나오는 곳</div>${dexWhereHtml(L)}`;
-  openSheet(`${head}${forms}${body}
-    <div class="row2">${back ? '<button class="pb nt" id="pBack">◀ 도감</button>' : ''}<button class="pb dk nt" id="pClose" ${back ? '' : 'style="grid-column:span 2"'}>닫기</button></div>`);
+  openSheet(TL`${head}${forms}${body}
+    <div class="row2">${back ? TS('<button class="pb nt" id="pBack">◀ 도감</button>') : ''}<button class="pb dk nt" id="pClose" ${back ? '' : 'style="grid-column:span 2"'}>닫기</button></div>`);
   $('pClose').onclick = closeSheet;
   if (back) $('pBack').onclick = () => { SFX.play('back'); back(); };
-  $('bDexStone').onclick = () => { SFX.play('select'); openStoneSheet(line, () => again(stage), '돌아가기'); };
+  $('bDexStone').onclick = () => { SFX.play('select'); openStoneSheet(line, () => again(stage), TS('돌아가기')); };
   $('sheet').querySelectorAll('.dxForms button').forEach(x => x.onclick = () => { SFX.play('select'); again(+x.dataset.st); });
   $('sheet').querySelectorAll('.dxMv').forEach(x => x.onclick = () => x.classList.toggle('on'));
 }
@@ -422,8 +422,8 @@ $('startGrid').addEventListener('click', e => {
     if (picks.includes(id)) { picks = picks.filter(x => x !== id); SFX.play('back'); }
     else {
       const used = picks.reduce((a, x) => a + LINES[x].cost, 0);
-      if (picks.length >= E.BAL.party) toast(`파티는 최대 ${E.BAL.party}마리!`, true);
-      else if (used + LINES[id].cost > E.BAL.budget) toast('코스트가 부족해요', true);
+      if (picks.length >= E.BAL.party) toast(TL`파티는 최대 ${E.BAL.party}마리!`, true);
+      else if (used + LINES[id].cost > E.BAL.budget) toast(TS('코스트가 부족해요'), true);
       else { picks.push(id); SFX.play('select'); }
     }
   }
@@ -471,36 +471,36 @@ function slotRun(n, live) {
   if (live && live.mode !== 'ranked' && n === curSlot()) return live;
   const str = lsGet(parkKeys(n).run); return str ? unpackSafe(str) : null;
 }
-const slotTxt = r => `${r.mode === 'endless' ? '무한' : '일반'} · ${r.wave + 1}층부터 · ${esc(BIOMES[r.biome] ? BIOMES[r.biome].name : '')}`;
+const slotTxt = r => TL`${r.mode === 'endless' ? TS('무한') : TS('일반')} · ${r.wave + 1}층부터 · ${esc(BIOMES[r.biome] ? BIOMES[r.biome].name : '')}`;
 const slotPics = r => r.party.slice(0, 6).map(m => `<img class="pix" alt="" src="${spriteURL(m.formId, false, m.shiny)}">`).join('');
 // 불러오기: 칸 6개 · 불러오기(지금 판은 자기 칸으로 빼 둬요) · 지우기
 function openLoad() {
   const live = savedRun(false), lr = live && live.mode === 'ranked', cs = curSlot();
   const row = n => {
     const r = slotRun(n, live), now = r && !lr && live && n === cs;
-    return `<div class="slt ${r ? '' : 'emp'}"><div class="sltH"><b>칸 ${n}</b>${now ? '<small class="sltNow">지금 판</small>' : ''}</div>
-      ${r ? `<div class="sltP">${slotPics(r)}</div><div class="sltT">${slotTxt(r)}</div>
-      <div class="row2"><button class="pb dk nt" data-del="${n}">지우기</button><button class="pb go nt" data-load="${n}" ${lr ? 'disabled' : ''}>${now ? '이어하기' : '불러오기'}</button></div>` : '<div class="sltT dim">빈 칸</div>'}</div>`;
+    return TL`<div class="slt ${r ? '' : 'emp'}"><div class="sltH"><b>칸 ${n}</b>${now ? TS('<small class="sltNow">지금 판</small>') : ''}</div>
+      ${r ? TL`<div class="sltP">${slotPics(r)}</div><div class="sltT">${slotTxt(r)}</div>
+      <div class="row2"><button class="pb dk nt" data-del="${n}">지우기</button><button class="pb go nt" data-load="${n}" ${lr ? 'disabled' : ''}>${now ? TS('이어하기') : TS('불러오기')}</button></div>` : TS('<div class="sltT dim">빈 칸</div>')}</div>`;
   };
-  openSheet(`<h3>불러오기</h3>
-    ${lr ? '<p class="dim"><b>경쟁전 판이 진행 중이에요.</b> 끝내야 다른 칸을 불러올 수 있어요.</p>' : ''}
+  openSheet(TL`<h3>불러오기</h3>
+    ${lr ? TS('<p class="dim"><b>경쟁전 판이 진행 중이에요.</b> 끝내야 다른 칸을 불러올 수 있어요.</p>') : ''}
     <div class="slts">${Array.from({ length: SLOTS }, (_, i) => row(i + 1)).join('')}</div>
     <button class="pb dk nt" id="ldClose" style="width:100%">닫기</button>`);
   $('ldClose').onclick = () => { SFX.play('back'); closeSheet(); renderTitle(); };
   for (const b of document.querySelectorAll('#sheet [data-load]')) b.onclick = () => loadSlot(+b.dataset.load);
   for (const b of document.querySelectorAll('#sheet [data-del]')) b.onclick = async () => {
     const n = +b.dataset.del;
-    if (!(await askYesNo(`${n}번 칸을 지울까요?`, '이 칸의 판이 사라져요. 되돌릴 수 없어요.', '지우기', '취소'))) return openLoad();
+    if (!(await askYesNo(TL`${n}번 칸을 지울까요?`, TS('이 칸의 판이 사라져요. 되돌릴 수 없어요.'), TS('지우기'), TS('취소')))) return openLoad();
     const lv = savedRun(false);
     if (lv && lv.mode !== 'ranked' && n === curSlot()) clearRunSave(); else for (const k of Object.values(parkKeys(n))) DotSafe.drop(k);
-    toast(`${n}번 칸을 지웠어요`); openLoad();
+    toast(TL`${n}번 칸을 지웠어요`); openLoad();
   };
 }
 function loadSlot(n) {
   const live = savedRun(false);
-  if (live && live.mode === 'ranked') return toast('경쟁전 판이 진행 중이에요', true);
+  if (live && live.mode === 'ranked') return toast(TS('경쟁전 판이 진행 중이에요'), true);
   if (!(live && n === curSlot())) {
-    if (!lsGet(parkKeys(n).run)) return toast('빈 칸이에요', true);
+    if (!lsGet(parkKeys(n).run)) return toast(TS('빈 칸이에요'), true);
     try { if (live) moveSave(liveKeys(), parkKeys(curSlot())); else clearRunSave(); moveSave(parkKeys(n), liveKeys()); setSlot(n); }
     catch (e) { saveFail(); return; }
   }
@@ -510,18 +510,18 @@ function loadSlot(n) {
 async function openSlotPick() {
   let live = savedRun(false);
   if (live && live.mode === 'ranked') {
-    if (!(await askYesNo('새 모험을 시작할까요?', `진행 중인 경쟁전 판(${live.wave + 1}층부터)은 사라져요.`, '새로 시작', '취소'))) return;
+    if (!(await askYesNo(TS('새 모험을 시작할까요?'), TL`진행 중인 경쟁전 판(${live.wave + 1}층부터)은 사라져요.`, TS('새로 시작'), TS('취소')))) return;
     clearRunSave(); live = null;
   }
   const cs = curSlot(), any = Array.from({ length: SLOTS }, (_, i) => slotRun(i + 1, live)).some(Boolean);
   if (!any) { setSlot(1); return goStart(); }   // 저장이 하나도 없으면 바로 1번 칸
-  openSheet(`<h3>어느 칸에 저장할까요?</h3>
-    <div class="slts">${Array.from({ length: SLOTS }, (_, i) => { const n = i + 1, r = slotRun(n, live); return `<button class="slt pick nt ${r ? '' : 'emp'}" data-pick="${n}"><div class="sltH"><b>칸 ${n}</b>${r && live && n === cs ? '<small class="sltNow">지금 판</small>' : ''}</div>${r ? `<div class="sltP">${slotPics(r)}</div><div class="sltT">${slotTxt(r)} · 덮어쓰기</div>` : '<div class="sltT">빈 칸</div>'}</button>`; }).join('')}</div>
+  openSheet(TL`<h3>어느 칸에 저장할까요?</h3>
+    <div class="slts">${Array.from({ length: SLOTS }, (_, i) => { const n = i + 1, r = slotRun(n, live); return TL`<button class="slt pick nt ${r ? '' : 'emp'}" data-pick="${n}"><div class="sltH"><b>칸 ${n}</b>${r && live && n === cs ? TS('<small class="sltNow">지금 판</small>') : ''}</div>${r ? TL`<div class="sltP">${slotPics(r)}</div><div class="sltT">${slotTxt(r)} · 덮어쓰기</div>` : TS('<div class="sltT">빈 칸</div>')}</button>`; }).join('')}</div>
     <button class="pb dk nt" id="spClose" style="width:100%">취소</button>`);
   $('spClose').onclick = () => { SFX.play('back'); closeSheet(); };
   for (const b of document.querySelectorAll('#sheet [data-pick]')) b.onclick = async () => {
     const n = +b.dataset.pick, lv = savedRun(false), r = slotRun(n, lv);
-    if (r && !(await askYesNo(`칸 ${n}에 덮어쓸까요?`, `칸 ${n}의 판(${r.wave + 1}층부터)이 사라져요.`, '덮어쓰기', '취소'))) return openSlotPick();
+    if (r && !(await askYesNo(TL`칸 ${n}에 덮어쓸까요?`, TL`칸 ${n}의 판(${r.wave + 1}층부터)이 사라져요.`, TS('덮어쓰기'), TS('취소')))) return openSlotPick();
     try {
       if (lv && lv.mode !== 'ranked' && n !== curSlot()) moveSave(liveKeys(), parkKeys(curSlot()));   // 지금 판은 자기 칸으로
       else clearRunSave();
@@ -538,19 +538,19 @@ async function openExitSlot() {
   const live = savedRun(false);
   if (!live || live.mode === 'ranked' || (run && run.mode === 'ranked')) return leaveRun();
   const cs = curSlot();
-  openSheet(`<h3>어느 칸에 저장하고 나갈까요?</h3><p class="dim">다른 칸을 고르면 그 칸으로 옮겨요.</p>
-    <div class="slts">${Array.from({ length: SLOTS }, (_, i) => { const n = i + 1, r = n === cs ? live : slotRun(n, live); return `<button class="slt pick nt ${r ? '' : 'emp'}" data-out="${n}"><div class="sltH"><b>칸 ${n}</b>${n === cs ? '<small class="sltNow">지금 판</small>' : ''}</div>${r ? `<div class="sltP">${slotPics(r)}</div><div class="sltT">${slotTxt(r)}${n === cs ? '' : ' · <b>덮어써요</b>'}</div>` : '<div class="sltT dim">빈 칸</div>'}</button>`; }).join('')}</div>
+  openSheet(TL`<h3>어느 칸에 저장하고 나갈까요?</h3><p class="dim">다른 칸을 고르면 그 칸으로 옮겨요.</p>
+    <div class="slts">${Array.from({ length: SLOTS }, (_, i) => { const n = i + 1, r = n === cs ? live : slotRun(n, live); return TL`<button class="slt pick nt ${r ? '' : 'emp'}" data-out="${n}"><div class="sltH"><b>칸 ${n}</b>${n === cs ? TS('<small class="sltNow">지금 판</small>') : ''}</div>${r ? `<div class="sltP">${slotPics(r)}</div><div class="sltT">${slotTxt(r)}${n === cs ? '' : TS(' · <b>덮어써요</b>')}</div>` : TS('<div class="sltT dim">빈 칸</div>')}</button>`; }).join('')}</div>
     <button class="pb dk nt" id="soCancel" style="width:100%">계속하기</button>`);
   $('soCancel').onclick = () => { SFX.play('back'); closeSheet(); };
   for (const b of document.querySelectorAll('#sheet [data-out]')) b.onclick = async () => {
     const n = +b.dataset.out, lv = savedRun(false);
     if (!lv || lv.mode === 'ranked') return leaveRun();
-    if (n === curSlot()) { SFX.play('select'); toast(`칸 ${n}에 저장했어요`); return leaveRun(); }
+    if (n === curSlot()) { SFX.play('select'); toast(TL`칸 ${n}에 저장했어요`); return leaveRun(); }
     const r = slotRun(n, lv);
-    if (r && !(await askYesNo(`칸 ${n}에 덮어쓸까요?`, `칸 ${n}의 판(${r.wave + 1}층부터)이 사라져요.`, '덮어쓰기', '취소'))) return openExitSlot();
+    if (r && !(await askYesNo(TL`칸 ${n}에 덮어쓸까요?`, TL`칸 ${n}의 판(${r.wave + 1}층부터)이 사라져요.`, TS('덮어쓰기'), TS('취소')))) return openExitSlot();
     try { for (const k of Object.values(parkKeys(n))) DotSafe.drop(k); setSlot(n); }
     catch (e) { saveFail(); return; }
-    SFX.play('select'); toast(`칸 ${n}에 저장했어요`); leaveRun();
+    SFX.play('select'); toast(TL`칸 ${n}에 저장했어요`); leaveRun();
   };
 }
 // 판을 바꾸는 엔진 함수가 끝날 때마다(화면이 결과를 보여 주기 전에) 바로:
@@ -581,7 +581,7 @@ function grantCatch(ev) {
     ev.readyAwake = was < AWAKE_COST && was + n >= AWAKE_COST && !meta.awakeOpen.includes(ev.line);
   }
 }
-const unpackSafe = str => { try { return E.unpackRun(str); } catch (e) { DotSafe.note('bug', '판 불러오기 실패: ' + e.message); return null; } };
+const unpackSafe = str => { try { return E.unpackRun(str); } catch (e) { DotSafe.note('bug', TS('판 불러오기 실패: ') + e.message); return null; } };
 function savedRun(withTail) {
   let str = null; try { str = localStorage.getItem(RUN_KEY); } catch (e) {}
   if (!str) return null;
@@ -591,11 +591,11 @@ function savedRun(withTail) {
     try { localStorage.setItem(DotSafe.keys.ASIDE, str); } catch (e) {}
     let prev = null; try { prev = localStorage.getItem(DotSafe.keys.PREV); } catch (e) {}
     r = prev && unpackSafe(prev);
-    if (r) { try { DotSafe.put(RUN_KEY, prev); DotSafe.drop(DotSafe.keys.PREV); } catch (e) {} DotSafe.note('bug', '망가진 판 저장 대신 한 층 전 저장으로 이어감'); }
+    if (r) { try { DotSafe.put(RUN_KEY, prev); DotSafe.drop(DotSafe.keys.PREV); } catch (e) {} DotSafe.note('bug', TS('망가진 판 저장 대신 한 층 전 저장으로 이어감')); }
     else { clearRunSave(); return null; }
   }
   const fixed = GUARD.checkRun(r);
-  if (fixed.length) DotSafe.note('bug', '판 값 고침: ' + fixed.slice(0, 8).join(', '));
+  if (fixed.length) DotSafe.note('bug', TS('판 값 고침: ') + fixed.slice(0, 8).join(', '));
   return r;
 }
 // 층 저장 + 그 층에서 한 행동 → 지금 상태. 행동 목록이 이 층 저장 것이 아니거나 다시 돌리다 오류가 나면 층 처음으로 (오류는 기록)
@@ -606,7 +606,7 @@ function withTailOf(r, str) {
   if (!t || t.h !== snapHash || !Array.isArray(t.rec) || !t.rec.length || !Array.isArray(r.rec)) return r;
   try { E.replayOn(r, t.rec); resumeN = t.rec.length; return r; }
   catch (e) {
-    DotSafe.note('bug', '이어하기: 층 안 행동을 다시 돌리다 오류 → 층 처음부터 (' + e.message + ')');
+    DotSafe.note('bug', TS('이어하기: 층 안 행동을 다시 돌리다 오류 → 층 처음부터 (') + e.message + ')');
     const r2 = unpackSafe(str); if (r2) { r2.strict = true; tailBase = Array.isArray(r2.rec) ? r2.rec.length : 0; } return r2 || r;
   }
 }
@@ -614,7 +614,7 @@ function withTailOf(r, str) {
 function guardRun() {
   if (!run) return;
   const fixed = GUARD.checkRun(run);
-  if (fixed.length) { DotSafe.note('bug', '판 값 고침: ' + fixed.slice(0, 8).join(', ')); renderHud(); }
+  if (fixed.length) { DotSafe.note('bug', TS('판 값 고침: ') + fixed.slice(0, 8).join(', ')); renderHud(); }
 }
 const L_ = () => layout(stageDim.W, stageDim.H);
 // 전투 장면 시계: 타격 정지(히트스톱) 동안에는 흐르지 않아요. 체력바·진화 연출은 실제 시간을 써요.
@@ -891,7 +891,7 @@ const lum = h => { const [r, g, b] = hex(h); return (0.299 * r + 0.587 * g + 0.1
 function fxChips(side) {
   if (!run || !run.stages) return '';
   const st = run.stages[side] || {}, out = [];
-  for (const k of ['atk', 'def', 'spd']) { const v = st[k] || 0; if (v) out.push(`<span class="ec ${v > 0 ? 'up' : 'dn'}">${{ atk: '공', def: '방', spd: '속' }[k]}${v > 0 ? '+' : ''}${v}</span>`); }
+  for (const k of ['atk', 'def', 'spd']) { const v = st[k] || 0; if (v) out.push(`<span class="ec ${v > 0 ? 'up' : 'dn'}">${{ atk: TS('공'), def: TS('방'), spd: TS('속') }[k]}${v > 0 ? '+' : ''}${v}</span>`); }
   for (const e of E.effectsOf(run, side)) { const X = EFFECTS[e.key]; if (!X || !X.name) continue; out.push(`<span class="ec" style="background:${X.color};color:${lum(X.color) > 0.62 ? '#1b1726' : '#fff'}">${esc(X.name)}${e.n ? e.n : ''}</span>`); }
   if (!out.length) return '';
   const max = 6;
@@ -901,15 +901,15 @@ function fxChips(side) {
 function renderField() {
   const el = $('fChip'); if (!el) return;
   const parts = [];
-  if (run && run.field) { const F = FIELDS[run.field.id]; parts.push(`<span style="background:${F.color}"></span>${esc(F.name)} ${run.field.map ? '지역' : run.field.turns}`); }
+  if (run && run.field) { const F = FIELDS[run.field.id]; parts.push(`<span style="background:${F.color}"></span>${esc(F.name)} ${run.field.map ? TS('지역') : run.field.turns}`); }
   const str = run && E.mapGim(run) === 'strings';
-  if (run && run.warp) parts.push(`<span style="background:${WARP.color}"></span>${str ? '줄 풀림' : esc(WARP.name)} ${run.warp}`);
-  else if (str && run.enemy && run.enemy.length) parts.push(`<span style="background:${WARP.color}"></span>꼭두각시 줄 지역`);
+  if (run && run.warp) parts.push(`<span style="background:${WARP.color}"></span>${str ? TS('줄 풀림') : esc(WARP.name)} ${run.warp}`);
+  else if (str && run.enemy && run.enemy.length) parts.push(TL`<span style="background:${WARP.color}"></span>꼭두각시 줄 지역`);
   const g = run && run.enemy && run.enemy.length ? E.mapGim(run) : null, t = run ? run.turn || 0 : 0;
-  if (g === 'tide') { const n = E.BAL.gim.tide[0], hi = E.tideHigh(run, t + 1); parts.push(`<span style="background:${hi ? '#3d8fe0' : '#8a9aa8'}"></span>${hi ? '밀물' : '썰물'} ${n - t % n}`); }
-  if (g === 'bell') { const n = E.BAL.gim.bell; parts.push(`<span style="background:#c9a86a"></span>종까지 ${n - t % n}`); }
-  if (run && E.tired(run)) parts.push(`<span style="background:#8a3a4a"></span>긴 싸움`);
-  else if (run && run.enemy && run.enemy.length && !run.battleOver && t >= E.BAL.tired.turn - 5) parts.push(`<span style="background:#8a6a7a"></span>지치기까지 ${E.BAL.tired.turn - t}`);
+  if (g === 'tide') { const n = E.BAL.gim.tide[0], hi = E.tideHigh(run, t + 1); parts.push(`<span style="background:${hi ? '#3d8fe0' : '#8a9aa8'}"></span>${hi ? TS('밀물') : TS('썰물')} ${n - t % n}`); }
+  if (g === 'bell') { const n = E.BAL.gim.bell; parts.push(TL`<span style="background:#c9a86a"></span>종까지 ${n - t % n}`); }
+  if (run && E.tired(run)) parts.push(TL`<span style="background:#8a3a4a"></span>긴 싸움`);
+  else if (run && run.enemy && run.enemy.length && !run.battleOver && t >= E.BAL.tired.turn - 5) parts.push(TL`<span style="background:#8a6a7a"></span>지치기까지 ${E.BAL.tired.turn - t}`);
   el.innerHTML = parts.join('<i></i>'); el.style.display = parts.length ? 'flex' : 'none';
 }
 function renderCard(side) {
@@ -920,10 +920,10 @@ function renderCard(side) {
   if (side === 1) {
     if (m.boss) tag = `<span class="boss">BOSS${run.enemy.length > 1 ? ` ${run.ei + 1}/${run.enemy.length}` : ''}</span>`;
     else if (run.kind === 'trainer') tag = `<span style="font-size:11px">${run.ei + 1}/${run.enemy.length}</span>`;
-    else if (run.group) tag = `<span class="grp">무리 ${run.ei + 1}/${run.enemy.length}</span>`;
-    else if (f.line >= 0 && meta.caught.includes(f.id)) tag = `<img class="ico" style="width:14px;height:14px" alt="잡은 적 있음" src="${iconURL('cube')}">`;
+    else if (run.group) tag = TL`<span class="grp">무리 ${run.ei + 1}/${run.enemy.length}</span>`;
+    else if (f.line >= 0 && meta.caught.includes(f.id)) tag = TL`<img class="ico" style="width:14px;height:14px" alt="잡은 적 있음" src="${iconURL('cube')}">`;
   }
-  $(side ? 'eCard' : 'pCard').innerHTML = `<div class="nm"><span>${shyMark(m.shiny)}${esc(f.name)}${m.awake && m.awake3 ? '<b class="awk2" title="세 번째 패시브까지 깨어 있음">★★★</b>' : m.awake ? '<b class="awk2" title="두 번째 패시브까지 깨어 있음">★★</b>' : ''}${statusChip(m)}</span><span>Lv${m.level}</span></div>
+  $(side ? 'eCard' : 'pCard').innerHTML = `<div class="nm"><span>${shyMark(m.shiny)}${esc(f.name)}${m.awake && m.awake3 ? TS('<b class="awk2" title="세 번째 패시브까지 깨어 있음">★★★</b>') : m.awake ? TS('<b class="awk2" title="두 번째 패시브까지 깨어 있음">★★</b>') : ''}${statusChip(m)}</span><span>Lv${m.level}</span></div>
     <div class="tp"><span>${E.typesOf(m).map(chip).join('')}${side ? tag : ''}</span><span class="hpn">${Math.max(0, m.hp)}/${mx}</span></div>
     ${side && m.boss ? bossBar(m, r) : `<div class="hp"><b>HP</b><div class="bar"><s style="width:${r * 100}%"></s><i class="${hpCls(r)}" style="width:${r * 100}%"></i></div></div>`}
     ${fxChips(side)}
@@ -938,7 +938,7 @@ function bossBar(m, r) {
 }
 // 보스 구간 선 (2/3·1/3). 이미 깨진 구간 선은 흐리게
 const segTicks = m => { const n = E.BAL.bossSeg.n; let h = ''; for (let k = 1; k < n; k++) h += `<em class="seg${(m.seg || 0) >= n - k ? ' gone' : ''}" style="left:${k / n * 100}%"></em>`; return h; };
-const bossNote = on => on ? `<img class="ico" alt="" src="${iconURL('cube')}">지금 볼로 잡을 수 있어요!` : `▲ ${Math.round(E.BAL.bossCatchAt * 100)}% 아래로 깎으면 잡을 수 있어요`;
+const bossNote = on => on ? TL`<img class="ico" alt="" src="${iconURL('cube')}">지금 볼로 잡을 수 있어요!` : TL`▲ ${Math.round(E.BAL.bossCatchAt * 100)}% 아래로 깎으면 잡을 수 있어요`;
 function setHpView(side, v, mx) {
   disp[side] = v;
   const card = $(side ? 'eCard' : 'pCard'), i = card.querySelector('.bar i'), r = Math.max(0, v) / mx;
@@ -963,7 +963,7 @@ function renderHud() {
   $('hWave').textContent = run.wave; $('hMax').textContent = run.mode === 'classic' ? '/200' : run.mode === 'ranked' ? '/' + E.BAL.ranked.maxWave : '/∞'; $('hBiome').textContent = E.curBiome(run).name;
   $('hMoney').textContent = run.money; $('hCube').textContent = run.bag.cube + run.bag.gcube + run.bag.mcube;
   const lk = E.luckOf(run), le = $('hLuck');   // 행운력 (파티 이로치)
-  if (le) { le.hidden = !lk; le.innerHTML = `✦<b>${lk}</b>`; le.title = `행운력 ${lk}: 좋은 보상이 나올 확률이 올라가요`; }
+  if (le) { le.hidden = !lk; le.innerHTML = `✦<b>${lk}</b>`; le.title = TL`행운력 ${lk}: 좋은 보상이 나올 확률이 올라가요`; }
   const st = Math.floor((run.wave - 1) / 10) * 10 + 1;
   if (typeof renderDiceChip === 'function') renderDiceChip();
   $('pips').innerHTML = Array.from({ length: 10 }, (_, i) => { const w = st + i; return `<i class="${w < run.wave ? 'd' : w === run.wave ? 'c' : run.mode === 'classic' && w === E.BAL.rush.wave ? 'g' : w % 10 === 0 ? 'b' : w % 10 === 5 ? 't' : ''}"></i>`; }).join('');
@@ -971,24 +971,24 @@ function renderHud() {
 $('icCoin').src = iconURL('coin'); $('icCube').src = iconURL('cube'); $('icTicket').src = iconURL('ticket10');
 // 기술 버튼 아래 작은 글
 function moveSub(mv) {
-  if (mv.cat === 'atk') return `위력 ${typeof mv.pow === 'number' ? mv.pow : mv.pow === 'fix' ? '고정' : '변동'} · 명중 ${mv.acc === true ? '필중' : mv.acc}`;
-  return `변화${typeof mv.acc === 'number' ? ' · 명중 ' + mv.acc : ''}`;
+  if (mv.cat === 'atk') return TL`위력 ${typeof mv.pow === 'number' ? mv.pow : mv.pow === 'fix' ? TS('고정') : TS('변동')} · 명중 ${mv.acc === true ? TS('필중') : mv.acc}`;
+  return typeof mv.acc === 'number' ? TL`변화 · 명중 ${mv.acc}` : TS('변화');
 }
 function moveBtn(id, i, p, e) {
   const mv = MOVES[id], why = E.moveBlock(run, 0, p, id), G = MOVE_GRADES[mv.grade];
   let ef = '';
-  if (mv.cat === 'atk' && !why && e) { const m = E.effMult(run, mv.type, E.typesOf(e)); ef = m > 1 ? '<span class="ef" style="background:#2c8a4e">유리</span>' : m < 1 ? '<span class="ef" style="background:#8a7f9a">불리</span>' : ''; }
+  if (mv.cat === 'atk' && !why && e) { const m = E.effMult(run, mv.type, E.typesOf(e)); ef = m > 1 ? TS('<span class="ef" style="background:#2c8a4e">유리</span>') : m < 1 ? TS('<span class="ef" style="background:#8a7f9a">불리</span>') : ''; }
   return `<button class="pb mv nt" data-i="${i}" style="--tc:${TYPES[mv.type].color}" ${why ? 'disabled' : ''}><i class="gd" style="background:${G.color}"></i><span class="ti" style="background:${TYPES[mv.type].color}"><img alt="" src="${typeIconURL(mv.type)}"></span><span class="t">${esc(mv.name)}<small>${why ? `<b class="why">${esc(why)}</b>` : moveSub(mv)}</small></span>${ef}</button>`;
 }
 function renderMoves() {
   const p = E.playerMon(run), e = E.enemyMon(run), forced = E.forcedMove(run, 0);
   if (forced) {
-    const mv = MOVES[forced], label = forced === '_rest' ? '숨 고르기' : forced === '_cower' ? '떨기' : forced === 'struggle' ? '몸부림' : mv.name + ' (계속)';
-    const note = forced === '_rest' ? '큰 기술을 쓴 뒤라 쉬어야 해요' : forced === 'struggle' || forced === '_cower' ? '쓸 수 있는 기술이 없어요' : '이번 턴은 이 기술을 이어서 써요';
+    const mv = MOVES[forced], label = forced === '_rest' ? TS('숨 고르기') : forced === '_cower' ? TS('떨기') : forced === 'struggle' ? TS('몸부림') : TL`${mv.name} (계속)`;
+    const note = forced === '_rest' ? TS('큰 기술을 쓴 뒤라 쉬어야 해요') : forced === 'struggle' || forced === '_cower' ? TS('쓸 수 있는 기술이 없어요') : TS('이번 턴은 이 기술을 이어서 써요');
     $('moves').innerHTML = `<button class="pb mv nt wide" data-i="0" style="--tc:${TYPES[mv.type].color}"><span class="ti" style="background:${TYPES[mv.type].color}"><img alt="" src="${typeIconURL(mv.type)}"></span><span class="t">${esc(label)}<small>${note}</small></span></button>`;
   } else {
     const ms = E.movesOf(p), slots = ms.length > 4 ? ms : (ms.length <= 2 ? [0, 1] : [0, 1, 2, 3]).map(i => ms[i]);   // 기술이 둘 이하면 한 줄만 (전투 화면을 넓게)
-    $('moves').innerHTML = slots.map((id, i) => id ? moveBtn(id, i, p, e) : `<div class="mv nt mvE">빈 기술 칸</div>`).join('');
+    $('moves').innerHTML = slots.map((id, i) => id ? moveBtn(id, i, p, e) : TL`<div class="mv nt mvE">빈 기술 칸</div>`).join('');
   }
   const wild = run.kind === 'wild';
   $('bBag').disabled = !!E.ballBlock(run) || run.fx === 'noball'; $('bRun').disabled = !wild;
@@ -1003,7 +1003,7 @@ function setEnabled(on) {
 function setTurn(side) {
   for (const [id, sd] of [['pCard', 0], ['eCard', 1]]) {
     const el = $(id); if (!el) continue;
-    if (side === sd) el.dataset.turn = sd ? '상대 차례' : '내 차례'; else delete el.dataset.turn;
+    if (side === sd) el.dataset.turn = sd ? TS('상대 차례') : TS('내 차례'); else delete el.dataset.turn;
   }
 }
 
@@ -1021,15 +1021,15 @@ function say(text) {
     typing = { finish: done };
   });
 }
-function prompt_() { say(`${josa(E.formOf(E.playerMon(run)).name, '은', '는')} 무엇을 할까?` + (run.turn === 0 ? ' (첫 턴 교체 공짜)' : '')).then(() => $('dlg').classList.add('idle')); }
+function prompt_() { say(run.turn === 0 ? TL`${josa(E.formOf(E.playerMon(run)).name, '은', '는')} 무엇을 할까? (첫 턴 교체 공짜)` : TL`${josa(E.formOf(E.playerMon(run)).name, '은', '는')} 무엇을 할까?`).then(() => $('dlg').classList.add('idle')); }
 $('dlg').onclick = () => typing && typing.finish();
 
 // ---------- 기술·효과 정보 ----------
 const dotColor = k => (STATUS[k] || EFFECTS[k] || { color: '#ffffff' }).color;
 function moveCard(id, m, side) {
   const mv = MOVES[id], G = MOVE_GRADES[mv.grade];
-  const pw = mv.cat === 'atk' ? `위력 ${typeof mv.pow === 'number' ? mv.pow : mv.pow === 'fix' ? '고정' : '변동'}` : '변화';
-  const info = [pw, mv.acc === true ? '반드시 맞음' : typeof mv.acc === 'number' ? `명중 ${mv.acc}` : '', mv.pri ? (mv.pri > 0 ? `선공 +${mv.pri}` : '항상 마지막') : '', mv.cool ? `쿨타임 ${mv.cool}` : '', mv.once ? '한 전투 1번' : ''].filter(Boolean).join(' · ');
+  const pw = mv.cat === 'atk' ? TL`위력 ${typeof mv.pow === 'number' ? mv.pow : mv.pow === 'fix' ? TS('고정') : TS('변동')}` : TS('변화');
+  const info = [pw, mv.acc === true ? TS('반드시 맞음') : typeof mv.acc === 'number' ? TL`명중 ${mv.acc}` : '', mv.pri ? (mv.pri > 0 ? TL`선공 +${mv.pri}` : TS('항상 마지막')) : '', mv.cool ? TL`쿨타임 ${mv.cool}` : '', mv.once ? TS('한 전투 1번') : ''].filter(Boolean).join(' · ');
   const why = m ? E.moveBlock(run, side, m, id) : '';
   return `<div class="mvc"><div class="mvh">${chip(mv.type)}<b>${esc(mv.name)}</b><span class="gt" style="background:${G.color}">${G.name}${mv.grade === 'legend' ? '' : ' Lv' + G.lv}</span></div><div class="mvs">${info}${why ? ` · <b class="why">${esc(why)}</b>` : ''}</div><div class="mvd">${esc(mv.desc)}</div></div>`;
 }
@@ -1037,9 +1037,9 @@ function effList(side) {
   const m = side === 0 ? E.playerMon(run) : E.enemyMon(run), rows = [];
   if (m.status) rows.push([m.status, STATUS[m.status].name, EFFECTS[m.status].desc]);
   for (const e of E.effectsOf(run, side)) { const X = EFFECTS[e.key]; if (X && X.name) rows.push([e.key, X.name + (e.n ? ' ' + e.n : ''), X.desc]); }
-  const st = run.stages[side] || {}, sv = ['atk', 'def', 'spd'].filter(k => st[k]).map(k => `${{ atk: '공격', def: '방어', spd: '속도' }[k]} ${st[k] > 0 ? '+' : ''}${st[k]}`);
+  const st = run.stages[side] || {}, sv = ['atk', 'def', 'spd'].filter(k => st[k]).map(k => `${{ atk: TS('공격'), def: TS('방어'), spd: TS('속도') }[k]} ${st[k] > 0 ? '+' : ''}${st[k]}`);
   const net = ['atk', 'def', 'spd'].reduce((a, k) => a + (st[k] || 0), 0);
-  return (sv.length ? `<div class="efr"><span class="ec ${net >= 0 ? 'up' : 'dn'}">능력</span><span>${sv.join(' · ')} <small>(교체하면 원래대로)</small></span></div>` : '') +
+  return (sv.length ? TL`<div class="efr"><span class="ec ${net >= 0 ? 'up' : 'dn'}">능력</span><span>${sv.join(' · ')} <small>(교체하면 원래대로)</small></span></div>` : '') +
     rows.map(([k, n, d]) => `<div class="efr"><span class="ec" style="background:${dotColor(k)};color:${lum(dotColor(k)) > 0.62 ? '#1b1726' : '#fff'}">${esc(n)}</span><span>${esc(d)}</span></div>`).join('');
 }
 function openInfo() {
@@ -1047,23 +1047,23 @@ function openInfo() {
   const p = E.playerMon(run), e = E.enemyMon(run);
   const used = Object.keys((e.bp && e.bp.used) || {}).filter(id => MOVES[id] && !MOVES[id].hidden);
   const G = GIMMICKS[E.mapGim(run)];
-  const fld = (run.field ? `<div class="efr"><span class="ec" style="background:${FIELDS[run.field.id].color};color:#fff">${esc(FIELDS[run.field.id].name)} ${run.field.map ? '지역 효과' : run.field.turns + '턴'}</span><span>${esc(FIELDS[run.field.id].desc)}</span></div>` : '') +
-    (run.warp ? `<div class="efr"><span class="ec" style="background:${WARP.color};color:#fff">${esc(WARP.name)} ${run.warp}턴</span><span>${esc(WARP.desc)}</span></div>` : '') +
-    (G ? `<div class="efr"><span class="ec" style="background:#f2c230;color:#1b1726">${esc(G.name)}</span><span>지역 기믹 · ${esc(G.desc)}</span></div>` : '');
+  const fld = (run.field ? `<div class="efr"><span class="ec" style="background:${FIELDS[run.field.id].color};color:#fff">${esc(FIELDS[run.field.id].name)} ${run.field.map ? TS('지역 효과') : TL`${run.field.turns}턴`}</span><span>${esc(FIELDS[run.field.id].desc)}</span></div>` : '') +
+    (run.warp ? TL`<div class="efr"><span class="ec" style="background:${WARP.color};color:#fff">${esc(WARP.name)} ${run.warp}턴</span><span>${esc(WARP.desc)}</span></div>` : '') +
+    (G ? TL`<div class="efr"><span class="ec" style="background:#f2c230;color:#1b1726">${esc(G.name)}</span><span>지역 기믹 · ${esc(G.desc)}</span></div>` : '');
   // 패시브: 첫 번째는 늘, 두 번째는 해방한 캐릭터만 (적은 BAL.foePas: 높은 층에서 두 번째, 더 높은 층 전설은 세 번째까지)
   const pasRow = (m, two) => { const T = PASSIVES[E.lineOf(m)]; if (!T || (two === 3 && !T.p3)) return ''; const on = two === 3 ? !!(m.awake && m.awake3) : two ? m.awake : true, P = two === 3 ? T.p3 : two ? T.p2 : T.p1;
-    const dev = two === 3 && E.lineOf(m) === 81 && m.grow && m.grow.dev ? ` <small>(지금까지 ${['hp', 'atk', 'def', 'spd'].map(k => `${{ hp: '체', atk: '공', def: '방', spd: '속' }[k]}+${((m.grow.dev[k] || 0) / 10).toFixed(1)}`).join(' ')})</small>` : '';
-    const lock = !on ? ` <small class="dim">(잠김)</small>` : '';
-    const tier = !two && P[2] && P[2] !== '진화해도 같아요' ? (() => { const parts = P[2].split('→').map(x => x.trim()), st = FORMS[m.formId] ? FORMS[m.formId].stage : 0;   // 진화 단계별 수치: 지금 단계 것만 (엔진 bySt 와 같은 칸)
-      return parts.length > 1 ? ` <small>(지금 ${esc(parts[Math.min(parts.length - 1, st)])})</small>` : ` <small>(${esc(P[2])}${st > 0 ? ' · 적용 중' : ''})</small>`; })() : '';
+    const dev = two === 3 && E.lineOf(m) === 81 && m.grow && m.grow.dev ? TL` <small>(지금까지 ${['hp', 'atk', 'def', 'spd'].map(k => `${{ hp: TS('체'), atk: TS('공'), def: TS('방'), spd: TS('속') }[k]}+${((m.grow.dev[k] || 0) / 10).toFixed(1)}`).join(' ')})</small>` : '';
+    const lock = !on ? TL` <small class="dim">(잠김)</small>` : '';
+    const tier = !two && P[2] && P[2] !== TS('진화해도 같아요') ? (() => { const parts = P[2].split('→').map(x => x.trim()), st = FORMS[m.formId] ? FORMS[m.formId].stage : 0;   // 진화 단계별 수치: 지금 단계 것만 (엔진 bySt 와 같은 칸)
+      return parts.length > 1 ? TL` <small>(지금 ${esc(parts[Math.min(parts.length - 1, st)])})</small>` : ` <small>(${esc(P[2])}${st > 0 ? TS(' · 적용 중') : ''})</small>`; })() : '';
     return `<div class="efr"><span class="ec" style="background:${on ? '#ffd24a' : '#d8d0c0'};color:#1b1726">${two === 3 ? '3' : two ? '2' : '1'} ${esc(P[0])}</span><span>${esc(P[1])}${tier}${dev}${two && lock ? lock : ''}</span></div>`; };
-  openSheet(`<h3>기술 · 효과</h3>
+  openSheet(TL`<h3>기술 · 효과</h3>
     <div class="ist">내 기술 <small>${esc(E.formOf(p).name)} Lv${p.level}</small></div>${E.movesOf(p).map(id => moveCard(id, p, 0)).join('')}
-    <div class="ist">패시브 <small>${esc(E.formOf(p).name)}${p.awake && p.awake3 ? ' ★★★ 각성' : p.awake ? ' ★★ 각성' : ''} · 상대 ${esc(E.formOf(e).name)}${e.awake && e.awake3 ? ' ★★★' : e.awake ? ' ★★' : ''}</small></div>${pasRow(p, false)}${pasRow(p, true)}${pasRow(p, 3)}${pasRow(e, false)}${e.awake ? pasRow(e, true) : ''}${e.awake && e.awake3 ? pasRow(e, 3) : ''}
-    ${fld ? `<div class="ist">장판 · 지역</div>${fld}` : ''}
-    <div class="ist">${esc(E.formOf(p).name)}</div>${effList(0) || '<p class="dim">걸린 효과 없음</p>'}
-    <div class="ist">상대 ${esc(E.formOf(e).name)} <small>Lv${e.level}</small></div>${effList(1) || '<p class="dim">걸린 효과 없음</p>'}
-    ${used.length ? `<div class="ist">상대가 쓴 기술</div>${used.map(id => moveCard(id)).join('')}` : ''}
+    <div class="ist">패시브 <small>${esc(E.formOf(p).name)}${p.awake && p.awake3 ? TS(' ★★★ 각성') : p.awake ? TS(' ★★ 각성') : ''} · 상대 ${esc(E.formOf(e).name)}${e.awake && e.awake3 ? ' ★★★' : e.awake ? ' ★★' : ''}</small></div>${pasRow(p, false)}${pasRow(p, true)}${pasRow(p, 3)}${pasRow(e, false)}${e.awake ? pasRow(e, true) : ''}${e.awake && e.awake3 ? pasRow(e, 3) : ''}
+    ${fld ? TL`<div class="ist">장판 · 지역</div>${fld}` : ''}
+    <div class="ist">${esc(E.formOf(p).name)}</div>${effList(0) || TS('<p class="dim">걸린 효과 없음</p>')}
+    <div class="ist">상대 ${esc(E.formOf(e).name)} <small>Lv${e.level}</small></div>${effList(1) || TS('<p class="dim">걸린 효과 없음</p>')}
+    ${used.length ? TL`<div class="ist">상대가 쓴 기술</div>${used.map(id => moveCard(id)).join('')}` : ''}
     <p class="dim">기술 등급과 배울 수 있는 레벨: ${GRADE_ORDER.map(g => `<b style="color:${MOVE_GRADES[g].color}">${MOVE_GRADES[g].name}</b> ${MOVE_GRADES[g].lv}`).join(' · ')}. 전설 기술은 전설 캐릭터만 써요.</p>
     <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
   $('pClose').onclick = closeSheet;
@@ -1074,7 +1074,7 @@ async function askLearn(ev) {
   const nm = ev.name || E.formOf(m).name;
   SFX.play('level');
   const slot = await new Promise(res => {
-    openSheet(`<h3>${esc(josa(nm, '이', '가'))} 새 기술을 배우려고 해요!</h3><div class="ist">새 기술</div>${moveCard(ev.move)}
+    openSheet(TL`<h3>${esc(josa(nm, '이', '가'))} 새 기술을 배우려고 해요!</h3><div class="ist">새 기술</div>${moveCard(ev.move)}
       <div class="ist">잊을 기술을 골라요 <small>기술은 4개까지</small></div>${m.moves.map((id, i) => `<button class="pb nt lm" data-l="${i}">${moveCard(id)}</button>`).join('')}
       <button class="pb dk nt" id="pClose" style="width:100%">배우지 않기</button>`, true);
     $('pClose').onclick = () => res(-1);
@@ -1090,7 +1090,7 @@ async function pickFoeMove() {
   const ms = E.movesOf(e).filter(id => !E.moveBlock(run, 1, e, id));
   if (ms.length < 2) return;
   const id = await new Promise(res => {
-    openSheet(`<h3>상대가 쓸 기술을 골라요</h3><p>다음 턴 ${esc(josa(E.formOf(e).name, '은', '는'))} 고른 기술을 써요.</p>${ms.map(id => `<button class="pb nt lm" data-c="${id}">${moveCard(id)}</button>`).join('')}
+    openSheet(TL`<h3>상대가 쓸 기술을 골라요</h3><p>다음 턴 ${esc(josa(E.formOf(e).name, '은', '는'))} 고른 기술을 써요.</p>${ms.map(id => `<button class="pb nt lm" data-c="${id}">${moveCard(id)}</button>`).join('')}
       <button class="pb dk nt" id="pClose" style="width:100%">알아서 골라 줘</button>`, true);
     $('pClose').onclick = () => res(null);
     $('sheet').querySelectorAll('[data-c]').forEach(b => b.onclick = () => res(b.dataset.c));
@@ -1104,12 +1104,12 @@ async function pickFoeMove() {
 function gambleReveal(ev) {
   return new Promise(res => {
     const m = run.party.find(x => x.uid === ev.uid), f = m && E.formOf(m);
-    openSheet(`<div class="gmb"><div class="gmbS ${ev.win ? 'win' : 'lose'}"><img class="pix d" alt="" src="${iconURL('gamble')}">${f ? `<img class="pix c" alt="" src="${spriteURL(f.id, false, m.shiny)}">` : ''}</div>
+    openSheet(TL`<div class="gmb"><div class="gmbS ${ev.win ? 'win' : 'lose'}"><img class="pix d" alt="" src="${iconURL('gamble')}">${f ? `<img class="pix c" alt="" src="${spriteURL(f.id, false, m.shiny)}">` : ''}</div>
       <b class="gmbT">…</b><small class="gmbD"></small></div><button class="pb go nt" id="gmbOk" style="width:100%" disabled>확인</button>`, true);
     SFX.play('diceRoll'); setTimeout(() => SFX.play('diceRoll'), 300);
     setTimeout(() => {
       $('sheet').querySelector('.gmb').classList.add('done');
-      $('sheet').querySelector('.gmbT').textContent = ev.win ? '★ 대성공! ★' : '꽝…';
+      $('sheet').querySelector('.gmbT').textContent = ev.win ? TS('★ 대성공! ★') : TS('꽝…');
       $('sheet').querySelector('.gmbD').textContent = ev.text;
       SFX.play(ev.win ? 'gLegend' : 'debuff'); buzz(ev.win ? 120 : 60);
       $('gmbOk').disabled = false;
@@ -1140,8 +1140,8 @@ async function playEvents(evs) {
         await wait(380); break;
       case 'hit': {
         if (ev.dot) { anim(ev.side, 'shake', 300); SFX.play('weak'); fxStatus(ev.side, ev.dot); floatText(ev.side, '-' + ev.dmg, dotColor(ev.dot)); await tweenHp(ev.side, ev.hp); await wait(100); break; }
-        if (ev.sub) { floatText(ev.side, '분신!', '#e2f8ff'); SFX.play('weak'); fxGuard(ev.side, 'sub'); renderCard(ev.side); await wait(260); break; }
-        if (!ev.dmg) { floatText(ev.side, '막음!', '#8fd0ff'); SFX.play('miss'); renderCard(ev.side); await wait(220); break; }
+        if (ev.sub) { floatText(ev.side, TS('분신!'), '#e2f8ff'); SFX.play('weak'); fxGuard(ev.side, 'sub'); renderCard(ev.side); await wait(260); break; }
+        if (!ev.dmg) { floatText(ev.side, TS('막음!'), '#8fd0ff'); SFX.play('miss'); renderCard(ev.side); await wait(220); break; }
         const big = ev.eff > 1 || ev.crit, type = scene.lastType || 'normal', tier = ev.multi ? 1 : scene.lastTier || 1;
         fxHit(type, ev.side, tier, big, ev.crit);
         if (!playMotion(ev.side, 'hit')) { anim(ev.side, 'flash', 120); anim(ev.side, 'knock', 420); anim(ev.side, 'shake', 420); }
@@ -1173,7 +1173,7 @@ async function playEvents(evs) {
         renderCard(ev.side); await wait(360); break;
       case 'bossSeg':   // 보스 구간이 깨짐: 분노(붉게) 또는 방어막(푸르게)
         shake(5, 260); flash(ev.kind === 'rage' ? '#ff5040' : '#8fd0ff', 260); anim(ev.side, 'shake', 300);
-        SFX.play(ev.kind === 'rage' ? 'status' : 'guard'); floatText(ev.side, ev.kind === 'rage' ? '분노!' : '방어막!', ev.kind === 'rage' ? '#ff6050' : '#8fd0ff');
+        SFX.play(ev.kind === 'rage' ? 'status' : 'guard'); floatText(ev.side, ev.kind === 'rage' ? TS('분노!') : TS('방어막!'), ev.kind === 'rage' ? '#ff6050' : '#8fd0ff');
         if (ev.kind === 'shield') fxGuard(ev.side, 'shield');
         renderCard(ev.side); await say(ev.text); await wait(300); break;
       case 'field':
@@ -1229,10 +1229,10 @@ async function playEvents(evs) {
         const n = ev.stoneN || 0;
         if (n > 0 && ev.line >= 0) {
           SFX.play('stone'); floatText(1, '+' + n, '#7ce0ff');
-          await say(`${stoneName(ev.line)} +${n}${ev.shiny >= 2 ? ' (색까지 다른 이로치!)' : ev.shiny ? ' (반짝이 이로치!)' : ''} · 모두 ${ev.stoneTotal}개`); await wait(350);
-          if (ev.unlock) { SFX.play('sparkle'); await say(`${LINES[ev.line].forms[0].name} 해금! 이제 스타터로 고를 수 있어요`); await wait(350); }
-          if (ev.readyAwake) { SFX.play('sparkle'); await say(`★★ ${LINES[ev.line].forms[0].name} 두 번째 패시브 해방 가능! (타이틀 → 도감)`); await wait(400); }
-          if (ev.readyShiny) { SFX.play('sparkle'); await say(`★ ${LINES[ev.line].forms[0].name} 이로치 해방 가능! (타이틀 → 도감)`); await wait(400); }
+          await say(TL`${stoneName(ev.line)} +${n}${ev.shiny >= 2 ? TS(' (색까지 다른 이로치!)') : ev.shiny ? TS(' (반짝이 이로치!)') : ''} · 모두 ${ev.stoneTotal}개`); await wait(350);
+          if (ev.unlock) { SFX.play('sparkle'); await say(TL`${LINES[ev.line].forms[0].name} 해금! 이제 스타터로 고를 수 있어요`); await wait(350); }
+          if (ev.readyAwake) { SFX.play('sparkle'); await say(TL`★★ ${LINES[ev.line].forms[0].name} 두 번째 패시브 해방 가능! (타이틀 → 도감)`); await wait(400); }
+          if (ev.readyShiny) { SFX.play('sparkle'); await say(TL`★ ${LINES[ev.line].forms[0].name} 이로치 해방 가능! (타이틀 → 도감)`); await wait(400); }
         }
         if (!ev.cont) end = end || 'caught';   // 무리면 다음 상대가 이어서 나와요
         break;
@@ -1270,7 +1270,7 @@ function playEvolution(ev) {
     if (ecv.width !== N) { ecv.width = ecv.height = N; }
     c.imageSmoothingEnabled = false;
     box.classList.add('on'); $('evoOk').style.display = 'none';
-    $('evoTxt').textContent = `어라…? ${FORMS[ev.from].name}의 모습이…!`;
+    $('evoTxt').textContent = TL`어라…? ${FORMS[ev.from].name}의 모습이…!`;
     SFX.bgm(null);
     const t0 = performance.now(), dur = 2400 / Math.sqrt(speed); let last = -1;
     const step = t => {
@@ -1294,12 +1294,12 @@ function noteSeen(id) { if (id && id !== 'boss') addUniq(meta.seen, id); }
 const bgmFor = () => run && (run.kind === 'boss' || run.kind === 'final') ? 'boss' : run && run.kind === 'shop' ? 'shop' : 'battle';
 async function biomeBanner(ev, newBiome) {
   const st = ev.secret ? '★★' : ev.rare ? '★' : '', G = GIMMICKS[ev.gim];
-  const b = $('banner'); b.innerHTML = `${st ? st + ' ' : ''}${esc(ev.name)}${st ? ' ' + st : ''}<small>${newBiome ? '새 지역 발견! · ' : ''}${ev.secret ? '비밀 지역 · ' : ev.rare ? '희귀 지역 · ' : ''}파티 전원 회복!</small>${G ? `<small class="bGim">지역 기믹 [${esc(G.name)}] ${esc(G.desc)}</small>` : ''}`;
+  const b = $('banner'); b.innerHTML = TL`${st ? st + ' ' : ''}${esc(ev.name)}${st ? ' ' + st : ''}<small>${newBiome ? TS('새 지역 발견! · ') : ''}${ev.secret ? TS('비밀 지역 · ') : ev.rare ? TS('희귀 지역 · ') : ''}파티 전원 회복!</small>${G ? TL`<small class="bGim">지역 기믹 [${esc(G.name)}] ${esc(G.desc)}</small>` : ''}`;
   b.style.display = 'block'; SFX.play(ev.secret ? 'gLegend' : 'heal'); await wait(G ? 2600 : 1500); b.style.display = 'none'; renderCard(0);
 }
 // 전설 등장: 화면이 번쩍이고 배너
 async function legendBanner(ev) {
-  const b = $('banner'); b.innerHTML = `전설 출현!<small>${ev.top ? '200층의 마지막 전설 · 못 잡아요' : ev.final ? '마지막 관문의 주인 · 못 잡아요' : ev.boss ? '전설이 이 지역의 주인으로 나타났어요 · 이기면 보상이 모두 레전더리' : '아주 드문 만남!'}</small>`;
+  const b = $('banner'); b.innerHTML = TL`전설 출현!<small>${ev.top ? TS('200층의 마지막 전설 · 못 잡아요') : ev.final ? TS('마지막 관문의 주인 · 못 잡아요') : ev.boss ? TS('전설이 이 지역의 주인으로 나타났어요 · 이기면 보상이 모두 레전더리') : TS('아주 드문 만남!')}</small>`;
   b.classList.add('lg'); b.style.display = 'block'; flash('#fff2c0', 260); shake(4, 600); SFX.play('gLegend'); buzz(150);
   await wait(1700); b.style.display = 'none'; b.classList.remove('lg');
   await say(ev.text); await wait(500);
@@ -1314,7 +1314,7 @@ async function specialFloor(evs, newBiome) {
   if (run.mode === 'classic') meta.best = Math.max(meta.best, run.wave); else meta.bestEndless = Math.max(meta.bestEndless || 0, run.wave);
   saveMeta();
   renderHud(); renderCard(0); $('eCard').style.visibility = 'hidden'; setEnabled(false);
-  $('moves').innerHTML = `<div class="spMsg">${run.kind === 'shop' ? '돼지마차 상점에 들렀어요' : '보물상자를 찾았어요'}</div>`;
+  $('moves').innerHTML = `<div class="spMsg">${run.kind === 'shop' ? TS('돼지마차 상점에 들렀어요') : TS('보물상자를 찾았어요')}</div>`;
   scene.wipe = { t0: now(), dur: 520 };
   SFX.bgm(bgmFor());
   for (const ev of evs) {
@@ -1322,7 +1322,7 @@ async function specialFloor(evs, newBiome) {
     else if (ev.t === 'pas') { if (ev.text) { await say(ev.text); await wait(400); } }
     else if (ev.t === 'special') {
       const key = ev.kind === 'shop' ? 'wagon' : 'chest' + ev.grade, firstTime = !meta.events.includes(key);
-      if (firstTime) { meta.events.push(key); saveMeta(); const b = $('banner'); b.innerHTML = `${ev.kind === 'shop' ? '돼지마차 상점' : E.CHEST_NAMES[ev.grade]}<small>처음 발견! · ${ev.kind === 'shop' ? '1000층에 한 번꼴' : ['드물게', '아주 드물게', '아주아주 드물게'][ev.grade]} 만나요</small>`; b.style.display = 'block'; setTimeout(() => b.style.display = 'none', 1800); }
+      if (firstTime) { meta.events.push(key); saveMeta(); const b = $('banner'); b.innerHTML = TL`${ev.kind === 'shop' ? TS('돼지마차 상점') : E.CHEST_NAMES[ev.grade]}<small>처음 발견! · ${ev.kind === 'shop' ? TS('1000층에 한 번꼴') : [TS('드물게'), TS('아주 드물게'), TS('아주아주 드물게')][ev.grade]} 만나요</small>`; b.style.display = 'block'; setTimeout(() => b.style.display = 'none', 1800); }
       if (ev.kind === 'shop') { SFX.play('bell'); await say(ev.text); await wait(900); SFX.play('oink'); }
       else { SFX.play('sparkle'); await say(ev.text); }
       await wait(450);
@@ -1335,7 +1335,7 @@ async function specialFloor(evs, newBiome) {
 function chestPrompt() {
   const g = run.chest.grade, nm = E.CHEST_NAMES[g];
   if (run.chest.opened) return showRewards();
-  openSheet(`<h3>${icon('coin')}${nm}</h3><p>${['낡았지만 묵직하다. 뭐가 들었을까?', '은빛이 반짝인다. 꽤 들어 있을 것 같다!', '눈부신 황금 상자다! 대박의 냄새가 난다!'][g]}</p><button class="pb nt" id="cOpen" style="width:100%">상자 열기</button>`, true);
+  openSheet(TL`<h3>${icon('coin')}${nm}</h3><p>${[TS('낡았지만 묵직하다. 뭐가 들었을까?'), TS('은빛이 반짝인다. 꽤 들어 있을 것 같다!'), TS('눈부신 황금 상자다! 대박의 냄새가 난다!')][g]}</p><button class="pb nt" id="cOpen" style="width:100%">상자 열기</button>`, true);
   $('cOpen').onclick = async () => {
     closeSheet(); SFX.play('select');
     scene.special.shakeT = now();
@@ -1345,7 +1345,7 @@ function chestPrompt() {
     SFX.play('chest'); if (g === 2) setTimeout(() => SFX.play('victory'), 250);
     flash(g === 2 ? '#fff6c8' : '#ffffff', 220); shake(g + 1, 260); chestBurst(g);
     for (const e of evs) { floatText(1, '+' + e.amount, '#f2c230'); countMoney(before, run.money); await say(e.text); await wait(500); }
-    if (g === 2) { await say('황금 상자다! 오늘은 운이 좋다!'); await wait(300); }
+    if (g === 2) { await say(TS('황금 상자다! 오늘은 운이 좋다!')); await wait(300); }
     showRewards();
   };
 }
@@ -1361,18 +1361,18 @@ function countMoney(from, to) {
   step();
 }
 // 돼지 상인 말
-const PIG_HELLO = ['돼지 상인: 꿀꿀! 어서 오세요~ 없는 것 빼고 다 있어요!', '돼지 상인: 꿀! 길에서 손님을 만나다니 행운이에요!', '돼지 상인: 비싸다고요? 꿀꿀, 그만큼 귀한 물건이에요!'];
-const PIG_BUY = ['꿀꿀! 좋은 선택이에요!', '꿀! 눈이 높으시네요~', '감사합니다, 꿀꿀!', '이거 진짜 귀한 거예요, 꿀!'];
-const PIG_BYE = ['돼지 상인: 꿀꿀~ 또 만나요! (언제가 될지는 몰라요)', '돼지 상인: 다음에 또 들를게요, 꿀!'];
+const PIG_HELLO = [TS('돼지 상인: 꿀꿀! 어서 오세요~ 없는 것 빼고 다 있어요!'), TS('돼지 상인: 꿀! 길에서 손님을 만나다니 행운이에요!'), TS('돼지 상인: 비싸다고요? 꿀꿀, 그만큼 귀한 물건이에요!')];
+const PIG_BUY = [TS('꿀꿀! 좋은 선택이에요!'), TS('꿀! 눈이 높으시네요~'), TS('감사합니다, 꿀꿀!'), TS('이거 진짜 귀한 거예요, 꿀!')];
+const PIG_BYE = [TS('돼지 상인: 꿀꿀~ 또 만나요! (언제가 될지는 몰라요)'), TS('돼지 상인: 다음에 또 들를게요, 꿀!')];
 const pickLine = arr => arr[Math.floor(Math.random() * arr.length)];
 function openWagon(keepScroll) {
   const top = keepScroll ? $('sheet').scrollTop : 0, st = run.wagon.stock;
   const row = id => {
     const it = ITEMS[id], left = E.wagonLeft(run, id), pr = E.wagonPrice(run, id), bought = run.wagon.bought[id] || 0;
-    const why = left <= 0 ? (bought >= E.BAL.wagonMax ? '다 팔림' : '쓸 데 없음') : run.money < pr ? '돈 부족' : '';
-    return `<button class="pb nt wgi ${left <= 0 ? 'off' : ''}" data-w="${id}"><span class="ic" style="background:${mix(TIER_COLORS[it.tier], '#ffffff', 0.55)}"><img class="pix" alt="" src="${iconURL(id)}"></span><span class="wt"><b>${esc(it.name)}</b>${it.move ? noteTag(it.move) : ''}<small>${esc(it.desc)}${it.party ? ` (지금 ${run.perks[id] || 0}/${it.party})` : ''}</small></span><span class="wp"><b class="${run.money < pr ? 'no' : ''}">${pr}원</b><small>${why || `${left}개 남음`}</small></span></button>`;
+    const why = left <= 0 ? (bought >= E.BAL.wagonMax ? TS('다 팔림') : TS('쓸 데 없음')) : run.money < pr ? TS('돈 부족') : '';
+    return TL`<button class="pb nt wgi ${left <= 0 ? 'off' : ''}" data-w="${id}"><span class="ic" style="background:${mix(TIER_COLORS[it.tier], '#ffffff', 0.55)}"><img class="pix" alt="" src="${iconURL(id)}"></span><span class="wt"><b>${esc(it.name)}</b>${it.move ? noteTag(it.move) : ''}<small>${esc(it.desc)}${it.party ? TL` (지금 ${run.perks[id] || 0}/${it.party})` : ''}</small></span><span class="wp"><b class="${run.money < pr ? 'no' : ''}">${pr}원</b><small>${why || TL`${left}개 남음`}</small></span></button>`;
   };
-  openSheet(`<div class="wgHead"><img class="pix" alt="" src="${wagonIconURL()}"><div><b>돼지마차 상점</b><small>무엇이든 팔지만 아주 비싸요 · 물건마다 이번에 ${E.BAL.wagonMax}개까지</small></div><span class="row"><img class="ico" alt="" src="${iconURL('coin')}"><b id="wMoney">${run.money}</b></span></div>
+  openSheet(TL`<div class="wgHead"><img class="pix" alt="" src="${wagonIconURL()}"><div><b>돼지마차 상점</b><small>무엇이든 팔지만 아주 비싸요 · 물건마다 이번에 ${E.BAL.wagonMax}개까지</small></div><span class="row"><img class="ico" alt="" src="${iconURL('coin')}"><b id="wMoney">${run.money}</b></span></div>
     ${[0, 1, 2].map(tier => { const ids = st.filter(id => ITEMS[id].tier === tier); return ids.length ? `<div class="wgT" style="border-color:${TIER_COLORS[tier]}"><span style="background:${TIER_COLORS[tier]}">${TIER_NAMES[tier]}</span></div><div class="wg">${ids.map(row).join('')}</div>` : ''; }).join('')}
     <button class="pb dk nt" id="wLeave" style="width:100%;margin-top:8px">돼지마차 떠나기</button>`, true);
   $('sheet').scrollTop = top;
@@ -1381,15 +1381,15 @@ function openWagon(keepScroll) {
 }
 async function wagonPick(id) {
   const it = ITEMS[id], left = E.wagonLeft(run, id), pr = E.wagonPrice(run, id);
-  if (left <= 0) return toast((run.wagon.bought[id] || 0) >= E.BAL.wagonMax ? `이번엔 ${E.BAL.wagonMax}개까지만 팔아요` : '지금은 쓸 데가 없어요', true);
-  if (run.money < pr) return toast(`돈이 모자라요 (${pr - run.money}원 부족)`, true);
+  if (left <= 0) return toast((run.wagon.bought[id] || 0) >= E.BAL.wagonMax ? TL`이번엔 ${E.BAL.wagonMax}개까지만 팔아요` : TS('지금은 쓸 데가 없어요'), true);
+  if (run.money < pr) return toast(TL`돈이 모자라요 (${pr - run.money}원 부족)`, true);
   let idx = null, slot = null;
   let pick = null;
   if (id.startsWith('tm_') || id === 'recall') { const sel = id === 'recall' ? await chooseRecall() : await chooseNote(id); if (!sel) return openWagon(true); idx = sel.idx; slot = sel.slot; pick = sel.pick; }
   else if (it.target) { idx = await wagonTarget(id); if (idx == null) return openWagon(true); }
   const r = E.wagonBuy(run, id, idx, slot, pick);
   if (typeof r === 'string') { toast(r, true); return openWagon(true); }
-  SFX.play('coin'); renderHud(); toast(`${it.name} 샀어요! · ${pickLine(PIG_BUY)}`);
+  SFX.play('coin'); renderHud(); toast(TL`${it.name} 샀어요! · ${pickLine(PIG_BUY)}`);
   const rest = r.filter(e => e.t !== 'ticket');   // 뽑기권은 산 순간(commit) 기록에 들어갔어요
   if (rest.length) { closeSheet(); await playEvents(rest); renderCard(0); }
   if (run.party[run.active] && idx === run.active) { scene.player = E.playerMon(run).formId; renderCard(0); }
@@ -1398,7 +1398,7 @@ async function wagonPick(id) {
 function wagonTarget(id) {
   const it = ITEMS[id];
   return new Promise(res => {
-    openSheet(`<h3>${icon(id)}${esc(it.name)} · 누구에게?</h3><p>${esc(it.desc)} · <b>${E.wagonPrice(run, id)}원</b></p>${partyHtml()}<button class="pb dk nt" id="pBack" style="width:100%">돌아가기</button>`, true);
+    openSheet(TL`<h3>${icon(id)}${esc(it.name)} · 누구에게?</h3><p>${esc(it.desc)} · <b>${E.wagonPrice(run, id)}원</b></p>${partyHtml()}<button class="pb dk nt" id="pBack" style="width:100%">돌아가기</button>`, true);
     $('pBack').onclick = () => { SFX.play('back'); res(null); };
     $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = () => res(+b.dataset.i));
   });
@@ -1463,22 +1463,22 @@ function mapSvg(cur, path) {
     nodes += `<g>${isCur ? `<rect class="curNode" x="${x - NW / 2 - 4}" y="${y - NH / 2 - 4}" width="${NW + 8}" height="${NH + 8}" fill="none" stroke="#f2c230" stroke-width="2" stroke-dasharray="4 2"/>` : ''}<rect x="${x - NW / 2}" y="${y - NH / 2}" width="${NW}" height="${NH}" fill="${known ? B.ground2 : '#2b2640'}" stroke="${isCur ? '#f2c230' : vis ? '#4fd6c0' : '#1b1726'}" stroke-width="${isCur || vis ? 3 : 2}"/>`
       + (known ? `<rect x="${x - NW / 2 + 2}" y="${y - NH / 2 + 2}" width="${NW - 4}" height="${NH / 2 - 2}" fill="${B.sky[0]}"/><rect x="${x - NW / 2 + 2}" y="${y}" width="${NW - 4}" height="${NH / 2 - 2}" fill="${B.ground}"/>` : '')
       + `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="12" fill="#fffaf0" stroke="#1b1726" stroke-width="3" paint-order="stroke">${known ? esc(B.name) : '???'}</text>`
-      + (B.rare ? `<text x="${x + NW / 2 - 2}" y="${y - NH / 2 - 2}" text-anchor="end" font-size="10" fill="#f2c230">${B.secret ? '★★비밀' : '★희귀'}</text>` : '')
+      + (B.rare ? `<text x="${x + NW / 2 - 2}" y="${y - NH / 2 - 2}" text-anchor="end" font-size="10" fill="#f2c230">${B.secret ? TS('★★비밀') : TS('★희귀')}</text>` : '')
       + (B.gim && known ? `<circle cx="${x - NW / 2 + 6}" cy="${y + NH / 2 - 6}" r="3.5" fill="#f2c230" stroke="#1b1726"/>` : '')
       + (i === 0 ? `<text x="${x - NW / 2}" y="${y - NH / 2 - 3}" font-size="10" fill="#4fd6c0">START</text>` : '') + '</g>';
   });
-  return `<svg viewBox="0 -8 300 418" font-family="Galmuri11, sans-serif" role="img" aria-label="지역 지도"><style>.curNode{animation:blink .8s steps(1) infinite}</style>${edges}${nodes}${labels}</svg>`;
+  return TL`<svg viewBox="0 -8 300 418" font-family="Galmuri11, sans-serif" role="img" aria-label="지역 지도"><style>.curNode{animation:blink .8s steps(1) infinite}</style>${edges}${nodes}${labels}</svg>`;
 }
 function openMap() {
   const inRun = run && $('sBattle').classList.contains('on');
   const path = inRun ? run.path : null;
-  openSheet(`<h3><img class="ico" alt="" src="${iconURL('map')}">지역 지도</h3>
+  openSheet(TL`<h3><img class="ico" alt="" src="${iconURL('map')}">지역 지도</h3>
     <div class="legend"><span><i style="background:#f4e9cf"></i>항상 열린 길</span><span><i style="background:#5aa8f0"></i>가끔 열림</span><span><i style="background:#f2c230"></i>잘 안 열리는 길</span><span><i style="background:#f2c230;border-radius:50%"></i>기믹 있는 지역</span></div>
     <div class="mapbox nt">${mapSvg(inRun ? run.biome : -1, path)}</div>
-    ${inRun ? `<p>지나온 길: ${run.path.map(b => esc(BIOMES[b].name)).join(' → ')}</p><p>지도 아이템 ×${run.bag.map} · 지도가 있으면 갈 곳을 직접 골라요.</p>`
-      : `<p>새벽 들판에서 시작해 10층마다 다음 지역으로 가요.</p>`}
+    ${inRun ? TL`<p>지나온 길: ${run.path.map(b => esc(BIOMES[b].name)).join(' → ')}</p><p>지도 아이템 ×${run.bag.map} · 지도가 있으면 갈 곳을 직접 골라요.</p>`
+      : TL`<p>새벽 들판에서 시작해 10층마다 다음 지역으로 가요.</p>`}
     <p class="dim">★★ 비밀 지역은 아주 가끔 어디서든 길이 열려요.</p>
-    <div class="ist">지역 기믹</div>${BIOMES.map((B, i) => B.gim && biomeKnown(i) ? `<div class="efr"><span class="ec" style="background:#f2c230;color:#1b1726">${esc(GIMMICKS[B.gim].name)}</span><span><b>${esc(B.name)}</b> · ${esc(GIMMICKS[B.gim].desc)}</span></div>` : '').join('') || '<p class="dim">아직 기믹이 있는 지역에 가 보지 않았어요</p>'}
+    <div class="ist">지역 기믹</div>${BIOMES.map((B, i) => B.gim && biomeKnown(i) ? `<div class="efr"><span class="ec" style="background:#f2c230;color:#1b1726">${esc(GIMMICKS[B.gim].name)}</span><span><b>${esc(B.name)}</b> · ${esc(GIMMICKS[B.gim].desc)}</span></div>` : '').join('') || TS('<p class="dim">아직 기믹이 있는 지역에 가 보지 않았어요</p>')}
     <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
   $('pClose').onclick = closeSheet;
 }
@@ -1488,20 +1488,20 @@ $('bDex').onclick = () => { SFX.play('select'); openDex(); };
 function biomeOptHtml(id) {
   const B = BIOMES[id], known = biomeKnown(id);
   const G = GIMMICKS[B.gim];
-  return `<button class="pb opt nt" data-b="${id}"><span class="sw" style="background:linear-gradient(${B.sky[0]} 50%,${B.ground} 50%)"></span><span><b>${known ? esc(B.name) : '???'}</b><small>${known ? (B.secret ? '잘 안 나오는 캐릭터가 나와요' : B.types.map(t => TYPES[t].name).join('·') + ' 속성이 많이 나와요') : B.secret ? '별빛이 길을 비춘다…' : '처음 가 보는 곳'}${known && G ? `<br>기믹 [${esc(G.name)}]` : ''}</small></span>${B.secret ? '<span class="rareTag">비밀</span>' : B.rare ? '<span class="rareTag">희귀</span>' : ''}</button>`;
+  return `<button class="pb opt nt" data-b="${id}"><span class="sw" style="background:linear-gradient(${B.sky[0]} 50%,${B.ground} 50%)"></span><span><b>${known ? esc(B.name) : '???'}</b><small>${known ? (B.secret ? TS('잘 안 나오는 캐릭터가 나와요') : TL`${B.types.map(t => TYPES[t].name).join('·')} 속성이 많이 나와요`) : B.secret ? TS('별빛이 길을 비춘다…') : TS('처음 가 보는 곳')}${known && G ? TL`<br>기믹 [${esc(G.name)}]` : ''}</small></span>${B.secret ? TS('<span class="rareTag">비밀</span>') : B.rare ? TS('<span class="rareTag">희귀</span>') : ''}</button>`;
 }
 function chooseNextBiome() {
   return new Promise(res => {
     const opts = E.biomeOptions(run), scout = opts.length > 1 && run.bag.map <= 0 && E.scoutPick(run);   // 지름길 감각(새싹 모험가)
     if ((run.bag.map > 0 || scout) && opts.length > 1) {
       SFX.play('select');
-      openSheet(scout ? `<h3>지름길 감각! 어디로 갈까?</h3><p>새싹 모험가가 지름길을 찾았어요. 지도 없이 다음 지역을 직접 골라요.</p><div class="opts">${opts.map(biomeOptHtml).join('')}</div>`
-        : `<h3><img class="ico" alt="" src="${iconURL('map')}">지도를 펼쳤다! 어디로 갈까?</h3><p>지도 1장을 써서 다음 지역을 직접 골라요. (남은 지도 ${run.bag.map})</p><div class="opts">${opts.map(biomeOptHtml).join('')}</div>`, true);
+      openSheet(scout ? TL`<h3>지름길 감각! 어디로 갈까?</h3><p>새싹 모험가가 지름길을 찾았어요. 지도 없이 다음 지역을 직접 골라요.</p><div class="opts">${opts.map(biomeOptHtml).join('')}</div>`
+        : TL`<h3><img class="ico" alt="" src="${iconURL('map')}">지도를 펼쳤다! 어디로 갈까?</h3><p>지도 1장을 써서 다음 지역을 직접 골라요. (남은 지도 ${run.bag.map})</p><div class="opts">${opts.map(biomeOptHtml).join('')}</div>`, true);
       $('sheet').querySelectorAll('.opt').forEach(b => b.onclick = () => { E.chooseBiome(run, +b.dataset.b, !scout); SFX.play('select'); closeSheet(); res(); });
       return;
     }
     const chosen = E.pickBiome(run, opts), idx = opts.indexOf(chosen);
-    openSheet(`<h3>다음 지역으로 이동!</h3><p>${opts.length > 1 ? `이번에 열린 길은 ${opts.length}개. 어디로 가게 될까…` : '이번엔 길이 하나뿐이에요.'}</p><div class="opts">${opts.map(biomeOptHtml).join('')}</div>`, true);
+    openSheet(TL`<h3>다음 지역으로 이동!</h3><p>${opts.length > 1 ? TL`이번에 열린 길은 ${opts.length}개. 어디로 가게 될까…` : TS('이번엔 길이 하나뿐이에요.')}</p><div class="opts">${opts.map(biomeOptHtml).join('')}</div>`, true);
     const btns = [...$('sheet').querySelectorAll('.opt')];
     btns.forEach(b => b.style.pointerEvents = 'none');
     const total = opts.length > 1 ? opts.length * 3 + idx : 0;
@@ -1529,7 +1529,7 @@ async function beginRun() {
       const s = await rankedSeed();
       if (s && s.err) { toast(s.err, true); return; }   // 서버가 막음 (잠금·너무 자주 새로 시작)
       if (s) seed = s;
-      else if (!(await askYesNo('서버에 연결할 수 없어요', '연습 경쟁전으로 할까요? 50층을 깨면 연습 대전만 할 수 있어요 (점수 없음).', '연습으로 시작', '취소'))) return;
+      else if (!(await askYesNo(TS('서버에 연결할 수 없어요'), TS('연습 경쟁전으로 할까요? 50층을 깨면 연습 대전만 할 수 있어요 (점수 없음).'), TS('연습으로 시작'), TS('취소')))) return;
       else practice = true;
     }
     { const lv = mode === 'ranked' && lsGet(RUN_KEY) != null ? savedRun(false) : null; if (lv && lv.mode !== 'ranked') moveSave(liveKeys(), parkKeys(curSlot())); }   // 경쟁전은 칸에 안 들어가서, 하던 일반 판은 자기 칸으로 빼 둬요
@@ -1546,7 +1546,7 @@ async function beginRun() {
 }
 async function rankedSeed() {
   if (!rankUrl()) return null;
-  openSheet('<div class="qBox"><h3>경쟁전 준비 중…</h3><p class="dim">서버에서 이번 판 씨앗을 받고 있어요</p></div>', true);
+  openSheet(TS('<div class="qBox"><h3>경쟁전 준비 중…</h3><p class="dim">서버에서 이번 판 씨앗을 받고 있어요</p></div>'), true);
   try { await NET.ready(20000); } catch (e) { closeSheet(); return null; }   // 잠든 무료 서버가 깨는 시간까지
   try { const m = await NET.ask({ t: 'seed' }, 'seed', 10000); closeSheet(); if (m.sig) try { DotSafe.put(RANK_SEED_KEY, JSON.stringify({ seed: m.seed >>> 0, sig: m.sig })); } catch (e) {} return m.seed >>> 0; }
   catch (e) { closeSheet(); return NET.st === 'on' ? { err: e.message } : null; }
@@ -1568,17 +1568,17 @@ function verifyFloor() {
   if (!str || DotSafe.hash(str) !== snapHash) return true;
   let r2;
   try { r2 = E.unpackRun(str); r2.strict = run.strict; E.replayOn(r2, run.rec.slice(tailBase)); }
-  catch (e) { DotSafe.note('bug', '기록 대조: 다시 돌리다 오류 (' + e.message + ')'); return true; }
+  catch (e) { DotSafe.note('bug', TS('기록 대조: 다시 돌리다 오류 (') + e.message + ')'); return true; }
   verifyStat.n++;
   const d = E.runDiff(run, r2);
   if (!d) return true;
   verifyStat.bad++; verifyStat.last = d; if (DotSafe.testMode) verifyStat.pair = [E.packRun(run), E.packRun(r2), run.rec.slice(tailBase)];   // 테스트: 무엇이 다른지 보려고
   // 테스트(?test)는 판 값을 일부러 고쳐서 빨리 진행하는 게 많아서, 세기만 하고 되돌리지는 않아요 (__dot.verifyFix 를 켜면 실제처럼 되돌림)
   if (DotSafe.testMode && !(window.__dot && window.__dot.verifyFix)) return true;
-  DotSafe.note('tamper', `기록 대조: 판 값(${d})이 행동 기록과 달라서 기록대로 맞췄어요`);
+  DotSafe.note('tamper', TL`기록 대조: 판 값(${d})이 행동 기록과 달라서 기록대로 맞췄어요`);
   r2.askLearn = run.askLearn; r2.diceShown = run.diceShown;
   run = r2;
-  toast('판 값이 행동 기록과 달라서 기록대로 맞췄어요', true);
+  toast(TS('판 값이 행동 기록과 달라서 기록대로 맞췄어요'), true);
   return false;
 }
 // 판 순번 넘기기 (10층에 닿았거나 판이 끝났을 때 한 번)
@@ -1613,12 +1613,12 @@ async function nextWave() {
   if (bossy) { scene.warn = { t0: now(), dur: 1500 }; SFX.play('boss'); }
   else if (run.group) { SFX.play('horde'); shake(2, 500); flash('#3a2030', 180); }
   else SFX.play('appear');
-  if (E.enemyMon(run).shiny) { await wait(450); shinyFx(1); await say(`반짝! ${E.enemyMon(run).shiny >= 2 ? '색까지 다른 ' : ''}이로치 ${josa(E.formOf(E.enemyMon(run)).name, '이', '가')} 나타났다!`); await wait(500); }
+  if (E.enemyMon(run).shiny) { await wait(450); shinyFx(1); await say(TL`반짝! ${E.enemyMon(run).shiny >= 2 ? TS('색까지 다른 ') : ''}이로치 ${josa(E.formOf(E.enemyMon(run)).name, '이', '가')} 나타났다!`); await wait(500); }
   for (const ev of evs) {
     if (ev.t === 'biome') await biomeBanner(ev, newBiome);
     else if (ev.t === 'legend') await legendBanner(ev);
     else if (ev.t === 'msg') { await say(ev.text); await wait(450); }
-    else if (ev.t === 'dice') { $('bDice').style.display = 'none'; await say('주사위를 굴린다!'); await rollDice(ev.face, ev.fx); if (ev.oz) { floatText(0, '위대한 사기꾼', '#ffd24a'); await say('위대한 사기꾼이 나쁜 면을 몰래 바꿔치기했다!'); } await say(`주사위 ${ev.face} · [${DICE_FX[ev.fx].name}] ${DICE_FX[ev.fx].desc}`); await wait(350); }
+    else if (ev.t === 'dice') { $('bDice').style.display = 'none'; await say(TS('주사위를 굴린다!')); await rollDice(ev.face, ev.fx); if (ev.oz) { floatText(0, TS('위대한 사기꾼'), '#ffd24a'); await say(TS('위대한 사기꾼이 나쁜 면을 몰래 바꿔치기했다!')); } await say(TL`주사위 ${ev.face} · [${DICE_FX[ev.fx].name}] ${DICE_FX[ev.fx].desc}`); await wait(350); }
     else if (ev.t === 'heal') { renderCard(0); SFX.play('heal'); if (ev.text) await say(ev.text); await wait(350); }
     else if (ev.t === 'status') { renderCard(ev.side); if (ev.st) SFX.play('status'); if (ev.text) await say(ev.text); await wait(350); }
     else if (['stage', 'vol', 'field', 'hit', 'pas', 'guard'].includes(ev.t)) await playEvents([ev]);
@@ -1630,7 +1630,7 @@ async function nextWave() {
 }
 async function continueRun() {
   const r = savedRun(true);
-  if (!r) { toast('이어할 판이 없어요', true); renderTitle(); return; }
+  if (!r) { toast(TS('이어할 판이 없어요'), true); renderTitle(); return; }
   run = r; { const lm = cfg.learn || 'good'; if (run.askLearn !== (lm === 'auto' ? false : lm === 'ask' ? true : 'good')) E.setLearnMode(run, lm); }   // 설정과 다를 때만 (이어하기마다 기록이 쌓이지 않게)
   busy = false; SFX.play('select'); DotSafe.markContinue();
   show('sBattle');
@@ -1657,7 +1657,7 @@ async function resumeRun() {
   SFX.bgm(bgmFor());
   if (scene.enemy) enterMon(1, { delay: 300 });
   if (scene.pv) enterMon(0, { delay: 460, toss: true });
-  await say('저장한 곳부터 이어서 해요.'); await wait(300);
+  await say(TS('저장한 곳부터 이어서 해요.')); await wait(300);
   for (const q of (run.learnQ || []).slice()) { const m = run.party.find(x => x.uid === q[0]); if (m) await askLearn({ uid: q[0], move: q[1], name: E.formOf(m).name }); }
   if (!run.battleOver) {
     if (run.needSwitch) return openParty(true);
@@ -1692,19 +1692,19 @@ async function doAction(a) {
   setEnabled(true);
 }
 $('moves').addEventListener('click', e => { const b = e.target.closest('.mv'); if (b && b.dataset.i != null) { SFX.play('select'); doAction({ kind: 'move', i: +b.dataset.i }); } });
-$('bRun').onclick = () => { if (!busy && !E.canSwitch(run, 0)) return toast('묶여 있어서 도망칠 수 없어요', true); doAction({ kind: 'run' }); };
+$('bRun').onclick = () => { if (!busy && !E.canSwitch(run, 0)) return toast(TS('묶여 있어서 도망칠 수 없어요'), true); doAction({ kind: 'run' }); };
 $('bInfo').onclick = () => { if (!busy) { SFX.play('select'); openInfo(); } };
 $('pCard').onclick = $('eCard').onclick = $('fChip').onclick = () => { if (!busy && !$('ov').classList.contains('on')) { SFX.play('select'); openInfo(); } };
-const renderSpeed = () => { $('bSpeed').textContent = `속도${speed}`; };
+const renderSpeed = () => { $('bSpeed').textContent = TL`속도${speed}`; };
 $('bSpeed').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; cfg.speed = speed; saveCfg(); renderSpeed(); };
 renderSpeed();
 
 // ---------- 파티 · 볼 ----------
 function partyHtml(noteMove, item) {
   return run.party.map((m, i) => {
-    const f = E.formOf(m), mx = E.maxHp(m), r = Math.max(0, m.hp) / mx, why = noteMove ? E.noteWhy(m, noteMove) : item === 'gamble' && m.gamble ? '이미 썼어요' : null;
+    const f = E.formOf(m), mx = E.maxHp(m), r = Math.max(0, m.hp) / mx, why = noteMove ? E.noteWhy(m, noteMove) : item === 'gamble' && m.gamble ? TS('이미 썼어요') : null;
     return `<button class="pb pm nt ${m.hp <= 0 && !noteMove ? 'dead' : ''} ${why ? 'dim' : ''} ${i === run.active ? 'act' : ''}" data-i="${i}"><div class="sp${spk(m.shiny)}"><img class="pix" alt="" src="${spriteURL(f.id, false, m.shiny)}"></div><div>
-      <div class="nm"><span>${shyMark(m.shiny)}${esc(f.name)}${m.gamble ? ` <small class="gbt ${m.gamble > 1 ? 'up' : 'dn'}">종족값 ×${m.gamble}</small>` : ''}${m.awake && m.awake3 ? ' <small class="gbt aw" title="세 번째 패시브 각성">★★★</small>' : m.awake ? ' <small class="gbt aw" title="두 번째 패시브 각성">★★</small>' : ''}${noteMove || why ? (why ? ` <small class="nok">${esc(why)}</small>` : ' <small class="ok">배울 수 있어요</small>') : m.hp <= 0 ? ' <small style="color:var(--red2)">기절</small>' : statusChip(m)}</span><span>Lv${m.level}</span></div>
+      <div class="nm"><span>${shyMark(m.shiny)}${esc(f.name)}${m.gamble ? TL` <small class="gbt ${m.gamble > 1 ? 'up' : 'dn'}">종족값 ×${m.gamble}</small>` : ''}${m.awake && m.awake3 ? TS(' <small class="gbt aw" title="세 번째 패시브 각성">★★★</small>') : m.awake ? TS(' <small class="gbt aw" title="두 번째 패시브 각성">★★</small>') : ''}${noteMove || why ? (why ? ` <small class="nok">${esc(why)}</small>` : TS(' <small class="ok">배울 수 있어요</small>')) : m.hp <= 0 ? TS(' <small style="color:var(--red2)">기절</small>') : statusChip(m)}</span><span>Lv${m.level}</span></div>
       <div class="hp"><b>HP</b><div class="bar"><i class="${hpCls(r)}" style="width:${r * 100}%"></i></div><span style="font-size:11px">${Math.max(0, m.hp)}/${mx}</span></div>
       <div class="ml">${f.types.map(chip).join('')} ${m.moves.map(id => `<b style="color:${MOVE_GRADES[MOVES[id].grade].color}">${esc(MOVES[id].name)}</b>`).join(' · ')}</div>
       ${Object.keys(m.held).length ? `<div class="hd">${heldIcons(m)}</div>` : ''}
@@ -1713,26 +1713,26 @@ function partyHtml(noteMove, item) {
 }
 function perksHtml() {
   const P = run.perks, ks = Object.keys(P).filter(k => P[k] > 0 && ITEMS[k]);
-  const extra = run.bag.map ? [`<span class="row" style="gap:2px"><img class="ico" alt="" src="${iconURL('map')}">지도×${run.bag.map}</span>`] : [];
+  const extra = run.bag.map ? [TL`<span class="row" style="gap:2px"><img class="ico" alt="" src="${iconURL('map')}">지도×${run.bag.map}</span>`] : [];
   if (!ks.length && !extra.length) return '';
-  return `<div class="pm perkbox" style="display:flex!important;flex-wrap:wrap;gap:8px;align-items:center;cursor:default;background:#fff6e0;border:2px dashed var(--cr3);padding:6px 8px;font-size:12px"><b>파티 효과</b>${ks.map(k => `<span class="row" style="gap:2px"><img class="ico" alt="" src="${iconURL(k)}">${esc(ITEMS[k].name)}×${P[k]}</span>`).concat(extra).join('')}</div>`;
+  return TL`<div class="pm perkbox" style="display:flex!important;flex-wrap:wrap;gap:8px;align-items:center;cursor:default;background:#fff6e0;border:2px dashed var(--cr3);padding:6px 8px;font-size:12px"><b>파티 효과</b>${ks.map(k => `<span class="row" style="gap:2px"><img class="ico" alt="" src="${iconURL(k)}">${esc(ITEMS[k].name)}×${P[k]}</span>`).concat(extra).join('')}</div>`;
 }
 function openParty(forced) {
-  if (!forced && run && E.enemyMon(run) && !E.canSwitch(run, 0)) return toast('묶여 있어서 교체할 수 없어요', true);
-  openSheet(`<h3>${forced ? (run.needSwitch === 'pivot' ? '교체할 동료를 골라요!' : '다음 동료를 골라요!') : '누구로 교체할까?'}</h3>${perksHtml()}${partyHtml()}${forced ? '' : '<button class="pb dk nt" id="pClose" style="width:100%">닫기</button>'}`, forced);
+  if (!forced && run && E.enemyMon(run) && !E.canSwitch(run, 0)) return toast(TS('묶여 있어서 교체할 수 없어요'), true);
+  openSheet(`<h3>${forced ? (run.needSwitch === 'pivot' ? TS('교체할 동료를 골라요!') : TS('다음 동료를 골라요!')) : TS('누구로 교체할까?')}</h3>${perksHtml()}${partyHtml()}${forced ? '' : TS('<button class="pb dk nt" id="pClose" style="width:100%">닫기</button>')}`, forced);
   if (!forced) $('pClose').onclick = closeSheet;
   $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = () => {
     const i = +b.dataset.i, m = run.party[i];
-    if (m.hp <= 0) return toast('기절해서 싸울 수 없어요', true);
-    if (i === run.active) return toast('이미 싸우는 중이에요', true);
+    if (m.hp <= 0) return toast(TS('기절해서 싸울 수 없어요'), true);
+    if (i === run.active) return toast(TS('이미 싸우는 중이에요'), true);
     sheetLocked = false; doAction({ kind: 'switch', i });
   });
 }
 $('bParty').onclick = () => { if (!busy) openParty(false); };
 $('bBag').onclick = () => {
   if (busy) return;
-  const balls = [['cube', '일반볼', '기본'], ['gcube', '에픽볼', '잘 잡혀요'], ['mcube', '레전더리볼', '거의 확실']];
-  openSheet(`<h3><img class="ico" alt="" src="${iconURL('cube')}">볼 던지기</h3><p>체력을 많이 깎을수록 잘 잡혀요. 잡은 캐릭터는 동료가 되고, 다음 판부터 스타터로도 고를 수 있어요.</p>
+  const balls = [['cube', TS('일반볼'), TS('기본')], ['gcube', TS('에픽볼'), TS('잘 잡혀요')], ['mcube', TS('레전더리볼'), TS('거의 확실')]];
+  openSheet(TL`<h3><img class="ico" alt="" src="${iconURL('cube')}">볼 던지기</h3><p>체력을 많이 깎을수록 잘 잡혀요. 잡은 캐릭터는 동료가 되고, 다음 판부터 스타터로도 고를 수 있어요.</p>
     ${balls.map(([k, n, d]) => `<button class="pb pm nt" data-b="${k}" ${run.bag[k] ? '' : 'disabled'}><div class="sp" style="display:grid;place-items:center;background:#fff6e0"><img class="pix" alt="" style="width:30px;height:30px" src="${iconURL(k)}"></div><div><div class="nm"><span>${n}</span><span>×${run.bag[k]}</span></div><div class="ml">${d}</div></div></button>`).join('')}
     <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
   $('pClose').onclick = closeSheet;
@@ -1745,7 +1745,7 @@ function placeCatches(done) {
   if (!m) return done();
   if (run.party.length < E.BAL.party) { E.addCaught(run); return placeCatches(done); }
   const nf = E.formOf(m);
-  openSheet(`<h3>파티가 가득 찼어요</h3><p>${josa(esc(nf.name), '과', '와')} 바꿀 동료를 고르거나 놓아주세요.</p>${partyHtml()}<button class="pb warn nt" id="pRelease" style="width:100%">${esc(nf.name)} 놓아주기</button>`, true);
+  openSheet(TL`<h3>파티가 가득 찼어요</h3><p>${josa(esc(nf.name), '과', '와')} 바꿀 동료를 고르거나 놓아주세요.</p>${partyHtml()}<button class="pb warn nt" id="pRelease" style="width:100%">${esc(nf.name)} 놓아주기</button>`, true);
   const feast = t => { if (t) { toast(t); SFX.play('status'); } };   // 피의 만찬: 꼬마흡혈귀가 떠나는 캐릭터의 피를 마셔요
   $('pRelease').onclick = () => { feast(E.addCaught(run, -1)); placeCatches(done); };
   $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = () => {
@@ -1761,31 +1761,31 @@ function showRewards(regen = true) {
   // 이미 정해진 보상은 그대로 보여 줘요 (엔진을 다시 부르면 이어하기마다 같은 행동이 기록에 쌓여요)
   if (regen) { rewards = run.strict && run.offer && !run.rerollOK ? run.offer.slice() : E.genRewards(run); if (rewards.some(id => ITEMS[id].tier >= 2)) setTimeout(() => SFX.play('level'), 200); }
   const w = run.wave, free = run.fxFree || 0, rc = free ? 0 : E.shopPrice(run, 'reroll');
-  const SHOP = [['potion', '반창고'], ['gpotion', '붕대'], ['revive', '기상 알람'], ['salve', '만능 연고'], ['firstaid', '구급 상자'], ['cube1', '일반볼']];
+  const SHOP = [['potion', TS('반창고')], ['gpotion', TS('붕대')], ['revive', TS('기상 알람')], ['salve', TS('만능 연고')], ['firstaid', TS('구급 상자')], ['cube1', TS('일반볼')]];
   const hurt = run.party.some(m => m.hp > 0 && m.hp < E.maxHp(m)), dead = run.party.some(m => m.hp <= 0);
-  openSheet(`<div class="rwHead"><b>${w}층 클리어!</b><span class="row"><img class="ico" alt="" src="${iconURL('coin')}"><b style="font-size:15px">${run.money}</b></span></div>
-    <p style="margin:-4px 0 8px;color:#6b5d44">보상 ${rewards.length}개 중 1개를 골라요${E.luckOf(run) ? ` · <b style="color:#3d7fc4">✦ 행운 ${E.luckOf(run)}</b>` : ''}${run.rush ? ' · <b style="color:#b07a00">백 층의 관문: 모두 레전더리 + 1칸</b>' : run.legendBoss ? ' · <b style="color:#b07a00">전설을 이긴 보상: 모두 레전더리</b>' : run.wave % 10 === 0 ? ' · <b style="color:#b07a00">보스 보상: 레전더리 1칸 확정</b>' : run.kind === 'chest' && run.chest && run.chest.grade ? ` · <b style="color:#b07a00">${run.chest.grade === 2 ? '황금 상자: 레전더리 1칸 확정' : '은 상자: 첫 칸 에픽 이상'}</b>` : ''}${E.mapGim(run) === 'star' && !run.rush && !run.legendBoss ? ' · <b style="color:#7a4fc0">★★ 별똥별 정원: ★ 칸 +1</b>' : ''}${!run.rush && !run.legendBoss && E.mapGim(run) !== 'star' && run.party.some(x => x.hp > 0 && E.P1(x, 73)) ? ' · <b style="color:#c0569a">🧚 요정의 소원: 에픽 ↑</b>' : ''}</p>
-    <div class="rw">${rewards.map((id, i) => { const it = ITEMS[id], col = TIER_COLORS[it.tier]; return `<button class="pb rwi nt ${it.tier === 2 ? 'leg' : ''}" data-r="${i}" style="box-shadow:inset 0 var(--p) 0 var(--wh),inset 0 calc(-2*var(--p)) 0 ${col}"><span class="ic" style="background:${mix(col, '#ffffff', 0.55)}"><img class="pix" alt="" src="${iconURL(id)}"></span><span><b>${esc(it.name)}</b><span class="tier" style="background:${col}">${TIER_NAMES[it.tier]}</span>${i === run.starIdx ? '<span class="tier" style="background:#7a4fc0">★ 별똥별</span>' : ''}${it.move ? noteTag(it.move) : ''}<small>${esc(it.desc)}${it.party ? ` (지금 ${run.perks[id] || 0}/${it.party})` : ''}${it.move ? noteWho(it.move) : ''}</small></span></button>`; }).join('')}</div>
+  openSheet(TL`<div class="rwHead"><b>${w}층 클리어!</b><span class="row"><img class="ico" alt="" src="${iconURL('coin')}"><b style="font-size:15px">${run.money}</b></span></div>
+    <p style="margin:-4px 0 8px;color:#6b5d44">보상 ${rewards.length}개 중 1개를 골라요${E.luckOf(run) ? TL` · <b style="color:#3d7fc4">✦ 행운 ${E.luckOf(run)}</b>` : ''}${run.rush ? TS(' · <b style="color:#b07a00">백 층의 관문: 모두 레전더리 + 1칸</b>') : run.legendBoss ? TS(' · <b style="color:#b07a00">전설을 이긴 보상: 모두 레전더리</b>') : run.wave % 10 === 0 ? TS(' · <b style="color:#b07a00">보스 보상: 레전더리 1칸 확정</b>') : run.kind === 'chest' && run.chest && run.chest.grade ? ` · <b style="color:#b07a00">${run.chest.grade === 2 ? TS('황금 상자: 레전더리 1칸 확정') : TS('은 상자: 첫 칸 에픽 이상')}</b>` : ''}${E.mapGim(run) === 'star' && !run.rush && !run.legendBoss ? TS(' · <b style="color:#7a4fc0">★★ 별똥별 정원: ★ 칸 +1</b>') : ''}${!run.rush && !run.legendBoss && E.mapGim(run) !== 'star' && run.party.some(x => x.hp > 0 && E.P1(x, 73)) ? TS(' · <b style="color:#c0569a">🧚 요정의 소원: 에픽 ↑</b>') : ''}</p>
+    <div class="rw">${rewards.map((id, i) => { const it = ITEMS[id], col = TIER_COLORS[it.tier]; return `<button class="pb rwi nt ${it.tier === 2 ? 'leg' : ''}" data-r="${i}" style="box-shadow:inset 0 var(--p) 0 var(--wh),inset 0 calc(-2*var(--p)) 0 ${col}"><span class="ic" style="background:${mix(col, '#ffffff', 0.55)}"><img class="pix" alt="" src="${iconURL(id)}"></span><span><b>${esc(it.name)}</b><span class="tier" style="background:${col}">${TIER_NAMES[it.tier]}</span>${i === run.starIdx ? TS('<span class="tier" style="background:#7a4fc0">★ 별똥별</span>') : ''}${it.move ? noteTag(it.move) : ''}<small>${esc(it.desc)}${it.party ? TL` (지금 ${run.perks[id] || 0}/${it.party})` : ''}${it.move ? noteWho(it.move) : ''}</small></span></button>`; }).join('')}</div>
     <div class="shop">
-      <button class="pb nt" id="rReroll" ${run.money < rc ? 'disabled' : ''}>${free ? `<img class="pix" alt="" src="${iconURL('freeroll')}">무료 리롤 ×${free}` : `리롤 ${rc}원`}</button>
+      <button class="pb nt" id="rReroll" ${run.money < rc ? 'disabled' : ''}>${free ? TL`<img class="pix" alt="" src="${iconURL('freeroll')}">무료 리롤 ×${free}` : TL`리롤 ${rc}원`}</button>
       <button class="pb nt" id="rParty">파티 보기</button>
     </div>
     <div class="shopT">상점 <small>회복·부활은 돈으로 살 수 있어요 · 몇 번이든 구매 가능</small></div>
-    <div class="shopG">${SHOP.map(([id, nm]) => { const pr = E.shopPrice(run, id), need = id === 'revive' ? dead : ['potion', 'gpotion'].includes(id) ? hurt : true; return `<button class="pb nt sbuy ${need ? '' : 'dim'}" data-buy="${id}" ${run.money < pr ? 'disabled' : ''}><img class="pix" alt="" src="${iconURL(id === 'cube1' ? 'cube' : id)}"><span><b>${nm}</b><small>${pr}원</small></span></button>`; }).join('')}</div>
+    <div class="shopG">${SHOP.map(([id, nm]) => { const pr = E.shopPrice(run, id), need = id === 'revive' ? dead : ['potion', 'gpotion'].includes(id) ? hurt : true; return TL`<button class="pb nt sbuy ${need ? '' : 'dim'}" data-buy="${id}" ${run.money < pr ? 'disabled' : ''}><img class="pix" alt="" src="${iconURL(id === 'cube1' ? 'cube' : id)}"><span><b>${nm}</b><small>${pr}원</small></span></button>`; }).join('')}</div>
     <button class="pb dk nt" id="rSkip" style="width:100%;margin-top:6px">보상 없이 다음 층으로</button>`, true);
   $('sheet').querySelectorAll('[data-r]').forEach(b => b.onclick = () => { SFX.play('select'); takeReward(rewards[+b.dataset.r]); });
-  $('rReroll').onclick = () => { if (!E.reroll(run)) return toast('돈이 모자라요', true); renderHud(); SFX.play('reroll'); showRewards(true); };
+  $('rReroll').onclick = () => { if (!E.reroll(run)) return toast(TS('돈이 모자라요'), true); renderHud(); SFX.play('reroll'); showRewards(true); };
   $('sheet').querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
     const id = b.dataset.buy, pr = E.shopPrice(run, id);
-    if (run.money < pr) return toast('돈이 모자라요', true);
-    if (id === 'cube1') { const r = E.buy(run, 'cube1'); if (typeof r === 'string') return toast(r, true); renderHud(); SFX.play('coin'); toast('일반볼 +1'); return showRewards(false); }
-    if (id === 'firstaid') { const r = E.buy(run, 'firstaid'); if (typeof r === 'string') return toast(r, true); renderHud(); renderCard(0); SFX.play('heal'); toast('파티 전원의 상태이상을 고쳤어요'); return showRewards(false); }
+    if (run.money < pr) return toast(TS('돈이 모자라요'), true);
+    if (id === 'cube1') { const r = E.buy(run, 'cube1'); if (typeof r === 'string') return toast(r, true); renderHud(); SFX.play('coin'); toast(TS('일반볼 +1')); return showRewards(false); }
+    if (id === 'firstaid') { const r = E.buy(run, 'firstaid'); if (typeof r === 'string') return toast(r, true); renderHud(); renderCard(0); SFX.play('heal'); toast(TS('파티 전원의 상태이상을 고쳤어요')); return showRewards(false); }
     pickTarget(id, false, pr);
   });
   $('rParty').onclick = () => {
-    openSheet(`<h3>파티 <span style="font-size:12px;color:#6b5d44">누르면 다음 전투 선두</span></h3>${perksHtml()}${partyHtml()}<button class="pb dk nt" id="pBack" style="width:100%">돌아가기</button>`, true);
+    openSheet(TL`<h3>파티 <span style="font-size:12px;color:#6b5d44">누르면 다음 전투 선두</span></h3>${perksHtml()}${partyHtml()}<button class="pb dk nt" id="pBack" style="width:100%">돌아가기</button>`, true);
     $('pBack').onclick = () => showRewards(false);
-    $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = () => { const i = +b.dataset.i; if (run.party[i].hp <= 0) return toast('기절한 동료는 선두가 될 수 없어요', true); E.setLead(run, i); SFX.play('select'); toast(`${josa(E.formOf(run.party[i]).name, '이', '가')} 선두!`); showRewards(false); });
+    $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = () => { const i = +b.dataset.i; if (run.party[i].hp <= 0) return toast(TS('기절한 동료는 선두가 될 수 없어요'), true); E.setLead(run, i); SFX.play('select'); toast(TL`${josa(E.formOf(run.party[i]).name, '이', '가')} 선두!`); showRewards(false); });
   };
   $('rSkip').onclick = () => { afterReward(null); nextWave(); };
 }
@@ -1795,14 +1795,14 @@ function chooseNote(id) {
   const mv = ITEMS[id].move;
   return new Promise(res => {
     const who = () => {
-      openSheet(`<h3>${icon(id)}누구에게 가르칠까?</h3>${moveCard(mv)}${partyHtml(mv)}<button class="pb dk nt" id="pBack" style="width:100%">돌아가기</button>`, true);
+      openSheet(TL`<h3>${icon(id)}누구에게 가르칠까?</h3>${moveCard(mv)}${partyHtml(mv)}<button class="pb dk nt" id="pBack" style="width:100%">돌아가기</button>`, true);
       $('pBack').onclick = () => { SFX.play('back'); res(null); };
       $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = () => {
         const i = +b.dataset.i, m = run.party[i], why = E.noteWhy(m, mv);
         if (why) return toast(why, true);
         if (m.moves.length < 4) return res({ idx: i, slot: null });
         SFX.play('select');
-        openSheet(`<h3>${esc(josa(E.formOf(m).name, '이', '가'))} 잊을 기술을 골라요</h3><div class="ist">새 기술</div>${moveCard(mv)}<div class="ist">지금 기술</div>${m.moves.map((x, k) => `<button class="pb nt lm" data-l="${k}">${moveCard(x)}</button>`).join('')}<button class="pb dk nt" id="pBack" style="width:100%">다른 동료 고르기</button>`, true);
+        openSheet(TL`<h3>${esc(josa(E.formOf(m).name, '이', '가'))} 잊을 기술을 골라요</h3><div class="ist">새 기술</div>${moveCard(mv)}<div class="ist">지금 기술</div>${m.moves.map((x, k) => `<button class="pb nt lm" data-l="${k}">${moveCard(x)}</button>`).join('')}<button class="pb dk nt" id="pBack" style="width:100%">다른 동료 고르기</button>`, true);
         $('pBack').onclick = () => { SFX.play('back'); who(); };
         $('sheet').querySelectorAll('[data-l]').forEach(x => x.onclick = () => res({ idx: i, slot: +x.dataset.l }));
       });
@@ -1814,26 +1814,26 @@ function chooseNote(id) {
 function chooseRecall() {
   return new Promise(res => {
     const who = () => {
-      openSheet(`<h3>${icon('recall')}누가 기술을 떠올릴까?</h3><p>${esc(ITEMS.recall.desc)}</p>${run.party.map((m, i) => {
+      openSheet(TL`<h3>${icon('recall')}누가 기술을 떠올릴까?</h3><p>${esc(ITEMS.recall.desc)}</p>${run.party.map((m, i) => {
         const n = E.recallMoves(m).length, f = E.formOf(m);
-        return `<button class="pb pm nt ${n ? '' : 'dim'}" data-i="${i}"><div class="sp${spk(m.shiny)}"><img class="pix" alt="" src="${spriteURL(f.id, false, m.shiny)}"></div><div><div class="nm"><span>${esc(f.name)} ${n ? `<small class="ok">${n}개 떠올릴 수 있어요</small>` : '<small class="nok">떠올릴 기술 없음</small>'}</span><span>Lv${m.level}</span></div><div class="ml">${m.moves.map(id => `<b style="color:${MOVE_GRADES[MOVES[id].grade].color}">${esc(MOVES[id].name)}</b>`).join(' · ')}</div></div></button>`;
+        return `<button class="pb pm nt ${n ? '' : 'dim'}" data-i="${i}"><div class="sp${spk(m.shiny)}"><img class="pix" alt="" src="${spriteURL(f.id, false, m.shiny)}"></div><div><div class="nm"><span>${esc(f.name)} ${n ? TL`<small class="ok">${n}개 떠올릴 수 있어요</small>` : TS('<small class="nok">떠올릴 기술 없음</small>')}</span><span>Lv${m.level}</span></div><div class="ml">${m.moves.map(id => `<b style="color:${MOVE_GRADES[MOVES[id].grade].color}">${esc(MOVES[id].name)}</b>`).join(' · ')}</div></div></button>`;
       }).join('')}<button class="pb dk nt" id="pBack" style="width:100%">돌아가기</button>`, true);
       $('pBack').onclick = () => { SFX.play('back'); res(null); };
       $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = () => {
         const i = +b.dataset.i, m = run.party[i], list = E.recallMoves(m);
-        if (!list.length) return toast('떠올릴 기술이 없어요', true);
+        if (!list.length) return toast(TS('떠올릴 기술이 없어요'), true);
         SFX.play('select'); pickMove(i, m, list);
       });
     };
     const pickMove = (i, m, list) => {
       const past = m.past || [];
-      openSheet(`<h3>${esc(josa(E.formOf(m).name, '이', '가'))} 다시 배울 기술</h3>${list.map(id => `<button class="pb nt lm" data-rc="${id}">${past.includes(id) ? '<div class="ist">예전에 잊은 기술</div>' : ''}${moveCard(id)}</button>`).join('')}<button class="pb dk nt" id="pBack" style="width:100%">다른 동료 고르기</button>`, true);
+      openSheet(TL`<h3>${esc(josa(E.formOf(m).name, '이', '가'))} 다시 배울 기술</h3>${list.map(id => `<button class="pb nt lm" data-rc="${id}">${past.includes(id) ? TS('<div class="ist">예전에 잊은 기술</div>') : ''}${moveCard(id)}</button>`).join('')}<button class="pb dk nt" id="pBack" style="width:100%">다른 동료 고르기</button>`, true);
       $('pBack').onclick = () => { SFX.play('back'); who(); };
       $('sheet').querySelectorAll('[data-rc]').forEach(x => x.onclick = () => {
         const mv = x.dataset.rc;
         if (m.moves.length < 4) return res({ idx: i, slot: null, pick: mv });
         SFX.play('select');
-        openSheet(`<h3>${esc(josa(E.formOf(m).name, '이', '가'))} 잊을 기술을 골라요</h3><div class="ist">다시 배울 기술</div>${moveCard(mv)}<div class="ist">지금 기술</div>${m.moves.map((y, k) => `<button class="pb nt lm" data-l="${k}">${moveCard(y)}</button>`).join('')}<button class="pb dk nt" id="pBack" style="width:100%">다른 기술 고르기</button>`, true);
+        openSheet(TL`<h3>${esc(josa(E.formOf(m).name, '이', '가'))} 잊을 기술을 골라요</h3><div class="ist">다시 배울 기술</div>${moveCard(mv)}<div class="ist">지금 기술</div>${m.moves.map((y, k) => `<button class="pb nt lm" data-l="${k}">${moveCard(y)}</button>`).join('')}<button class="pb dk nt" id="pBack" style="width:100%">다른 기술 고르기</button>`, true);
         $('pBack').onclick = () => { SFX.play('back'); pickMove(i, m, list); };
         $('sheet').querySelectorAll('[data-l]').forEach(y => y.onclick = () => res({ idx: i, slot: +y.dataset.l, pick: mv }));
       });
@@ -1842,7 +1842,7 @@ function chooseRecall() {
   });
 }
 // 보상을 정말로 받은 뒤(또는 넘긴 뒤): 미믹(보물 삼키기)이 고르지 않은 칸 하나를 삼켜요
-function afterReward(id) { const sw = E.rewardDone(run, rewards, id); if (sw) toast(`미믹이 ${josa(ITEMS[sw].name, '을', '를')} 삼켰어요. 다음 보상에 다시 나와요`); }
+function afterReward(id) { const sw = E.rewardDone(run, rewards, id); if (sw) toast(TL`미믹이 ${josa(ITEMS[sw].name, '을', '를')} 삼켰어요. 다음 보상에 다시 나와요`); }
 async function takeReward(id) {
   if (id.startsWith('tm_') || id === 'recall') {
     const sel = id === 'recall' ? await chooseRecall() : await chooseNote(id);
@@ -1858,13 +1858,13 @@ async function takeReward(id) {
   if (typeof r === 'string') return toast(r, true);
   afterReward(id);
   const tk = r.find(e => e.t === 'ticket');   // 뽑기권은 받은 순간(commit) 기록에 들어갔어요
-  if (tk) { SFX.play(tk.n >= 5 ? 'victory' : 'catch'); toast(`${ITEMS[id].name} 획득! 타이틀의 뽑기에서 써요`); }
-  else { SFX.play(id === 'fullheal' || id === 'rest' ? 'heal' : 'coin'); toast(`${ITEMS[id].name} 획득!`); }
+  if (tk) { SFX.play(tk.n >= 5 ? 'victory' : 'catch'); toast(TL`${ITEMS[id].name} 획득! 타이틀의 뽑기에서 써요`); }
+  else { SFX.play(id === 'fullheal' || id === 'rest' ? 'heal' : 'coin'); toast(TL`${ITEMS[id].name} 획득!`); }
   renderHud(); renderCard(0); nextWave();
 }
 function pickTarget(id, isReward, price) {
   const it = ITEMS[id];
-  openSheet(`<h3><img class="ico" alt="" src="${iconURL(id)}">${esc(it.name)} · 누구에게?</h3><p>${esc(it.desc)}</p>${partyHtml(null, id)}<button class="pb dk nt" id="pBack" style="width:100%">돌아가기</button>`, true);
+  openSheet(TL`<h3><img class="ico" alt="" src="${iconURL(id)}">${esc(it.name)} · 누구에게?</h3><p>${esc(it.desc)}</p>${partyHtml(null, id)}<button class="pb dk nt" id="pBack" style="width:100%">돌아가기</button>`, true);
   $('pBack').onclick = () => { SFX.play('back'); showRewards(false); };
   $('sheet').querySelectorAll('.pm[data-i]').forEach(b => b.onclick = async () => {
     const i = +b.dataset.i;
@@ -1893,11 +1893,11 @@ function gameOver(won) {
   SFX.bgm(null); SFX.play(won ? 'victory' : 'lose');
   $('bRankGo').hidden = !(run.mode === 'ranked' && won);
   const rk = run.mode === 'ranked';
-  $('endTitle').textContent = won ? (rk ? `${run.wave}층 돌파!` : '엔딩!') : run.mode === 'endless' ? `${run.wave}층에서 끝` : '게임 오버';
+  $('endTitle').textContent = won ? (rk ? TL`${run.wave}층 돌파!` : TS('엔딩!')) : run.mode === 'endless' ? TL`${run.wave}층에서 끝` : TS('게임 오버');
   $('endTitle').style.color = won ? 'var(--gold)' : 'var(--red)';
-  $('endBody').innerHTML = `<div class="big">${won ? (rk ? (run.recStart.practice || !rankUrl() ? '경쟁전을 모두 깼어요! 이 파티로 1대1 대전을 해요. (서버를 열기 전까지는 연습 상대와 싸워요)<br>' : '경쟁전을 모두 깼어요! 이 파티로 다른 플레이어와 1대1 대전을 해요.<br>') : '200층을 모두 돌파했어요! 수고했어요.<br>') : ''}${run.mode === 'classic' ? '일반 모드' : rk ? '경쟁전' : '엔드리스'} · 도달 <b>${run.wave}</b>층 · ${esc(E.curBiome(run).name)}${run.mode === 'endless' ? ` · 최고 ${meta.bestEndless}층` : ''}</div>
+  $('endBody').innerHTML = TL`<div class="big">${won ? (rk ? (run.recStart.practice || !rankUrl() ? TS('경쟁전을 모두 깼어요! 이 파티로 1대1 대전을 해요. (서버를 열기 전까지는 연습 상대와 싸워요)<br>') : TS('경쟁전을 모두 깼어요! 이 파티로 다른 플레이어와 1대1 대전을 해요.<br>')) : TS('200층을 모두 돌파했어요! 수고했어요.<br>')) : ''}${run.mode === 'classic' ? TS('일반 모드') : rk ? TS('경쟁전') : TS('엔드리스')} · 도달 <b>${run.wave}</b>층 · ${esc(E.curBiome(run).name)}${run.mode === 'endless' ? TL` · 최고 ${meta.bestEndless}층` : ''}</div>
     <div class="party6">${run.party.map(m => `<div><img class="pix" alt="" src="${spriteURL(m.formId, false, m.shiny)}">${m.shiny >= 2 ? '★' : m.shiny ? '✦' : ''}${esc(E.formOf(m).name)}<br>Lv${m.level}</div>`).join('')}</div>
-    <p style="margin:0">${run.tickets ? `이번 판에서 뽑기 ${run.tickets}회분을 얻었어요. 타이틀의 뽑기에서 새 스타터를 뽑아보세요!` : '이번 판엔 뽑기권을 못 얻었어요. 보상에서 뽑기권을 골라 모아보세요.'}</p>`;
+    <p style="margin:0">${run.tickets ? TL`이번 판에서 뽑기 ${run.tickets}회분을 얻었어요. 타이틀의 뽑기에서 새 스타터를 뽑아보세요!` : TS('이번 판엔 뽑기권을 못 얻었어요. 보상에서 뽑기권을 골라 모아보세요.')}</p>`;
   if (won && run.mode === 'classic') playEnding(run).then(() => show('sEnd'));   // 200층: 엔딩을 먼저
   else show('sEnd');
 }
@@ -1911,10 +1911,10 @@ function playEnding(r) {
     const cv = $('edCv'), cx = cv.getContext('2d'), box = $('sEnding'), txt = $('edText'), go = $('edGo'), fin = $('edEnd');
     const legM = r.enemy && r.enemy[0] && FORMS[r.enemy[0].formId] ? r.enemy[0] : null;
     const party = r.party.slice(0, 6), lead = E.formOf(party[0]).name, n = party.length;
-    const lines = [legM ? `마지막 전설 ${E.josa(FORMS[legM.formId].name, '이', '가')} 쓰러졌다.` : '마지막 전설이 쓰러졌다.', '200층의 끝, 긴 여행이 끝났다.', `${E.josa(lead, '와', '과')} 동료들, 수고했어!`];
+    const lines = [legM ? TL`마지막 전설 ${E.josa(FORMS[legM.formId].name, '이', '가')} 쓰러졌다.` : TS('마지막 전설이 쓰러졌다.'), TS('200층의 끝, 긴 여행이 끝났다.'), TL`${E.josa(lead, '와', '과')} 동료들, 수고했어!`];
     const lineAt = [ED_T.l1, ED_T.l2, ED_T.walk + ED_T.step * (n - 1) + ED_T.wdur];
     txt.innerHTML = lines.map(t => `<div>${esc(t)}</div>`).join('');
-    $('edNth').textContent = `${meta.wins || 1}번째 엔딩`;
+    $('edNth').textContent = TL`${meta.wins || 1}번째 엔딩`;
     fin.classList.remove('on'); go.classList.remove('on');
     const rnd = (a, b) => a + Math.random() * (b - a);
     const stars = Array.from({ length: 110 }, () => ({ x: Math.random(), y: Math.random() * 0.72, s: Math.random() < 0.15 ? 2 : 1, ph: rnd(0, 6.3) }));
@@ -2188,7 +2188,7 @@ function renderGacha() {
   $('gOwned').textContent = meta.unlocked.filter(id => LINES[id]).length; $('gTot').textContent = LINE_LIST.length;
   $('gOdds').innerHTML = `${GACHA_GRADES.map(G => `<b style="color:${G.color}">${G.name} ${G.odds}%</b>`).join(' · ')} <u>▸</u>`;
   const T = meta.tickets;
-  $('tix').innerHTML = `<div><img class="pix" alt="" src="${iconURL('ticket1')}"><b>${T.t1}</b>1회권</div><div><img class="pix" alt="" src="${iconURL('ticket5')}"><b>${T.t5}</b>5회권</div><div><img class="pix" alt="" src="${iconURL('ticket10')}"><b>${T.t10}</b>10회권</div>
+  $('tix').innerHTML = TL`<div><img class="pix" alt="" src="${iconURL('ticket1')}"><b>${T.t1}</b>1회권</div><div><img class="pix" alt="" src="${iconURL('ticket5')}"><b>${T.t5}</b>5회권</div><div><img class="pix" alt="" src="${iconURL('ticket10')}"><b>${T.t10}</b>10회권</div>
 `;
   $('g1').disabled = !T.t1 || !!gAnim; $('g5').disabled = !T.t5 || !!gAnim; $('g10').disabled = !T.t10 || !!gAnim;
 }
@@ -2201,10 +2201,10 @@ function gachaEffOdds() {
 }
 function openGachaOdds() {
   const pools = gachaPools(), eff = gachaEffOdds();
-  openSheet(`<h3>뽑기 확률</h3>
+  openSheet(TL`<h3>뽑기 확률</h3>
     <table class="gOddT"><tr><th>등급</th><th>확률</th><th>캐릭터</th><th>한 캐릭터</th></tr>
-    ${GACHA_GRADES.map((G, g) => `<tr><td><span class="gtg" style="background:${G.color}">${G.name}</span></td><td><b>${G.odds}%</b></td><td>${pools[g].length}종 <small>코스트 ${G.cost}</small></td><td>${pools[g].length ? (eff[g] / pools[g].length).toFixed(2) + '%' : '-'}</td></tr>`).join('')}</table>
-    ${pools.some((p, g) => !p.length && GACHA_ODDS[g]) ? `<p class="dim">${GRADE_NAMES.filter((_, g) => !pools[g].length).join('·')} 캐릭터가 아직 없어서, 그 등급이 뽑히면 한 단계 아래 등급 캐릭터가 나와요.</p>` : ''}
+    ${GACHA_GRADES.map((G, g) => TL`<tr><td><span class="gtg" style="background:${G.color}">${G.name}</span></td><td><b>${G.odds}%</b></td><td>${pools[g].length}종 <small>코스트 ${G.cost}</small></td><td>${pools[g].length ? (eff[g] / pools[g].length).toFixed(2) + '%' : '-'}</td></tr>`).join('')}</table>
+    ${pools.some((p, g) => !p.length && GACHA_ODDS[g]) ? TL`<p class="dim">${GRADE_NAMES.filter((_, g) => !pools[g].length).join('·')} 캐릭터가 아직 없어서, 그 등급이 뽑히면 한 단계 아래 등급 캐릭터가 나와요.</p>` : ''}
     <p class="dim">처음 나온 캐릭터는 스타터로 해금돼요. 나올 때마다 <b>그 캐릭터의 강화석 ${E.BAL.stones.base}개</b> (반짝이 이로치 ${E.BAL.stones.sparkle}개 · 색까지 다른 이로치 ${E.BAL.stones.color}개).</p>
     <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
   $('pClose').onclick = closeSheet;
@@ -2259,11 +2259,11 @@ $('gStage').addEventListener('click', e => { if (gAnim && !e.target.closest('#gR
 function showPull(res) {
   const g = $('gRes'), one = res.length === 1, best = Math.max(...res.map(r => r.g));
   g.className = `gRes on gr${best} ${one ? 'one' : ''}`;
-  g.innerHTML = `<div class="gGrid n${res.length}">${res.map((r, i) => `<div class="gCard g${r.g}" data-i="${i}" style="--gc:${GRADE_CAP[r.g]}">
+  g.innerHTML = TL`<div class="gGrid n${res.length}">${res.map((r, i) => TL`<div class="gCard g${r.g}" data-i="${i}" style="--gc:${GRADE_CAP[r.g]}">
       <div class="gIn"><div class="gBack"><i></i></div>
-        <div class="gFront">${r.isNew ? '<span class="nw">NEW</span>' : ''}<img class="pix" alt="" src="${spriteURL(r.L.forms[0].id)}"><span class="gt" style="background:${GACHA_GRADES[r.g].color}">${GRADE_NAMES[r.g]}</span><b>${esc(r.L.forms[0].name)}</b>${r.isNew ? '<small class="nwT">새 스타터!</small>' : ''}<small class="dup"><img class="pix" alt="" src="${stoneIcon(r.L.id)}"><span class="lb">강화석 </span>+${r.st}</small>${r.ready ? '<small class="rdy">★ 이로치 해방 가능</small>' : ''}</div></div>
+        <div class="gFront">${r.isNew ? '<span class="nw">NEW</span>' : ''}<img class="pix" alt="" src="${spriteURL(r.L.forms[0].id)}"><span class="gt" style="background:${GACHA_GRADES[r.g].color}">${GRADE_NAMES[r.g]}</span><b>${esc(r.L.forms[0].name)}</b>${r.isNew ? TS('<small class="nwT">새 스타터!</small>') : ''}<small class="dup"><img class="pix" alt="" src="${stoneIcon(r.L.id)}"><span class="lb">강화석 </span>+${r.st}</small>${r.ready ? TS('<small class="rdy">★ 이로치 해방 가능</small>') : ''}</div></div>
       <div class="gBurst"></div></div>`).join('')}</div>
-    <div class="gSum">${[res.filter(r => r.isNew).length ? `새 스타터 ${res.filter(r => r.isNew).length}` : '', `강화석 +${res.reduce((a, r) => a + r.st, 0)}`].filter(Boolean).join(' · ')}</div>
+    <div class="gSum">${[res.filter(r => r.isNew).length ? TL`새 스타터 ${res.filter(r => r.isNew).length}` : '', TL`강화석 +${res.reduce((a, r) => a + r.st, 0)}`].filter(Boolean).join(' · ')}</div>
     <div class="gFoot"><button class="pb nt" id="gOpenAll">모두 열기</button><button class="pb go nt" id="gOk">확인</button></div>`;
   const cards = [...g.querySelectorAll('.gCard')], gap = one ? 0 : res.length > 5 ? 170 : 240, timers = [];
   const open = (el, quiet) => {
@@ -2315,7 +2315,7 @@ const FS = {
 };
 async function setFull(want) {
   if (want) {
-    if (!(await FS.enter())) { toast(FS.ios ? '아이폰은 공유 → 홈 화면에 추가로 열면 꽉 찬 화면이에요' : '여기서는 전체화면을 쓸 수 없어요 · 브라우저로 열어 주세요', true); renderFull(); return false; }
+    if (!(await FS.enter())) { toast(FS.ios ? TS('아이폰은 공유 → 홈 화면에 추가로 열면 꽉 찬 화면이에요') : TS('여기서는 전체화면을 쓸 수 없어요 · 브라우저로 열어 주세요'), true); renderFull(); return false; }
   } else await FS.exit();
   cfg.full = !!want; saveCfg(); renderFull(); return true;
 }
@@ -2324,7 +2324,7 @@ const FS_ICON = on => `<svg viewBox="0 0 10 10" width="20" height="20" shape-ren
   : '<rect x="0" y="0" width="3" height="1"/><rect x="0" y="0" width="1" height="3"/><rect x="7" y="0" width="3" height="1"/><rect x="9" y="0" width="1" height="3"/><rect x="0" y="9" width="3" height="1"/><rect x="0" y="7" width="1" height="3"/><rect x="7" y="9" width="3" height="1"/><rect x="9" y="7" width="1" height="3"/>'}</svg>`;
 function renderFull() {
   const b = $('bFull'); if (!b) return;
-  b.hidden = !FS.show(); b.innerHTML = FS_ICON(FS.on()); b.setAttribute('aria-label', FS.on() ? '전체화면 끄기' : '전체화면');
+  b.hidden = !FS.show(); b.innerHTML = FS_ICON(FS.on()); b.setAttribute('aria-label', FS.on() ? TS('전체화면 끄기') : TS('전체화면'));
   const o = document.querySelector('#sheet .opt3[data-k="full"]');
   if (o) o.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.v === (FS.on() ? '1' : '0')));
 }
@@ -2335,18 +2335,19 @@ renderFull();
 
 function openSettings(inBattle) {
   const rows = [
-    ['소리', seg('snd', [[2, '켬'], [1, '효과음만'], [0, '끔']], SFX.mode)],
-    ['전투 속도', seg('speed', [[1, '1배'], [2, '2배'], [3, '3배']], speed)],
-    ['글자 속도', seg('text', [['normal', '보통'], ['fast', '빠름'], ['instant', '바로']], cfg.text)],
-    ['주사위 연출', seg('dice', [['full', '전부 보기'], ['short', '짧게']], cfg.dice)],
-    ['화면 흔들림·번쩍임', seg('fx', [[1, '켬'], [0, '끔']], cfg.fx ? 1 : 0)],
-    ['진동', seg('vib', [[1, '켬'], [0, '끔']], cfg.vib ? 1 : 0)],
-    ...(FS.show() ? [['전체화면', seg('full', [[1, '켬'], [0, '끔']], FS.on() ? 1 : 0)]] : []),
-    ['새 기술 배울 때', seg('learn', [['good', '좋을 때만'], ['ask', '늘 묻기'], ['auto', '알아서']], cfg.learn || 'good')],
+    [TS('소리'), seg('snd', [[2, TS('켬')], [1, TS('효과음만')], [0, TS('끔')]], SFX.mode)],
+    [TS('전투 속도'), seg('speed', [[1, TS('1배')], [2, TS('2배')], [3, TS('3배')]], speed)],
+    [TS('글자 속도'), seg('text', [['normal', TS('보통')], ['fast', TS('빠름')], ['instant', TS('바로')]], cfg.text)],
+    [TS('주사위 연출'), seg('dice', [['full', TS('전부 보기')], ['short', TS('짧게')]], cfg.dice)],
+    [TS('화면 흔들림·번쩍임'), seg('fx', [[1, TS('켬')], [0, TS('끔')]], cfg.fx ? 1 : 0)],
+    [TS('진동'), seg('vib', [[1, TS('켬')], [0, TS('끔')]], cfg.vib ? 1 : 0)],
+    ...(FS.show() ? [[TS('전체화면'), seg('full', [[1, TS('켬')], [0, TS('끔')]], FS.on() ? 1 : 0)]] : []),
+    [TS('새 기술 배울 때'), seg('learn', [['good', TS('좋을 때만')], ['ask', TS('늘 묻기')], ['auto', TS('알아서')]], cfg.learn || 'good')],
   ];
-  openSheet(`<h3>설정</h3>${inBattle ? '' : ACCT.row()}<div class="setT">${rows.map(([l, h]) => `<div class="setR"><span>${l}</span>${h}</div>`).join('')}</div>
-    ${inBattle ? `<button class="pb nt" id="sOut" style="width:100%;margin-top:10px">${run && run.mode !== 'ranked' && !run.pvp ? '저장하고 나가기' : '타이틀로 나가기'}</button><p class="sNote">판은 자동 저장돼요.</p>`
-      : `<div class="bkRow" style="margin-top:10px"><button class="pb nt" id="sBackup">세이브 백업</button><button class="pb nt" id="sAbout">정보·문의</button></div>
+  if (!inBattle) rows.unshift([TS('언어') + (I18N.lang === 'en' ? '' : ' · Language'), `<button class="pb nt" id="sLang" style="min-height:34px;padding:2px 12px">${esc((I18N.LANGS.find(x => x[0] === I18N.lang) || I18N.LANGS[0])[1])} ▸</button>`]);   // 언어는 로비에서만 (바꾸면 다시 켜요)
+  openSheet(TL`<h3>설정</h3>${inBattle ? '' : ACCT.row()}<div class="setT">${rows.map(([l, h]) => `<div class="setR"><span>${l}</span>${h}</div>`).join('')}</div>
+    ${inBattle ? TL`<button class="pb nt" id="sOut" style="width:100%;margin-top:10px">${run && run.mode !== 'ranked' && !run.pvp ? TS('저장하고 나가기') : TS('타이틀로 나가기')}</button><p class="sNote">판은 자동 저장돼요.</p>`
+      : TL`<div class="bkRow" style="margin-top:10px"><button class="pb nt" id="sBackup">세이브 백업</button><button class="pb nt" id="sAbout">정보·문의</button></div>
          <button class="pb dk nt" id="sReset" style="width:100%;margin-top:8px">기록 모두 지우기</button><p class="sNote">스타터·최고 기록·뽑기권·진행 중인 판이 모두 지워져요. 지우기 전에 세이브 백업을 해 두세요.</p>`}
     <p class="sNote">도트로그 ${GAME_VER}</p>
     <button class="pb dk nt" id="pClose" style="width:100%">닫기</button>`);
@@ -2362,14 +2363,25 @@ function openSettings(inBattle) {
     b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
   });
   $('pClose').onclick = () => { SFX.play('back'); closeSheet(); };
-  if (inBattle && run && run.pvp) { $('sOut').textContent = '항복하기'; $('sOut').nextElementSibling.textContent = '항복하면 이번 대전은 진 것으로 해요.'; $('sOut').onclick = () => { closeSheet(); PVP.forfeit(); }; }
+  if (inBattle && run && run.pvp) { $('sOut').textContent = TS('항복하기'); $('sOut').nextElementSibling.textContent = TS('항복하면 이번 대전은 진 것으로 해요.'); $('sOut').onclick = () => { closeSheet(); PVP.forfeit(); }; }
   else if (inBattle) $('sOut').onclick = () => { SFX.play('select'); openExitSlot(); };   // 일반·무한 판은 저장할 칸을 고르고 나가요
-  else { $('sBackup').onclick = () => { SFX.play('select'); openBackup(); }; $('sAbout').onclick = () => { SFX.play('select'); openAbout(); }; ACCT.bindRow(); }
+  else { $('sBackup').onclick = () => { SFX.play('select'); openBackup(); }; $('sAbout').onclick = () => { SFX.play('select'); openAbout(); }; ACCT.bindRow(); $('sLang').onclick = () => { SFX.play('select'); openLang(); }; }
   if (!inBattle) $('sReset').onclick = function () {
-    if (!this.dataset.armed) { this.dataset.armed = 1; this.textContent = '한 번 더 누르면 지워져요'; this.classList.remove('dk'); this.style.background = 'var(--red)'; this.style.color = '#fff'; SFX.play('error'); return; }
+    if (!this.dataset.armed) { this.dataset.armed = 1; this.textContent = TS('한 번 더 누르면 지워져요'); this.classList.remove('dk'); this.style.background = 'var(--red)'; this.style.color = '#fff'; SFX.play('error'); return; }
     DotSafe.wipe();
     DotSafe.reloadSoon();
   };
+}
+// ---------- 언어 고르기: 고르면 저장하고 다시 켜요 (I18N.setLang) ----------
+function openLang() {
+  openSheet(`<h3>${esc(TS('언어'))} · Language</h3><div class="langL">${I18N.LANGS.map(([id, nm]) => `<button class="pb nt ${id === I18N.lang ? 'go' : ''}" data-lang="${id}">${esc(nm)}</button>`).join('')}</div>
+    <button class="pb dk nt" id="pBack" style="width:100%;margin-top:10px">${esc(TS('돌아가기'))}</button>`);
+  $('sheet').querySelectorAll('[data-lang]').forEach(b => b.onclick = () => {
+    if (b.dataset.lang === I18N.lang) { SFX.play('back'); openSettings(false); return; }
+    SFX.play('select'); $('sheet').querySelectorAll('[data-lang]').forEach(x => { x.disabled = true; });
+    I18N.setLang(b.dataset.lang);
+  });
+  $('pBack').onclick = () => { SFX.play('back'); openSettings(false); };
 }
 // ---------- 세이브 백업: 코드(글자)나 파일로 꺼내고, 다른 기기·브라우저에서 불러오기 ----------
 const fmtDate = t => { const d = new Date(t), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
@@ -2377,12 +2389,12 @@ function backupSummary(p) {
   let m = {}, r = null; try { m = JSON.parse(p.d[SAVE_KEY] || '{}') || {}; } catch (e) {}
   try { r = p.d[RUN_KEY] ? JSON.parse(p.d[RUN_KEY]) : null; } catch (e) {}
   const t = m.tickets || {}, n = (t.t1 || 0) + (t.t5 || 0) * 5 + (t.t10 || 0) * 10;
-  return `<div class="bkSum"><b>백업한 때</b> ${p.at ? fmtDate(p.at) : '?'} · ${esc(p.ver || '')}<br><b>스타터</b> ${(m.unlocked || []).length}명 · <b>도감</b> 만남 ${(m.seen || []).length}<br>
-    <b>최고</b> 일반 ${m.best || 0}층 · 무한 ${m.bestEndless || 0}층 · <b>뽑기</b> ${n}회분<br><b>진행 중인 판</b> ${r && Array.isArray(r.party) ? `${(r.wave || 0) + 1}층 (${r.party.length}마리)` : '없음'}</div>`;
+  return TL`<div class="bkSum"><b>백업한 때</b> ${p.at ? fmtDate(p.at) : '?'} · ${esc(p.ver || '')}<br><b>스타터</b> ${(m.unlocked || []).length}명 · <b>도감</b> 만남 ${(m.seen || []).length}<br>
+    <b>최고</b> 일반 ${m.best || 0}층 · 무한 ${m.bestEndless || 0}층 · <b>뽑기</b> ${n}회분<br><b>진행 중인 판</b> ${r && Array.isArray(r.party) ? TL`${(r.wave || 0) + 1}층 (${r.party.length}마리)` : TS('없음')}</div>`;
 }
 function openBackup() {
   const u = DotSafe.undoInfo();
-  openSheet(`<h3>세이브 백업</h3>
+  openSheet(TL`<h3>세이브 백업</h3>
     <p class="sNote" style="opacity:1">스타터·도감·강화석·뽑기권·설정·진행 중인 판까지 코드 하나로 꺼내요. 폰을 바꾸거나 브라우저·앱 데이터를 지우기 전에 꼭 백업해 두세요.</p>
     <button class="pb go nt" id="bkMake" style="width:100%">백업 코드 만들기</button>
     <div id="bkOut" hidden><textarea class="bkTa nt" id="bkCode" readonly></textarea>
@@ -2393,35 +2405,35 @@ function openBackup() {
     <div id="bkIn" hidden><textarea class="bkTa nt" id="bkPaste" placeholder="DOTROGUE로 시작하는 백업 코드를 붙여 넣어 주세요"></textarea>
       <div class="bkRow"><button class="pb nt" id="bkFile">파일에서 열기</button><button class="pb nt" id="bkCheck">확인</button></div>
       <input type="file" id="bkFileIn" accept=".txt,text/plain" hidden><div id="bkInfo"></div></div>
-    ${u ? `<button class="pb dk nt" id="bkUndo" style="width:100%;margin-top:8px">불러오기 전으로 되돌리기 (${fmtDate(u.at)})</button>` : ''}
+    ${u ? TL`<button class="pb dk nt" id="bkUndo" style="width:100%;margin-top:8px">불러오기 전으로 되돌리기 (${fmtDate(u.at)})</button>` : ''}
     <button class="pb dk nt" id="pClose" style="width:100%;margin-top:8px">닫기</button>`);
   $('pClose').onclick = () => { SFX.play('back'); openSettings(false); };
   let code = '';
   $('bkMake').onclick = async () => {
-    try { code = await DotSafe.exportCode(GAME_VER); } catch (e) { return toast('백업 코드를 만들지 못했어요', true); }
+    try { code = await DotSafe.exportCode(GAME_VER); } catch (e) { return toast(TS('백업 코드를 만들지 못했어요'), true); }
     $('bkCode').value = code; $('bkOut').hidden = false; SFX.play('select');
   };
-  $('bkCopy').onclick = async () => { const ok = await DotSafe.copyText(code); if (!ok) { $('bkCode').select(); } toast(ok ? '복사했어요' : '코드를 길게 눌러 직접 복사해 주세요', !ok); };
+  $('bkCopy').onclick = async () => { const ok = await DotSafe.copyText(code); if (!ok) { $('bkCode').select(); } toast(ok ? TS('복사했어요') : TS('코드를 길게 눌러 직접 복사해 주세요'), !ok); };
   $('bkSave').onclick = () => {
     const d = new Date(), p = n => String(n).padStart(2, '0'), a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([code], { type: 'text/plain' }));
     a.download = `dotrogue-backup-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.txt`;
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('파일로 저장했어요');
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast(TS('파일로 저장했어요'));
   };
   $('bkLoadOpen').onclick = () => { $('bkIn').hidden = false; $('bkPaste').focus(); };
   $('bkFile').onclick = () => $('bkFileIn').click();
-  $('bkFileIn').onchange = async ev => { const f = ev.target.files && ev.target.files[0]; if (!f) return; if (f.size > 2e6) return toast('파일이 너무 커요', true); $('bkPaste').value = await f.text(); $('bkCheck').click(); };
+  $('bkFileIn').onchange = async ev => { const f = ev.target.files && ev.target.files[0]; if (!f) return; if (f.size > 2e6) return toast(TS('파일이 너무 커요'), true); $('bkPaste').value = await f.text(); $('bkCheck').click(); };
   $('bkCheck').onclick = async () => {
     let p; try { p = await DotSafe.readCode($('bkPaste').value); } catch (e) { $('bkInfo').innerHTML = `<p class="bkErr">${esc(e.message)}</p>`; SFX.play('error'); return; }
-    $('bkInfo').innerHTML = `${backupSummary(p)}<button class="pb nt" id="bkApply" style="width:100%">이 백업으로 덮어쓰기</button><p class="sNote">지금 이 기기의 기록은 이 백업으로 바뀌어요. 바로 전 기록은 한 번 되돌릴 수 있게 남겨 둬요.</p>`;
+    $('bkInfo').innerHTML = TL`${backupSummary(p)}<button class="pb nt" id="bkApply" style="width:100%">이 백업으로 덮어쓰기</button><p class="sNote">지금 이 기기의 기록은 이 백업으로 바뀌어요. 바로 전 기록은 한 번 되돌릴 수 있게 남겨 둬요.</p>`;
     $('bkApply').onclick = function () {
-      if (!this.dataset.armed) { this.dataset.armed = 1; this.textContent = '한 번 더 누르면 덮어써요'; this.classList.add('warn'); SFX.play('error'); return; }
+      if (!this.dataset.armed) { this.dataset.armed = 1; this.textContent = TS('한 번 더 누르면 덮어써요'); this.classList.add('warn'); SFX.play('error'); return; }
       try { DotSafe.applyBackup(p); } catch (e) { return toast(e.message, true); }
       DotSafe.reloadSoon();
     };
   };
   if (u) $('bkUndo').onclick = function () {
-    if (!this.dataset.armed) { this.dataset.armed = 1; this.textContent = '한 번 더 누르면 되돌려요'; SFX.play('error'); return; }
+    if (!this.dataset.armed) { this.dataset.armed = 1; this.textContent = TS('한 번 더 누르면 되돌려요'); SFX.play('error'); return; }
     try { DotSafe.undo(); } catch (e) { return toast(e.message, true); }
     DotSafe.reloadSoon();
   };
@@ -2429,33 +2441,33 @@ function openBackup() {
 // ---------- 정보·문의: 버전, 버그 신고(오류 기록 + 기기 정보), 개인정보 처리방침, 글꼴 라이선스 ----------
 function bugReport() {
   const nav = navigator, scr = window.screen || {};
-  return `도트로그 ${GAME_VER} 버그 신고\n기기: ${nav.userAgent}\n화면: ${scr.width}x${scr.height} @${window.devicePixelRatio || 1}\n언어: ${nav.language}\n시각: ${new Date().toISOString()}\n\n[최근 기록]\n${DotSafe.logText()}`;
+  return TL`도트로그 ${GAME_VER} 버그 신고\n기기: ${nav.userAgent}\n화면: ${scr.width}x${scr.height} @${window.devicePixelRatio || 1}\n언어: ${nav.language}\n시각: ${new Date().toISOString()}\n\n[최근 기록]\n${DotSafe.logText()}`;
 }
 function openAbout() {
   const L = DotSafe.log(), n = { error: 0, bug: 0, tamper: 0 }; L.forEach(e => { n[e.kind || 'error'] = (n[e.kind || 'error'] || 0) + 1; });
-  openSheet(`<h3>정보·문의</h3>
+  openSheet(TL`<h3>정보·문의</h3>
     <div class="bkSum"><b>도트로그</b> ${GAME_VER}<br>만든 곳: ${esc(STORE_INFO.dev)}<br>이 게임은 인터넷 없이 이 기기 안에서만 돌아가고, 개인정보를 모으거나 보내지 않아요.</div>
     <p class="sNote" style="opacity:1">문제가 생기면 아래 '버그 신고 내용 복사'를 눌러 보내 주세요. 기기 정보와 최근 오류 기록만 담겨요 (이 기기에 남은 기록: 오류 ${n.error} · 값 고침 ${n.bug} · 조작 감지 ${n.tamper}).</p>
-    <div class="bkRow"><button class="pb nt" id="abCopy">버그 신고 내용 복사</button>${STORE_INFO.mail ? '<button class="pb nt" id="abMail">메일 보내기</button>' : ''}</div>
+    <div class="bkRow"><button class="pb nt" id="abCopy">버그 신고 내용 복사</button>${STORE_INFO.mail ? TS('<button class="pb nt" id="abMail">메일 보내기</button>') : ''}</div>
     <button class="pb nt" id="abRec" style="width:100%;margin-top:8px">판 행동 기록 복사 (버그 재현용)</button>
     <div class="bkRow" style="margin-top:8px"><button class="pb nt" id="abPriv">개인정보 처리방침</button><button class="pb nt" id="abLic">글꼴·라이선스</button></div>
     <div id="abMore"></div>
     <button class="pb dk nt" id="pClose" style="width:100%;margin-top:8px">닫기</button>`);
   $('pClose').onclick = () => { SFX.play('back'); openSettings(false); };
-  $('abCopy').onclick = async () => toast((await DotSafe.copyText(bugReport())) ? '복사했어요. 메일이나 메시지에 붙여 보내 주세요' : '복사하지 못했어요', false);
-  if (STORE_INFO.mail) $('abMail').onclick = () => { location.href = `mailto:${STORE_INFO.mail}?subject=${encodeURIComponent('도트로그 ' + GAME_VER + ' 문의')}&body=${encodeURIComponent(bugReport().slice(0, 1800))}`; };
+  $('abCopy').onclick = async () => toast((await DotSafe.copyText(bugReport())) ? TS('복사했어요. 메일이나 메시지에 붙여 보내 주세요') : TS('복사하지 못했어요'), false);
+  if (STORE_INFO.mail) $('abMail').onclick = () => { location.href = `mailto:${STORE_INFO.mail}?subject=${encodeURIComponent(TL`도트로그 ${GAME_VER} 문의`)}&body=${encodeURIComponent(bugReport().slice(0, 1800))}`; };
   $('abRec').onclick = async () => {
     let c = null; try { c = await DotSafe.replayCode(); } catch (e) {}
-    if (!c) return toast('기록된 판이 없어요 (이번 버전부터 시작한 판만 기록돼요)', true);
-    toast((await DotSafe.copyText(c)) ? '판 기록을 복사했어요. 버그 신고와 같이 보내 주세요' : '복사하지 못했어요', false);
+    if (!c) return toast(TS('기록된 판이 없어요 (이번 버전부터 시작한 판만 기록돼요)'), true);
+    toast((await DotSafe.copyText(c)) ? TS('판 기록을 복사했어요. 버그 신고와 같이 보내 주세요') : TS('복사하지 못했어요'), false);
   };
   $('abPriv').onclick = () => { window.open(STORE_INFO.privacy, '_blank', 'noopener'); };
   $('abLic').onclick = () => {
-    $('abMore').innerHTML = `<div class="bkSum">글꼴 <b>Galmuri</b> © 이민서(quiple) — SIL Open Font License 1.1<br>(https://github.com/quiple/galmuri)<br>그림·소리·코드: ${esc(STORE_INFO.dev)}. 소리는 게임 안에서 바로 만들어요(외부 음원 없음).</div>`;
+    $('abMore').innerHTML = TL`<div class="bkSum">글꼴 <b>Galmuri</b> © 이민서(quiple) — SIL Open Font License 1.1<br>(https://github.com/quiple/galmuri)<br>그림·소리·코드: ${esc(STORE_INFO.dev)}. 소리는 게임 안에서 바로 만들어요(외부 음원 없음).</div>`;
   };
 }
 $('bHow').onclick = () => {
-  openSheet(`<h3>게임 방법</h3><div class="how">
+  openSheet(TL`<h3>게임 방법</h3><div class="how">
     <p>① 코스트 10 안에서 동료를 골라 출발해요. 강한 캐릭터일수록 비싸요.</p>
     <p>② 일반 모드는 200층을 넘으면 엔딩, 엔드리스는 끝없이 이어져요. 10층마다 보스가 나오고 다음 지역으로 가요.</p>
     <p>③ 싸우고 나면 보상 중 하나를 골라요. 돈으로 회복 도구도 살 수 있어요.</p>
