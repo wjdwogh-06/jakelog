@@ -7,7 +7,7 @@
 // - 다른 언어에서는 조사(josa)를 붙이지 않아요 — 엔진·화면의 josa() 가 이름만 돌려줘요.
 // - 언어 고르기: 'dotrogue-lang'(이 기기 설정). 처음엔 브라우저 언어를 따라가요(자동 테스트는 한국어). ?lang=en 으로도 돼요.
 var I18N = (function () {
-  const LANGS = [['ko', '한국어'], ['en', 'English'], ['ja', '日本語'], ['es', 'Español']];
+  const LANGS = [['ko', '한국어'], ['en', 'English'], ['ja', '日本語'], ['zh-Hans', '简体中文'], ['zh-Hant', '繁體中文'], ['es', 'Español'], ['fr', 'Français'], ['de', 'Deutsch'], ['pt', 'Português']];
   const KEY = 'dotrogue-lang';
   const HANGUL = /[가-힣]/;
   const SIMPLE = /^<\/?(b|i|u|em|strong|small|br|sup|sub|wbr)\s*\/?>$/i;
@@ -44,7 +44,7 @@ var I18N = (function () {
     let out = tr.replace(/⟨(\d+)⟩|\{(\d+)(?::([^{}]*))?\}/g, (m, k, i, pl) => {
       if (k != null) { const t = c.tags[+k]; if (!t) return ''; let n = t.at; const tag = t.text.replace(/\u0000/g, () => tv(vals[n++])); return HANGUL.test(tag) ? attrs(tag) : tag; }
       const v = vals[+i];
-      if (pl != null) { const [one, many] = pl.split('|'); return Number(v) === 1 ? one : (many != null ? many : one); }
+      if (pl != null) { const [one, many] = pl.split('|'), n = Number(v); return (n === 1 || (lang === 'fr' && n === 0)) ? one : (many != null ? many : one); }   // 프랑스어는 0도 단수
       return tv(v);
     });
     if (tr[0] === '{' && LATIN()) out = out.replace(/^[a-zà-ÿ]/, x => x.toUpperCase());   // 문장 첫머리 이름·말 대문자
@@ -177,6 +177,7 @@ var I18N = (function () {
       for (const x of navigator.languages || [navigator.language || 'ko']) {
         const l = String(x).toLowerCase(), b = l.split('-')[0];
         if (b === 'ko') return 'ko';
+        if (b === 'zh') return /hant|tw|hk|mo/.test(l) ? 'zh-Hant' : 'zh-Hans';   // 대만·홍콩·마카오는 번체
         const hit = LANGS.find(y => y[0].toLowerCase() === l) || LANGS.find(y => y[0].toLowerCase() === b) || LANGS.find(y => y[0].split('-')[0] === b);
         if (hit) return hit[0];
       }
