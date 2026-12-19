@@ -79,7 +79,7 @@ function allKeys() {
   return [...map.values()];
 }
 const marks = s => {
-  const ph = (s.match(/\{\d+(?::[^{}]*)?\}/g) || []).map(x => x.replace(/:.*\}$/, '}')).sort().join(',');
+  const ph = [...new Set((s.match(/\{\d+(?::[^{}]*)?\}/g) || []).map(x => x.replace(/:.*\}$/, '}')))].sort().join(','); // 복수형 {0:one|many} 때문에 같은 자리를 두 번 써도 돼요
   const mk = (s.match(/⟨\d+⟩/g) || []).sort().join(',');
   const tg = (s.match(/<\/?(b|i|u|em|strong|small|br|sup|sub|wbr)\s*\/?>/gi) || []).map(x => x.toLowerCase().replace(/\s/g, '')).sort().join(',');
   return { ph, mk, tg };

@@ -85,6 +85,64 @@ var I18N = (function () {
     for (const p of pats) { const m = s.match(p.re); if (m) { const vals = []; p.idx.forEach((ix, j) => { vals[ix] = tr1(m[j + 1]); }); return fill(dict[p.k], { tags: [] }, vals); } }
     note(s); return s;
   }
+  // 경쟁전 서버가 한국어로 만든 전투 글·메시지 → 이 언어로. 키 모양({0}…)에 맞춰 보고, 값에 붙은 조사(은·는·이·가…)는 떼고 이름만 번역해요.
+  // 값까지 다 번역된(한글이 안 남은) 모양을 고르고, 글자가 많은(구체적인) 키부터 봐요.
+  let epats = null; const ecache = new Map();
+  const JOSA = ['으로', '에게', '로', '은', '는', '이', '가', '을', '를', '과', '와', '의', '도'];
+  function trVal(v, d) {
+    if (!HANGUL.test(v)) return v;
+    if (dict[v] !== undefined) return dict[v];
+    for (const j of JOSA) if (v.length > j.length && v.endsWith(j)) { const b = v.slice(0, -j.length); if (dict[b] !== undefined) return dict[b]; }
+    if (d > 2) return v;
+    const t = trEv(v, d); if (!HANGUL.test(t)) return t;
+    for (const j of JOSA) if (v.length > j.length && v.endsWith(j)) { const u = trEv(v.slice(0, -j.length), d); if (!HANGUL.test(u)) return u; }
+    return t;
+  }
+  // 값 자리 나누기: 이름 안에도 '의'·빈칸이 있을 수 있어서 가능한 나눔을 모두(최대 24) 봐요
+  function split(M, seps, acc, out) {
+    if (out.length >= 24) return;
+    if (!seps.length) { if (M) out.push(acc.concat([M])); return; }
+    const sep = seps[0];
+    for (let at = M.indexOf(sep, 1); at > 0 && out.length < 24; at = M.indexOf(sep, at + (sep ? 1 : 1))) split(M.slice(at + sep.length), seps.slice(1), acc.concat([M.slice(0, at)]), out);
+  }
+  function buildPats() {
+    epats = { tail: new Map(), head: new Map(), mid: [], pre: [], maxT: 0, maxH: 0 };
+    for (const k of Object.keys(dict)) {
+      if (k.includes('⟨') || (!HANGUL.test(k) && !k.includes('{1}'))) continue;   // 한글 없는 키는 "{0} {1}!" 같은 조각 잇기만
+      const parts = k.split(/\{\d+\}/), idx = (k.match(/\{(\d+)\}/g) || []).map(x => +x.slice(1, -1));
+      if (!idx.length) { if (/: $/.test(k)) epats.pre.push(k); continue; }
+      const lit = parts.join('').length; if (lit < 2) continue;   // "{0} {1}" 같은 글자 없는 모양은 아무 글에나 맞아서 빼요
+      const p = { parts, idx, k, lit }, head = parts[0], tail = parts[parts.length - 1];
+      if (tail) { (epats.tail.get(tail) || epats.tail.set(tail, []).get(tail)).push(p); epats.maxT = Math.max(epats.maxT, tail.length); }
+      else if (head) { (epats.head.get(head) || epats.head.set(head, []).get(head)).push(p); epats.maxH = Math.max(epats.maxH, head.length); }
+      else epats.mid.push(p);   // 앞뒤가 다 값 자리 ("{0}의 종소리 카운트 {1}")
+    }
+  }
+  function trEv(s, d = 0) {
+    if (!dict || typeof s !== 'string' || !HANGUL.test(s)) return s;
+    if (dict[s] !== undefined) return dict[s];
+    const ck = d + '\u0001' + s; if (ecache.has(ck)) return ecache.get(ck);
+    if (!epats) buildPats();
+    const cand = [];
+    for (let L = 1; L <= Math.min(epats.maxT, s.length); L++) { const a = epats.tail.get(s.slice(s.length - L)); if (a) cand.push(...a); }
+    for (let L = 1; L <= Math.min(epats.maxH, s.length); L++) { const a = epats.head.get(s.slice(0, L)); if (a) cand.push(...a); }
+    for (const p of epats.mid) if (p.parts.every(x => s.includes(x))) cand.push(p);
+    cand.sort((a, b) => b.lit - a.lit);
+    let best = null;
+    for (const p of cand) {
+      const P = p.parts, head = P[0], tail = P[P.length - 1];
+      if (s.length <= head.length + tail.length || !s.startsWith(head) || !s.endsWith(tail)) continue;
+      const cs = []; split(s.slice(head.length, s.length - tail.length), P.slice(1, -1), [], cs);
+      for (const caps of cs) {
+        const vals = []; p.idx.forEach((ix, j) => { vals[ix] = trVal(caps[j], d + 1); });
+        const out = fill(dict[p.k], { tags: [] }, vals);
+        if (!HANGUL.test(out)) { ecache.set(ck, out); return out; }
+        if (!best) best = out;
+      }
+    }
+    for (const k of epats.pre) if (s.startsWith(k)) { const out = dict[k] + trEv(s.slice(k.length), d + 1); if (!HANGUL.test(out)) { ecache.set(ck, out); return out; } best = best || out; }
+    const r = best || s; ecache.set(ck, r); return r;
+  }
   // 데이터 표를 한 번에 바꿔요 (값만, 키는 그대로). 같은 물건은 한 번만
   function applyData(roots) {
     if (!dict) return;
@@ -110,7 +168,7 @@ var I18N = (function () {
     }
     for (const el of root.querySelectorAll('[aria-label],[title],[placeholder],[alt]')) for (const a of ['aria-label', 'title', 'placeholder', 'alt']) { const v = el.getAttribute(a); if (v && HANGUL.test(v)) el.setAttribute(a, TS(v)); }
   }
-  function load(l, d) { lang = l; dict = l === 'ko' ? null : d; pats = null; scache.clear(); }
+  function load(l, d) { lang = l; dict = l === 'ko' ? null : d; pats = null; epats = null; ecache.clear(); scache.clear(); }
   function pick() {
     try { const q = typeof location !== 'undefined' && location.search.match(/[?&]lang=([a-zA-Z-]+)/); if (q && (LANGS.some(x => x[0] === q[1]) || document.getElementById('i18n-' + q[1]))) return q[1]; } catch (e) {}   // (zz: 시험용 가짜 번역)
     try { const s = localStorage.getItem(KEY); if (s && LANGS.some(x => x[0] === s)) return s; } catch (e) {}
@@ -143,7 +201,7 @@ var I18N = (function () {
   const attrKeys = strs => { const out = []; for (const t of keyOf(strs).tags) for (const m of t.text.matchAll(/\s(?:title|alt|aria-label|placeholder|data-tip)="([^"]*)"/g)) if (HANGUL.test(m[1])) { let i = 0; out.push(m[1].replace(/\u0000/g, () => '{' + i++ + '}')); } return out; };
   // 번역이 들어 있는 언어만 고를 수 있어요
   const avail = () => LANGS.filter(x => x[0] === 'ko' || (typeof document !== 'undefined' && document.getElementById('i18n-' + x[0])));
-  const api = { LANGS, avail, KEY, TL, TS, tr: tr1, keyOf: strs => keyOf(strs).key, attrKeys, applyData, applyDom, load, setLang, missing, get lang() { return lang; }, get dict() { return dict; }, get ko() { return !dict; } };
+  const api = { LANGS, avail, KEY, TL, TS, tr: tr1, trEv: s => trEv(s), keyOf: strs => keyOf(strs).key, attrKeys, applyData, applyDom, load, setLang, missing, get lang() { return lang; }, get dict() { return dict; }, get ko() { return !dict; } };
   if (typeof globalThis !== 'undefined') { globalThis.TL = TL; globalThis.TS = TS; }
   return api;
 })();

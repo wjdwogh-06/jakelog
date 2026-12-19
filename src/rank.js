@@ -7,6 +7,13 @@ const SAME_SERVER = (() => { try { return document.querySelector('meta[name="dot
 const rankUrl = () => DotSafe.isAdmin() ? '' : ((DotSafe.testMode && new URLSearchParams(location.search).get('server')) || SAME_SERVER || RANK_SERVER);   // 관리자 모드(모두 해금)는 서버에 안 붙어요 (연습만)
 // 서버가 서명해 준 표: 플레이어 기록(서버가 다시 켜져도 되살리려고) · 경쟁전 씨앗 서명. 이 기기 전용 (백업·클라우드에 안 들어가요)
 const RANK_TOK_KEY = 'dotrogue-ranktok', RANK_SEED_KEY = 'dotrogue-rankseed';
+// 서버는 한국어로 글을 만들어요(전투 글·오류·거절 이유). 고른 언어가 한국어가 아니면 받자마자 바꿔요 (I18N.trEv: 키 모양 + 조사 떼기)
+function trNet(m) {
+  if (!m || typeof I18N === 'undefined' || I18N.ko) return m;
+  for (const k of ['msg', 'why']) if (typeof m[k] === 'string') m[k] = I18N.trEv(m[k]);
+  if (Array.isArray(m.ev)) for (const e of m.ev) if (e && typeof e === 'object') for (const k of ['text', 'name']) if (typeof e[k] === 'string') e[k] = I18N.trEv(e[k]);
+  return m;
+}
 const lsJson = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
 const RANK_RUN_KEY = 'dotrogue-rankrun';   // 50층을 깬 경쟁전 판 기록 (서버에 보내 검사받기 전까지). 백업에는 안 넣어요
 const rankNow = () => meta.rank || { pts: 0, w: 0, l: 0, d: 0 };
@@ -73,7 +80,7 @@ const NET = {
       let n = 0; clearInterval(this.hb);
       this.hb = setInterval(() => { this.send({ t: 'ping' }); if (++n % 8 === 0 && !document.hidden) this.wake(); }, 25000);   // 연결 유지 (무료 서버는 들어오는 요청이 없으면 잠들어요: 신호 + 가끔 주소 한 번)
     };
-    ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } this.recv(m); };
+    ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } trNet(m); this.recv(m); };
     ws.onclose = () => {
       if (this.ws !== ws) return;
       this.ws = null; this.st = 'fail'; renderRankStatus();

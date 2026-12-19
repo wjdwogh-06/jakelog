@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const chip = t => `<span class="chip" style="background:${TYPES[t].color}"><img alt="" src="${typeIconURL(t)}">${TYPES[t].name}</span>`;
 // ---------- 설정 (이 기기에 저장) ----------
-const GAME_VER = 'v0.49';
+const GAME_VER = 'v0.50';
 DotSafe.setVer(GAME_VER);
 // 출시 정보: 스토어에 올리기 전에 채워요 (mail 이 비어 있으면 '메일 보내기' 버튼이 안 보여요)
 const STORE_INFO = { dev: TS('도트로그 개발팀'), mail: '', privacy: 'privacy.html' };
@@ -1444,6 +1444,20 @@ function drawSpecial(c, t, L) {
 // ---------- 지도 ----------
 const edgeCol = p => p >= 1 ? '#f4e9cf' : p >= 0.5 ? '#5aa8f0' : '#f2c230';
 const biomeKnown = id => !BIOMES[id].rare || meta.biomes.includes(id);
+// 지역 이름 글: 한국어는 그대로(글씨 12). 다른 언어는 칸 폭(w)을 넘으면 빈칸에서 두 줄·작은 글씨, 그래도 넘치면 폭에 맞게 줄여요
+const txtW = (s, fs) => [...s].reduce((a, c) => a + (/[\u1100-\u11ff\u2e80-\u9fff\uac00-\ud7af\uff00-\uffef]/.test(c) ? fs : fs * 0.62), 0);
+function mapLabel(x, y, name, w) {
+  const st = 'text-anchor="middle" fill="#fffaf0" stroke="#1b1726" paint-order="stroke"';
+  const fit = (t, fs) => (txtW(t, fs) > w ? ` textLength="${w}" lengthAdjust="spacingAndGlyphs"` : '');
+  if (I18N.ko || txtW(name, 12) <= w) return `<text x="${x}" y="${y + 4}" font-size="12" stroke-width="3" ${st}>${esc(name)}</text>`;
+  const sp = [...name].map((c, i) => (c === ' ' ? i : -1)).filter(i => i > 0);
+  if (sp.length) {
+    const mid = name.length / 2, at = sp.reduce((a, b) => (Math.abs(b - mid) < Math.abs(a - mid) ? b : a)), l1 = name.slice(0, at), l2 = name.slice(at + 1);
+    return `<text x="${x}" y="${y - 1}" font-size="10" stroke-width="2.5" ${st}${fit(l1, 10)}>${esc(l1)}</text><text x="${x}" y="${y + 9}" font-size="10" stroke-width="2.5" ${st}${fit(l2, 10)}>${esc(l2)}</text>`;
+  }
+  const fs = Math.max(9, Math.min(12, Math.floor(w / txtW(name, 1))));
+  return `<text x="${x}" y="${y + 4}" font-size="${fs}" stroke-width="2.5" ${st}${fit(name, fs)}>${esc(name)}</text>`;
+}
 function mapSvg(cur, path) {
   const NW = 80, NH = 28;
   let edges = '', labels = '', nodes = '';
@@ -1462,7 +1476,7 @@ function mapSvg(cur, path) {
     const [x, y] = B.pos, known = biomeKnown(i), isCur = i === cur, vis = path && path.includes(i);
     nodes += `<g>${isCur ? `<rect class="curNode" x="${x - NW / 2 - 4}" y="${y - NH / 2 - 4}" width="${NW + 8}" height="${NH + 8}" fill="none" stroke="#f2c230" stroke-width="2" stroke-dasharray="4 2"/>` : ''}<rect x="${x - NW / 2}" y="${y - NH / 2}" width="${NW}" height="${NH}" fill="${known ? B.ground2 : '#2b2640'}" stroke="${isCur ? '#f2c230' : vis ? '#4fd6c0' : '#1b1726'}" stroke-width="${isCur || vis ? 3 : 2}"/>`
       + (known ? `<rect x="${x - NW / 2 + 2}" y="${y - NH / 2 + 2}" width="${NW - 4}" height="${NH / 2 - 2}" fill="${B.sky[0]}"/><rect x="${x - NW / 2 + 2}" y="${y}" width="${NW - 4}" height="${NH / 2 - 2}" fill="${B.ground}"/>` : '')
-      + `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="12" fill="#fffaf0" stroke="#1b1726" stroke-width="3" paint-order="stroke">${known ? esc(B.name) : '???'}</text>`
+      + mapLabel(x, y, known ? B.name : '???', NW - 6)
       + (B.rare ? `<text x="${x + NW / 2 - 2}" y="${y - NH / 2 - 2}" text-anchor="end" font-size="10" fill="#f2c230">${B.secret ? TS('★★비밀') : TS('★희귀')}</text>` : '')
       + (B.gim && known ? `<circle cx="${x - NW / 2 + 6}" cy="${y + NH / 2 - 6}" r="3.5" fill="#f2c230" stroke="#1b1726"/>` : '')
       + (i === 0 ? `<text x="${x - NW / 2}" y="${y - NH / 2 - 3}" font-size="10" fill="#4fd6c0">START</text>` : '') + '</g>';
