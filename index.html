@@ -11545,7 +11545,7 @@ function openSettings(inBattle) {
   $('pClose').onclick = () => { SFX.play('back'); closeSheet(); };
   if (inBattle && run && run.pvp) { $('sOut').textContent = TS('항복하기'); $('sOut').nextElementSibling.textContent = TS('항복하면 이번 대전은 진 것으로 해요.'); $('sOut').onclick = () => { closeSheet(); PVP.forfeit(); }; }
   else if (inBattle) $('sOut').onclick = () => { SFX.play('select'); openExitSlot(); };   // 일반·무한 판은 저장할 칸을 고르고 나가요
-  else { $('sBackup').onclick = () => { SFX.play('select'); openBackup(); }; $('sAbout').onclick = () => { SFX.play('select'); openAbout(); }; ACCT.bindRow(); $('sLang').onclick = () => { SFX.play('select'); openLang(); }; }
+  else { $('sBackup').onclick = () => { SFX.play('select'); openBackup(); }; $('sAbout').onclick = () => { SFX.play('select'); openAbout(); }; ACCT.bindRow(); if ($('sLang')) $('sLang').onclick = () => { SFX.play('select'); openLang(); }; }
   if (!inBattle) $('sReset').onclick = function () {
     if (!this.dataset.armed) { this.dataset.armed = 1; this.textContent = TS('한 번 더 누르면 지워져요'); this.classList.remove('dk'); this.style.background = 'var(--red)'; this.style.color = '#fff'; SFX.play('error'); return; }
     DotSafe.wipe();
