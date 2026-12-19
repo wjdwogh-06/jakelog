@@ -141,7 +141,9 @@ var I18N = (function () {
   }
   // 도구용: 태그 속성 안 한글 글의 키들 (값 자리는 그 속성 안에서 {0}부터)
   const attrKeys = strs => { const out = []; for (const t of keyOf(strs).tags) for (const m of t.text.matchAll(/\s(?:title|alt|aria-label|placeholder|data-tip)="([^"]*)"/g)) if (HANGUL.test(m[1])) { let i = 0; out.push(m[1].replace(/\u0000/g, () => '{' + i++ + '}')); } return out; };
-  const api = { LANGS, KEY, TL, TS, tr: tr1, keyOf: strs => keyOf(strs).key, attrKeys, applyData, applyDom, load, setLang, missing, get lang() { return lang; }, get dict() { return dict; }, get ko() { return !dict; } };
+  // 번역이 들어 있는 언어만 고를 수 있어요
+  const avail = () => LANGS.filter(x => x[0] === 'ko' || (typeof document !== 'undefined' && document.getElementById('i18n-' + x[0])));
+  const api = { LANGS, avail, KEY, TL, TS, tr: tr1, keyOf: strs => keyOf(strs).key, attrKeys, applyData, applyDom, load, setLang, missing, get lang() { return lang; }, get dict() { return dict; }, get ko() { return !dict; } };
   if (typeof globalThis !== 'undefined') { globalThis.TL = TL; globalThis.TS = TS; }
   return api;
 })();

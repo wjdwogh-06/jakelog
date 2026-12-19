@@ -2344,7 +2344,7 @@ function openSettings(inBattle) {
     ...(FS.show() ? [[TS('전체화면'), seg('full', [[1, TS('켬')], [0, TS('끔')]], FS.on() ? 1 : 0)]] : []),
     [TS('새 기술 배울 때'), seg('learn', [['good', TS('좋을 때만')], ['ask', TS('늘 묻기')], ['auto', TS('알아서')]], cfg.learn || 'good')],
   ];
-  if (!inBattle) rows.unshift([TS('언어') + (I18N.lang === 'en' ? '' : ' · Language'), `<button class="pb nt" id="sLang" style="min-height:34px;padding:2px 12px">${esc((I18N.LANGS.find(x => x[0] === I18N.lang) || I18N.LANGS[0])[1])} ▸</button>`]);   // 언어는 로비에서만 (바꾸면 다시 켜요)
+  if (!inBattle && I18N.avail().length > 1) rows.unshift([TS('언어') + (I18N.lang === 'en' ? '' : ' · Language'), `<button class="pb nt" id="sLang" style="min-height:34px;padding:2px 12px">${esc((I18N.LANGS.find(x => x[0] === I18N.lang) || I18N.LANGS[0])[1])} ▸</button>`]);   // 언어는 로비에서만 (바꾸면 다시 켜요)
   openSheet(TL`<h3>설정</h3>${inBattle ? '' : ACCT.row()}<div class="setT">${rows.map(([l, h]) => `<div class="setR"><span>${l}</span>${h}</div>`).join('')}</div>
     ${inBattle ? TL`<button class="pb nt" id="sOut" style="width:100%;margin-top:10px">${run && run.mode !== 'ranked' && !run.pvp ? TS('저장하고 나가기') : TS('타이틀로 나가기')}</button><p class="sNote">판은 자동 저장돼요.</p>`
       : TL`<div class="bkRow" style="margin-top:10px"><button class="pb nt" id="sBackup">세이브 백업</button><button class="pb nt" id="sAbout">정보·문의</button></div>
@@ -2374,7 +2374,7 @@ function openSettings(inBattle) {
 }
 // ---------- 언어 고르기: 고르면 저장하고 다시 켜요 (I18N.setLang) ----------
 function openLang() {
-  openSheet(`<h3>${esc(TS('언어'))} · Language</h3><div class="langL">${I18N.LANGS.map(([id, nm]) => `<button class="pb nt ${id === I18N.lang ? 'go' : ''}" data-lang="${id}">${esc(nm)}</button>`).join('')}</div>
+  openSheet(`<h3>${esc(TS('언어'))} · Language</h3><div class="langL">${I18N.avail().map(([id, nm]) => `<button class="pb nt ${id === I18N.lang ? 'go' : ''}" data-lang="${id}">${esc(nm)}</button>`).join('')}</div>
     <button class="pb dk nt" id="pBack" style="width:100%;margin-top:10px">${esc(TS('돌아가기'))}</button>`);
   $('sheet').querySelectorAll('[data-lang]').forEach(b => b.onclick = () => {
     if (b.dataset.lang === I18N.lang) { SFX.play('back'); openSettings(false); return; }
